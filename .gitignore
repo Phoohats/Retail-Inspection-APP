@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+functions/node_modules/
+
+# Logs
+*.log
+npm-debug.log*
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+
+# Local env / secrets
+.env
+.env.*
+!.env.example
+*.local
+serviceAccount*.json
+*-service-account.json
+firebase-adminsdk*.json
+
+# Build / coverage
+dist/
+build/
+coverage/
+.nyc_output/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Runtime cache
+.firebase/
+.runtimeconfig.json
+
+# Update Program backups
+versions/*.zip
+
+# Temporary module staging
+modules/**/*
+!modules/README.md
+

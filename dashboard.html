@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard — Retail Inspection</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/base.css">
+<link rel="stylesheet" href="assets/css/components.css">
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+<!-- Chart.js -->
+<script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"
+  onerror="window._chartBlocked=true"></script>
+
+<style>
+.charts-grid {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.chart-card {
+  background: var(--surface); border-radius: var(--radius-lg);
+  border: 1px solid var(--border); padding: 18px;
+}
+.chart-title {
+  font-size: 13px; font-weight: 700; color: var(--text-secondary);
+  margin-bottom: 14px; display: flex; align-items: center; gap: 6px;
+}
+.chart-wrap { position: relative; height: 220px; }
+
+/* project summary table */
+.proj-table td:first-child { font-weight: 600; }
+.proj-table .prog-cell { min-width: 120px; }
+
+/* recent list */
+.recent-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 14px; border-bottom: 1px solid var(--gray-lt);
+  cursor: pointer; transition: background .1s;
+}
+.recent-item:last-child { border-bottom: none; }
+.recent-item:hover { background: var(--hover); }
+.recent-item-info { flex: 1; }
+.recent-item-unit { font-size: 13px; font-weight: 700; }
+.recent-item-meta { font-size: 11px; color: var(--text-muted); }
+.recent-item-time { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+
+@media (max-width: 768px) {
+  .charts-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  #kpiGrid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .charts-grid { gap: 12px; }
+  .chart-card { padding: 14px; }
+  .chart-wrap { height: 190px; }
+  .recent-item { align-items: flex-start; padding: 12px; }
+  .recent-item-time { white-space: normal; text-align: right; max-width: 80px; }
+}
+@media (max-width: 380px) {
+  #kpiGrid { grid-template-columns: 1fr !important; }
+  .recent-item { display: block; }
+  .recent-item-time { margin-top: 4px; text-align: left; max-width: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="app-header">
+  <div class="header-left">
+    <button class="btn btn-white btn-sm" onclick="location.href='index.html'">← กลับ</button>
+    <div class="header-title">
+      <h1>📊 Dashboard</h1>
+      <p>ภาพรวมการตรวจรับมอบห้องทั้งหมด</p>
+    </div>
+  </div>
+  <div class="header-right">
+    <button class="btn btn-white btn-sm" onclick="location.href='defects.html'">⚠️ Defects</button>
+    <button class="btn btn-white btn-sm" onclick="exportCSV()">⬇ Export CSV</button>
+    <button class="btn btn-white btn-sm" onclick="loadData()">🔄 Refresh</button>
+  </div>
+</header>
+
+<!-- STATUS BAR -->
+<div class="status-bar" id="statusBar">
+  <div class="status-dot" id="statusDot"></div>
+  <span id="statusText">กำลังโหลด...</span>
+  <span style="margin-left:auto;font-size:10px;color:var(--text-muted)" id="lastSync"></span>
+</div>
+
+<div class="main">
+
+  <!-- KPI ROW -->
+  <div class="kpi-grid" style="grid-template-columns:repeat(5,1fr);margin-bottom:20px" id="kpiGrid">
+    <div class="kpi-card blue">
+      <div class="kpi-label">ห้องทั้งหมด</div>
+      <div class="kpi-value" id="kpiTotal">—</div>
+      <div class="kpi-sub">ห้อง</div>
+      <div class="kpi-icon">🏠</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">ผ่านแล้ว</div>
+      <div class="kpi-value" id="kpiPass">—</div>
+      <div class="kpi-sub">ห้อง</div>
+      <div class="kpi-icon">✅</div>
+    </div>
+    <div class="kpi-card red">
+      <div class="kpi-label">ไม่ผ่าน</div>
+      <div class="kpi-value" id="kpiFail">—</div>
+      <div class="kpi-sub">ห้อง</div>
+      <div class="kpi-icon">⚠️</div>
+    </div>
+    <div class="kpi-card yellow">
+      <div class="kpi-label">รอตรวจ</div>
+      <div class="kpi-value" id="kpiPending">—</div>
+      <div class="kpi-sub">ห้อง</div>
+      <div class="kpi-icon">🕐</div>
+    </div>
+    <div class="kpi-card" style="--c:var(--purple)">
+      <div class="kpi-label">อัตราผ่าน</div>
+      <div class="kpi-value" style="color:var(--purple)" id="kpiRate">—</div>
+      <div class="kpi-sub">%</div>
+      <div class="kpi-icon">📈</div>
+    </div>
+  </div>
+
+  <!-- DEFECT KPI ROW -->
+  <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:20px">
+    <div class="kpi-card red">
+      <div class="kpi-label">Defects เปิด</div>
+      <div class="kpi-value" id="kpiDefOpen">—</div>
+      <div class="kpi-sub">รายการ</div>
+      <div class="kpi-icon">🔴</div>
+    </div>
+    <div class="kpi-card yellow">
+      <div class="kpi-label">กำลังแก้ไข</div>
+      <div class="kpi-value" id="kpiDefInFix">—</div>
+      <div class="kpi-sub">รายการ</div>
+      <div class="kpi-icon">🔧</div>
+    </div>
+    <div class="kpi-card" style="--c:#ef4444">
+      <div class="kpi-label">เกินกำหนด</div>
+      <div class="kpi-value" style="color:#ef4444" id="kpiDefOverdue">—</div>
+      <div class="kpi-sub">รายการ</div>
+      <div class="kpi-icon">⏰</div>
+    </div>
+  </div>
+
+  <!-- CHARTS -->
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-title">📊 สถานะรายโครงการ</div>
+      <div class="chart-wrap"><canvas id="chartProject"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">🍩 สัดส่วนผล</div>
+      <div class="chart-wrap"><canvas id="chartDonut"></canvas></div>
+    </div>
+  </div>
+
+  <!-- PROJECT SUMMARY TABLE -->
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-head">
+      <h3>🏢 สรุปรายโครงการ</h3>
+      <span style="font-size:12px;color:var(--text-muted)" id="projCount"></span>
+    </div>
+    <div class="table-wrap">
+      <table class="proj-table">
+        <thead>
+          <tr>
+            <th>โครงการ</th>
+            <th style="text-align:center">ทั้งหมด</th>
+            <th style="text-align:center">ผ่าน</th>
+            <th style="text-align:center">ไม่ผ่าน</th>
+            <th style="text-align:center">รอตรวจ</th>
+            <th class="prog-cell">ความคืบหน้า</th>
+          </tr>
+        </thead>
+        <tbody id="projTableBody">
+          <tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text-muted)">กำลังโหลด...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- RECENT INSPECTIONS -->
+  <div class="card" style="margin-bottom:80px">
+    <div class="card-head">
+      <h3>🕐 รายการตรวจล่าสุด</h3>
+      <button class="btn btn-ghost btn-sm" onclick="location.href='index.html'">ดูทั้งหมด</button>
+    </div>
+    <div id="recentList">
+      <div style="text-align:center;padding:24px;color:var(--text-muted)">กำลังโหลด...</div>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<div id="toast"></div>
+
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav">
+  <div class="bn-inner">
+    <button class="bn-item" onclick="location.href='index.html'">
+      <span class="icon">🏠</span>ห้อง
+    </button>
+    <button class="bn-item active" onclick="location.href='dashboard.html'">
+      <span class="icon">📊</span>Dashboard
+    </button>
+    <button class="bn-item" onclick="location.href='manager.html'">
+      <span class="icon">🔐</span>Manager
+    </button>
+  </div>
+</nav>
+
+<!-- SCRIPTS -->
+<script src="src/config/firebase.js"></script>
+<script src="src/data/firestore.js"></script>
+<script src="src/data/checklist-template.js"></script>
+
+<script>
+let allRooms = [];
+let allInspections = [];
+let allDefects = [];
+let chartProject, chartDonut;
+
+// ── INIT ───────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', async () => {
+  updateStatusBar();
+  await loadData();
+  tryBuildCharts(10);
+});
+
+function updateStatusBar() {
+  const { connected } = getFirebaseStatus();
+  document.getElementById('statusDot').className  = connected ? 'status-dot' : 'status-dot offline';
+  document.getElementById('statusText').textContent = connected
+    ? '✅ Firebase — Real-time'
+    : '⚠️ localStorage mode';
+}
+
+async function loadData() {
+  try {
+    [allRooms, allInspections, allDefects] = await Promise.all([
+      getRooms(), getAllInspections(),
+      (typeof getDefects === 'function' ? getDefects() : Promise.resolve([]))
+    ]);
+    document.getElementById('lastSync').textContent = 'อัปเดต ' + new Date().toLocaleTimeString('th-TH');
+    renderKPI();
+    renderDefectKPI();
+    renderProjectTable();
+    renderRecentList();
+    rebuildCharts();
+  } catch (e) {
+    showToast('โหลดข้อมูลไม่สำเร็จ: ' + e.message, 'error');
+  }
+}
+
+// ── KPI ────────────────────────────────────────────────────
+function renderKPI() {
+  const total   = allRooms.length;
+  const pass    = allRooms.filter(r => r.status === 'pass').length;
+  const fail    = allRooms.filter(r => r.status === 'fail').length;
+  const pending = allRooms.filter(r => r.status === 'pending').length;
+  const rate    = total ? Math.round((pass / total) * 100) : 0;
+  document.getElementById('kpiTotal').textContent   = total;
+  document.getElementById('kpiPass').textContent    = pass;
+  document.getElementById('kpiFail').textContent    = fail;
+  document.getElementById('kpiPending').textContent = pending;
+  document.getElementById('kpiRate').textContent    = rate;
+}
+
+// ── DEFECT KPI ─────────────────────────────────────────────
+function renderDefectKPI() {
+  const today = new Date().toISOString().split('T')[0];
+  const open    = allDefects.filter(d => d.status === 'open').length;
+  const inFix   = allDefects.filter(d => d.status === 'in_fix').length;
+  const overdue = allDefects.filter(d =>
+    d.dueDate && d.dueDate < today && !['verified','waived'].includes(d.status)
+  ).length;
+  document.getElementById('kpiDefOpen').textContent   = open;
+  document.getElementById('kpiDefInFix').textContent  = inFix;
+  document.getElementById('kpiDefOverdue').textContent = overdue;
+}
+
+// ── PROJECT TABLE ──────────────────────────────────────────
+function renderProjectTable() {
+  const byProject = {};
+  allRooms.forEach(r => {
+    const p = r.project || 'ไม่ระบุ';
+    if (!byProject[p]) byProject[p] = { total:0, pass:0, fail:0, pending:0 };
+    byProject[p].total++;
+    byProject[p][r.status || 'pending']++;
+  });
+
+  const rows = Object.entries(byProject)
+    .sort((a,b) => b[1].total - a[1].total);
+
+  document.getElementById('projCount').textContent = rows.length + ' โครงการ';
+  document.getElementById('projTableBody').innerHTML = rows.map(([proj, s]) => {
+    const pct   = Math.round((s.pass / s.total) * 100);
+    const color = pct >= 80 ? 'green' : pct >= 40 ? 'yellow' : 'red';
+    return `
+      <tr>
+        <td>${proj}</td>
+        <td style="text-align:center;font-weight:700">${s.total}</td>
+        <td style="text-align:center"><span class="badge badge-pass">${s.pass}</span></td>
+        <td style="text-align:center"><span class="badge badge-fail">${s.fail}</span></td>
+        <td style="text-align:center"><span class="badge badge-pending">${s.pending}</span></td>
+        <td class="prog-cell">
+          <div style="display:flex;align-items:center;gap:8px">
+            <div class="progress-bar" style="flex:1">
+              <div class="progress-fill ${color}" style="width:${pct}%"></div>
+            </div>
+            <span style="font-size:11px;font-weight:700;min-width:30px">${pct}%</span>
+          </div>
+        </td>
+      </tr>`;
+  }).join('') || '<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text-muted)">ยังไม่มีข้อมูล</td></tr>';
+}
+
+// ── RECENT LIST ────────────────────────────────────────────
+function renderRecentList() {
+  const recent = [...allInspections]
+    .sort((a,b) => (b.updatedAt||'').localeCompare(a.updatedAt||''))
+    .slice(0, 10);
+
+  if (!recent.length) {
+    document.getElementById('recentList').innerHTML =
+      '<div class="empty-state"><div class="icon">📋</div><h3>ยังไม่มีการตรวจ</h3></div>';
+    return;
+  }
+
+  const badgeMap = { pass:'badge-pass', fail:'badge-fail', pending:'badge-pending' };
+  const lblMap   = { pass:'ผ่าน ✓', fail:'ไม่ผ่าน ✗', pending:'รอตรวจ' };
+
+  document.getElementById('recentList').innerHTML = recent.map(insp => {
+    const unit = allRooms.find(r => r.id === (insp.unitId || insp.roomId));
+    const unitNum = unit ? unit.unitNumber : (insp.unitId || insp.roomId || '—');
+    const proj = unit ? unit.project : '—';
+    const st   = insp.overallResult || insp.workflowStatus || 'pending';
+    const badgeKey = ['pass','fail','pending'].includes(st) ? st : 'pending';
+    const dt   = insp.updatedAt
+      ? new Date(insp.updatedAt).toLocaleDateString('th-TH', { day:'numeric', month:'short', year:'2-digit' })
+      : '—';
+    const navId = insp.unitId || insp.roomId;
+    return `
+      <div class="recent-item" onclick="location.href='inspect.html?unitId=${navId}'">
+        <div>
+          <span class="badge ${badgeMap[badgeKey]}">${lblMap[badgeKey]}</span>
+        </div>
+        <div class="recent-item-info">
+          <div class="recent-item-unit">🏠 ${unitNum}</div>
+          <div class="recent-item-meta">${proj}${insp.inspectedBy ? ' · ' + insp.inspectedBy : ''}</div>
+        </div>
+        <div class="recent-item-time">${dt}</div>
+      </div>`;
+  }).join('');
+}
+
+// ── CHARTS ─────────────────────────────────────────────────
+function rebuildCharts() {
+  if (typeof Chart === 'undefined') return;
+
+  // Destroy old
+  if (chartProject) { chartProject.destroy(); chartProject = null; }
+  if (chartDonut)   { chartDonut.destroy();   chartDonut   = null; }
+
+  // Group by project
+  const byProject = {};
+  allRooms.forEach(r => {
+    const p = r.project || 'ไม่ระบุ';
+    if (!byProject[p]) byProject[p] = { pass:0, fail:0, pending:0 };
+    byProject[p][r.status || 'pending']++;
+  });
+  const labels  = Object.keys(byProject);
+  const passArr = labels.map(p => byProject[p].pass);
+  const failArr = labels.map(p => byProject[p].fail);
+  const pendArr = labels.map(p => byProject[p].pending);
+
+  chartProject = new Chart(document.getElementById('chartProject'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: 'ผ่าน',    data: passArr, backgroundColor: '#86efac', borderRadius: 4 },
+        { label: 'ไม่ผ่าน', data: failArr, backgroundColor: '#fca5a5', borderRadius: 4 },
+        { label: 'รอตรวจ',  data: pendArr, backgroundColor: '#fde68a', borderRadius: 4 },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } },
+      scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 } } }
+    }
+  });
+
+  const pass    = allRooms.filter(r => r.status === 'pass').length;
+  const fail    = allRooms.filter(r => r.status === 'fail').length;
+  const pending = allRooms.filter(r => r.status === 'pending').length;
+  chartDonut = new Chart(document.getElementById('chartDonut'), {
+    type: 'doughnut',
+    data: {
+      labels: ['ผ่าน', 'ไม่ผ่าน', 'รอตรวจ'],
+      datasets: [{ data: [pass, fail, pending], backgroundColor: ['#86efac','#fca5a5','#fde68a'], borderWidth: 0 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, cutout: '68%',
+      plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } }
+    }
+  });
+}
+
+function tryBuildCharts(n) {
+  if (typeof Chart !== 'undefined') { rebuildCharts(); return; }
+  if (n > 0 && !window._chartBlocked) setTimeout(() => tryBuildCharts(n-1), 300);
+}
+
+// ── EXPORT CSV ─────────────────────────────────────────────
+function exportCSV() {
+  const BOM  = '﻿';
+  const head = 'หมายเลขห้อง,โครงการ,อาคาร,ชั้น,ประเภท,สถานะ,ผู้ตรวจ,วันที่ตรวจ\n';
+  const rows = allRooms.map(r => {
+    const insp = allInspections.find(i => (i.unitId || i.roomId) === r.id) || {};
+    return `"${r.unitNumber}","${r.project||''}","${r.building||''}","${r.floor||''}","${r.type||''}","${r.status||''}","${insp.inspectedBy||''}","${insp.inspectedAt||''}"`;
+  }).join('\n');
+  const blob = new Blob([BOM + head + rows], { type: 'text/csv;charset=utf-8;' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url; a.download = `inspection_${new Date().toISOString().split('T')[0]}.csv`;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  showToast('📥 Export CSV เรียบร้อย');
+}
+
+// ── TOAST ──────────────────────────────────────────────────
+function showToast(msg, type = 'default') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className   = type === 'error' ? 'error' : type === 'success' ? 'success' : '';
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+</script>
+
+</body>
+</html>

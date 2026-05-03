@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Manager Controls — Retail Inspection</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/base.css">
+<link rel="stylesheet" href="assets/css/components.css">
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
+
+<style>
+.section-title {
+  font-size: 13px; font-weight: 700; color: var(--text-secondary);
+  text-transform: uppercase; letter-spacing: .5px;
+  margin: 0 0 12px;
+  display: flex; align-items: center; gap: 6px;
+}
+.insp-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px; border-bottom: 1px solid var(--gray-lt);
+}
+.insp-row:last-child { border-bottom: none; }
+.insp-info { flex: 1; min-width: 0; }
+.insp-unit { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.insp-meta { font-size: 11px; color: var(--text-muted); }
+.insp-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.audit-row {
+  display: flex; gap: 10px; padding: 10px 14px;
+  border-bottom: 1px solid var(--gray-lt); font-size: 12px;
+}
+.audit-row:last-child { border-bottom: none; }
+.audit-action { font-weight: 700; color: var(--text-primary); flex: 1; }
+.audit-meta { color: var(--text-muted); white-space: nowrap; }
+.audit-time { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+.modal-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,.55); z-index: 1000;
+  align-items: flex-end; justify-content: center;
+}
+.modal-overlay.open { display: flex; }
+.modal-sheet {
+  background: var(--surface); width: 100%; max-width: 520px;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  padding: 20px; max-height: 90vh; overflow-y: auto;
+}
+.modal-title { font-size: 16px; font-weight: 800; margin-bottom: 16px; }
+.form-row { margin-bottom: 14px; }
+.form-row label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 5px; }
+.form-actions { display: flex; gap: 10px; margin-top: 18px; }
+.form-actions .btn { flex: 1; }
+.empty-msg { padding: 24px; text-align: center; color: var(--text-muted); font-size: 13px; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="app-header">
+  <div class="header-left">
+    <button class="btn btn-white btn-sm" onclick="location.href='index.html'">← กลับ</button>
+    <div class="header-title">
+      <h1>🔐 Manager Controls</h1>
+      <p>Override · Unlock · Archive · Audit</p>
+    </div>
+  </div>
+  <div class="header-right">
+    <button class="btn btn-white btn-sm" onclick="loadAll()">🔄 Refresh</button>
+  </div>
+</header>
+
+<!-- STATUS BAR -->
+<div class="status-bar" id="statusBar">
+  <div class="status-dot" id="statusDot"></div>
+  <span id="statusText">กำลังโหลด...</span>
+</div>
+
+<div class="main">
+
+  <!-- KPI ROW -->
+  <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px" id="kpiGrid">
+    <div class="kpi-card blue">
+      <div class="kpi-label">รอ Sign-off</div>
+      <div class="kpi-value" id="kpiSubmitted">—</div>
+      <div class="kpi-icon">📋</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Final / Lock</div>
+      <div class="kpi-value" id="kpiFinal">—</div>
+      <div class="kpi-icon">🔒</div>
+    </div>
+    <div class="kpi-card red">
+      <div class="kpi-label">Override ทั้งหมด</div>
+      <div class="kpi-value" id="kpiOverride">—</div>
+      <div class="kpi-icon">⚡</div>
+    </div>
+    <div class="kpi-card yellow">
+      <div class="kpi-label">Audit Logs</div>
+      <div class="kpi-value" id="kpiAudit">—</div>
+      <div class="kpi-icon">📝</div>
+    </div>
+  </div>
+
+  <!-- SUBMITTED INSPECTIONS -->
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-head">
+      <h3>📋 Submitted — รอ Sign-off</h3>
+      <span style="font-size:12px;color:var(--text-muted)" id="submittedCount"></span>
+    </div>
+    <div id="submittedList"><div class="empty-msg">กำลังโหลด...</div></div>
+  </div>
+
+  <!-- FINAL INSPECTIONS -->
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-head">
+      <h3>🔒 Final — ตรวจรับสมบูรณ์</h3>
+      <span style="font-size:12px;color:var(--text-muted)" id="finalCount"></span>
+    </div>
+    <div id="finalList"><div class="empty-msg">กำลังโหลด...</div></div>
+  </div>
+
+  <!-- ARCHIVE UNIT -->
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-head">
+      <h3>🗄️ Archive Unit</h3>
+      <span style="font-size:12px;color:var(--text-muted)">ซ่อนห้องออกจากรายการหลัก</span>
+    </div>
+    <div style="padding:14px 16px;display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+      <div style="flex:1;min-width:180px">
+        <label style="font-size:12px;font-weight:700;display:block;margin-bottom:5px">Unit ID</label>
+        <input id="archiveUnitId" class="input" placeholder="unit_xxx..." style="width:100%">
+      </div>
+      <div style="flex:2;min-width:180px">
+        <label style="font-size:12px;font-weight:700;display:block;margin-bottom:5px">เหตุผล</label>
+        <input id="archiveReason" class="input" placeholder="เหตุผลการ archive..." style="width:100%">
+      </div>
+      <button class="btn btn-danger btn-sm" onclick="handleArchiveUnit()">Archive</button>
+    </div>
+  </div>
+
+  <!-- AUDIT LOGS -->
+  <div class="card" style="margin-bottom:80px">
+    <div class="card-head">
+      <h3>📝 Audit Logs ล่าสุด</h3>
+      <span style="font-size:12px;color:var(--text-muted)" id="auditNote"></span>
+    </div>
+    <div id="auditList"><div class="empty-msg">กำลังโหลด...</div></div>
+  </div>
+
+</div>
+
+<div id="toast"></div>
+
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav">
+  <div class="bn-inner">
+    <button class="bn-item" onclick="location.href='index.html'">
+      <span class="icon">🏠</span>ห้อง
+    </button>
+    <button class="bn-item" onclick="location.href='dashboard.html'">
+      <span class="icon">📊</span>Dashboard
+    </button>
+    <button class="bn-item active">
+      <span class="icon">🔐</span>Manager
+    </button>
+  </div>
+</nav>
+
+<!-- OVERRIDE MODAL -->
+<div class="modal-overlay" id="overrideModal">
+  <div class="modal-sheet">
+    <div class="modal-title">⚡ Override ผลการตรวจ</div>
+    <input type="hidden" id="overrideInspId">
+    <div class="form-row">
+      <label>Unit</label>
+      <div id="overrideUnitLabel" style="font-size:13px;font-weight:700;color:var(--text-primary)"></div>
+    </div>
+    <div class="form-row">
+      <label>ผลเดิม</label>
+      <div id="overrideOldResult"></div>
+    </div>
+    <div class="form-row">
+      <label>ผลใหม่ *</label>
+      <select id="overrideNewResult" class="input">
+        <option value="">— เลือก —</option>
+        <option value="pass">pass — ผ่าน</option>
+        <option value="conditional_pass">conditional_pass — ผ่านมีเงื่อนไข</option>
+        <option value="fail">fail — ไม่ผ่าน</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label>เหตุผล * (อย่างน้อย 10 ตัวอักษร)</label>
+      <textarea id="overrideReason" class="input" rows="3" placeholder="ระบุเหตุผลที่ override..."></textarea>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-ghost" onclick="closeOverride()">ยกเลิก</button>
+      <button class="btn btn-danger" onclick="confirmOverride()">ยืนยัน Override</button>
+    </div>
+  </div>
+</div>
+
+<!-- UNLOCK MODAL -->
+<div class="modal-overlay" id="unlockModal">
+  <div class="modal-sheet">
+    <div class="modal-title">🔓 Unlock การตรวจ</div>
+    <input type="hidden" id="unlockInspId">
+    <p style="font-size:13px;color:var(--text-secondary);margin-bottom:16px">
+      Unlock จะเปลี่ยน <code>workflowStatus</code> กลับเป็น <code>draft</code>
+      และอนุญาตให้แก้ไขการตรวจได้อีกครั้ง
+    </p>
+    <div class="form-row">
+      <label>Unit</label>
+      <div id="unlockUnitLabel" style="font-size:13px;font-weight:700"></div>
+    </div>
+    <div class="form-row">
+      <label>เหตุผล * (อย่างน้อย 10 ตัวอักษร)</label>
+      <textarea id="unlockReason" class="input" rows="3" placeholder="ระบุเหตุผลที่ unlock..."></textarea>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-ghost" onclick="closeUnlock()">ยกเลิก</button>
+      <button class="btn btn-primary" onclick="confirmUnlock()">ยืนยัน Unlock</button>
+    </div>
+  </div>
+</div>
+
+<!-- SCRIPTS -->
+<script src="src/config/firebase.js"></script>
+<script src="src/data/firestore.js"></script>
+
+<script>
+let allInspections = [];
+let allUnits = [];
+let allAuditLogs = [];
+
+const RESULT_LABEL = { pass:'✅ ผ่าน', conditional_pass:'🟡 ผ่านมีเงื่อนไข', fail:'❌ ไม่ผ่าน', pending:'⏳ รอตรวจ' };
+const BADGE_MAP    = { pass:'badge-pass', conditional_pass:'badge-pending', fail:'badge-fail', pending:'badge-pending' };
+
+// ── INIT ─────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', async () => {
+  updateStatusBar();
+  await loadAll();
+});
+
+function updateStatusBar() {
+  const { connected } = getFirebaseStatus();
+  document.getElementById('statusDot').className  = connected ? 'status-dot' : 'status-dot offline';
+  document.getElementById('statusText').textContent = connected ? '✅ Firebase — Real-time' : '⚠️ localStorage mode';
+}
+
+async function loadAll() {
+  try {
+    [allUnits, allInspections] = await Promise.all([getRooms(), getAllInspections()]);
+    allAuditLogs = typeof getAuditLogs === 'function'
+      ? await getAuditLogs(50)
+      : [];
+    renderKPI();
+    renderSubmitted();
+    renderFinal();
+    renderAuditLogs();
+  } catch (e) {
+    showToast('โหลดข้อมูลไม่สำเร็จ: ' + e.message, 'error');
+  }
+}
+
+// ── KPI ──────────────────────────────────────────────────────
+function renderKPI() {
+  const submitted = allInspections.filter(i => i.workflowStatus === 'submitted').length;
+  const final     = allInspections.filter(i => i.isFinal).length;
+  const overrides = allInspections.filter(i => i.overallResultSource === 'manager_override').length;
+  document.getElementById('kpiSubmitted').textContent = submitted;
+  document.getElementById('kpiFinal').textContent     = final;
+  document.getElementById('kpiOverride').textContent  = overrides;
+  document.getElementById('kpiAudit').textContent     = allAuditLogs.length;
+}
+
+// ── HELPERS ───────────────────────────────────────────────────
+function unitLabel(insp) {
+  const u = allUnits.find(u => u.id === (insp.unitId || insp.roomId));
+  return u ? `🏠 ${u.unitNumber} (${u.project || u.projectName || '—'})` : (insp.unitId || '—');
+}
+
+function fmtDate(v) {
+  if (!v) return '—';
+  try {
+    return new Date(typeof v === 'string' ? v : v.toDate()).toLocaleDateString('th-TH', { day:'numeric', month:'short', year:'2-digit', hour:'2-digit', minute:'2-digit' });
+  } catch { return String(v); }
+}
+
+// ── SUBMITTED LIST ────────────────────────────────────────────
+function renderSubmitted() {
+  const list = allInspections.filter(i => i.workflowStatus === 'submitted' && !i.isFinal);
+  document.getElementById('submittedCount').textContent = list.length + ' รายการ';
+  if (!list.length) {
+    document.getElementById('submittedList').innerHTML = '<div class="empty-msg">ไม่มีรายการ Submitted</div>';
+    return;
+  }
+  document.getElementById('submittedList').innerHTML = list.map(insp => `
+    <div class="insp-row">
+      <div>
+        <span class="badge ${BADGE_MAP[insp.overallResult] || 'badge-pending'}">
+          ${RESULT_LABEL[insp.overallResult] || insp.overallResult || 'pending'}
+        </span>
+      </div>
+      <div class="insp-info">
+        <div class="insp-unit">${unitLabel(insp)}</div>
+        <div class="insp-meta">รอบ ${insp.round || 1} · ${insp.inspectedBy || '—'} · ${fmtDate(insp.submittedAt || insp.updatedAt)}</div>
+      </div>
+      <div class="insp-actions">
+        <button class="btn btn-ghost btn-sm" onclick="openOverride('${insp.id}')">⚡ Override</button>
+        <button class="btn btn-primary btn-sm" onclick="location.href='inspect.html?unitId=${insp.unitId || insp.roomId}'">เปิด</button>
+      </div>
+    </div>`).join('');
+}
+
+// ── FINAL LIST ────────────────────────────────────────────────
+function renderFinal() {
+  const list = allInspections.filter(i => i.isFinal).slice(0, 20);
+  document.getElementById('finalCount').textContent = allInspections.filter(i => i.isFinal).length + ' รายการ';
+  if (!list.length) {
+    document.getElementById('finalList').innerHTML = '<div class="empty-msg">ยังไม่มีรายการ Final</div>';
+    return;
+  }
+  document.getElementById('finalList').innerHTML = list.map(insp => `
+    <div class="insp-row">
+      <div>
+        <span class="badge ${BADGE_MAP[insp.overallResult] || 'badge-pending'}">
+          ${RESULT_LABEL[insp.overallResult] || insp.overallResult || '—'}
+        </span>
+      </div>
+      <div class="insp-info">
+        <div class="insp-unit">${unitLabel(insp)}</div>
+        <div class="insp-meta">รอบ ${insp.round || 1} · Final ล็อคแล้ว · ${fmtDate(insp.lockedAt || insp.updatedAt)}</div>
+      </div>
+      <div class="insp-actions">
+        <button class="btn btn-ghost btn-sm" onclick="openOverride('${insp.id}')">⚡ Override</button>
+        <button class="btn btn-white btn-sm" onclick="openUnlock('${insp.id}')">🔓 Unlock</button>
+      </div>
+    </div>`).join('');
+}
+
+// ── AUDIT LOGS ────────────────────────────────────────────────
+function renderAuditLogs() {
+  const { connected } = getFirebaseStatus();
+  document.getElementById('auditNote').textContent = connected ? '' : '(ใช้ได้เฉพาะ Firebase mode)';
+  if (!allAuditLogs.length) {
+    document.getElementById('auditList').innerHTML =
+      '<div class="empty-msg">' + (connected ? 'ไม่มี Audit Log' : 'Audit logs ต้องการ Firebase connection') + '</div>';
+    return;
+  }
+  document.getElementById('auditList').innerHTML = allAuditLogs.map(log => `
+    <div class="audit-row">
+      <div class="audit-action">${log.action || '—'}</div>
+      <div class="audit-meta">${log.performedBy || log.uid || '—'}</div>
+      <div class="audit-time">${fmtDate(log.performedAt || log.createdAt)}</div>
+    </div>`).join('');
+}
+
+// ── ARCHIVE UNIT ──────────────────────────────────────────────
+async function handleArchiveUnit() {
+  const unitId = document.getElementById('archiveUnitId').value.trim();
+  const reason = document.getElementById('archiveReason').value.trim();
+  if (!unitId) { showToast('กรุณาใส่ Unit ID', 'error'); return; }
+  if (!reason || reason.length < 5) { showToast('กรุณาระบุเหตุผลอย่างน้อย 5 ตัวอักษร', 'error'); return; }
+  if (!confirm(`Archive unit "${unitId}" ?\n\nเหตุผล: ${reason}\n\nยืนยัน?`)) return;
+  try {
+    await archiveUnit(unitId, reason);
+    showToast('Archive unit เรียบร้อย', 'success');
+    document.getElementById('archiveUnitId').value = '';
+    document.getElementById('archiveReason').value = '';
+    await loadAll();
+  } catch (e) {
+    showToast('Archive ไม่สำเร็จ: ' + e.message, 'error');
+  }
+}
+
+// ── OVERRIDE ─────────────────────────────────────────────────
+function openOverride(inspId) {
+  const insp = allInspections.find(i => i.id === inspId);
+  if (!insp) return;
+  document.getElementById('overrideInspId').value    = inspId;
+  document.getElementById('overrideUnitLabel').textContent = unitLabel(insp);
+  document.getElementById('overrideOldResult').innerHTML =
+    `<span class="badge ${BADGE_MAP[insp.overallResult] || 'badge-pending'}">${RESULT_LABEL[insp.overallResult] || insp.overallResult || '—'}</span>`;
+  document.getElementById('overrideNewResult').value = '';
+  document.getElementById('overrideReason').value    = '';
+  document.getElementById('overrideModal').classList.add('open');
+}
+function closeOverride() { document.getElementById('overrideModal').classList.remove('open'); }
+
+async function confirmOverride() {
+  const inspId    = document.getElementById('overrideInspId').value;
+  const newResult = document.getElementById('overrideNewResult').value;
+  const reason    = document.getElementById('overrideReason').value.trim();
+  if (!newResult) { showToast('กรุณาเลือกผลใหม่', 'error'); return; }
+  if (!reason || reason.length < 10) { showToast('กรุณาระบุเหตุผลอย่างน้อย 10 ตัวอักษร', 'error'); return; }
+
+  try {
+    // Try Firebase callable, fall back to local
+    if (typeof functions !== 'undefined' && functions) {
+      const fn = firebase.functions().httpsCallable('cloudFn_overrideResult');
+      await fn({ inspectionId: inspId, newResult, reason });
+    } else if (typeof overrideInspectionResult === 'function') {
+      await overrideInspectionResult(inspId, newResult, reason);
+    } else {
+      throw new Error('overrideInspectionResult ไม่พร้อมใช้งาน');
+    }
+    showToast('Override เรียบร้อย', 'success');
+    closeOverride();
+    await loadAll();
+  } catch (e) {
+    showToast('Override ไม่สำเร็จ: ' + e.message, 'error');
+  }
+}
+
+// ── UNLOCK ────────────────────────────────────────────────────
+function openUnlock(inspId) {
+  const insp = allInspections.find(i => i.id === inspId);
+  if (!insp) return;
+  document.getElementById('unlockInspId').value     = inspId;
+  document.getElementById('unlockUnitLabel').textContent = unitLabel(insp);
+  document.getElementById('unlockReason').value     = '';
+  document.getElementById('unlockModal').classList.add('open');
+}
+function closeUnlock() { document.getElementById('unlockModal').classList.remove('open'); }
+
+async function confirmUnlock() {
+  const inspId = document.getElementById('unlockInspId').value;
+  const reason = document.getElementById('unlockReason').value.trim();
+  if (!reason || reason.length < 10) { showToast('กรุณาระบุเหตุผลอย่างน้อย 10 ตัวอักษร', 'error'); return; }
+
+  try {
+    if (typeof functions !== 'undefined' && functions) {
+      const fn = firebase.functions().httpsCallable('cloudFn_unlockInspection');
+      await fn({ inspectionId: inspId, reason });
+    } else if (typeof unlockInspection === 'function') {
+      await unlockInspection(inspId, reason);
+    } else {
+      throw new Error('unlockInspection ไม่พร้อมใช้งาน');
+    }
+    showToast('Unlock เรียบร้อย', 'success');
+    closeUnlock();
+    await loadAll();
+  } catch (e) {
+    showToast('Unlock ไม่สำเร็จ: ' + e.message, 'error');
+  }
+}
+
+// ── CLOSE ON BACKDROP ─────────────────────────────────────────
+['overrideModal','unlockModal'].forEach(id => {
+  document.getElementById(id).addEventListener('click', e => {
+    if (e.target === e.currentTarget) e.currentTarget.classList.remove('open');
+  });
+});
+
+// ── TOAST ─────────────────────────────────────────────────────
+function showToast(msg, type = 'default') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className   = type === 'error' ? 'error' : type === 'success' ? 'success' : '';
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>

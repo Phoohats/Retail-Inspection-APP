@@ -1,0 +1,53 @@
+const fs = require('fs');
+const path = require('path');
+
+const root = path.resolve(__dirname, '..');
+const failures = [];
+
+function read(rel) {
+  return fs.readFileSync(path.join(root, rel), 'utf8');
+}
+
+function assert(name, condition, detail) {
+  if (condition) {
+    console.log(`[pass] ${name}`);
+  } else {
+    failures.push(`${name}: ${detail}`);
+    console.error(`[fail] ${name}: ${detail}`);
+  }
+}
+
+const base = read('assets/css/base.css');
+const components = read('assets/css/components.css');
+const index = read('index.html');
+const inspect = read('inspect.html');
+const dashboard = read('dashboard.html');
+
+assert('base has smartphone breakpoint', base.includes('@media (max-width: 480px)'), 'missing 480px breakpoint');
+assert('base prevents horizontal body overflow', base.includes('overflow-x: hidden'), 'body overflow guard missing');
+assert('base wraps mobile header', base.includes('.app-header { flex-direction: column; }'), 'mobile header wrapping missing');
+assert('base keeps toast above bottom nav', base.includes('#toast { bottom: 70px'), 'mobile toast offset missing');
+
+assert('components has smartphone breakpoint', components.includes('@media (max-width: 480px)'), 'missing components breakpoint');
+assert('components turns modal into bottom sheet', components.includes('align-items: flex-end') && components.includes('border-radius: 16px 16px 0 0'), 'mobile modal bottom sheet missing');
+assert('components uses safe-area bottom padding', components.includes('env(safe-area-inset-bottom'), 'safe-area padding missing');
+assert('components makes action buttons full width on small phones', components.includes('.room-card-actions { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }'), 'mobile room action grid missing');
+assert('components protects wide tables', components.includes('table { min-width: 640px; }'), 'table min-width/scroll support missing');
+
+assert('index has mobile filter layout', index.includes('.filter-bar .filter-group') && index.includes('min-width: 100%'), 'index filter mobile layout missing');
+assert('index confirm dialog adapts for mobile', index.includes('.confirm-overlay { padding: 12px; align-items: flex-end; }'), 'mobile confirm sheet missing');
+
+assert('inspect has mobile sticky bar layout', inspect.includes('.sticky-bar{') && inspect.includes('grid-template-columns:1fr auto'), 'inspection mobile sticky bar missing');
+assert('inspect has mobile tabs offset', inspect.includes('.tabs{padding:0 8px;position:sticky'), 'inspection tabs mobile sticky rule missing');
+assert('inspect has mobile item action grid', inspect.includes('.item-actions{display:grid;grid-template-columns:repeat(3,1fr)'), 'inspection action grid missing');
+
+assert('dashboard overrides inline KPI grid on mobile', dashboard.includes('#kpiGrid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }'), 'dashboard mobile KPI override missing');
+assert('dashboard reduces chart height on mobile', dashboard.includes('.chart-wrap { height: 190px; }'), 'mobile chart height missing');
+
+if (failures.length) {
+  console.error(`\nMobile UI readiness failed: ${failures.length}`);
+  failures.forEach((item, index) => console.error(`${index + 1}. ${item}`));
+  process.exit(1);
+}
+
+console.log('\nMobile UI readiness checks passed.');

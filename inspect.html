@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Retail Unit Inspection - Ananda Retail</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/base.css">
+<link rel="stylesheet" href="assets/css/components.css">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+<style>
+.unit-strip{background:var(--surface);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.unit-title{font-size:20px;font-weight:800;color:var(--text-primary)}
+.unit-meta{font-size:12px;color:var(--text-muted)}
+.tabs{display:flex;overflow-x:auto;background:var(--surface);border-bottom:2px solid var(--border);padding:0 24px}
+.tab{padding:10px 14px;border:0;border-bottom:2px solid transparent;background:transparent;font-family:inherit;font-size:12px;font-weight:700;white-space:nowrap;color:var(--text-muted);cursor:pointer}
+.tab.active{color:var(--blue);border-bottom-color:var(--blue)}
+.inspection-shell{padding-bottom:96px}
+.check-section{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;margin-bottom:16px}
+.check-head{background:var(--gray-lt);padding:12px 14px;font-weight:800;display:flex;justify-content:space-between}
+.item{padding:12px 14px;border-top:1px solid var(--border)}
+.item-top{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+.item-name{font-size:13px;font-weight:650;line-height:1.45}
+.item-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.item-detail{margin-top:10px;padding:10px;background:var(--hover);border-radius:var(--radius-md)}
+.severity-row{display:none;margin-bottom:8px}
+.item.fail .severity-row{display:block}
+.photo-grid{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.photo-thumb{position:relative;width:74px;height:74px;border-radius:8px;overflow:hidden;border:1px solid var(--border);background:#fff}
+.photo-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.photo-add{width:74px;height:74px;border:1px dashed var(--border);border-radius:8px;background:#fff;color:var(--text-muted);font-size:11px;cursor:pointer}
+.sticky-bar{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--border);padding:10px 24px;display:flex;align-items:center;gap:12px;z-index:40;box-shadow:0 -4px 16px rgba(0,0,0,.06)}
+.sticky-progress{flex:1}
+.sticky-progress-text{display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-bottom:4px}
+#lightbox{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:500;display:none;align-items:center;justify-content:center}
+#lightbox.active{display:flex}
+#lightbox img{max-width:92vw;max-height:92vh;border-radius:8px}
+@media (max-width: 640px) {
+  .unit-strip{padding:10px 14px;gap:8px;align-items:flex-start}
+  .unit-title{font-size:18px;line-height:1.2}
+  .unit-meta{font-size:11px;line-height:1.35;overflow-wrap:anywhere}
+  .tabs{padding:0 8px;position:sticky;top:106px;z-index:35}
+  .tab{padding:10px 12px;min-height:42px}
+  .inspection-shell{padding-bottom:118px}
+  .check-head{align-items:flex-start;gap:8px;flex-wrap:wrap}
+  .item{padding:12px}
+  .item-top{display:block}
+  .item-name{font-size:14px}
+  .item-actions{display:grid;grid-template-columns:repeat(3,1fr);margin-top:10px;justify-content:stretch}
+  .item-detail{padding:10px;margin-top:8px}
+  .photo-thumb,.photo-add{width:68px;height:68px}
+  .sticky-bar{
+    padding:10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    display:grid;
+    grid-template-columns:1fr auto;
+    align-items:end;
+  }
+  .sticky-bar .btn{width:auto;min-width:84px}
+  #lightbox img{max-width:96vw;max-height:80vh}
+}
+@media (max-width: 380px) {
+  .sticky-bar{grid-template-columns:1fr}
+  .sticky-bar .btn{width:100%}
+}
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="header-left">
+    <button class="btn btn-white btn-sm" onclick="goBack()">Back</button>
+    <div class="header-title">
+      <h1 id="headerTitle">Retail Unit Inspection</h1>
+      <p id="headerSub">Loading...</p>
+    </div>
+  </div>
+  <div class="header-right">
+    <button class="btn btn-white btn-sm" id="saveDraftBtn" onclick="saveDraft()">Save Draft</button>
+    <button class="btn btn-success btn-sm" id="submitBtn" onclick="submitCurrentInspection()" disabled>Submit</button>
+    <button class="btn btn-primary btn-sm" id="signOffBtn" onclick="openSignOff()" style="display:none">🔒 Sign Off</button>
+  </div>
+</header>
+
+<div class="status-bar" id="statusBar">
+  <div class="status-dot" id="statusDot"></div>
+  <span id="statusText">Loading...</span>
+  <span style="margin-left:auto;font-size:10px;color:var(--text-muted)" id="saveState"></span>
+  <span id="queueBadge" style="display:none;margin-left:8px;font-size:10px;font-weight:700;color:#ef4444">🔴 <span id="queueCount">0</span> unsynced</span>
+</div>
+
+<div class="unit-strip" id="unitStrip" style="display:none">
+  <div>
+    <div class="unit-title" id="unitTitle">-</div>
+    <div class="unit-meta" id="unitMeta">-</div>
+  </div>
+  <span class="badge badge-blue" id="overallBadge">Draft</span>
+</div>
+
+<div class="tabs" id="catTabs"></div>
+
+<main class="main inspection-shell">
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-head"><h3>Inspection Information</h3></div>
+    <div class="card-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Handover Stage *</label>
+          <select class="form-select" id="metaHandoverStage" onchange="autoSaveDraft()">
+            <option value="before">Before Handover</option>
+            <option value="after">After Handover</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Inspection Type *</label>
+          <select class="form-select" id="metaInspectionType" onchange="autoSaveDraft()">
+            <option value="initial">Initial</option>
+            <option value="follow_up">Follow-up</option>
+            <option value="final">Final</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Inspector *</label>
+          <input class="form-input" id="metaInspector" placeholder="Inspector name" oninput="autoSaveDraft()">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Owner / Receiver</label>
+          <input class="form-input" id="metaOwner" placeholder="Owner or receiver name" oninput="autoSaveDraft()">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Inspected Date</label>
+          <input class="form-input" id="metaDate" type="date" onchange="autoSaveDraft()">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Appointment Date</label>
+          <input class="form-input" id="metaAppt" type="date" onchange="autoSaveDraft()">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Electric Meter</label>
+          <input class="form-input" id="metaElec" type="number" placeholder="0000.0" oninput="autoSaveDraft()">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Water Meter</label>
+          <input class="form-input" id="metaWater" type="number" placeholder="000.000" oninput="autoSaveDraft()">
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Notes</label>
+          <textarea class="form-textarea" id="metaNotes" placeholder="General notes..." oninput="autoSaveDraft()"></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="checklistArea"></div>
+</main>
+
+<div class="sticky-bar">
+  <div class="sticky-progress">
+    <div class="sticky-progress-text">
+      <span id="progLabel">Progress</span>
+      <span id="progPct">0%</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill blue" id="progFill" style="width:0%"></div></div>
+  </div>
+  <button class="btn btn-primary" onclick="saveDraft()">Save</button>
+</div>
+
+<!-- Sign-off panel (shown after submitted) -->
+<div class="confirm-overlay" id="signOffOverlay">
+  <div class="confirm-box" style="max-width:480px;text-align:left;max-height:90vh;overflow-y:auto">
+    <h3 style="margin-bottom:4px">Sign Off Inspection</h3>
+    <p style="font-size:12px;color:var(--text-muted);margin-bottom:14px">Manager / senior inspector only. This action locks the record.</p>
+
+    <div class="form-grid">
+      <div class="form-group full">
+        <label class="form-label">Staff Name (Inspector) *</label>
+        <input class="form-input" id="soStaffName" placeholder="Your name">
+      </div>
+      <div class="form-group full">
+        <label class="form-label">Owner / Receiver Name</label>
+        <input class="form-input" id="soOwnerName" placeholder="Owner or representative name">
+      </div>
+      <div class="form-group full">
+        <label class="form-label">Owner Accepted Result *</label>
+        <select class="form-select" id="soAcceptedResult">
+          <option value="">— Select —</option>
+          <option value="pass">Pass</option>
+          <option value="conditional_pass">Conditional Pass</option>
+          <option value="fail">Fail (noted)</option>
+        </select>
+      </div>
+    </div>
+
+    <div style="margin:12px 0">
+      <label class="form-label">Owner Signature (draw below)</label>
+      <canvas id="sigCanvas" width="420" height="140"
+        style="border:1px solid var(--border);border-radius:var(--radius-md);display:block;width:100%;touch-action:none;background:#fff;cursor:crosshair"></canvas>
+      <div style="display:flex;gap:8px;margin-top:6px">
+        <button class="btn btn-ghost btn-sm" onclick="clearSignature()">Clear Signature</button>
+        <span id="sigStatus" style="font-size:11px;color:var(--text-muted);align-self:center"></span>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap">
+      <button class="btn btn-outline btn-sm" onclick="closeSignOff()">Cancel</button>
+      <button class="btn btn-success" id="signOffConfirmBtn" onclick="confirmSignOff()">🔒 Sign Off & Lock</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
+
+<script src="src/config/firebase.js"></script>
+<script src="src/data/firestore.js"></script>
+<script src="src/data/storage.js"></script>
+<script src="src/data/checklist-template.js"></script>
+<script>
+const params = new URLSearchParams(location.search);
+const UNIT_ID = params.get('unitId') || params.get('roomId');
+let currentUnit = null;
+let inspection = null;
+let activeCatId = CHECKLIST_TEMPLATE[0].id;
+let saveTimer = null;
+
+document.addEventListener('DOMContentLoaded', init);
+window.addEventListener('online', () => {
+  updateStatusBar();
+  showToast('กลับมาออนไลน์แล้ว — กำลัง sync...', 'success');
+});
+window.addEventListener('offline', () => {
+  document.getElementById('statusDot').className = 'status-dot offline';
+  document.getElementById('statusText').textContent = 'Offline — บันทึกใน queue';
+});
+
+async function init() {
+  updateStatusBar();
+  if (!UNIT_ID) return showToast('Missing unit id', 'error');
+
+  currentUnit = await getRoomById(UNIT_ID);
+  if (!currentUnit) return showToast('Unit not found', 'error');
+  renderUnitInfo();
+
+  inspection = await getInspection(UNIT_ID);
+  if (!inspection || inspection.workflowStatus !== 'draft') {
+    inspection = makeDraftInspection();
+    await saveInspection(inspection);
+  }
+
+  populateMeta();
+  buildCategoryTabs();
+  renderChecklist(activeCatId);
+  updateProgress();
+}
+
+function makeDraftInspection() {
+  return {
+    id: createInspectionId(),
+    unitId: UNIT_ID,
+    roomId: UNIT_ID,
+    projectId: currentUnit.projectId || 'default-project',
+    templateId: 'standard-retail',
+    templateVersionId: 'local-v1',
+    round: (currentUnit.currentRound || 0) + 1,
+    inspectionType: 'initial',
+    handoverStage: 'before',
+    workflowStatus: 'draft',
+    isFinal: false,
+    inspectedBy: '',
+    inspectedByUid: currentUid(),
+    ownerName: '',
+    appointmentAt: currentUnit.scheduledDate || '',
+    inspectedAt: today(),
+    overallResult: 'pending',
+    overallResultSource: 'computed',
+    electricStart: '',
+    waterStart: '',
+    notes: '',
+    items: initItemsFromTemplate(),
+    createdBy: currentUid(),
+    updatedBy: currentUid()
+  };
+}
+
+function updateStatusBar() {
+  const { connected } = getFirebaseStatus();
+  document.getElementById('statusDot').className = connected ? 'status-dot' : 'status-dot offline';
+  document.getElementById('statusText').textContent = connected ? 'Firebase connected' : 'Local fallback mode';
+  updateQueueBadge();
+  if (connected && typeof processPendingQueue === 'function') {
+    processPendingQueue().then(r => { if (r.processed > 0) updateQueueBadge(); });
+  }
+}
+
+function updateQueueBadge() {
+  const count = typeof getPendingQueueCount === 'function' ? getPendingQueueCount() : 0;
+  const badge = document.getElementById('queueBadge');
+  document.getElementById('queueCount').textContent = count;
+  badge.style.display = count > 0 ? '' : 'none';
+}
+
+function renderUnitInfo() {
+  document.getElementById('headerTitle').textContent = `Unit ${currentUnit.unitNumber}`;
+  document.getElementById('headerSub').textContent = currentUnit.projectName || currentUnit.project || '';
+  document.getElementById('unitTitle').textContent = `Unit ${currentUnit.unitNumber}`;
+  document.getElementById('unitMeta').textContent = [
+    currentUnit.projectName || currentUnit.project,
+    currentUnit.building,
+    currentUnit.floor ? `Floor ${currentUnit.floor}` : '',
+    currentUnit.type
+  ].filter(Boolean).join(' · ');
+  document.getElementById('unitStrip').style.display = '';
+}
+
+function populateMeta() {
+  document.getElementById('metaHandoverStage').value = inspection.handoverStage || 'before';
+  document.getElementById('metaInspectionType').value = inspection.inspectionType || 'initial';
+  document.getElementById('metaInspector').value = inspection.inspectedBy || '';
+  document.getElementById('metaOwner').value = inspection.ownerName || '';
+  document.getElementById('metaDate').value = (inspection.inspectedAt || today()).split('T')[0];
+  document.getElementById('metaAppt').value = (inspection.appointmentAt || '').split('T')[0];
+  document.getElementById('metaElec').value = inspection.electricStart || '';
+  document.getElementById('metaWater').value = inspection.waterStart || '';
+  document.getElementById('metaNotes').value = inspection.notes || '';
+}
+
+function collectMeta() {
+  inspection.handoverStage = document.getElementById('metaHandoverStage').value;
+  inspection.inspectionType = document.getElementById('metaInspectionType').value;
+  inspection.inspectedBy = document.getElementById('metaInspector').value.trim();
+  inspection.inspectedByUid = currentUid();
+  inspection.ownerName = document.getElementById('metaOwner').value.trim();
+  inspection.inspectedAt = document.getElementById('metaDate').value || today();
+  inspection.appointmentAt = document.getElementById('metaAppt').value || '';
+  inspection.electricStart = document.getElementById('metaElec').value;
+  inspection.waterStart = document.getElementById('metaWater').value;
+  inspection.notes = document.getElementById('metaNotes').value;
+  inspection.unitId = UNIT_ID;
+  inspection.roomId = UNIT_ID;
+  inspection.projectId = inspection.projectId || currentUnit.projectId || 'default-project';
+  inspection.updatedBy = currentUid();
+}
+
+function buildCategoryTabs() {
+  document.getElementById('catTabs').innerHTML = CHECKLIST_TEMPLATE.map(cat => {
+    const items = inspection.items.filter(i => i.category === cat.id);
+    const done = items.filter(i => i.result !== 'pending').length;
+    const active = cat.id === activeCatId ? 'active' : '';
+    return `<button class="tab ${active}" onclick="switchCat('${cat.id}')">${cat.icon || ''} ${cat.name} ${done}/${items.length}</button>`;
+  }).join('');
+}
+
+function switchCat(catId) {
+  activeCatId = catId;
+  buildCategoryTabs();
+  renderChecklist(catId);
+}
+
+function renderChecklist(catId) {
+  const cat = CHECKLIST_TEMPLATE.find(c => c.id === catId);
+  const items = inspection.items.filter(i => i.category === catId);
+  document.getElementById('checklistArea').innerHTML = `
+    <section class="check-section">
+      <div class="check-head"><span>${cat.icon || ''} ${cat.name}</span><span>${items.length} items</span></div>
+      ${items.map(renderItem).join('')}
+    </section>`;
+}
+
+function renderItem(item) {
+  const result = item.result || item.status || 'pending';
+  const failClass = result === 'fail' ? 'fail' : '';
+  const severity = item.severity || 'minor';
+  return `
+    <div class="item ${failClass}" id="item-${item.id}">
+      <div class="item-top">
+        <div class="item-name">${escapeHtml(item.name)}</div>
+        <div class="item-actions">
+          <button class="status-btn ${result === 'pass' ? 'active-pass' : ''}" onclick="setResult('${item.id}','pass')">Pass</button>
+          <button class="status-btn ${result === 'fail' ? 'active-fail' : ''}" onclick="setResult('${item.id}','fail')">Fail</button>
+          <button class="status-btn ${result === 'na' ? 'active-na' : ''}" onclick="setResult('${item.id}','na')">N/A</button>
+        </div>
+      </div>
+      <div class="item-detail">
+        <div class="severity-row">
+          <label class="form-label">Severity</label>
+          <select class="form-select" onchange="setSeverity('${item.id}', this.value)">
+            <option value="minor" ${severity === 'minor' ? 'selected' : ''}>Minor</option>
+            <option value="major" ${severity === 'major' ? 'selected' : ''}>Major</option>
+            <option value="critical" ${severity === 'critical' ? 'selected' : ''}>Critical</option>
+          </select>
+        </div>
+        <textarea class="form-textarea" placeholder="Note / defect details..." oninput="setNote('${item.id}', this.value)">${escapeHtml(item.note || '')}</textarea>
+        <div class="photo-grid" id="photos-${item.id}">${renderPhotoGrid(item)}</div>
+        <input type="file" id="file-${item.id}" accept="image/*" capture="environment" style="display:none" onchange="handlePhoto('${item.id}', this)">
+      </div>
+    </div>`;
+}
+
+function renderPhotoGrid(item) {
+  const photos = item.photos || [];
+  const thumbs = photos.map(p => {
+    const src = p.downloadUrl || p.url || '';
+    return `<button class="photo-thumb" onclick="openLightbox('${src}')"><img src="${src}" alt=""></button>`;
+  }).join('');
+  const add = photos.length < MAX_PHOTOS_ITEM
+    ? `<button class="photo-add" onclick="document.getElementById('file-${item.id}').click()">Add Photo</button>`
+    : '';
+  return thumbs + add;
+}
+
+function setResult(itemId, result) {
+  const item = findItem(itemId);
+  const current = item.result || item.status || 'pending';
+  const next = current === result ? 'pending' : result;
+  item.result = next;
+  item.status = next;
+  item.severity = next === 'fail' ? (item.severity || 'minor') : null;
+  renderChecklist(activeCatId);
+  buildCategoryTabs();
+  updateProgress();
+  autoSaveDraft();
+}
+
+function setSeverity(itemId, severity) {
+  findItem(itemId).severity = severity;
+  autoSaveDraft();
+}
+
+function setNote(itemId, note) {
+  findItem(itemId).note = note;
+  autoSaveDraft();
+}
+
+async function handlePhoto(itemId, input) {
+  const file = input.files[0];
+  input.value = '';
+  if (!file) return;
+  const item = findItem(itemId);
+  if ((item.photos || []).length >= MAX_PHOTOS_ITEM) return showToast('Max photos reached', 'error');
+  showToast('Uploading photo...');
+  try {
+    const photo = await uploadPhoto(file, inspection.id, itemId, {
+      projectId: inspection.projectId,
+      unitId: UNIT_ID,
+      photoType: item.result === 'fail' ? 'defect_before' : 'inspection'
+    });
+    item.photos = item.photos || [];
+    item.photos.push(photo);
+    document.getElementById(`photos-${itemId}`).innerHTML = renderPhotoGrid(item);
+    await saveDraft();
+    showToast('Photo added', 'success');
+  } catch (e) {
+    showToast('Photo upload failed — queued for retry', 'error');
+    if (typeof enqueuePendingWrite === 'function') {
+      enqueuePendingWrite({
+        type: 'photo_retry',
+        inspectionId: inspection.id,
+        unitId: UNIT_ID,
+        itemId,
+        fileName: file.name,
+        fileSize: file.size
+      });
+      updateQueueBadge();
+    }
+  }
+}
+
+function updateProgress() {
+  const total = inspection.items.length;
+  const done = inspection.items.filter(i => i.result !== 'pending').length;
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  const result = calcOverallResult(inspection.items);
+  inspection.overallResult = result;
+  document.getElementById('progLabel').textContent = `${done}/${total} reviewed`;
+  document.getElementById('progPct').textContent = `${pct}%`;
+  document.getElementById('progFill').style.width = `${pct}%`;
+  document.getElementById('progFill').className = `progress-fill ${result === 'fail' ? 'red' : pct === 100 ? 'green' : 'blue'}`;
+  const badge = document.getElementById('overallBadge');
+  badge.className = `badge ${result === 'pass' ? 'badge-pass' : result === 'fail' ? 'badge-fail' : 'badge-pending'}`;
+  badge.textContent = result;
+  const isDraft = inspection.workflowStatus === 'draft';
+  const isSubmitted = inspection.workflowStatus === 'submitted';
+  document.getElementById('submitBtn').disabled = done < total || !isDraft;
+  document.getElementById('submitBtn').style.display = isDraft ? '' : 'none';
+  document.getElementById('signOffBtn').style.display = isSubmitted ? '' : 'none';
+  document.getElementById('saveDraftBtn').style.display = isDraft ? '' : 'none';
+}
+
+function autoSaveDraft() {
+  clearTimeout(saveTimer);
+  document.getElementById('saveState').textContent = 'Unsaved changes';
+  saveTimer = setTimeout(saveDraft, 3000);
+}
+
+async function saveDraft() {
+  collectMeta();
+  const btn = document.getElementById('saveDraftBtn');
+  btn.disabled = true;
+  btn.textContent = 'Saving...';
+  document.getElementById('saveState').textContent = 'Saving...';
+  try {
+    inspection = await saveInspection(inspection);
+    document.getElementById('saveState').textContent = 'Saved ' + new Date().toLocaleTimeString();
+    showToast('Draft saved', 'success');
+  } catch (e) {
+    document.getElementById('saveState').textContent = 'Save failed';
+    showToast('Save failed: ' + e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Save Draft';
+  }
+}
+
+async function submitCurrentInspection() {
+  collectMeta();
+  if (!inspection.inspectedBy) return showToast('Inspector name is required', 'error');
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true;
+  btn.textContent = 'Submitting...';
+  try {
+    inspection = await saveInspection(inspection);
+    const res = await submitInspection(inspection.id);
+    // Reload inspection to get server-written workflowStatus + counts
+    const refreshed = await getInspectionById(inspection.id);
+    if (refreshed) inspection = refreshed;
+    updateProgress();
+    const defectMsg = res.defectCount > 0 ? ` · ${res.defectCount} defect(s) created` : '';
+    showToast(`Submitted: ${res.overallResult}${defectMsg}`, 'success');
+    // Stay on page so manager can sign off immediately
+  } catch (e) {
+    showToast('Submit failed: ' + e.message, 'error');
+    btn.disabled = false;
+    btn.textContent = 'Submit';
+  }
+}
+
+function findItem(itemId) {
+  return inspection.items.find(i => i.id === itemId);
+}
+
+// ── Sign-off ──────────────────────────────────────────────────
+let sigDrawing = false;
+let sigHasMark = false;
+
+function openSignOff() {
+  if (!inspection || inspection.workflowStatus !== 'submitted') {
+    return showToast('Submit the inspection first', 'error');
+  }
+  document.getElementById('soStaffName').value = inspection.inspectedBy || '';
+  document.getElementById('soOwnerName').value = inspection.ownerName || '';
+  document.getElementById('soAcceptedResult').value = inspection.overallResult !== 'pending' ? inspection.overallResult : '';
+  clearSignature();
+  document.getElementById('signOffOverlay').classList.add('active');
+  initSignatureCanvas();
+}
+
+function closeSignOff() {
+  document.getElementById('signOffOverlay').classList.remove('active');
+}
+
+function initSignatureCanvas() {
+  const canvas = document.getElementById('sigCanvas');
+  const ctx = canvas.getContext('2d');
+  ctx.strokeStyle = '#1a1a2e';
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  function pos(e) {
+    const r = canvas.getBoundingClientRect();
+    const src = e.touches ? e.touches[0] : e;
+    return { x: (src.clientX - r.left) * (canvas.width / r.width), y: (src.clientY - r.top) * (canvas.height / r.height) };
+  }
+  function start(e) { e.preventDefault(); sigDrawing = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); }
+  function draw(e)  { e.preventDefault(); if (!sigDrawing) return; const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); sigHasMark = true; document.getElementById('sigStatus').textContent = 'Signature captured'; }
+  function stop()   { sigDrawing = false; }
+
+  canvas.onmousedown  = start; canvas.onmousemove  = draw; canvas.onmouseup   = stop; canvas.onmouseleave = stop;
+  canvas.ontouchstart = start; canvas.ontouchmove  = draw; canvas.ontouchend  = stop;
+}
+
+function clearSignature() {
+  const canvas = document.getElementById('sigCanvas');
+  canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+  sigHasMark = false;
+  const s = document.getElementById('sigStatus');
+  if (s) s.textContent = '';
+}
+
+async function confirmSignOff() {
+  const staffName = document.getElementById('soStaffName').value.trim();
+  const ownerName = document.getElementById('soOwnerName').value.trim();
+  const acceptedResult = document.getElementById('soAcceptedResult').value;
+  if (!staffName) return showToast('Staff name is required', 'error');
+  if (!acceptedResult) return showToast('Owner accepted result is required', 'error');
+
+  const btn = document.getElementById('signOffConfirmBtn');
+  btn.disabled = true; btn.textContent = 'Signing…';
+
+  try {
+    let ownerSignaturePath = '';
+    if (sigHasMark) {
+      const canvas = document.getElementById('sigCanvas');
+      const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+      if (blob && typeof uploadSignature === 'function') {
+        const sig = await uploadSignature(blob, inspection.id, {
+          projectId: inspection.projectId, unitId: UNIT_ID
+        });
+        ownerSignaturePath = sig.storagePath || '';
+      }
+    }
+
+    const signData = {
+      staffName, ownerName,
+      ownerAcceptedResult: acceptedResult,
+      ownerAcceptedDefectIds: [],
+      ownerSignaturePath,
+      signedDeviceInfo: {
+        userAgent: navigator.userAgent,
+        platform: /iPhone|iPad|Android/.test(navigator.userAgent) ? 'Mobile' : 'Desktop',
+        screenWidth: screen.width,
+        screenHeight: screen.height
+      }
+    };
+
+    if (USE_FIREBASE && typeof firebase !== 'undefined' && firebase.functions) {
+      const fn = firebase.functions().httpsCallable('cloudFn_signOffInspection');
+      await fn({ inspectionId: inspection.id, ...signData });
+    } else {
+      await signOffInspection(inspection.id, signData);
+    }
+
+    closeSignOff();
+    showToast('Inspection signed off and locked ✓', 'success');
+    setTimeout(() => location.href = 'index.html', 1400);
+  } catch (e) {
+    showToast('Sign-off failed: ' + e.message, 'error');
+    btn.disabled = false; btn.textContent = '🔒 Sign Off & Lock';
+  }
+}
+
+function openLightbox(url) {
+  if (!url) return;
+  document.getElementById('lightboxImg').src = url;
+  document.getElementById('lightbox').classList.add('active');
+}
+
+function closeLightbox() {
+  document.getElementById('lightbox').classList.remove('active');
+}
+
+function goBack() {
+  location.href = 'index.html';
+}
+
+function showToast(msg, type = 'default') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = type === 'error' ? 'error' : type === 'success' ? 'success' : '';
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+function currentUid() {
+  return auth && auth.currentUser ? auth.currentUser.uid : 'local-user';
+}
+
+function today() {
+  return new Date().toISOString().split('T')[0];
+}
+
+function escapeHtml(value) {
+  return String(value || '').replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+}
+</script>
+</body>
+</html>

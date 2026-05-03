@@ -1,0 +1,51 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function role() {
+      return isSignedIn() && request.auth.token.role != null
+        ? request.auth.token.role
+        : "viewer";
+    }
+
+    function canWriteEvidence() {
+      return role() in ["admin", "manager", "inspector"];
+    }
+
+    function canWriteSignature() {
+      return role() in ["admin", "manager"];
+    }
+
+    function validImage(maxBytes) {
+      return request.resource != null
+        && request.resource.contentType.matches("image/.*")
+        && request.resource.size <= maxBytes;
+    }
+
+    match /inspections/{projectId}/{unitId}/{inspectionId}/{itemId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if canWriteEvidence() && validImage(5 * 1024 * 1024);
+      allow delete: if false;
+    }
+
+    match /defects/{projectId}/{unitId}/{defectId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if canWriteEvidence() && validImage(5 * 1024 * 1024);
+      allow delete: if false;
+    }
+
+    match /signatures/{projectId}/{unitId}/{inspectionId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if canWriteSignature() && validImage(2 * 1024 * 1024);
+      allow delete: if false;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
