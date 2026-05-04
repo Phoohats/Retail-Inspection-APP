@@ -234,6 +234,12 @@ async function saveInspection(inspection) {
 }
 
 async function submitInspection(inspectionId) {
+  if (USE_FIREBASE && typeof firebase !== 'undefined' && firebase.functions) {
+    const fn = firebase.functions().httpsCallable('cloudFn_submitInspection');
+    const result = await fn({ inspectionId });
+    return result.data || result;
+  }
+
   const inspection = await getInspectionById(inspectionId);
   if (!inspection) throw new Error('Inspection not found');
   if (inspection.isFinal) throw new Error('Inspection is locked');
@@ -420,6 +426,7 @@ async function signOffInspection(inspectionId, signData) {
       ownerAcceptedResult: signData.ownerAcceptedResult,
       ownerAcceptedDefectIds: signData.ownerAcceptedDefectIds || [],
       ownerSignaturePath: signData.ownerSignaturePath || '',
+      ownerSignatureUrl: signData.ownerSignatureUrl || '',
       signedDeviceInfo: signData.signedDeviceInfo || {},
       signedIpHash: ''
     },

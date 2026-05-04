@@ -9,12 +9,12 @@
     "check:mobile": "node tests/mobile-ui-readiness.js",
     "check:add-room": "node tests/add-room-regression.js",
     "check:release": "node tests/release-readiness.js",
-    "serve": "firebase emulators:start --only hosting",
-    "deploy:rules": "firebase deploy --only firestore:rules,storage",
-    "deploy:indexes": "firebase deploy --only firestore:indexes",
-    "deploy:functions": "firebase deploy --only functions",
-    "deploy:hosting": "firebase deploy --only hosting",
-    "deploy": "firebase deploy"
+    "serve": "npx -y firebase-tools@latest emulators:start --only hosting",
+    "deploy:rules": "npx -y firebase-tools@latest deploy --only firestore:rules,storage",
+    "deploy:indexes": "npx -y firebase-tools@latest deploy --only firestore:indexes",
+    "deploy:functions": "npx -y firebase-tools@latest deploy --only functions",
+    "deploy:hosting": "npx -y firebase-tools@latest deploy --only hosting",
+    "deploy": "npx -y firebase-tools@latest deploy"
   },
   "devDependencies": {}
 }

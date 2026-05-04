@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Retail Unit Inspection - Ananda Retail</title>
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/base.css">
@@ -11,6 +11,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 <style>
 .unit-strip{background:var(--surface);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .unit-title{font-size:20px;font-weight:800;color:var(--text-primary)}
@@ -41,9 +42,11 @@
 .item-custom-badge{font-size:9px;font-weight:700;background:#dbeafe;color:#1d4ed8;padding:2px 6px;border-radius:4px;white-space:nowrap}
 /* Add topic section */
 .add-topic-card{background:var(--surface);border:2px dashed var(--border);border-radius:var(--radius-lg);padding:16px;margin-bottom:16px;text-align:center}
-.sticky-bar{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--border);padding:10px 24px;display:flex;align-items:center;gap:12px;z-index:40;box-shadow:0 -4px 16px rgba(0,0,0,.06)}
-.sticky-progress{flex:1}
+.sticky-bar{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--border);padding:10px 24px;display:flex;align-items:center;gap:12px;z-index:40;box-shadow:0 -4px 16px rgba(0,0,0,.06);max-width:100vw}
+.sticky-progress{flex:1;min-width:0}
 .sticky-progress-text{display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-bottom:4px}
+.sticky-actions{display:flex;gap:8px;align-items:center}
+.sticky-print-btn{min-width:92px}
 #lightbox{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:500;display:none;align-items:center;justify-content:center}
 #lightbox.active{display:flex}
 #lightbox img{max-width:92vw;max-height:92vh;border-radius:8px}
@@ -68,12 +71,42 @@
     align-items:end;
   }
   .sticky-bar .btn{width:auto;min-width:84px}
+  .sticky-actions{display:grid;grid-template-columns:auto auto;gap:8px}
+  .sticky-print-btn{min-width:44px}
+  .print-lbl{display:none}
   #lightbox img{max-width:96vw;max-height:80vh}
+  /* Compact header — icon-only buttons on mobile */
+  .btn-lbl{display:none}
+  .header-right{gap:4px;flex-wrap:wrap;justify-content:flex-end}
+  .header-right .btn{min-width:36px;padding:6px 8px}
 }
 @media (max-width: 380px) {
   .sticky-bar{grid-template-columns:1fr}
   .sticky-bar .btn{width:100%}
+  .header-right{gap:3px}
 }
+/* ── Photo action sheet ────────────────────────────────────── */
+#photoSheet{position:fixed;inset:0;background:rgba(0,0,0,.52);z-index:600;display:none;align-items:flex-end;justify-content:center}
+#photoSheet.active{display:flex}
+#photoSheetBox{background:var(--surface);border-radius:20px 20px 0 0;width:100%;max-width:480px;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px}
+#photoSheetBox button{width:100%;padding:14px;border:none;border-radius:12px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:10px}
+.sheet-btn-cam{background:#1e3a8a;color:#fff}
+.sheet-btn-gal{background:#f0f4ff;color:#1e3a8a}
+.sheet-btn-cancel{background:var(--gray-lt);color:var(--text-muted);font-weight:500}
+/* ── Full-screen Signature Pad ─────────────────────────────── */
+#sigPadOverlay{position:fixed;inset:0;z-index:700;background:#fff;display:none;flex-direction:column;width:100vw;height:100vh;height:100dvh;overflow:hidden}
+#sigPadOverlay.active{display:flex}
+#sigPadHeader{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--border);flex-shrink:0}
+#sigPadHeader h3{font-size:16px;font-weight:700;color:var(--text-primary)}
+#sigPadClose{border:none;background:none;font-size:22px;cursor:pointer;padding:4px 8px;color:var(--text-muted)}
+#sigPadCanvas{flex:1;width:100%;height:100%;display:block;cursor:crosshair;touch-action:none;background:#fafafa}
+.sig-guide-line{position:absolute;left:5%;right:5%;border-top:1px dashed #ccc;pointer-events:none}
+#sigPadFooter{display:flex;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border);flex-shrink:0}
+#sigPadFooter .btn{flex:1;padding:13px}
+/* Signature preview thumbnail in sign-off form */
+#sigPreviewWrap{margin-top:8px;display:none}
+#sigPreview{border:1px solid var(--border);border-radius:8px;max-width:100%;max-height:120px;display:block}
+#sigSignBtn{width:100%;padding:14px;background:#f0f4ff;border:2px dashed #93c5fd;border-radius:12px;font-size:14px;font-weight:600;color:#1e3a8a;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
 /* ── PRINT: hide everything, show only #printDoc ── */
 @media print {
   @page { size: A4 portrait; margin: 12mm 14mm; }
@@ -143,11 +176,11 @@
     </div>
   </div>
   <div class="header-right">
-    <button class="btn btn-white btn-sm" onclick="window.print()" title="Print / Save PDF">🖨️</button>
-    <button class="btn btn-white btn-sm" id="saveDraftBtn" onclick="saveDraft()">Save Draft</button>
-    <button class="btn btn-success btn-sm" id="submitBtn" onclick="submitCurrentInspection()" disabled>Submit</button>
-    <button class="btn btn-warning btn-sm" id="forcePassBtn" onclick="openForcePass()" style="display:none">⚡ Force Pass</button>
-    <button class="btn btn-primary btn-sm" id="signOffBtn" onclick="openSignOff()" style="display:none">🔒 Sign Off</button>
+    <button class="btn btn-white btn-sm" onclick="printOrShare()" title="Print / Save PDF">🖨️<span class="btn-lbl"> Print</span></button>
+    <button class="btn btn-white btn-sm" id="saveDraftBtn" onclick="saveDraft()">💾<span class="btn-lbl"> Save</span></button>
+    <button class="btn btn-success btn-sm" id="submitBtn" onclick="submitCurrentInspection()" disabled>✓<span class="btn-lbl"> Submit</span></button>
+    <button class="btn btn-warning btn-sm" id="forcePassBtn" onclick="openForcePass()" style="display:none">⚡<span class="btn-lbl"> Pass</span></button>
+    <button class="btn btn-primary btn-sm" id="signOffBtn" onclick="openSignOff()" style="display:none">🔒<span class="btn-lbl"> Sign</span></button>
   </div>
 </header>
 
@@ -231,50 +264,72 @@
     </div>
     <div class="progress-bar"><div class="progress-fill blue" id="progFill" style="width:0%"></div></div>
   </div>
-  <button class="btn btn-ghost btn-sm" onclick="showAllCatsForPrint()" title="Print all / Export PDF">🖨️</button>
-  <button class="btn btn-primary" onclick="saveDraft()">Save</button>
+  <div class="sticky-actions">
+    <button class="btn btn-ghost btn-sm sticky-print-btn" onclick="printOrShare()" title="Print / Save PDF">🖨️<span class="print-lbl"> PDF</span></button>
+    <button class="btn btn-primary" onclick="saveDraft()">Save</button>
+  </div>
 </div>
 
 <!-- Sign-off panel (shown after submitted) -->
 <div class="confirm-overlay" id="signOffOverlay">
-  <div class="confirm-box" style="max-width:480px;text-align:left;max-height:90vh;overflow-y:auto">
-    <h3 style="margin-bottom:4px">Sign Off Inspection</h3>
+  <div class="confirm-box" style="max-width:480px;text-align:left;max-height:92vh;overflow-y:auto">
+    <h3 style="margin-bottom:4px">🔒 Sign Off Inspection</h3>
     <p style="font-size:12px;color:var(--text-muted);margin-bottom:14px">Manager / senior inspector only. This action locks the record.</p>
 
     <div class="form-grid">
       <div class="form-group full">
         <label class="form-label">Staff Name (Inspector) *</label>
-        <input class="form-input" id="soStaffName" placeholder="Your name">
+        <input class="form-input" id="soStaffName" placeholder="ชื่อ-นามสกุล ผู้ตรวจ">
       </div>
       <div class="form-group full">
-        <label class="form-label">Owner / Receiver Name</label>
-        <input class="form-input" id="soOwnerName" placeholder="Owner or representative name">
+        <label class="form-label">Owner / Receiver Name *</label>
+        <input class="form-input" id="soOwnerName" placeholder="ชื่อเจ้าของ / ผู้รับมอบ">
       </div>
       <div class="form-group full">
         <label class="form-label">Owner Accepted Result *</label>
         <select class="form-select" id="soAcceptedResult">
-          <option value="">— Select —</option>
-          <option value="pass">Pass</option>
-          <option value="conditional_pass">Conditional Pass</option>
-          <option value="fail">Fail (noted)</option>
+          <option value="">— เลือกผลที่ยอมรับ —</option>
+          <option value="pass">✅ Pass — รับมอบห้องปกติ</option>
+          <option value="conditional_pass">⚠️ Conditional Pass — รับโดยมีเงื่อนไข</option>
+          <option value="fail">❌ Fail (noted) — บันทึกปัญหา</option>
         </select>
       </div>
     </div>
 
-    <div style="margin:12px 0">
-      <label class="form-label">Owner Signature (draw below)</label>
-      <canvas id="sigCanvas" width="420" height="140"
-        style="border:1px solid var(--border);border-radius:var(--radius-md);display:block;width:100%;touch-action:none;background:#fff;cursor:crosshair"></canvas>
-      <div style="display:flex;gap:8px;margin-top:6px">
-        <button class="btn btn-ghost btn-sm" onclick="clearSignature()">Clear Signature</button>
-        <span id="sigStatus" style="font-size:11px;color:var(--text-muted);align-self:center"></span>
+    <!-- Signature area — opens full-screen pad -->
+    <div style="margin:14px 0">
+      <label class="form-label" style="margin-bottom:6px;display:block">ลายเซ็นผู้รับมอบ (Owner Signature) *</label>
+      <button id="sigSignBtn" onclick="openSigPad()">
+        ✏️ แตะที่นี่เพื่อเซ็นชื่อ
+      </button>
+      <div id="sigPreviewWrap">
+        <img id="sigPreview" src="" alt="Signature preview">
+        <button class="btn btn-ghost btn-sm" style="margin-top:6px" onclick="clearSignatureAndPreview()">🗑️ ลบลายเซ็น</button>
       </div>
+      <span id="sigStatus" style="font-size:11px;color:var(--text-muted);display:block;margin-top:4px"></span>
     </div>
 
     <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap">
       <button class="btn btn-outline btn-sm" onclick="closeSignOff()">Cancel</button>
       <button class="btn btn-success" id="signOffConfirmBtn" onclick="confirmSignOff()">🔒 Sign Off & Lock</button>
     </div>
+  </div>
+</div>
+
+<!-- Full-screen Signature Pad -->
+<div id="sigPadOverlay">
+  <div id="sigPadHeader">
+    <h3>✏️ วาดลายเซ็น</h3>
+    <button id="sigPadClose" onclick="closeSigPad()">✕</button>
+  </div>
+  <div style="position:relative;flex:1;overflow:hidden">
+    <canvas id="sigPadCanvas"></canvas>
+    <div class="sig-guide-line" style="top:60%"></div>
+    <div style="position:absolute;bottom:12px;left:0;right:0;text-align:center;font-size:12px;color:#bbb;pointer-events:none">วาดลายเซ็นบนพื้นที่ด้านบน</div>
+  </div>
+  <div id="sigPadFooter">
+    <button class="btn btn-outline" onclick="clearSigPad()">🗑️ ล้าง</button>
+    <button class="btn btn-success" onclick="confirmSigPad()">✓ ยืนยันลายเซ็น</button>
   </div>
 </div>
 
@@ -305,6 +360,16 @@
       <button class="btn btn-outline btn-sm" onclick="closeForcePass()">Cancel</button>
       <button class="btn btn-sm" style="background:#b45309;color:#fff" onclick="confirmForcePass()">⚡ ยืนยัน Force Pass</button>
     </div>
+  </div>
+</div>
+
+<!-- Photo Action Sheet (Camera vs Gallery) -->
+<div id="photoSheet" onclick="if(event.target===this)closePhotoSheet()">
+  <div id="photoSheetBox">
+    <div style="text-align:center;font-size:13px;font-weight:700;color:var(--text-muted);padding-bottom:4px">เพิ่มรูปภาพ</div>
+    <button class="sheet-btn-cam" onclick="triggerCamera()">📷 ถ่ายรูปจากกล้อง</button>
+    <button class="sheet-btn-gal" onclick="triggerGallery()">🖼️ เลือกรูปจาก Smart Phone / iPad</button>
+    <button class="sheet-btn-cancel" onclick="closePhotoSheet()">ยกเลิก</button>
   </div>
 </div>
 
@@ -543,8 +608,8 @@ function renderItem(item) {
         <div class="photo-grid" id="photos-${item.id}">${renderPhotoGrid(item)}</div>
         <!-- Camera input: forces camera on mobile -->
         <input type="file" id="cam-${item.id}" accept="image/*" capture="environment" style="display:none" onchange="handlePhoto('${item.id}', this)">
-        <!-- Gallery input: opens photo library -->
-        <input type="file" id="file-${item.id}" accept="image/*" style="display:none" onchange="handlePhoto('${item.id}', this)">
+        <!-- Gallery input: opens photo library and allows selecting existing phone photos -->
+        <input type="file" id="file-${item.id}" accept="image/*" multiple style="display:none" onchange="handlePhoto('${item.id}', this)">
       </div>
     </div>`;
 }
@@ -556,16 +621,13 @@ function renderPhotoGrid(item) {
     return `<button class="photo-thumb" onclick="openLightbox('${escapeHtml(src)}')"><img src="${escapeHtml(src)}" alt="photo ${idx+1}"></button>`;
   }).join('');
   const canAdd = photos.length < MAX_PHOTOS_ITEM;
-  const addBtns = canAdd ? `
-    <div style="display:flex;flex-direction:column;gap:4px">
-      <button class="photo-add" onclick="document.getElementById('cam-${item.id}').click()" title="ถ่ายรูปจากกล้อง">
-        📷<span>Camera</span>
-      </button>
-      <button class="photo-add" onclick="document.getElementById('file-${item.id}').click()" title="เลือกจาก Gallery">
-        🖼️<span>Gallery</span>
-      </button>
-    </div>` : '';
-  return thumbs + addBtns;
+  // Single "+" button → opens action sheet (Camera / Gallery choice)
+  const addBtn = canAdd ? `
+    <button class="photo-add" onclick="openPhotoSheet('${escapeHtml(item.id)}')" title="เพิ่มรูปภาพ">
+      <span style="font-size:22px;line-height:1">+</span>
+      <span>รูปภาพ</span>
+    </button>` : '';
+  return thumbs + addBtn;
 }
 
 function setResult(itemId, result) {
@@ -594,6 +656,29 @@ function setNote(itemId, note) {
   if (!item) return;
   item.note = note;
   autoSaveDraft();
+}
+
+let photoSheetItemId = null;
+
+function openPhotoSheet(itemId) {
+  photoSheetItemId = itemId;
+  document.getElementById('photoSheet').classList.add('active');
+}
+
+function closePhotoSheet() {
+  document.getElementById('photoSheet').classList.remove('active');
+}
+
+function triggerCamera() {
+  const input = photoSheetItemId ? document.getElementById(`cam-${photoSheetItemId}`) : null;
+  closePhotoSheet();
+  if (input) input.click();
+}
+
+function triggerGallery() {
+  const input = photoSheetItemId ? document.getElementById(`file-${photoSheetItemId}`) : null;
+  closePhotoSheet();
+  if (input) input.click();
 }
 
 async function handlePhoto(itemId, input) {
@@ -627,6 +712,52 @@ async function handlePhoto(itemId, input) {
       });
       updateQueueBadge();
     }
+  }
+}
+
+handlePhoto = async function(itemId, input) {
+  const files = Array.from(input.files || []);
+  input.value = '';
+  if (!files.length) return;
+  const item = findItem(itemId);
+  item.photos = item.photos || [];
+  const roomLeft = MAX_PHOTOS_ITEM - item.photos.length;
+  if (roomLeft <= 0) return showToast('Max photos reached', 'error');
+
+  const uploadFiles = files.slice(0, roomLeft);
+  if (files.length > uploadFiles.length) showToast(`Only ${roomLeft} more photo(s) can be added`, 'error');
+  showToast(uploadFiles.length > 1 ? `Uploading ${uploadFiles.length} photos...` : 'Uploading photo...');
+
+  let added = 0;
+  for (const file of uploadFiles) {
+    try {
+      const photo = await uploadPhoto(file, inspection.id, itemId, {
+        projectId: inspection.projectId,
+        unitId: UNIT_ID,
+        photoType: item.result === 'fail' ? 'defect_before' : 'inspection'
+      });
+      item.photos.push(photo);
+      added += 1;
+    } catch (e) {
+      showToast('Photo upload failed - queued for retry', 'error');
+      if (typeof enqueuePendingWrite === 'function') {
+        enqueuePendingWrite({
+          type: 'photo_retry',
+          inspectionId: inspection.id,
+          unitId: UNIT_ID,
+          itemId,
+          fileName: file.name,
+          fileSize: file.size
+        });
+        updateQueueBadge();
+      }
+    }
+  }
+
+  if (added) {
+    document.getElementById(`photos-${itemId}`).innerHTML = renderPhotoGrid(item);
+    await saveDraft();
+    showToast(added > 1 ? `${added} photos added` : 'Photo added', 'success');
   }
 }
 
@@ -791,6 +922,10 @@ function confirmForcePass() {
 let sigDrawing = false;
 let sigHasMark = false;
 
+let sigPadCtx = null;
+let sigSignatureBlob = null;
+let sigSignatureDataUrl = '';
+
 function openSignOff() {
   if (!inspection || inspection.workflowStatus !== 'submitted') {
     return showToast('Submit the inspection first', 'error');
@@ -798,91 +933,106 @@ function openSignOff() {
   document.getElementById('soStaffName').value = inspection.inspectedBy || '';
   document.getElementById('soOwnerName').value = inspection.ownerName || '';
   document.getElementById('soAcceptedResult').value = inspection.overallResult !== 'pending' ? inspection.overallResult : '';
-  clearSignature();
+  clearSignatureAndPreview();
   document.getElementById('signOffOverlay').classList.add('active');
-  initSignatureCanvas();
 }
 
 function closeSignOff() {
   document.getElementById('signOffOverlay').classList.remove('active');
 }
 
-function initSignatureCanvas() {
-  const canvas = document.getElementById('sigCanvas');
-  // FIX #2: Resize canvas pixel buffer to match display size (retina + mobile)
-  const dpr = window.devicePixelRatio || 1;
-  const rect = canvas.parentElement.getBoundingClientRect();
-  const displayW = Math.max(Math.min(rect.width || 420, window.innerWidth - 40), 240);
-  const displayH = Math.max(Math.round(displayW * 0.33), 80);
-  canvas.style.width  = displayW + 'px';
-  canvas.style.height = displayH + 'px';
-  canvas.width  = Math.round(displayW * dpr);
-  canvas.height = Math.round(displayH * dpr);
-
-  const ctx = canvas.getContext('2d');
-  ctx.scale(dpr, dpr);
-  ctx.strokeStyle = '#1a1a2e';
-  ctx.lineWidth = 2.5;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-
-  // Remove old listeners by cloning (prevents double-bind on re-open)
-  const fresh = canvas.cloneNode(true);
-  canvas.parentNode.replaceChild(fresh, canvas);
-  const cv  = document.getElementById('sigCanvas');
-  const ctx2 = cv.getContext('2d');
-  ctx2.scale(dpr, dpr);
-  ctx2.strokeStyle = '#1a1a2e';
-  ctx2.lineWidth = 2.5;
-  ctx2.lineCap = 'round';
-  ctx2.lineJoin = 'round';
-
-  function getPos(e) {
-    const r   = cv.getBoundingClientRect();
-    const src = e.touches ? e.touches[0] : e;
-    // Map CSS pixels to canvas logical pixels
-    return {
-      x: (src.clientX - r.left),
-      y: (src.clientY - r.top)
-    };
-  }
-  function onStart(e) {
-    e.preventDefault();
-    sigDrawing = true;
-    const p = getPos(e);
-    ctx2.beginPath();
-    ctx2.moveTo(p.x, p.y);
-  }
-  function onMove(e) {
-    e.preventDefault();
-    if (!sigDrawing) return;
-    const p = getPos(e);
-    ctx2.lineTo(p.x, p.y);
-    ctx2.stroke();
-    sigHasMark = true;
-    const s = document.getElementById('sigStatus');
-    if (s) s.textContent = '✏️ Signature captured';
-  }
-  function onEnd(e) { e.preventDefault(); sigDrawing = false; }
-
-  // Use pointer events for universal mouse/touch/stylus support
-  cv.addEventListener('pointerdown', onStart, { passive: false });
-  cv.addEventListener('pointermove', onMove,  { passive: false });
-  cv.addEventListener('pointerup',   onEnd,   { passive: false });
-  cv.addEventListener('pointerleave',onEnd,   { passive: false });
-  cv.style.touchAction = 'none';
-  cv.style.cursor = 'crosshair';
+function openSigPad() {
+  document.getElementById('sigPadOverlay').classList.add('active');
+  requestAnimationFrame(initSigPad);
 }
 
-function clearSignature() {
-  const canvas = document.getElementById('sigCanvas');
-  if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
+function closeSigPad() {
+  document.getElementById('sigPadOverlay').classList.remove('active');
+}
+
+function initSigPad() {
+  const canvas = document.getElementById('sigPadCanvas');
+  const wrap = canvas.parentElement;
+  const dpr = window.devicePixelRatio || 1;
+  const rect = wrap.getBoundingClientRect();
+  const width = Math.max(Math.floor(rect.width), 280);
+  const height = Math.max(Math.floor(rect.height), 240);
+  canvas.width = Math.floor(width * dpr);
+  canvas.height = Math.floor(height * dpr);
+  canvas.style.width = `${width}px`;
+  canvas.style.height = `${height}px`;
+
+  const fresh = canvas.cloneNode(true);
+  canvas.parentNode.replaceChild(fresh, canvas);
+  const cv = document.getElementById('sigPadCanvas');
+  sigPadCtx = cv.getContext('2d');
+  sigPadCtx.scale(dpr, dpr);
+  sigPadCtx.strokeStyle = '#111827';
+  sigPadCtx.lineWidth = 3;
+  sigPadCtx.lineCap = 'round';
+  sigPadCtx.lineJoin = 'round';
+
+  function point(e) {
+    const r = cv.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  function start(e) {
+    e.preventDefault();
+    sigDrawing = true;
+    const p = point(e);
+    sigPadCtx.beginPath();
+    sigPadCtx.moveTo(p.x, p.y);
+  }
+  function move(e) {
+    e.preventDefault();
+    if (!sigDrawing) return;
+    const p = point(e);
+    sigPadCtx.lineTo(p.x, p.y);
+    sigPadCtx.stroke();
+    sigHasMark = true;
+  }
+  function end(e) {
+    e.preventDefault();
+    sigDrawing = false;
+  }
+
+  cv.addEventListener('pointerdown', start, { passive: false });
+  cv.addEventListener('pointermove', move, { passive: false });
+  cv.addEventListener('pointerup', end, { passive: false });
+  cv.addEventListener('pointercancel', end, { passive: false });
+  cv.addEventListener('pointerleave', end, { passive: false });
+}
+
+function clearSigPad() {
+  const canvas = document.getElementById('sigPadCanvas');
+  if (!canvas || !sigPadCtx) return;
+  sigPadCtx.clearRect(0, 0, canvas.width, canvas.height);
   sigHasMark = false;
-  sigDrawing  = false;
-  const s = document.getElementById('sigStatus');
-  if (s) s.textContent = '';
+}
+
+async function confirmSigPad() {
+  if (!sigHasMark) return showToast('Please sign before confirming', 'error');
+  const canvas = document.getElementById('sigPadCanvas');
+  sigSignatureDataUrl = canvas.toDataURL('image/png');
+  sigSignatureBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+  document.getElementById('sigPreview').src = sigSignatureDataUrl;
+  document.getElementById('sigPreviewWrap').style.display = 'block';
+  document.getElementById('sigStatus').textContent = 'Signature captured';
+  closeSigPad();
+}
+
+function clearSignatureAndPreview() {
+  sigDrawing = false;
+  sigHasMark = false;
+  sigSignatureBlob = null;
+  sigSignatureDataUrl = '';
+  const preview = document.getElementById('sigPreview');
+  if (preview) preview.src = '';
+  const wrap = document.getElementById('sigPreviewWrap');
+  if (wrap) wrap.style.display = 'none';
+  const status = document.getElementById('sigStatus');
+  if (status) status.textContent = '';
+  clearSigPad();
 }
 
 async function confirmSignOff() {
@@ -891,28 +1041,31 @@ async function confirmSignOff() {
   const acceptedResult = document.getElementById('soAcceptedResult').value;
   if (!staffName) return showToast('Staff name is required', 'error');
   if (!acceptedResult) return showToast('Owner accepted result is required', 'error');
+  if (!sigSignatureBlob) return showToast('Please capture owner signature first', 'error');
 
   const btn = document.getElementById('signOffConfirmBtn');
-  btn.disabled = true; btn.textContent = 'Signing…';
+  btn.disabled = true;
+  btn.textContent = 'Signing...';
 
   try {
     let ownerSignaturePath = '';
-    if (sigHasMark) {
-      const canvas = document.getElementById('sigCanvas');
-      const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
-      if (blob && typeof uploadSignature === 'function') {
-        const sig = await uploadSignature(blob, inspection.id, {
-          projectId: inspection.projectId, unitId: UNIT_ID
-        });
-        ownerSignaturePath = sig.storagePath || '';
-      }
+    let ownerSignatureUrl = sigSignatureDataUrl;
+    if (typeof uploadSignature === 'function') {
+      const sig = await uploadSignature(sigSignatureBlob, inspection.id, {
+        projectId: inspection.projectId,
+        unitId: UNIT_ID
+      });
+      ownerSignaturePath = sig.storagePath || sig.path || '';
+      ownerSignatureUrl = sig.downloadUrl || sig.url || ownerSignatureUrl;
     }
 
     const signData = {
-      staffName, ownerName,
+      staffName,
+      ownerName,
       ownerAcceptedResult: acceptedResult,
       ownerAcceptedDefectIds: [],
       ownerSignaturePath,
+      ownerSignatureUrl,
       signedDeviceInfo: {
         userAgent: navigator.userAgent,
         platform: /iPhone|iPad|Android/.test(navigator.userAgent) ? 'Mobile' : 'Desktop',
@@ -929,13 +1082,14 @@ async function confirmSignOff() {
     }
 
     closeSignOff();
-    showToast('Inspection signed off and locked ✓', 'success');
+    showToast('Inspection signed off and locked', 'success');
     setTimeout(() => location.href = 'index.html', 1400);
   } catch (e) {
     showToast('Sign-off failed: ' + e.message, 'error');
-    btn.disabled = false; btn.textContent = '🔒 Sign Off & Lock';
+    btn.disabled = false;
+    btn.textContent = 'Sign Off & Lock';
   }
-}
+};
 
 function openLightbox(url) {
   if (!url) return;
@@ -952,6 +1106,10 @@ function goBack() {
 }
 
 // ── Print / PDF — Professional A4 Form ───────────────────
+function printOrShare() {
+  showAllCatsForPrint();
+}
+
 function showAllCatsForPrint() {
   const u    = currentUnit || {};
   const insp = inspection  || {};
@@ -1062,6 +1220,9 @@ function showAllCatsForPrint() {
     </tr>`;
 
   // ── Signature Block ───────────────────────────────────────
+  const ownerSigImg = insp.sign && insp.sign.ownerSignatureUrl
+    ? `<img src="${escapeHtml(insp.sign.ownerSignatureUrl)}" alt="Owner signature" style="max-height:44px;margin:2px 0 4px">`
+    : '';
   const signBlock = `
     <div class="pd-sign-section">
       <div class="pd-sign-box">
@@ -1075,7 +1236,7 @@ function showAllCatsForPrint() {
       </div>
       <div class="pd-sign-box">
         <div class="pd-sign-title">ผู้รับมอบ (Tenant / เจ้าของห้อง)</div>
-        <div style="height:50px"></div>
+        <div style="height:50px">${ownerSigImg}</div>
         <div class="pd-sign-line"></div>
         <div class="pd-sign-name">ชื่อ: ............................................</div>
         <div class="pd-sign-name" style="margin-top:4px">วันที่: ...............................&nbsp;&nbsp;&nbsp;ลายเซ็น</div>

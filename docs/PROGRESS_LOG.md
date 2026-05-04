@@ -863,3 +863,73 @@ Next recommended step:
 
 - Open `inspect.html` on device, run an inspection, then tap Print to verify A4 document layout
 - Open `dashboard.html`, tap Export Excel, open the CSV in Excel to verify item-level rows and column headers
+
+## 2026-05-04 17:02 - Codex
+
+Phase: Phase 1/4/6/7/8 Firebase readiness + mobile inspection UX
+
+Changed:
+- Created backup: `versions/retail-inspection_20260504_1654_before_mobile_firebase_fixes.zip`
+- `inspect.html`: loaded Firebase Functions SDK, fixed camera/gallery action sheet handlers, allowed multi-select gallery photos from smart phones/iPad, and kept camera capture as a separate action.
+- `inspect.html`: replaced the broken legacy signature canvas path with a full-screen touch/stylus signature pad, signature preview, required signature validation, and local/Firebase sign-off data handoff.
+- `inspect.html`: added a mobile-visible sticky Print/PDF button and wired `printOrShare()` to the A4 print document generator.
+- `inspect.html`: tightened mobile sticky bar sizing to avoid slight horizontal overflow.
+- `src/data/firestore.js`: `submitInspection()` now calls `cloudFn_submitInspection` when Firebase Functions is available, keeping trusted submit state out of client writes in Firebase mode.
+- `src/data/firestore.js`: local sign-off now preserves `ownerSignatureUrl` for print preview/fallback records.
+- `defects.html`: loaded Firebase Functions SDK for `cloudFn_waiveDefect`.
+- `manager.html`: fixed callable path checks to use `USE_FIREBASE && firebase.functions` instead of an undeclared `functions` variable.
+- `.firebaserc`: set default project to `retail-inspection-app-9783d`.
+- `package.json`: changed Firebase scripts to use `npx -y firebase-tools@latest`.
+- Installed Functions dependencies; generated `functions/package-lock.json`.
+
+Tested:
+- `npm --prefix functions ls --depth=0` - PASS (`firebase-admin@12.7.0`, `firebase-functions@5.1.1`)
+- `npm run check:syntax` - PASS
+- `npm run check` - PASS
+- `npm run check:release` - PASS with 1 remaining warning: Firebase web config placeholder
+- `node tests/phase7-manager-checks.js` - PASS, 40/40
+- HTTP smoke test - PASS for `index.html`, `inspect.html`, `dashboard.html`, `defects.html`, `manager.html`
+
+Remaining:
+- Add real Firebase web config in `src/config/firebase.js`.
+- Live-test Firebase Auth custom claims (`admin`, `manager`, `inspector`, `viewer`) and real callable Functions after deploy.
+- Real-device test on iPhone/iPad/Android: gallery picker, camera picker, signature pad, and mobile print/save PDF flow.
+
+Risks/Notes:
+- Firebase production remains blocked until real web config and Auth/role claims are configured.
+- `npm install --prefix functions` completed under Node v24.14.0 while Functions declares Node 20; npm reported an engine warning, but dependencies installed and `npm ls` is clean.
+- Mobile print uses the browser print/save-PDF flow. Sending through LINE still depends on the device/browser share workflow after PDF generation.
+
+Next recommended step:
+- Add Firebase web config, deploy to a test Firebase project, then run one authenticated inspector submit and one manager sign-off from a real phone/tablet.
+
+## 2026-05-04 17:16 - Codex
+
+Phase: Phase 1 Firebase readiness + working tree completion
+
+Changed:
+- Created backup: `versions/retail-inspection_20260504_1711_before_working_tree_finish.zip`
+- `src/config/firebase.js`: replaced placeholder Firebase web config with the live Web App config for project `retail-inspection-app-9783d`.
+- `src/config/firebase.js`: added a shared Firebase Auth panel with Email/Password sign-in, Google sign-in, sign-out, role claim refresh, and status text updates.
+- `inspect.html`: removed legacy signature functions that referenced the removed `sigCanvas`; sign-off now has a single active `sigPadCanvas` path.
+- Confirmed `.firebaserc` points to `retail-inspection-app-9783d`.
+
+Tested:
+- `npm run check:syntax` - PASS
+- `npm run check` - PASS
+- `npm run check:release` - PASS with no warnings
+- `node tests/phase7-manager-checks.js` - PASS, 40/40
+- `npm --prefix functions ls --depth=0` - PASS (`firebase-admin@12.7.0`, `firebase-functions@5.1.1`)
+- HTTP smoke test - PASS for `index.html`, `inspect.html`, `dashboard.html`, `defects.html`, `manager.html`
+
+Remaining:
+- Configure Firebase Auth providers in the Firebase Console if not already enabled.
+- Assign and verify custom claims for real users: `admin`, `manager`, `inspector`, `viewer`.
+- Live-test an authenticated inspector submit and manager sign-off against deployed Functions/rules.
+
+Risks/Notes:
+- Firebase Web API keys are client config, not service-account secrets, but the GitHub repo should remain private if the project should not expose app metadata publicly.
+- Users must refresh role after custom-claim assignment or sign out/in again.
+
+Next recommended step:
+- Deploy Hosting/Functions/Rules to the same Firebase project and test with a real signed-in inspector account on phone/tablet.

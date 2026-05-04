@@ -401,7 +401,7 @@ async function confirmOverride() {
 
   try {
     // Try Firebase callable, fall back to local
-    if (typeof functions !== 'undefined' && functions) {
+    if (USE_FIREBASE && typeof firebase !== 'undefined' && firebase.functions) {
       const fn = firebase.functions().httpsCallable('cloudFn_overrideResult');
       await fn({ inspectionId: inspId, newResult, reason });
     } else if (typeof overrideInspectionResult === 'function') {
@@ -434,7 +434,7 @@ async function confirmUnlock() {
   if (!reason || reason.length < 10) { showToast('กรุณาระบุเหตุผลอย่างน้อย 10 ตัวอักษร', 'error'); return; }
 
   try {
-    if (typeof functions !== 'undefined' && functions) {
+    if (USE_FIREBASE && typeof firebase !== 'undefined' && firebase.functions) {
       const fn = firebase.functions().httpsCallable('cloudFn_unlockInspection');
       await fn({ inspectionId: inspId, reason });
     } else if (typeof unlockInspection === 'function') {
