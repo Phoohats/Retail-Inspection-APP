@@ -1013,3 +1013,25 @@ Risks/Notes:
 
 Next recommended step:
 - Deploy Hosting and then test sign-off on the live URL.
+
+## 2026-05-04 18:21 - Codex
+
+Phase: Public Link Mode final hosting deploy
+
+Changed:
+- Deployed Firebase Hosting again after signature fallback commit `53976ff`.
+
+Tested:
+- Live `storage.js` - PASS: contains `uploadSignature Firebase failed` fallback.
+- Live `index.html` - PASS: loads `20260504-public-link` and does not load Firebase Auth SDK.
+- `git status` - clean after push/deploy.
+
+Remaining:
+- Firebase Storage still needs Console setup before cloud image/signature paths can be used.
+- Manual phone/iPad end-to-end inspection test remains recommended.
+
+Risks/Notes:
+- Public Link Mode remains live and intentionally write-open for anyone with the URL.
+
+Next recommended step:
+- Enable Firebase Storage in Console, then deploy Storage rules.
