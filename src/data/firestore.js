@@ -234,7 +234,7 @@ async function saveInspection(inspection) {
 }
 
 async function submitInspection(inspectionId) {
-  if (USE_FIREBASE && typeof firebase !== 'undefined' && firebase.functions) {
+  if (USE_FIREBASE && USE_CALLABLE_FUNCTIONS && typeof firebase !== 'undefined' && firebase.functions) {
     const fn = firebase.functions().httpsCallable('cloudFn_submitInspection');
     const result = await fn({ inspectionId });
     return result.data || result;
@@ -891,6 +891,7 @@ function _toIso(value) {
 }
 
 function _currentUid() {
+  if (typeof PUBLIC_USER_ID !== 'undefined' && PUBLIC_USER_ID) return PUBLIC_USER_ID;
   return auth && auth.currentUser ? auth.currentUser.uid : 'local-user';
 }
 

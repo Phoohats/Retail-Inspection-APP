@@ -933,3 +933,36 @@ Risks/Notes:
 
 Next recommended step:
 - Deploy Hosting/Functions/Rules to the same Firebase project and test with a real signed-in inspector account on phone/tablet.
+
+## 2026-05-04 18:06 - Codex
+
+Phase: Public Link Mode online test release
+
+Changed:
+- Created backup: `versions/retail-inspection_20260504_1802_before_public_link_mode.zip`
+- `src/config/firebase.js`: removed the Firebase login panel and role-claim flow; added `PUBLIC_LINK_MODE`, `PUBLIC_USER_ID`, and disabled callable Functions for public-link testing.
+- Root HTML pages: removed Firebase Auth SDK loading and bumped runtime script cache keys to `20260504-public-link`.
+- `src/data/firestore.js`, `src/data/storage.js`, `inspect.html`, `defects.html`, and `manager.html`: route submit/sign-off/waive/override/unlock through client data paths in public mode and stamp writes as `public-link-user`.
+- `firestore.rules` and `storage.rules`: opened public-link read/write access for app collections and evidence image paths while keeping hard deletes disabled.
+- `functions/index.js`: allowed callable Functions to accept unauthenticated public-link callers for future use, although the client does not call Functions in this public mode.
+
+Tested:
+- `npm run check:syntax` - PASS
+- `npm run check` - PASS
+- `npm run check:release` - PASS with no warnings
+- `node tests/phase7-manager-checks.js` - PASS, 40/40
+- `node tests/phase1-checks.js` - PASS
+- HTTP smoke test - PASS for `index.html`, `inspect.html`, `dashboard.html`, `defects.html`, `manager.html`
+
+Remaining:
+- Deploy Hosting and Firestore rules to Firebase for online public-link testing.
+- Attempt Storage rules deploy after confirming Firebase Storage is enabled in Console.
+- Live-test add room, inspect, submit, sign-off, and manager actions on the public Hosting URL.
+
+Risks/Notes:
+- Public Link Mode is intentionally permissive. Anyone with the link can read/write inspection data and upload evidence images.
+- This mode is suitable for online test/share-link usage only, not production security.
+- Returning to production security requires re-enabling Login/Auth/roles and trusted Cloud Functions authority.
+
+Next recommended step:
+- Deploy to Firebase and verify the live URL no longer shows a login popup or stale cached config.

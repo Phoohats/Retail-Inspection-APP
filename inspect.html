@@ -8,7 +8,6 @@
 <link rel="stylesheet" href="assets/css/base.css">
 <link rel="stylesheet" href="assets/css/components.css">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
@@ -376,10 +375,10 @@
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260504-online"></script>
-<script src="src/data/firestore.js?v=20260504-online"></script>
-<script src="src/data/storage.js?v=20260504-online"></script>
-<script src="src/data/checklist-template.js?v=20260504-online"></script>
+<script src="src/config/firebase.js?v=20260504-public-link"></script>
+<script src="src/data/firestore.js?v=20260504-public-link"></script>
+<script src="src/data/storage.js?v=20260504-public-link"></script>
+<script src="src/data/checklist-template.js?v=20260504-public-link"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -1074,7 +1073,7 @@ async function confirmSignOff() {
       }
     };
 
-    if (USE_FIREBASE && typeof firebase !== 'undefined' && firebase.functions) {
+    if (USE_FIREBASE && USE_CALLABLE_FUNCTIONS && typeof firebase !== 'undefined' && firebase.functions) {
       const fn = firebase.functions().httpsCallable('cloudFn_signOffInspection');
       await fn({ inspectionId: inspection.id, ...signData });
     } else {
@@ -1302,6 +1301,7 @@ function showToast(msg, type = 'default') {
 }
 
 function currentUid() {
+  if (typeof PUBLIC_USER_ID !== 'undefined' && PUBLIC_USER_ID) return PUBLIC_USER_ID;
   return auth && auth.currentUser ? auth.currentUser.uid : 'local-user';
 }
 

@@ -107,7 +107,9 @@ async function deletePhoto(storagePath) {
 
 function _photoPayload({ photoId, photoType, storagePath, downloadUrl, name, sizeBytes, local = false }) {
   const addedAt = new Date().toISOString();
-  const addedBy = auth && auth.currentUser ? auth.currentUser.uid : 'local-user';
+  const addedBy = typeof PUBLIC_USER_ID !== 'undefined' && PUBLIC_USER_ID
+    ? PUBLIC_USER_ID
+    : auth && auth.currentUser ? auth.currentUser.uid : 'local-user';
   return {
     photoId,
     photoType,

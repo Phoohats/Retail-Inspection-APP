@@ -2,14 +2,15 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
 
+    // Public Link Mode: anyone with the Hosting URL can read/write evidence images.
     function isSignedIn() {
-      return request.auth != null;
+      return true;
     }
 
     function role() {
-      return isSignedIn() && request.auth.token.role != null
+      return request.auth != null && request.auth.token.role != null
         ? request.auth.token.role
-        : "viewer";
+        : "admin";
     }
 
     function canWriteEvidence() {
@@ -17,7 +18,7 @@ service firebase.storage {
     }
 
     function canWriteSignature() {
-      return role() in ["admin", "manager"];
+      return role() in ["admin", "manager", "inspector"];
     }
 
     function validImage(maxBytes) {

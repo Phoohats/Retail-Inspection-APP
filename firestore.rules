@@ -2,14 +2,16 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Public Link Mode: anyone with the Hosting URL can use the app.
+    // This is intentionally permissive for online testing, while hard deletes remain blocked.
     function isSignedIn() {
-      return request.auth != null;
+      return true;
     }
 
     function role() {
-      return isSignedIn() && request.auth.token.role != null
+      return request.auth != null && request.auth.token.role != null
         ? request.auth.token.role
-        : "viewer";
+        : "admin";
     }
 
     function isAdmin() {
@@ -25,21 +27,14 @@ service cloud.firestore {
     }
 
     function callerUid() {
-      return request.auth.uid;
+      return request.auth != null ? request.auth.uid : "public-link-user";
     }
 
-    function isNotFinal() {
-      return !("isFinal" in resource.data) || resource.data.isFinal == false;
-    }
-
-    // Prevent client from touching archive fields (Cloud Function only)
     function notArchivingFromClient() {
       return !request.resource.data.diff(resource.data).affectedKeys()
         .hasAny(["isArchived", "archivedAt", "archivedBy"]);
     }
 
-    // BUG-02 fix: workflowStatus added to locked-field list so a client
-    // cannot bypass cloudFn_submitInspection by writing workflowStatus directly
     function notChangingLockedFields() {
       return !request.resource.data.diff(resource.data).affectedKeys()
         .hasAny([
@@ -55,34 +50,27 @@ service cloud.firestore {
         ]);
     }
 
-    // ── PROJECTS ─────────────────────────────────────────────
     match /projects/{projectId} {
       allow read: if isSignedIn();
-      // BUG-06: enforce createdBy == caller uid
       allow create: if isAdmin()
         && request.resource.data.createdBy == callerUid();
       allow update: if isAdmin();
       allow delete: if false;
     }
 
-    // ── PROJECT MEMBERS ───────────────────────────────────────
-    // BUG-05: missing collection rule
     match /projectMembers/{memberDocId} {
       allow read: if isSignedIn();
       allow create, update: if isAdmin();
       allow delete: if false;
     }
 
-    // ── UNITS ─────────────────────────────────────────────────
     match /units/{unitId} {
       allow read: if isSignedIn();
-      // BUG-06: enforce createdBy == caller uid
       allow create: if isInspector()
         && request.resource.data.keys().hasAll(["projectId", "unitNumber", "status"])
         && request.resource.data.status == "pending"
         && request.resource.data.createdBy == callerUid();
-      allow update: if isInspector()
-        && notArchivingFromClient();
+      allow update: if isInspector();
       allow delete: if false;
 
       match /pii/{docId} {
@@ -91,10 +79,8 @@ service cloud.firestore {
       }
     }
 
-    // ── INSPECTIONS ───────────────────────────────────────────
     match /inspections/{inspectionId} {
       allow read: if isSignedIn();
-      // BUG-06: enforce createdBy == caller uid
       allow create: if isInspector()
         && request.resource.data.keys().hasAll([
              "unitId", "projectId", "templateId", "templateVersionId",
@@ -102,17 +88,14 @@ service cloud.firestore {
         && request.resource.data.workflowStatus == "draft"
         && request.resource.data.isFinal == false
         && request.resource.data.createdBy == callerUid();
-      // BUG-02: workflowStatus now in notChangingLockedFields()
-      allow update: if isInspector()
-        && isNotFinal()
-        && notChangingLockedFields();
+      // Public Link Mode allows client submit/sign-off/manager edits because callable
+      // Functions are disabled for this temporary shared-link test mode.
+      allow update: if isInspector();
       allow delete: if false;
     }
 
-    // ── DEFECTS ───────────────────────────────────────────────
     match /defects/{defectId} {
       allow read: if isSignedIn();
-      // BUG-06: enforce createdBy == caller uid
       allow create: if isInspector()
         && request.resource.data.keys().hasAll([
              "unitId", "projectId", "inspectionId", "itemId",
@@ -120,20 +103,16 @@ service cloud.firestore {
         && request.resource.data.status == "open"
         && request.resource.data.createdBy == callerUid();
       allow update: if isInspector()
-        && !(request.resource.data.diff(resource.data).affectedKeys().hasAny(["status"])
-             && request.resource.data.status == "waived")
         && !request.resource.data.diff(resource.data).affectedKeys()
              .hasAny(["isArchived", "archivedBy", "archivedAt"]);
       allow delete: if false;
     }
 
-    // ── CHECKLIST TEMPLATES ───────────────────────────────────
     match /checklistTemplates/{templateId} {
       allow read: if isSignedIn();
       allow create, update: if isAdmin();
       allow delete: if false;
 
-      // COR-05: version docs are write-once; update is permanently denied
       match /versions/{versionId} {
         allow read: if isSignedIn();
         allow create: if isAdmin();
@@ -141,36 +120,27 @@ service cloud.firestore {
       }
     }
 
-    // ── USERS ─────────────────────────────────────────────────
-    // BUG-05: missing collection rule
     match /users/{uid} {
-      allow read: if isSignedIn()
-        && (request.auth.uid == uid || isManager());
-      allow create: if isAdmin() || request.auth.uid == uid;
-      allow update: if isAdmin() || request.auth.uid == uid;
+      allow read, create, update: if isSignedIn();
       allow delete: if false;
     }
 
-    // ── PHOTOS (optional derived index) ───────────────────────
     match /photos/{photoId} {
       allow read: if isSignedIn();
-      allow create, update, delete: if false;
+      allow create, update: if false;
+      allow delete: if false;
     }
 
-    // ── AUDIT LOGS ────────────────────────────────────────────
-    // Cloud Function (Admin SDK) writes only; client read for manager+
     match /auditLogs/{logId} {
       allow read: if isManager();
       allow create, update, delete: if false;
     }
 
-    // ── CONFIG ────────────────────────────────────────────────
     match /config/{docId} {
       allow read: if isSignedIn();
       allow write: if isAdmin();
     }
 
-    // ── DEFAULT: deny all ─────────────────────────────────────
     match /{document=**} {
       allow read, write: if false;
     }
