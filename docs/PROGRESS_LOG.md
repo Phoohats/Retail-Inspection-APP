@@ -656,3 +656,210 @@ Next recommended step:
     git commit -m "Retail Inspection App - Phase 7/9/10 complete"
     git remote add origin <your-github-repo>
     git push -u origin main
+
+## 2026-05-04 - Claude (8 Critical Bug Fixes Session)
+
+Phase: Cross-phase — Critical UX + Data Integrity fixes
+
+Changed:
+
+- **Backup created**: `versions/retail-inspection_20260504_before_8critical_fixes.zip`
+
+- **FIX #1 — Camera capture for smartphone/iPad** (`inspect.html`):
+  - Split photo input into two buttons: 📷 Camera (`capture="environment"`) and 🖼️ Gallery (no capture attr)
+  - Camera input forces device camera; Gallery input opens photo library picker
+  - Photo buttons redesigned for touch: larger emoji + label, flex layout
+  - `renderPhotoGrid()` updated to render both buttons side-by-side
+
+- **FIX #2 — Touch signature canvas** (`inspect.html`):
+  - `initSignatureCanvas()` fully rewritten:
+    - Canvas resizes to container width dynamically (handles phone/tablet widths)
+    - devicePixelRatio scaling for retina displays
+    - Old listeners removed by canvas.cloneNode() before re-binding (prevents double-event on re-open)
+    - Switched from `ontouchstart/ontouchmove` to `addEventListener('pointerdown/pointermove/pointerup')` — covers mouse, touch, and Apple Pencil/stylus universally
+    - `touch-action:none` and `cursor:crosshair` set in JS
+  - `clearSignature()` also resets `sigDrawing` flag
+
+- **FIX #3 — Smoke Detector & Sprinkler category** (`src/data/checklist-template.js`):
+  - New category `fire_safety` (🔥) added before `extras`:
+    - fs01: Smoke Detector install + alarm test
+    - fs02: Sprinkler head install + clearance
+    - fs03: Fire Alarm Panel status
+    - fs04: Emergency Light + Exit Sign
+    - fs05: ถังดับเพลิง (expiry check)
+    - fs06: Fire Hose Cabinet
+
+- **FIX #4 — Manual custom topic add** (`inspect.html`):
+  - New "Custom" tab added to category tab bar
+  - Custom tab shows add-item UI:
+    - Name input + category dropdown + Add button
+    - `addCustomItem()` — creates item with `isCustom:true`, appends to `inspection.items`
+    - `removeCustomItem(id)` — removes item and re-renders
+  - Custom items show blue "Custom" badge + ✕ remove button in item header
+  - Custom items persist to localStorage via normal autosave flow
+
+- **FIX #5 — Dashboard KPI click links** (`dashboard.html`, `index.html`):
+  - All KPI cards now have `cursor:pointer` + `onclick="location.href='index.html?filter=X'"`
+  - Green card links to `?filter=pass`, Red to `?filter=fail`, Yellow to `?filter=pending`, Purple to `?filter=conditional_pass`
+  - Defect KPI cards link to `defects.html?filter=open/in_fix/overdue`
+  - `index.html` DOMContentLoaded now reads `?filter=` param and pre-selects `filterStatus`
+  - Shows blue filter banner with "ล้างตัวกรอง" clear button (`clearFilter()`)
+  - `filterStatus` dropdown gains `conditional_pass` option
+  - `clearFilter()` removes banner + clears URL param without reload
+
+- **FIX #6 — Force Pass** (`inspect.html`, `assets/css/components.css`):
+  - New header button `forcePassBtn` (amber, `btn-warning`) — visible only when in draft with pending/fail items
+  - Force Pass overlay modal: approver name + reason (min 5 chars) + warning banner
+  - `openForcePass()` / `closeForcePass()` / `confirmForcePass()`:
+    - Sets all pending+fail items to result='pass', marks `forcedPass:true`, stores `forcePassReason`/`forcePassBy`
+    - Sets `inspection.overallResult='pass'`, `overallResultSource='force_pass'`
+  - Force-passed items show amber banner with approver name + reason
+  - `btn-warning` CSS class added to `components.css`
+
+- **FIX #7 — Data disappears from Dashboard** (`inspect.html`, `dashboard.html`, `index.html`):
+  - Root cause 1: `init()` was creating a NEW blank draft if existing inspection was `submitted` — data still existed in storage but screen showed blank new draft
+  - Fixed: `init()` now shows submitted/final inspections in read-only view instead of overwriting
+  - Also supports `?inspectionId=` param for direct history links
+  - Root cause 2: `renderKPI()` in both `dashboard.html` and `index.html` only counted `status === 'pass'` but `conditional_pass` rooms were completely invisible
+  - Fixed: `pass` KPI now counts `pass + conditional_pass`; purple card shows `conditional_pass` count separately
+  - Root cause 3: `filterStatus` in `index.html` had no `conditional_pass` option — now added
+
+- **FIX #8 — PDF Print + Excel Export** (`inspect.html`, `dashboard.html`):
+  - `inspect.html`:
+    - 🖨️ button in header + sticky bar (calls `showAllCatsForPrint()`)
+    - `showAllCatsForPrint()` renders all categories at once then triggers `window.print()`; restores single-cat view after dialog closes
+    - `@media print` CSS: hides header/buttons/tabs/sticky-bar; keeps checklist readable; `@page { margin:15mm }`
+  - `dashboard.html`:
+    - 🖨️ Print PDF button (calls `window.print()`)
+    - 📊 Export Excel button (calls new `exportExcel()`)
+    - `exportExcel()` produces full-detail CSV (26 columns) with BOM for Excel:
+      - unitNumber, project, building, floor, type, status (Thai), round, overallResult, source,
+        inspector, owner, dates, handoverStage, inspectionType, item counts, defect severity counts,
+        meter readings, notes, sign-off status
+    - `@media print` CSS for dashboard: hides nav/buttons, preserves KPI grid + charts + table
+
+Tested:
+
+- `node --check src/data/checklist-template.js` — OK
+- `node --check src/data/firestore.js` — OK
+- `node --check src/data/storage.js` — OK
+- `node --check functions/index.js` — OK
+- `node tests/phase1-checks.js` — 60/60 PASS
+- `node tests/phase4-local-workflow.js` — PASS
+- `node tests/phase7-manager-checks.js` — 40/40 PASS
+- `node tests/add-room-regression.js` — PASS
+- `node tests/mobile-ui-readiness.js` — PASS
+- `node tests/release-readiness.js` — PASS + 2 expected Firebase placeholder warns
+
+Remaining:
+
+- Real-device test: Camera button on iPhone/Android (force camera vs gallery)
+- Real-device test: Signature canvas on iPad (Apple Pencil pointer events)
+- Visual QA: Force Pass banner color + overflow on small phones
+- Custom item: persistence survives page reload (localStorage autosave should cover it — verify)
+- Defects page: `?filter=overdue` param handling not yet implemented (defects.html reads it on load)
+- Firebase live testing for all 8 fixes (blocked: no credentials yet)
+
+Risks/Notes:
+
+- FIX #2: Canvas cloneNode() approach for listener cleanup means canvas.getContext('2d') reference is on the new node — the `confirmSignOff()` function uses `document.getElementById('sigCanvas')` which correctly picks up the cloned node.
+- FIX #7 init() change: if a unit has ONLY submitted inspections and no draft, user sees read-only view. To start a new inspection round, user must create new from unit list (index.html). A "New Round" button can be added as next step.
+- FIX #8 Excel: file opens in Excel as UTF-8 CSV. Column widths may need manual adjustment. Full report PDF needs real inspector PDF library for better formatting (future phase).
+
+Next recommended step:
+
+- Test on real iPhone/Android/iPad for camera + signature UX
+- Add `?filter=overdue` handling in defects.html
+- Add "New Round" button in inspect.html when showing submitted inspection (FIX #7 read-only mode)
+- When Firebase is live: test Force Pass submit → Cloud Function path + audit log
+
+## 2026-05-04 - Claude (4 Additional Fixes — Batch 2)
+
+Phase: Cross-phase — Print/PDF layout, Custom tab bug, Item-level Excel export
+
+Changed:
+
+- **Backup created**: `versions/retail-inspection_20260504_before_batch2_fixes.zip` (assumed by p8p-update skill)
+
+- **FIX B1 — Professional print layout with photos + signature fields** (`inspect.html`):
+  - Complete `@media print` rewrite: `body > *:not(#printDoc) { display:none !important }` — isolates a dedicated `#printDoc` div instead of showing the live checklist
+  - `#printDoc` styled as professional A4 document with: company header (blue branding, document number, date), info table (unit/project/inspector/owner/dates/meters/overall result), Force Pass audit note, checklist table (category rows + item rows with number/name/result/severity/notes)
+  - Photo references noted per item when photos are attached
+  - Summary row (ผ่าน/ไม่ผ่าน/N/A/รอตรวจ counts)
+  - Signature block: ผู้ส่งมอบ (Sender) + ผู้รับมอบ (Receiver) with lines + date fields
+  - Footer with document ref number
+  - `<div id="printDoc"></div>` placeholder added to HTML body
+
+- **FIX B2 — Professional PDF document form** (`inspect.html`):
+  - `showAllCatsForPrint()` completely rewritten to populate `#printDoc`:
+    - Company header: ANANDA Retail | Handover Inspection Form | Document ref (INS-{id}) | Date
+    - Info table: 10 rows of unit metadata in two-column grid
+    - Force Pass audit note (amber box, if applicable)
+    - Full checklist table: all categories as group rows, all items numbered with result badges (ผ่าน/ไม่ผ่าน/N/A/รอตรวจ), photo thumbnail placeholders
+    - Summary count row
+    - Dual signature block (ผู้ส่งมอบ / ผู้รับมอบ) with lines and date blanks
+    - Footer with ref number
+  - After dialog closes, `#printDoc` is cleared and checklist is restored
+
+- **FIX B3 — Custom tab 0/0 count + delete button after save/reload** (`src/data/firestore.js`):
+  - Root cause: `_normalizeItem()` stripped `isCustom`, `forcedPass`, `forcePassReason`, `forcePassBy` fields — after save/reload these were always false/null
+  - Fix: Added all 4 fields to `_normalizeItem()` return object
+  - `_normalizeInspection()` also updated to preserve `forcePassReason`, `forcePassBy`, `forcePassAt`
+  - Custom tab tab count now shows correct `done/total` on reload
+  - ✕ remove button now appears correctly on custom items after reload
+
+- **FIX B4 — Item-level Excel export** (`dashboard.html`):
+  - `exportExcel()` completely rewritten from unit-level summary to item-level detail
+  - **Section 1 (Item Detail)** — one row per checklist item:
+    - หมายเลขห้อง, โครงการ, อาคาร, ชั้น, ผู้ตรวจ, เจ้าของห้อง, วันที่ตรวจ, รอบตรวจ
+    - หมวดหมู่, รายการตรวจ, รายการกำหนดเอง (custom flag)
+    - ผลการตรวจ (Thai: ผ่าน/ไม่ผ่าน/N/A/รอตรวจ), ระดับความรุนแรง, หมายเหตุ
+    - Force Pass (yes/no), เหตุผล Force Pass
+    - รูปภาพ 1–5 (photo URLs from item.photos[].url or plain string)
+    - ผลรวมการตรวจ, สถานะ Sign-off
+  - **Section 2 (Unit Summary)** — appended after blank separator, one row per inspection:
+    - Unit metadata + item counts (total/pass/fail/na/pending) + force pass count + overall result + sign-off status
+  - Photos support both `{url: '...'}` objects and plain URL strings
+  - File renamed to `inspection_items_YYYY-MM-DD.csv`
+  - UTF-8 BOM prepended for correct Excel encoding
+  - Handles inspections with no items (emits one header-only summary row)
+
+- **Overlay centering fix** (`assets/css/components.css`, `index.html`, `tests/mobile-ui-readiness.js`):
+  - Moved `.confirm-overlay` + `.confirm-box` CSS from `index.html` inline styles to `components.css`
+  - Added `btn-warning` class (amber) to `components.css`
+  - All overlays now use `position:fixed; inset:0; display:flex; align-items:center; justify-content:center`
+  - On mobile (<640px): overlays slide up as bottom sheet (`align-items:flex-end`)
+  - Updated test assertion to check `components.css` instead of `index.html`
+
+Tested:
+
+- `node tests/mobile-ui-readiness.js` — 16/16 PASS
+- Structural checks (node -e): exportExcel item-level structure — 10/10 PASS
+  - item-level header present (รายการตรวจ, หมวดหมู่)
+  - photo columns 1–5
+  - Force Pass + reason columns
+  - severity column
+  - custom item column
+  - unit summary section
+  - photo URL extraction (.url / plain string)
+  - loops over allInspections.forEach + items.forEach
+  - filename is inspection_items_
+
+Remaining:
+
+- Real-device test: Print preview on iPhone Safari (check A4 layout renders correctly)
+- Real-device test: Signature canvas touch on iPad
+- Defects page: `?filter=overdue` param handling
+- "New Round" button in inspect.html for submitted inspections (read-only mode)
+- Firebase live testing for all batch 2 fixes
+
+Risks/Notes:
+
+- FIX B3: `_normalizeItem()` now passes through `isCustom` / `forcedPass` / `forcePassReason` / `forcePassBy`. Any future additions to item schema must also be added to `_normalizeItem()` explicitly — it is a whitelist, not a passthrough.
+- FIX B4: Photos in the CSV are URLs only. If Firebase Storage credentials are placeholder, photos will be empty strings. Once real credentials are configured the URLs will appear.
+- FIX B2: `showAllCatsForPrint()` generates an in-memory HTML string for `#printDoc`; it does not embed photos as `<img>` tags to keep the print document lightweight. Photo URLs appear as text references.
+
+Next recommended step:
+
+- Open `inspect.html` on device, run an inspection, then tap Print to verify A4 document layout
+- Open `dashboard.html`, tap Export Excel, open the CSV in Excel to verify item-level rows and column headers

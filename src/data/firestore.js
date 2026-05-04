@@ -486,11 +486,12 @@ async function overrideInspectionResult(inspectionId, newResult, reason) {
       return;
     } catch (e) { console.warn('overrideInspectionResult:', e.message); }
   }
-  const inspections = _localGet(LOCAL_KEYS.INSPECTIONS) || [];
-  const insp = inspections.find(i => i.id === inspectionId);
+  // INSPECTIONS stored as object {[id]: inspection} — convert to lookup
+  const allInsp = _localGet(LOCAL_KEYS.INSPECTIONS) || {};
+  const insp = allInsp[inspectionId];
   if (!insp) throw new Error('ไม่พบ inspection: ' + inspectionId);
-  Object.assign(insp, { ...patch, overrideAt: _now(), updatedAt: _now() });
-  _localSet(LOCAL_KEYS.INSPECTIONS, inspections);
+  allInsp[inspectionId] = { ...insp, ...patch, overrideAt: _now(), updatedAt: _now() };
+  _localSet(LOCAL_KEYS.INSPECTIONS, allInsp);
   _appendAuditLog('override_result', { inspectionId, newResult, reason: reason.trim() });
 }
 
@@ -516,11 +517,12 @@ async function unlockInspection(inspectionId, reason) {
       return;
     } catch (e) { console.warn('unlockInspection:', e.message); }
   }
-  const inspections = _localGet(LOCAL_KEYS.INSPECTIONS) || [];
-  const insp = inspections.find(i => i.id === inspectionId);
+  // INSPECTIONS stored as object {[id]: inspection} — convert to lookup
+  const allInsp = _localGet(LOCAL_KEYS.INSPECTIONS) || {};
+  const insp = allInsp[inspectionId];
   if (!insp) throw new Error('ไม่พบ inspection: ' + inspectionId);
-  Object.assign(insp, { ...patch, unlockedAt: _now(), updatedAt: _now() });
-  _localSet(LOCAL_KEYS.INSPECTIONS, inspections);
+  allInsp[inspectionId] = { ...insp, ...patch, unlockedAt: _now(), updatedAt: _now() };
+  _localSet(LOCAL_KEYS.INSPECTIONS, allInsp);
   _appendAuditLog('unlock_inspection', { inspectionId, reason: reason.trim() });
 }
 
@@ -753,6 +755,10 @@ function _normalizeInspection(insp) {
     items,
     submittedBy: insp.submittedBy || '',
     submittedAt: insp.submittedAt || null,
+    // Force-pass audit fields
+    forcePassReason: insp.forcePassReason || null,
+    forcePassBy:     insp.forcePassBy     || null,
+    forcePassAt:     insp.forcePassAt     || null,
     createdBy: insp.createdBy || _currentUid(),
     updatedBy: insp.updatedBy || _currentUid(),
     createdAt,
@@ -772,7 +778,12 @@ function _normalizeItem(item) {
     note: item.note || '',
     linkedDefectId: item.linkedDefectId || null,
     lockedFromPreviousRound: Boolean(item.lockedFromPreviousRound),
-    photos: (item.photos || []).map(_normalizePhoto)
+    photos: (item.photos || []).map(_normalizePhoto),
+    // Custom-item fields — must be preserved through save/load cycles
+    isCustom:        Boolean(item.isCustom),
+    forcedPass:      Boolean(item.forcedPass),
+    forcePassReason: item.forcePassReason || null,
+    forcePassBy:     item.forcePassBy     || null
   };
 }
 

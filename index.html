@@ -36,21 +36,7 @@
 
 .action-col { display: flex; gap: 6px; }
 
-/* confirm overlay */
-.confirm-overlay {
-  position: fixed; inset: 0; background: rgba(0,0,0,.45);
-  z-index: 200; display: none; align-items: center; justify-content: center;
-  backdrop-filter: blur(3px);
-}
-.confirm-overlay.active { display: flex; }
-.confirm-box {
-  background: var(--surface); border-radius: var(--radius-xl);
-  padding: 28px 24px; max-width: 360px; width: 100%;
-  box-shadow: var(--shadow-lg); text-align: center;
-}
-.confirm-box h3 { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
-.confirm-box p  { font-size: 13px; color: var(--text-muted); margin-bottom: 20px; }
-.confirm-btns   { display: flex; gap: 10px; justify-content: center; }
+/* confirm overlay — defined globally in components.css */
 
 @media (max-width: 640px) {
   .filter-bar { padding: 12px; gap: 12px; align-items: stretch; }
@@ -59,9 +45,7 @@
   .filter-bar > .btn { width: 100%; }
   .project-header { align-items: flex-start; gap: 8px; flex-direction: column; }
   .project-name { font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
-  .confirm-overlay { padding: 12px; align-items: flex-end; }
-  .confirm-box { max-width: none; padding: 22px 18px calc(18px + env(safe-area-inset-bottom, 0px)); }
-  .confirm-btns { display: grid; grid-template-columns: 1fr 1fr; }
+  /* confirm-overlay mobile styles — in components.css */
 }
 </style>
 </head>
@@ -137,8 +121,9 @@
       <select class="form-select" id="filterStatus" onchange="applyFilters()">
         <option value="">ทั้งหมด</option>
         <option value="pending">รอตรวจ</option>
-        <option value="pass">ผ่าน</option>
-        <option value="fail">ไม่ผ่าน</option>
+        <option value="pass">ผ่าน ✓</option>
+        <option value="conditional_pass">ผ่านมีเงื่อนไข</option>
+        <option value="fail">ไม่ผ่าน ✗</option>
       </select>
     </div>
     <button class="btn btn-ghost btn-sm" onclick="clearFilters()">✕ ล้าง</button>
@@ -232,6 +217,24 @@ let unsubscribeRooms = null;
 // ── INIT ───────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', async () => {
   updateStatusBar();
+  // FIX #5: Apply ?filter= param from Dashboard KPI link clicks
+  const _urlFilter = new URLSearchParams(location.search).get('filter');
+  if (_urlFilter) {
+    const sel = document.getElementById('filterStatus');
+    if (sel) sel.value = _urlFilter;
+    // Show active filter banner
+    const bar = document.querySelector('.filter-bar');
+    if (bar) {
+      const filterLabels = {
+        pass: 'ผ่านแล้ว', fail: 'ไม่ผ่าน',
+        pending: 'รอตรวจ', conditional_pass: 'ผ่านมีเงื่อนไข'
+      };
+      const banner = document.createElement('div');
+      banner.style.cssText = 'width:100%;font-size:12px;color:#1d4ed8;background:#dbeafe;border-radius:6px;padding:6px 10px;display:flex;justify-content:space-between;align-items:center';
+      banner.innerHTML = `<span>🔍 กรอง: <strong>${filterLabels[_urlFilter] || _urlFilter}</strong> — จาก Dashboard</span><button onclick="clearFilter()" style="font-size:11px;background:none;border:none;cursor:pointer;color:#1d4ed8">✕ ล้างตัวกรอง</button>`;
+      bar.prepend(banner);
+    }
+  }
   await loadRooms();
   populateProjectFilter();
 });
@@ -289,10 +292,23 @@ function applyFilters() {
 }
 
 function renderKPI(rooms) {
+  const pass    = rooms.filter(r => r.status === 'pass').length;
+  const condP   = rooms.filter(r => r.status === 'conditional_pass').length;
   document.getElementById('kpiTotal').textContent   = rooms.length;
-  document.getElementById('kpiPass').textContent    = rooms.filter(r => r.status === 'pass').length;
+  document.getElementById('kpiPass').textContent    = pass + condP;  // ตรวจแล้ว = pass + conditional
   document.getElementById('kpiFail').textContent    = rooms.filter(r => r.status === 'fail').length;
-  document.getElementById('kpiPending').textContent = rooms.filter(r => r.status === 'pending').length;
+  document.getElementById('kpiPending').textContent = rooms.filter(r => !r.status || r.status === 'pending').length;
+}
+
+function clearFilter() {
+  const sel = document.getElementById('filterStatus');
+  if (sel) sel.value = '';
+  // Remove banner
+  const banner = document.querySelector('.filter-bar [style*="dbeafe"]');
+  if (banner) banner.remove();
+  // Remove URL param without reload
+  history.replaceState({}, '', location.pathname);
+  applyFilters();
 }
 
 function renderRooms(rooms) {

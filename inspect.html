@@ -31,7 +31,16 @@
 .photo-grid{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .photo-thumb{position:relative;width:74px;height:74px;border-radius:8px;overflow:hidden;border:1px solid var(--border);background:#fff}
 .photo-thumb img{width:100%;height:100%;object-fit:cover;display:block}
-.photo-add{width:74px;height:74px;border:1px dashed var(--border);border-radius:8px;background:#fff;color:var(--text-muted);font-size:11px;cursor:pointer}
+.photo-add{width:74px;height:74px;border:1px dashed var(--border);border-radius:8px;background:#fff;color:var(--text-muted);font-size:18px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1}
+.photo-add span{font-size:9px;color:var(--text-muted)}
+.photo-btns{display:flex;gap:4px;margin-top:4px}
+.photo-btns button{flex:1;padding:5px 4px;font-size:10px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;white-space:nowrap}
+/* Force-pass banner */
+.force-pass-banner{background:#fef9c3;border:1px solid #fbbf24;border-radius:8px;padding:8px 12px;font-size:11px;color:#92400e;margin-top:6px;display:flex;align-items:center;gap:6px}
+/* Custom item indicator */
+.item-custom-badge{font-size:9px;font-weight:700;background:#dbeafe;color:#1d4ed8;padding:2px 6px;border-radius:4px;white-space:nowrap}
+/* Add topic section */
+.add-topic-card{background:var(--surface);border:2px dashed var(--border);border-radius:var(--radius-lg);padding:16px;margin-bottom:16px;text-align:center}
 .sticky-bar{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--border);padding:10px 24px;display:flex;align-items:center;gap:12px;z-index:40;box-shadow:0 -4px 16px rgba(0,0,0,.06)}
 .sticky-progress{flex:1}
 .sticky-progress-text{display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-bottom:4px}
@@ -65,6 +74,62 @@
   .sticky-bar{grid-template-columns:1fr}
   .sticky-bar .btn{width:100%}
 }
+/* ── PRINT: hide everything, show only #printDoc ── */
+@media print {
+  @page { size: A4 portrait; margin: 12mm 14mm; }
+  body > *:not(#printDoc) { display: none !important; }
+  #printDoc { display: block !important; }
+}
+/* ── PRINT DOC styles (visible only on print) ── */
+#printDoc {
+  display: none;
+  font-family: 'Sarabun', sans-serif;
+  font-size: 10pt;
+  color: #111;
+  background: #fff;
+}
+#printDoc .pd-header {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  border-bottom: 2px solid #1e3a8a; padding-bottom: 8px; margin-bottom: 10px;
+}
+#printDoc .pd-company { font-size: 13pt; font-weight: 800; color: #1e3a8a; }
+#printDoc .pd-subtitle { font-size: 9pt; color: #555; margin-top: 2px; }
+#printDoc .pd-docno { text-align: right; font-size: 9pt; color: #555; }
+#printDoc .pd-docno strong { font-size: 11pt; color: #1e3a8a; }
+#printDoc .pd-info-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 9.5pt; }
+#printDoc .pd-info-table td { padding: 3px 6px; border: 1px solid #ccc; vertical-align: top; }
+#printDoc .pd-info-table td:nth-child(odd) { background: #f0f4ff; font-weight: 700; width: 22%; }
+#printDoc .pd-section-title {
+  background: #1e3a8a; color: #fff;
+  font-weight: 700; font-size: 10pt;
+  padding: 4px 8px; margin: 10px 0 0;
+}
+#printDoc .pd-items-table { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+#printDoc .pd-items-table th {
+  background: #e8edf8; color: #1e3a8a;
+  border: 1px solid #c5cfe8; padding: 4px 6px; text-align: left; font-weight: 700;
+}
+#printDoc .pd-items-table td {
+  border: 1px solid #ddd; padding: 4px 6px; vertical-align: top;
+}
+#printDoc .pd-items-table tr:nth-child(even) td { background: #f9faff; }
+#printDoc .pd-result-pass   { color: #15803d; font-weight: 700; }
+#printDoc .pd-result-fail   { color: #dc2626; font-weight: 700; }
+#printDoc .pd-result-na     { color: #64748b; font-weight: 700; }
+#printDoc .pd-result-pend   { color: #d97706; font-weight: 700; }
+#printDoc .pd-photo-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+#printDoc .pd-photo-row img { width: 56px; height: 56px; object-fit: cover; border: 1px solid #ccc; border-radius: 3px; }
+#printDoc .pd-force-pass { background: #fef3c7; color: #92400e; font-size: 8pt; padding: 2px 5px; border-radius: 3px; }
+#printDoc .pd-cat-row td { background: #dbeafe !important; font-weight: 700; color: #1e40af; }
+#printDoc .pd-sign-section {
+  margin-top: 16px; display: grid; grid-template-columns: 1fr 1fr;
+  gap: 20px; page-break-inside: avoid;
+}
+#printDoc .pd-sign-box { border: 1px solid #ccc; border-radius: 6px; padding: 10px 14px; }
+#printDoc .pd-sign-title { font-weight: 700; font-size: 9.5pt; color: #1e3a8a; margin-bottom: 8px; }
+#printDoc .pd-sign-line { border-top: 1px solid #555; margin: 28px 0 4px; }
+#printDoc .pd-sign-name { font-size: 8.5pt; color: #555; }
+#printDoc .pd-footer { margin-top: 10px; font-size: 8pt; color: #999; text-align: center; border-top: 1px solid #eee; padding-top: 6px; }
 </style>
 </head>
 <body>
@@ -78,8 +143,10 @@
     </div>
   </div>
   <div class="header-right">
+    <button class="btn btn-white btn-sm" onclick="window.print()" title="Print / Save PDF">🖨️</button>
     <button class="btn btn-white btn-sm" id="saveDraftBtn" onclick="saveDraft()">Save Draft</button>
     <button class="btn btn-success btn-sm" id="submitBtn" onclick="submitCurrentInspection()" disabled>Submit</button>
+    <button class="btn btn-warning btn-sm" id="forcePassBtn" onclick="openForcePass()" style="display:none">⚡ Force Pass</button>
     <button class="btn btn-primary btn-sm" id="signOffBtn" onclick="openSignOff()" style="display:none">🔒 Sign Off</button>
   </div>
 </header>
@@ -164,6 +231,7 @@
     </div>
     <div class="progress-bar"><div class="progress-fill blue" id="progFill" style="width:0%"></div></div>
   </div>
+  <button class="btn btn-ghost btn-sm" onclick="showAllCatsForPrint()" title="Print all / Export PDF">🖨️</button>
   <button class="btn btn-primary" onclick="saveDraft()">Save</button>
 </div>
 
@@ -210,6 +278,36 @@
   </div>
 </div>
 
+<!-- Print Document (hidden, shown only on @media print) -->
+<div id="printDoc"></div>
+
+<!-- Force Pass Overlay (Issue #6) -->
+<div class="confirm-overlay" id="forcePassOverlay">
+  <div class="confirm-box" style="max-width:440px;text-align:left">
+    <h3 style="margin-bottom:4px;color:#b45309">⚡ Force Pass Inspection</h3>
+    <p style="font-size:12px;color:var(--text-muted);margin-bottom:14px">
+      ใช้เมื่อมีข้อตกลงรับห้องตามสภาพที่ตกลงกัน (Landlord / Tenant Agreement)
+      ข้อมูลนี้จะถูกบันทึกในรายงาน
+    </p>
+    <div class="form-group" style="margin-bottom:10px">
+      <label class="form-label">ผู้อนุมัติ / ชื่อผู้มีอำนาจ *</label>
+      <input class="form-input" id="fpBy" placeholder="ชื่อ-นามสกุล">
+    </div>
+    <div class="form-group" style="margin-bottom:10px">
+      <label class="form-label">เหตุผล / ข้อตกลง * (อย่างน้อย 5 ตัวอักษร)</label>
+      <textarea class="form-textarea" id="fpReason" rows="3"
+        placeholder="เช่น: ผู้เช่ายืนยันรับห้องตามสภาพที่ตกลงกันแล้ว ลงวันที่ ..."></textarea>
+    </div>
+    <div style="background:#fef3c7;border-radius:6px;padding:8px 10px;font-size:11px;color:#92400e;margin-bottom:14px">
+      ⚠️ การ Force Pass จะเปลี่ยนทุก item ที่เหลือให้เป็น Pass พร้อมบันทึกเหตุผล
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end">
+      <button class="btn btn-outline btn-sm" onclick="closeForcePass()">Cancel</button>
+      <button class="btn btn-sm" style="background:#b45309;color:#fff" onclick="confirmForcePass()">⚡ ยืนยัน Force Pass</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
@@ -243,10 +341,27 @@ async function init() {
   if (!currentUnit) return showToast('Unit not found', 'error');
   renderUnitInfo();
 
-  inspection = await getInspection(UNIT_ID);
-  if (!inspection || inspection.workflowStatus !== 'draft') {
+  // FIX #7: Load inspection by inspectionId param first (for direct history links),
+  // then fall back to latest draft for this unit.
+  // Do NOT auto-create a new draft if there is a submitted/final inspection —
+  // that would discard the completed work from dashboard view.
+  const inspId = params.get('inspectionId');
+  if (inspId) {
+    inspection = await getInspectionById(inspId);
+  }
+  if (!inspection) {
+    inspection = await getInspection(UNIT_ID);  // latest for this unit
+  }
+
+  if (!inspection) {
+    // No existing inspection at all — create new draft
     inspection = makeDraftInspection();
     await saveInspection(inspection);
+  } else if (inspection.workflowStatus === 'draft') {
+    // Existing draft — resume editing
+  } else {
+    // Submitted/final — show in read-only view, offer new round button
+    showToast(`Inspection ${inspection.workflowStatus} — เปิดดูประวัติ`, 'default');
   }
 
   populateMeta();
@@ -344,12 +459,18 @@ function collectMeta() {
 }
 
 function buildCategoryTabs() {
-  document.getElementById('catTabs').innerHTML = CHECKLIST_TEMPLATE.map(cat => {
+  // Standard template tabs
+  const standardTabs = CHECKLIST_TEMPLATE.map(cat => {
     const items = inspection.items.filter(i => i.category === cat.id);
     const done = items.filter(i => i.result !== 'pending').length;
     const active = cat.id === activeCatId ? 'active' : '';
     return `<button class="tab ${active}" onclick="switchCat('${cat.id}')">${cat.icon || ''} ${cat.name} ${done}/${items.length}</button>`;
-  }).join('');
+  });
+  // Custom items tab (if any)
+  const customItems = inspection.items.filter(i => i.isCustom);
+  const customActive = activeCatId === '__custom__' ? 'active' : '';
+  const customTab = `<button class="tab ${customActive}" onclick="switchCat('__custom__')">➕ Custom ${customItems.filter(i=>i.result!=='pending').length}/${customItems.length}</button>`;
+  document.getElementById('catTabs').innerHTML = [...standardTabs, customTab].join('');
 }
 
 function switchCat(catId) {
@@ -359,6 +480,26 @@ function switchCat(catId) {
 }
 
 function renderChecklist(catId) {
+  if (catId === '__custom__') {
+    const items = inspection.items.filter(i => i.isCustom);
+    document.getElementById('checklistArea').innerHTML = `
+      <section class="check-section">
+        <div class="check-head"><span>➕ Custom Items</span><span>${items.length} items</span></div>
+        ${items.map(renderItem).join('')}
+      </section>
+      <div class="add-topic-card">
+        <p style="margin:0 0 10px;color:var(--text-muted);font-size:13px">เพิ่มหัวข้อตรวจแบบ Manual (สำหรับเงื่อนไขพิเศษ, ข้อตกลง Tenant/Landlord)</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
+          <input class="form-input" id="customItemName" placeholder="ชื่อหัวข้อ / ข้อตกลง..." style="max-width:320px">
+          <select class="form-select" id="customItemCategory" style="max-width:160px">
+            ${CHECKLIST_TEMPLATE.map(c => `<option value="${c.id}">${c.icon || ''} ${c.name}</option>`).join('')}
+            <option value="__custom__" selected>Custom</option>
+          </select>
+          <button class="btn btn-primary btn-sm" onclick="addCustomItem()">+ เพิ่มหัวข้อ</button>
+        </div>
+      </div>`;
+    return;
+  }
   const cat = CHECKLIST_TEMPLATE.find(c => c.id === catId);
   const items = inspection.items.filter(i => i.category === catId);
   document.getElementById('checklistArea').innerHTML = `
@@ -370,18 +511,25 @@ function renderChecklist(catId) {
 
 function renderItem(item) {
   const result = item.result || item.status || 'pending';
+  const isForced = item.forcedPass === true;
   const failClass = result === 'fail' ? 'fail' : '';
   const severity = item.severity || 'minor';
+  const customBadge = item.isCustom ? '<span class="item-custom-badge">Custom</span>' : '';
+  const forcedBanner = isForced
+    ? `<div class="force-pass-banner">⚡ Force Pass — ${escapeHtml(item.forcePassReason || '')} (${escapeHtml(item.forcePassBy || '')})</div>`
+    : '';
   return `
     <div class="item ${failClass}" id="item-${item.id}">
       <div class="item-top">
-        <div class="item-name">${escapeHtml(item.name)}</div>
+        <div class="item-name">${customBadge} ${escapeHtml(item.name)}</div>
         <div class="item-actions">
-          <button class="status-btn ${result === 'pass' ? 'active-pass' : ''}" onclick="setResult('${item.id}','pass')">Pass</button>
+          <button class="status-btn ${result === 'pass' && !isForced ? 'active-pass' : ''}" onclick="setResult('${item.id}','pass')">Pass</button>
           <button class="status-btn ${result === 'fail' ? 'active-fail' : ''}" onclick="setResult('${item.id}','fail')">Fail</button>
           <button class="status-btn ${result === 'na' ? 'active-na' : ''}" onclick="setResult('${item.id}','na')">N/A</button>
+          ${item.isCustom ? `<button class="status-btn" style="color:#dc2626" onclick="removeCustomItem('${item.id}')">✕</button>` : ''}
         </div>
       </div>
+      ${forcedBanner}
       <div class="item-detail">
         <div class="severity-row">
           <label class="form-label">Severity</label>
@@ -393,21 +541,31 @@ function renderItem(item) {
         </div>
         <textarea class="form-textarea" placeholder="Note / defect details..." oninput="setNote('${item.id}', this.value)">${escapeHtml(item.note || '')}</textarea>
         <div class="photo-grid" id="photos-${item.id}">${renderPhotoGrid(item)}</div>
-        <input type="file" id="file-${item.id}" accept="image/*" capture="environment" style="display:none" onchange="handlePhoto('${item.id}', this)">
+        <!-- Camera input: forces camera on mobile -->
+        <input type="file" id="cam-${item.id}" accept="image/*" capture="environment" style="display:none" onchange="handlePhoto('${item.id}', this)">
+        <!-- Gallery input: opens photo library -->
+        <input type="file" id="file-${item.id}" accept="image/*" style="display:none" onchange="handlePhoto('${item.id}', this)">
       </div>
     </div>`;
 }
 
 function renderPhotoGrid(item) {
   const photos = item.photos || [];
-  const thumbs = photos.map(p => {
+  const thumbs = photos.map((p, idx) => {
     const src = p.downloadUrl || p.url || '';
-    return `<button class="photo-thumb" onclick="openLightbox('${src}')"><img src="${src}" alt=""></button>`;
+    return `<button class="photo-thumb" onclick="openLightbox('${escapeHtml(src)}')"><img src="${escapeHtml(src)}" alt="photo ${idx+1}"></button>`;
   }).join('');
-  const add = photos.length < MAX_PHOTOS_ITEM
-    ? `<button class="photo-add" onclick="document.getElementById('file-${item.id}').click()">Add Photo</button>`
-    : '';
-  return thumbs + add;
+  const canAdd = photos.length < MAX_PHOTOS_ITEM;
+  const addBtns = canAdd ? `
+    <div style="display:flex;flex-direction:column;gap:4px">
+      <button class="photo-add" onclick="document.getElementById('cam-${item.id}').click()" title="ถ่ายรูปจากกล้อง">
+        📷<span>Camera</span>
+      </button>
+      <button class="photo-add" onclick="document.getElementById('file-${item.id}').click()" title="เลือกจาก Gallery">
+        🖼️<span>Gallery</span>
+      </button>
+    </div>` : '';
+  return thumbs + addBtns;
 }
 
 function setResult(itemId, result) {
@@ -424,12 +582,17 @@ function setResult(itemId, result) {
 }
 
 function setSeverity(itemId, severity) {
-  findItem(itemId).severity = severity;
+  const item = findItem(itemId);
+  if (!item) return;
+  if (!['minor', 'major', 'critical'].includes(severity)) return;
+  item.severity = severity;
   autoSaveDraft();
 }
 
 function setNote(itemId, note) {
-  findItem(itemId).note = note;
+  const item = findItem(itemId);
+  if (!item) return;
+  item.note = note;
   autoSaveDraft();
 }
 
@@ -480,12 +643,17 @@ function updateProgress() {
   const badge = document.getElementById('overallBadge');
   badge.className = `badge ${result === 'pass' ? 'badge-pass' : result === 'fail' ? 'badge-fail' : 'badge-pending'}`;
   badge.textContent = result;
-  const isDraft = inspection.workflowStatus === 'draft';
+  const isDraft     = inspection.workflowStatus === 'draft';
   const isSubmitted = inspection.workflowStatus === 'submitted';
-  document.getElementById('submitBtn').disabled = done < total || !isDraft;
-  document.getElementById('submitBtn').style.display = isDraft ? '' : 'none';
-  document.getElementById('signOffBtn').style.display = isSubmitted ? '' : 'none';
+  const allDone     = done === total && total > 0;
+  document.getElementById('submitBtn').disabled = !allDone || !isDraft;
+  document.getElementById('submitBtn').style.display    = isDraft ? '' : 'none';
   document.getElementById('saveDraftBtn').style.display = isDraft ? '' : 'none';
+  document.getElementById('signOffBtn').style.display   = isSubmitted ? '' : 'none';
+  // Force Pass button: only in draft mode when there are still pending/fail items
+  const hasIssues = isDraft && (!allDone || inspection.items.some(i => (i.result||'pending') === 'fail'));
+  const fpBtn = document.getElementById('forcePassBtn');
+  if (fpBtn) fpBtn.style.display = hasIssues ? '' : 'none';
 }
 
 function autoSaveDraft() {
@@ -540,6 +708,85 @@ function findItem(itemId) {
   return inspection.items.find(i => i.id === itemId);
 }
 
+// ── Custom Items (Issue #4) ───────────────────────────────────
+function addCustomItem() {
+  const nameEl = document.getElementById('customItemName');
+  const catEl  = document.getElementById('customItemCategory');
+  const name   = (nameEl.value || '').trim();
+  if (!name) return showToast('กรุณาใส่ชื่อหัวข้อ', 'error');
+  const catId  = catEl.value || '__custom__';
+  const id     = 'cust_' + Date.now();
+  inspection.items.push({
+    id, category: catId, name,
+    result: 'pending', status: 'pending',
+    severity: null, note: '',
+    linkedDefectId: null, lockedFromPreviousRound: false,
+    photos: [], isCustom: true,
+    forcePassReason: null, forcePassBy: null, forcedPass: false
+  });
+  nameEl.value = '';
+  renderChecklist('__custom__');
+  buildCategoryTabs();
+  updateProgress();
+  autoSaveDraft();
+  showToast('เพิ่มหัวข้อ Custom แล้ว', 'success');
+}
+
+function removeCustomItem(itemId) {
+  inspection.items = inspection.items.filter(i => i.id !== itemId);
+  renderChecklist('__custom__');
+  buildCategoryTabs();
+  updateProgress();
+  autoSaveDraft();
+}
+
+// ── Force Pass (Issue #6) ────────────────────────────────────
+let _forcePassTarget = null;  // 'all' = force-pass whole inspection
+
+function openForcePass() {
+  _forcePassTarget = 'all';
+  document.getElementById('fpReason').value = '';
+  document.getElementById('fpBy').value = inspection.inspectedBy || '';
+  document.getElementById('forcePassOverlay').classList.add('active');
+}
+
+function closeForcePass() {
+  document.getElementById('forcePassOverlay').classList.remove('active');
+}
+
+function confirmForcePass() {
+  const reason = document.getElementById('fpReason').value.trim();
+  const byName = document.getElementById('fpBy').value.trim();
+  if (!reason || reason.length < 5) return showToast('กรุณาระบุเหตุผลอย่างน้อย 5 ตัวอักษร', 'error');
+  if (!byName) return showToast('กรุณาระบุชื่อผู้อนุมัติ', 'error');
+
+  // Mark all pending items as force-passed
+  inspection.items.forEach(item => {
+    if ((item.result || 'pending') === 'pending') {
+      item.result = 'pass'; item.status = 'pass';
+    }
+    if ((item.result || 'pass') === 'fail') {
+      item.result = 'pass'; item.status = 'pass';
+      item.severity = null;
+    }
+    item.forcedPass = true;
+    item.forcePassReason = reason;
+    item.forcePassBy = byName;
+  });
+  inspection.overallResult = 'pass';
+  inspection.overallResultSource = 'force_pass';
+  inspection.forcePassReason = reason;
+  inspection.forcePassBy = byName;
+  inspection.forcePassAt = new Date().toISOString();
+
+  closeForcePass();
+  renderChecklist(activeCatId);
+  buildCategoryTabs();
+  updateProgress();
+  autoSaveDraft();
+  showToast('Force Pass บันทึกแล้ว — ต้องกด Submit เพื่อยืนยัน', 'success');
+}
+
 // ── Sign-off ──────────────────────────────────────────────────
 let sigDrawing = false;
 let sigHasMark = false;
@@ -562,29 +809,78 @@ function closeSignOff() {
 
 function initSignatureCanvas() {
   const canvas = document.getElementById('sigCanvas');
+  // FIX #2: Resize canvas pixel buffer to match display size (retina + mobile)
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const displayW = Math.max(Math.min(rect.width || 420, window.innerWidth - 40), 240);
+  const displayH = Math.max(Math.round(displayW * 0.33), 80);
+  canvas.style.width  = displayW + 'px';
+  canvas.style.height = displayH + 'px';
+  canvas.width  = Math.round(displayW * dpr);
+  canvas.height = Math.round(displayH * dpr);
+
   const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
   ctx.strokeStyle = '#1a1a2e';
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 2.5;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  function pos(e) {
-    const r = canvas.getBoundingClientRect();
-    const src = e.touches ? e.touches[0] : e;
-    return { x: (src.clientX - r.left) * (canvas.width / r.width), y: (src.clientY - r.top) * (canvas.height / r.height) };
-  }
-  function start(e) { e.preventDefault(); sigDrawing = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); }
-  function draw(e)  { e.preventDefault(); if (!sigDrawing) return; const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); sigHasMark = true; document.getElementById('sigStatus').textContent = 'Signature captured'; }
-  function stop()   { sigDrawing = false; }
+  // Remove old listeners by cloning (prevents double-bind on re-open)
+  const fresh = canvas.cloneNode(true);
+  canvas.parentNode.replaceChild(fresh, canvas);
+  const cv  = document.getElementById('sigCanvas');
+  const ctx2 = cv.getContext('2d');
+  ctx2.scale(dpr, dpr);
+  ctx2.strokeStyle = '#1a1a2e';
+  ctx2.lineWidth = 2.5;
+  ctx2.lineCap = 'round';
+  ctx2.lineJoin = 'round';
 
-  canvas.onmousedown  = start; canvas.onmousemove  = draw; canvas.onmouseup   = stop; canvas.onmouseleave = stop;
-  canvas.ontouchstart = start; canvas.ontouchmove  = draw; canvas.ontouchend  = stop;
+  function getPos(e) {
+    const r   = cv.getBoundingClientRect();
+    const src = e.touches ? e.touches[0] : e;
+    // Map CSS pixels to canvas logical pixels
+    return {
+      x: (src.clientX - r.left),
+      y: (src.clientY - r.top)
+    };
+  }
+  function onStart(e) {
+    e.preventDefault();
+    sigDrawing = true;
+    const p = getPos(e);
+    ctx2.beginPath();
+    ctx2.moveTo(p.x, p.y);
+  }
+  function onMove(e) {
+    e.preventDefault();
+    if (!sigDrawing) return;
+    const p = getPos(e);
+    ctx2.lineTo(p.x, p.y);
+    ctx2.stroke();
+    sigHasMark = true;
+    const s = document.getElementById('sigStatus');
+    if (s) s.textContent = '✏️ Signature captured';
+  }
+  function onEnd(e) { e.preventDefault(); sigDrawing = false; }
+
+  // Use pointer events for universal mouse/touch/stylus support
+  cv.addEventListener('pointerdown', onStart, { passive: false });
+  cv.addEventListener('pointermove', onMove,  { passive: false });
+  cv.addEventListener('pointerup',   onEnd,   { passive: false });
+  cv.addEventListener('pointerleave',onEnd,   { passive: false });
+  cv.style.touchAction = 'none';
+  cv.style.cursor = 'crosshair';
 }
 
 function clearSignature() {
   const canvas = document.getElementById('sigCanvas');
-  canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
   sigHasMark = false;
+  sigDrawing  = false;
   const s = document.getElementById('sigStatus');
   if (s) s.textContent = '';
 }
@@ -653,6 +949,186 @@ function closeLightbox() {
 
 function goBack() {
   location.href = 'index.html';
+}
+
+// ── Print / PDF — Professional A4 Form ───────────────────
+function showAllCatsForPrint() {
+  const u    = currentUnit || {};
+  const insp = inspection  || {};
+  const today = new Date().toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' });
+  const resultLabel = { pass: 'ผ่าน ✓', fail: 'ไม่ผ่าน ✗', conditional_pass: 'ผ่านมีเงื่อนไข', pending: 'รอตรวจ' };
+  const stageLbl  = { before: 'ก่อนส่งมอบ', after: 'หลังส่งมอบ' };
+  const typeLbl   = { initial: 'ตรวจครั้งแรก', follow_up: 'ตรวจติดตาม', final: 'ตรวจครั้งสุดท้าย' };
+  const overallCls = { pass: 'pd-result-pass', fail: 'pd-result-fail', conditional_pass: 'pd-result-fail', pending: 'pd-result-pend' };
+
+  // ── Info Table ────────────────────────────────────────────
+  const infoTable = `
+    <table class="pd-info-table">
+      <tr>
+        <td>หมายเลขห้อง</td><td>${escapeHtml(u.unitNumber || '-')}</td>
+        <td>โครงการ</td><td>${escapeHtml(u.projectName || u.project || '-')}</td>
+      </tr>
+      <tr>
+        <td>อาคาร / ชั้น</td><td>${escapeHtml((u.building || '-') + ' / ' + (u.floor || '-'))}</td>
+        <td>ประเภทห้อง</td><td>${escapeHtml(u.type || '-')}</td>
+      </tr>
+      <tr>
+        <td>ผู้ตรวจ</td><td>${escapeHtml(insp.inspectedBy || '-')}</td>
+        <td>เจ้าของ / ผู้รับ</td><td>${escapeHtml(insp.ownerName || '-')}</td>
+      </tr>
+      <tr>
+        <td>วันที่ตรวจ</td><td>${escapeHtml((insp.inspectedAt || '').split('T')[0] || '-')}</td>
+        <td>วันนัดหมาย</td><td>${escapeHtml((insp.appointmentAt || '').split('T')[0] || '-')}</td>
+      </tr>
+      <tr>
+        <td>Handover Stage</td><td>${stageLbl[insp.handoverStage] || insp.handoverStage || '-'}</td>
+        <td>ประเภทการตรวจ</td><td>${typeLbl[insp.inspectionType] || insp.inspectionType || '-'}</td>
+      </tr>
+      <tr>
+        <td>มิเตอร์ไฟฟ้า</td><td>${escapeHtml(insp.electricStart || '-')} kWh</td>
+        <td>มิเตอร์น้ำ</td><td>${escapeHtml(insp.waterStart || '-')} ลบ.ม.</td>
+      </tr>
+      <tr>
+        <td>ผลการตรวจโดยรวม</td>
+        <td colspan="3"><strong class="${overallCls[insp.overallResult] || 'pd-result-pend'}">
+          ${resultLabel[insp.overallResult] || insp.overallResult || 'รอตรวจ'}
+          ${insp.overallResultSource === 'force_pass' ? ' <span class="pd-force-pass">⚡ Force Pass — ' + escapeHtml(insp.forcePassBy || '') + '</span>' : ''}
+        </strong></td>
+      </tr>
+      ${insp.notes ? `<tr><td>หมายเหตุ</td><td colspan="3">${escapeHtml(insp.notes)}</td></tr>` : ''}
+    </table>`;
+
+  // ── Checklist Rows ────────────────────────────────────────
+  function resultCls(r) {
+    return r === 'pass' ? 'pd-result-pass' : r === 'fail' ? 'pd-result-fail' : r === 'na' ? 'pd-result-na' : 'pd-result-pend';
+  }
+  function resultTH(r) {
+    return r === 'pass' ? 'ผ่าน ✓' : r === 'fail' ? 'ไม่ผ่าน ✗' : r === 'na' ? 'N/A' : 'รอตรวจ';
+  }
+  function photoCells(item) {
+    const photos = item.photos || [];
+    if (!photos.length) return '';
+    const imgs = photos.map(p => {
+      const src = p.downloadUrl || p.url || '';
+      return src ? `<img src="${escapeHtml(src)}" onerror="this.style.display='none'" alt="">` : '';
+    }).join('');
+    return `<div class="pd-photo-row">${imgs}</div>`;
+  }
+
+  const allCats = [...CHECKLIST_TEMPLATE, { id: '__custom__', name: 'Custom Items', icon: '➕' }];
+  let tableRows = '';
+  let rowNum = 0;
+  allCats.forEach(cat => {
+    const items = cat.id === '__custom__'
+      ? insp.items.filter(i => i.isCustom)
+      : insp.items.filter(i => i.category === cat.id);
+    if (!items.length) return;
+    tableRows += `<tr class="pd-cat-row"><td colspan="5">${cat.icon || ''} ${escapeHtml(cat.name)}</td></tr>`;
+    items.forEach(item => {
+      rowNum++;
+      const r = item.result || 'pending';
+      const fpBadge = item.forcedPass
+        ? `<span class="pd-force-pass">⚡ ${escapeHtml(item.forcePassBy || '')}</span>` : '';
+      tableRows += `
+        <tr>
+          <td style="text-align:center;width:28px">${rowNum}</td>
+          <td>${escapeHtml(item.name)} ${fpBadge}</td>
+          <td style="text-align:center;width:70px" class="${resultCls(r)}">${resultTH(r)}</td>
+          <td style="text-align:center;width:60px">${item.severity && r === 'fail' ? escapeHtml(item.severity) : '-'}</td>
+          <td>
+            ${item.note ? escapeHtml(item.note) : ''}
+            ${photoCells(item)}
+          </td>
+        </tr>`;
+    });
+  });
+
+  // ── Summary Row ───────────────────────────────────────────
+  const total  = insp.items.length;
+  const pass   = insp.items.filter(i => i.result === 'pass').length;
+  const fail   = insp.items.filter(i => i.result === 'fail').length;
+  const na     = insp.items.filter(i => i.result === 'na').length;
+  const pend   = insp.items.filter(i => !i.result || i.result === 'pending').length;
+  const summaryRow = `
+    <tr style="background:#f0f4ff;font-weight:700;font-size:9pt">
+      <td colspan="2" style="text-align:right">สรุปผล:</td>
+      <td colspan="3">
+        <span class="pd-result-pass">ผ่าน: ${pass}</span> &nbsp;
+        <span class="pd-result-fail">ไม่ผ่าน: ${fail}</span> &nbsp;
+        <span class="pd-result-na">N/A: ${na}</span> &nbsp;
+        <span class="pd-result-pend">รอตรวจ: ${pend}</span> &nbsp;
+        รวม: ${total} รายการ
+      </td>
+    </tr>`;
+
+  // ── Signature Block ───────────────────────────────────────
+  const signBlock = `
+    <div class="pd-sign-section">
+      <div class="pd-sign-box">
+        <div class="pd-sign-title">ผู้ส่งมอบ (Landlord / เจ้าหน้าที่)</div>
+        <div style="height:50px"></div>
+        <div class="pd-sign-line"></div>
+        <div class="pd-sign-name">ชื่อ: ............................................</div>
+        <div class="pd-sign-name" style="margin-top:4px">วันที่: ...............................&nbsp;&nbsp;&nbsp;ลายเซ็น</div>
+        ${insp.sign && insp.sign.ownerSignaturePath
+          ? `<div style="margin-top:6px;font-size:8pt;color:#555">ลายเซ็น Digital: <em>${escapeHtml(insp.sign.ownerSignaturePath)}</em></div>` : ''}
+      </div>
+      <div class="pd-sign-box">
+        <div class="pd-sign-title">ผู้รับมอบ (Tenant / เจ้าของห้อง)</div>
+        <div style="height:50px"></div>
+        <div class="pd-sign-line"></div>
+        <div class="pd-sign-name">ชื่อ: ............................................</div>
+        <div class="pd-sign-name" style="margin-top:4px">วันที่: ...............................&nbsp;&nbsp;&nbsp;ลายเซ็น</div>
+      </div>
+    </div>`;
+
+  // ── Force Pass note ───────────────────────────────────────
+  const fpNote = insp.forcePassReason ? `
+    <div style="background:#fef3c7;border:1px solid #fbbf24;border-radius:4px;padding:6px 10px;margin:8px 0;font-size:8.5pt;color:#92400e">
+      ⚡ <strong>Force Pass</strong> — อนุมัติโดย: ${escapeHtml(insp.forcePassBy || '-')} |
+      เหตุผล: ${escapeHtml(insp.forcePassReason)} |
+      วันที่: ${(insp.forcePassAt || '').split('T')[0] || '-'}
+    </div>` : '';
+
+  // ── Assemble full document ────────────────────────────────
+  document.getElementById('printDoc').innerHTML = `
+    <div class="pd-header">
+      <div>
+        <div class="pd-company">🏢 Ananda Development — Retail Inspection</div>
+        <div class="pd-subtitle">แบบฟอร์มตรวจรับมอบพื้นที่ค้าปลีก (Retail Unit Handover Inspection)</div>
+      </div>
+      <div class="pd-docno">
+        <div>เลขที่: <strong>${escapeHtml(insp.id ? insp.id.slice(-8).toUpperCase() : '-')}</strong></div>
+        <div>รอบที่: ${insp.round || 1}</div>
+        <div>พิมพ์: ${today}</div>
+      </div>
+    </div>
+    ${infoTable}
+    ${fpNote}
+    <div class="pd-section-title">รายละเอียดการตรวจ Checklist</div>
+    <table class="pd-items-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>รายการตรวจ</th>
+          <th>ผล</th>
+          <th>ระดับ</th>
+          <th>หมายเหตุ / รูปภาพ</th>
+        </tr>
+      </thead>
+      <tbody>${tableRows}${summaryRow}</tbody>
+    </table>
+    ${signBlock}
+    <div class="pd-footer">
+      Retail Unit Inspection System — Ananda Development | พิมพ์: ${today} | Ref: ${escapeHtml(insp.id || '-')}
+    </div>`;
+
+  setTimeout(() => {
+    window.print();
+    setTimeout(() => {
+      document.getElementById('printDoc').innerHTML = '';
+    }, 1200);
+  }, 200);
 }
 
 function showToast(msg, type = 'default') {

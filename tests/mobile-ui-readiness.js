@@ -35,7 +35,9 @@ assert('components makes action buttons full width on small phones', components.
 assert('components protects wide tables', components.includes('table { min-width: 640px; }'), 'table min-width/scroll support missing');
 
 assert('index has mobile filter layout', index.includes('.filter-bar .filter-group') && index.includes('min-width: 100%'), 'index filter mobile layout missing');
-assert('index confirm dialog adapts for mobile', index.includes('.confirm-overlay { padding: 12px; align-items: flex-end; }'), 'mobile confirm sheet missing');
+assert('index confirm dialog adapts for mobile',
+  components.includes('.confirm-overlay') && components.includes('align-items: flex-end'),
+  'mobile confirm sheet missing — confirm-overlay should be in components.css');
 
 assert('inspect has mobile sticky bar layout', inspect.includes('.sticky-bar{') && inspect.includes('grid-template-columns:1fr auto'), 'inspection mobile sticky bar missing');
 assert('inspect has mobile tabs offset', inspect.includes('.tabs{padding:0 8px;position:sticky'), 'inspection tabs mobile sticky rule missing');

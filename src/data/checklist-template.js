@@ -116,6 +116,19 @@ const CHECKLIST_TEMPLATE = [
     ]
   },
   {
+    id: 'fire_safety',
+    name: 'Smoke Detector & Sprinkler',
+    icon: '🔥',
+    items: [
+      { id: 'fs01', name: 'Smoke Detector — ติดตั้งครบตามแบบ ทดสอบแล้วดังสัญญาณ' },
+      { id: 'fs02', name: 'Sprinkler Head — ติดตั้งครบ ไม่มีรอยเสียหาย ไม่มีสิ่งกีดขวาง' },
+      { id: 'fs03', name: 'Fire Alarm Panel — ระบบทำงานปกติ ไม่มี Fault' },
+      { id: 'fs04', name: 'Emergency Light + Exit Sign — ติดตั้งครบ ทำงานได้เมื่อไฟดับ' },
+      { id: 'fs05', name: 'ถังดับเพลิง — ครบตามจุด ยังอยู่ในอายุการใช้งาน (ตรวจสอบวันหมดอายุ)' },
+      { id: 'fs06', name: 'Fire Hose Cabinet — ครบ ประตูเปิดได้ สายไม่รั่ว' },
+    ]
+  },
+  {
     id: 'extras',
     name: 'อุปกรณ์ / งานระบบอื่นๆ',
     icon: '🔧',
