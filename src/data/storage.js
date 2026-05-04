@@ -60,14 +60,15 @@ async function uploadSignature(blobOrFile, inspectionId, context = {}) {
   const photoId = context.photoId || _uid('sig');
   const projectId = context.projectId || 'default-project';
   const unitId = context.unitId || 'unknown-unit';
-  const storagePath = `signatures/${projectId}/${unitId}/${inspectionId}/owner_${photoId}.png`;
+  const signatureRole = context.signatureRole === 'staff' ? 'staff' : 'owner';
+  const storagePath = `signatures/${projectId}/${unitId}/${inspectionId}/${signatureRole}_${photoId}.png`;
 
   if (USE_FIREBASE && storage) {
     try {
       const ref = storage.ref(storagePath);
       const snap = await ref.put(blobOrFile, {
         contentType: 'image/png',
-        customMetadata: { photoId, photoType: 'signature', projectId, unitId, inspectionId }
+        customMetadata: { photoId, photoType: 'signature', signatureRole, projectId, unitId, inspectionId }
       });
       const downloadUrl = await snap.ref.getDownloadURL();
       return _photoPayload({
@@ -75,7 +76,7 @@ async function uploadSignature(blobOrFile, inspectionId, context = {}) {
         photoType: 'signature',
         storagePath,
         downloadUrl,
-        name: 'owner_signature.png',
+        name: `${signatureRole}_signature.png`,
         sizeBytes: blobOrFile.size || 0
       });
     } catch (e) {
@@ -88,7 +89,7 @@ async function uploadSignature(blobOrFile, inspectionId, context = {}) {
     photoType: 'signature',
     storagePath: '',
     downloadUrl: '',
-    name: 'owner_signature.png',
+    name: `${signatureRole}_signature.png`,
     sizeBytes: blobOrFile.size || 0,
     local: true
   });

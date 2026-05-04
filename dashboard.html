@@ -229,9 +229,9 @@
 </nav>
 
 <!-- SCRIPTS -->
-<script src="src/config/firebase.js?v=20260504-public-link"></script>
-<script src="src/data/firestore.js?v=20260504-public-link"></script>
-<script src="src/data/checklist-template.js?v=20260504-public-link"></script>
+<script src="src/config/firebase.js?v=20260504-print-sign"></script>
+<script src="src/data/firestore.js?v=20260504-print-sign"></script>
+<script src="src/data/checklist-template.js?v=20260504-print-sign"></script>
 
 <script>
 let allRooms = [];
@@ -562,6 +562,117 @@ function exportExcel() {
 }
 
 // ── TOAST ──────────────────────────────────────────────────
+function excelPhotoLink(photo, index) {
+  if (!photo) return '';
+  const url = typeof photo === 'string'
+    ? photo
+    : photo.downloadUrl || photo.url || photo.storagePath || photo.path || '';
+  if (!url) return '';
+  const safeUrl = escapeHtml(url);
+  return `<a href="${safeUrl}">Photo ${index + 1}</a>`;
+}
+
+function excelDateValue(value) {
+  if (!value) return '';
+  if (typeof value === 'string') return value.split('T')[0];
+  if (value.toDate && typeof value.toDate === 'function') return value.toDate().toISOString().split('T')[0];
+  if (value.seconds) return new Date(value.seconds * 1000).toISOString().split('T')[0];
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? String(value) : parsed.toISOString().split('T')[0];
+}
+
+function exportExcel() {
+  const resultLabel = {
+    pass: 'PASS',
+    fail: 'FAIL',
+    conditional_pass: 'CONDITIONAL PASS',
+    na: 'N/A',
+    pending: 'PENDING'
+  };
+  const severityLabel = { critical: 'Critical', major: 'Major', minor: 'Minor' };
+  const rows = [];
+  let no = 0;
+
+  allInspections.forEach(insp => {
+    const unit = allRooms.find(r => r.id === (insp.unitId || insp.roomId)) || {};
+    const items = insp.items || [];
+    items.forEach(item => {
+      no += 1;
+      const photos = (item.photos || []).slice(0, 5);
+      rows.push(`
+        <tr>
+          <td>${no}</td>
+          <td>${escapeHtml(unit.unitNumber || '')}</td>
+          <td>${escapeHtml(unit.project || unit.projectName || '')}</td>
+          <td>${escapeHtml(unit.building || '')}</td>
+          <td>${escapeHtml(unit.floor || '')}</td>
+          <td>${escapeHtml(insp.inspectedBy || '')}</td>
+          <td>${escapeHtml(insp.ownerName || '')}</td>
+          <td>${escapeHtml(excelDateValue(insp.inspectedAt))}</td>
+          <td>${escapeHtml(insp.round || '')}</td>
+          <td>${escapeHtml(item.category || '')}</td>
+          <td>${escapeHtml(item.name || '')}</td>
+          <td>${item.isCustom ? 'YES' : ''}</td>
+          <td class="result-${escapeHtml(item.result || item.status || 'pending')}">${resultLabel[item.result || item.status] || item.result || item.status || ''}</td>
+          <td>${(item.result || item.status) === 'fail' ? (severityLabel[item.severity] || item.severity || '') : ''}</td>
+          <td>${escapeHtml(item.note || '')}</td>
+          <td>${item.forcedPass ? 'YES' : ''}</td>
+          <td>${escapeHtml(item.forcePassReason || '')}</td>
+          <td>${photos.map(excelPhotoLink).join('<br>')}</td>
+          <td>${resultLabel[insp.overallResult] || insp.overallResult || ''}</td>
+          <td>${insp.isFinal ? 'Signed Off' : insp.workflowStatus || ''}</td>
+        </tr>`);
+    });
+  });
+
+  const html = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+body{font-family:Sarabun,Arial,sans-serif}
+table{border-collapse:collapse;width:100%}
+th{background:#1e3a8a;color:#fff;font-weight:700;border:1px solid #cbd5e1;padding:6px;text-align:left}
+td{border:1px solid #cbd5e1;padding:5px;vertical-align:top}
+.title{font-size:18px;font-weight:800;color:#1e3a8a;margin-bottom:4px}
+.meta{color:#64748b;margin-bottom:12px}
+.result-pass{color:#15803d;font-weight:700}
+.result-fail{color:#dc2626;font-weight:700}
+.result-na{color:#64748b;font-weight:700}
+.result-pending{color:#d97706;font-weight:700}
+a{color:#2563eb;text-decoration:underline}
+</style>
+</head>
+<body>
+<div class="title">Retail Inspection Item List</div>
+<div class="meta">Exported ${new Date().toLocaleString('th-TH')} | One row per checklist item | Photo links open the evidence image/path.</div>
+<table>
+<thead>
+<tr>
+<th>#</th><th>Unit</th><th>Project</th><th>Building</th><th>Floor</th>
+<th>Inspector</th><th>Receiver</th><th>Inspection Date</th><th>Round</th>
+<th>Category</th><th>Item List</th><th>Custom</th><th>Result</th><th>Severity</th>
+<th>Note</th><th>Force Pass</th><th>Force Pass Reason</th><th>Photos / Links</th>
+<th>Overall Result</th><th>Workflow Status</th>
+</tr>
+</thead>
+<tbody>${rows.join('') || '<tr><td colspan="20">No inspection items found</td></tr>'}</tbody>
+</table>
+</body>
+</html>`;
+
+  const blob = new Blob(['\ufeff' + html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url;
+  a.download = `inspection_item_list_${new Date().toISOString().split('T')[0]}.xls`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast('Excel item list exported');
+}
+
 function showToast(msg, type = 'default') {
   const t = document.getElementById('toast');
   t.textContent = msg;

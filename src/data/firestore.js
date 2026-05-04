@@ -421,6 +421,8 @@ async function signOffInspection(inspectionId, signData) {
       staffName: signData.staffName || _currentUid(),
       staffId: _currentUid(),
       staffSignedAt: _serverOrIso(),
+      staffSignaturePath: signData.staffSignaturePath || '',
+      staffSignatureUrl: signData.staffSignatureUrl || '',
       ownerName: signData.ownerName || '',
       ownerSignedAt: _serverOrIso(),
       ownerAcceptedResult: signData.ownerAcceptedResult,

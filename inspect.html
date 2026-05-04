@@ -31,6 +31,9 @@
 .photo-grid{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .photo-thumb{position:relative;width:74px;height:74px;border-radius:8px;overflow:hidden;border:1px solid var(--border);background:#fff}
 .photo-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.photo-wrap{position:relative;width:74px}
+.photo-remove{position:absolute;top:-7px;right:-7px;width:24px;height:24px;border:0;border-radius:50%;background:#dc2626;color:#fff;font-size:13px;font-weight:800;line-height:24px;cursor:pointer;box-shadow:0 2px 8px rgba(15,23,42,.25);z-index:2}
+.photo-caption{margin-top:3px;font-size:9px;color:var(--text-muted);text-align:center}
 .photo-add{width:74px;height:74px;border:1px dashed var(--border);border-radius:8px;background:#fff;color:var(--text-muted);font-size:18px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1}
 .photo-add span{font-size:9px;color:var(--text-muted)}
 .photo-btns{display:flex;gap:4px;margin-top:4px}
@@ -39,6 +42,8 @@
 .force-pass-banner{background:#fef9c3;border:1px solid #fbbf24;border-radius:8px;padding:8px 12px;font-size:11px;color:#92400e;margin-top:6px;display:flex;align-items:center;gap:6px}
 /* Custom item indicator */
 .item-custom-badge{font-size:9px;font-weight:700;background:#dbeafe;color:#1d4ed8;padding:2px 6px;border-radius:4px;white-space:nowrap}
+.custom-count-chip{font-size:11px;font-weight:800;background:#dbeafe;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:999px;padding:3px 8px;white-space:nowrap}
+.custom-row-meta{font-size:11px;color:var(--text-muted);margin-top:4px}
 /* Add topic section */
 .add-topic-card{background:var(--surface);border:2px dashed var(--border);border-radius:var(--radius-lg);padding:16px;margin-bottom:16px;text-align:center}
 .sticky-bar{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--border);padding:10px 24px;display:flex;align-items:center;gap:12px;z-index:40;box-shadow:0 -4px 16px rgba(0,0,0,.06);max-width:100vw}
@@ -63,6 +68,7 @@
   .item-actions{display:grid;grid-template-columns:repeat(3,1fr);margin-top:10px;justify-content:stretch}
   .item-detail{padding:10px;margin-top:8px}
   .photo-thumb,.photo-add{width:68px;height:68px}
+  .photo-wrap{width:68px}
   .sticky-bar{
     padding:10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
     display:grid;
@@ -106,6 +112,11 @@
 #sigPreviewWrap{margin-top:8px;display:none}
 #sigPreview{border:1px solid var(--border);border-radius:8px;max-width:100%;max-height:120px;display:block}
 #sigSignBtn{width:100%;padding:14px;background:#f0f4ff;border:2px dashed #93c5fd;border-radius:12px;font-size:14px;font-weight:600;color:#1e3a8a;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+.sig-card{margin:14px 0;padding:10px;border:1px solid var(--border);border-radius:12px;background:#fff}
+.sig-card label{margin-bottom:6px;display:block}
+.sig-preview-wrap{margin-top:8px;display:none}
+.sig-preview-wrap img{border:1px solid var(--border);border-radius:8px;max-width:100%;max-height:120px;display:block;background:#fff}
+.sig-status{font-size:11px;color:var(--text-muted);display:block;margin-top:4px}
 /* ── PRINT: hide everything, show only #printDoc ── */
 @media print {
   @page { size: A4 portrait; margin: 12mm 14mm; }
@@ -151,6 +162,8 @@
 #printDoc .pd-result-pend   { color: #d97706; font-weight: 700; }
 #printDoc .pd-photo-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
 #printDoc .pd-photo-row img { width: 56px; height: 56px; object-fit: cover; border: 1px solid #ccc; border-radius: 3px; }
+#printDoc .pd-photo-card { width: 68px; font-size: 6.5pt; color: #666; overflow-wrap: anywhere; }
+#printDoc .pd-photo-card img { width: 64px; height: 64px; object-fit: cover; border: 1px solid #bbb; border-radius: 4px; display: block; margin-bottom: 2px; }
 #printDoc .pd-force-pass { background: #fef3c7; color: #92400e; font-size: 8pt; padding: 2px 5px; border-radius: 3px; }
 #printDoc .pd-cat-row td { background: #dbeafe !important; font-weight: 700; color: #1e40af; }
 #printDoc .pd-sign-section {
@@ -159,6 +172,8 @@
 }
 #printDoc .pd-sign-box { border: 1px solid #ccc; border-radius: 6px; padding: 10px 14px; }
 #printDoc .pd-sign-title { font-weight: 700; font-size: 9.5pt; color: #1e3a8a; margin-bottom: 8px; }
+#printDoc .pd-sign-image { height: 58px; display: flex; align-items: center; justify-content: center; }
+#printDoc .pd-sign-image img { max-width: 100%; max-height: 54px; object-fit: contain; }
 #printDoc .pd-sign-line { border-top: 1px solid #555; margin: 28px 0 4px; }
 #printDoc .pd-sign-name { font-size: 8.5pt; color: #555; }
 #printDoc .pd-footer { margin-top: 10px; font-size: 8pt; color: #999; text-align: center; border-top: 1px solid #eee; padding-top: 6px; }
@@ -295,10 +310,20 @@
       </div>
     </div>
 
+    <div class="sig-card">
+      <label class="form-label">Sender / Staff Signature *</label>
+      <button class="btn btn-outline" style="width:100%;justify-content:center" onclick="openSigPad('staff')">Tap to sign sender</button>
+      <div id="staffSigPreviewWrap" class="sig-preview-wrap">
+        <img id="staffSigPreview" src="" alt="Sender signature preview">
+        <button class="btn btn-ghost btn-sm" style="margin-top:6px" onclick="clearSignatureAndPreview('staff')">Delete signature</button>
+      </div>
+      <span id="staffSigStatus" class="sig-status"></span>
+    </div>
+
     <!-- Signature area — opens full-screen pad -->
     <div style="margin:14px 0">
       <label class="form-label" style="margin-bottom:6px;display:block">ลายเซ็นผู้รับมอบ (Owner Signature) *</label>
-      <button id="sigSignBtn" onclick="openSigPad()">
+      <button id="sigSignBtn" onclick="openSigPad('owner')">
         ✏️ แตะที่นี่เพื่อเซ็นชื่อ
       </button>
       <div id="sigPreviewWrap">
@@ -375,10 +400,10 @@
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260504-public-link"></script>
-<script src="src/data/firestore.js?v=20260504-public-link"></script>
-<script src="src/data/storage.js?v=20260504-public-link"></script>
-<script src="src/data/checklist-template.js?v=20260504-public-link"></script>
+<script src="src/config/firebase.js?v=20260504-print-sign"></script>
+<script src="src/data/firestore.js?v=20260504-print-sign"></script>
+<script src="src/data/storage.js?v=20260504-print-sign"></script>
+<script src="src/data/checklist-template.js?v=20260504-print-sign"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -871,6 +896,178 @@ function removeCustomItem(itemId) {
 }
 
 // ── Force Pass (Issue #6) ────────────────────────────────────
+function categoryName(catId) {
+  if (catId === '__custom__') return 'Custom';
+  const cat = CHECKLIST_TEMPLATE.find(c => c.id === catId);
+  return cat ? cat.name : (catId || 'Custom');
+}
+
+function photoSrc(photo) {
+  if (!photo) return '';
+  if (typeof photo === 'string') return photo;
+  return photo.downloadUrl || photo.url || photo.dataUrl || photo.path || '';
+}
+
+function buildCategoryTabs() {
+  const standardTabs = CHECKLIST_TEMPLATE.map(cat => {
+    const items = inspection.items.filter(i => i.category === cat.id);
+    const done = items.filter(i => i.result !== 'pending').length;
+    const active = cat.id === activeCatId ? 'active' : '';
+    const customCount = items.filter(i => i.isCustom).length;
+    const customMark = customCount ? ` +${customCount} custom` : '';
+    return `<button class="tab ${active}" onclick="switchCat('${cat.id}')">${cat.icon || ''} ${cat.name} ${done}/${items.length}${customMark}</button>`;
+  });
+  const customItems = inspection.items.filter(i => i.isCustom);
+  const customActive = activeCatId === '__custom__' ? 'active' : '';
+  const customTab = `<button class="tab ${customActive}" onclick="switchCat('__custom__')">Custom Items ${customItems.length}</button>`;
+  document.getElementById('catTabs').innerHTML = [...standardTabs, customTab].join('');
+}
+
+function renderChecklist(catId) {
+  if (catId === '__custom__') {
+    const items = inspection.items.filter(i => i.isCustom);
+    document.getElementById('checklistArea').innerHTML = `
+      <section class="check-section">
+        <div class="check-head"><span>Custom Items</span><span class="custom-count-chip">${items.length} custom item(s)</span></div>
+        ${items.length ? items.map(renderItem).join('') : '<div class="empty-state" style="padding:18px"><h3>No custom items yet</h3></div>'}
+      </section>
+      <div class="add-topic-card">
+        <p style="margin:0 0 10px;color:var(--text-muted);font-size:13px">Add manual inspection items for special conditions or tenant/landlord agreements.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
+          <input class="form-input" id="customItemName" placeholder="Custom item name..." style="max-width:320px">
+          <select class="form-select" id="customItemCategory" style="max-width:180px">
+            <option value="__custom__" selected>Custom tab only</option>
+            ${CHECKLIST_TEMPLATE.map(c => `<option value="${c.id}">${c.icon || ''} ${c.name}</option>`).join('')}
+          </select>
+          <button class="btn btn-primary btn-sm" onclick="addCustomItem()">+ Add Custom Item</button>
+        </div>
+        <div class="custom-row-meta">Custom count updates immediately. Duplicate item names in the same category are blocked.</div>
+      </div>`;
+    return;
+  }
+  const cat = CHECKLIST_TEMPLATE.find(c => c.id === catId);
+  const items = inspection.items.filter(i => i.category === catId);
+  const customCount = items.filter(i => i.isCustom).length;
+  document.getElementById('checklistArea').innerHTML = `
+    <section class="check-section">
+      <div class="check-head"><span>${cat.icon || ''} ${cat.name}</span><span>${items.length} items${customCount ? ` (${customCount} custom)` : ''}</span></div>
+      ${items.map(renderItem).join('')}
+    </section>`;
+}
+
+function renderItem(item) {
+  const result = item.result || item.status || 'pending';
+  const isForced = item.forcedPass === true;
+  const failClass = result === 'fail' ? 'fail' : '';
+  const severity = item.severity || 'minor';
+  const customBadge = item.isCustom ? '<span class="item-custom-badge">Custom</span>' : '';
+  const forcedBanner = isForced
+    ? `<div class="force-pass-banner">Force Pass - ${escapeHtml(item.forcePassReason || '')} (${escapeHtml(item.forcePassBy || '')})</div>`
+    : '';
+  return `
+    <div class="item ${failClass}" id="item-${item.id}">
+      <div class="item-top">
+        <div>
+          <div class="item-name">${customBadge} ${escapeHtml(item.name)}</div>
+          ${item.isCustom ? `<div class="custom-row-meta">Custom category: ${escapeHtml(categoryName(item.category))}</div>` : ''}
+        </div>
+        <div class="item-actions">
+          <button class="status-btn ${result === 'pass' && !isForced ? 'active-pass' : ''}" onclick="setResult('${item.id}','pass')">Pass</button>
+          <button class="status-btn ${result === 'fail' ? 'active-fail' : ''}" onclick="setResult('${item.id}','fail')">Fail</button>
+          <button class="status-btn ${result === 'na' ? 'active-na' : ''}" onclick="setResult('${item.id}','na')">N/A</button>
+          ${item.isCustom ? `<button class="status-btn" style="color:#dc2626" onclick="removeCustomItem('${item.id}')">Delete</button>` : ''}
+        </div>
+      </div>
+      ${forcedBanner}
+      <div class="item-detail">
+        <div class="severity-row">
+          <label class="form-label">Severity</label>
+          <select class="form-select" onchange="setSeverity('${item.id}', this.value)">
+            <option value="minor" ${severity === 'minor' ? 'selected' : ''}>Minor</option>
+            <option value="major" ${severity === 'major' ? 'selected' : ''}>Major</option>
+            <option value="critical" ${severity === 'critical' ? 'selected' : ''}>Critical</option>
+          </select>
+        </div>
+        <textarea class="form-textarea" placeholder="Note / defect details..." oninput="setNote('${item.id}', this.value)">${escapeHtml(item.note || '')}</textarea>
+        <div class="photo-grid" id="photos-${item.id}">${renderPhotoGrid(item)}</div>
+        <input type="file" id="cam-${item.id}" accept="image/*" capture="environment" style="display:none" onchange="handlePhoto('${item.id}', this)">
+        <input type="file" id="file-${item.id}" accept="image/*" multiple style="display:none" onchange="handlePhoto('${item.id}', this)">
+      </div>
+    </div>`;
+}
+
+function renderPhotoGrid(item) {
+  const photos = item.photos || [];
+  const thumbs = photos.map((p, idx) => {
+    const src = photoSrc(p);
+    return `
+      <div class="photo-wrap">
+        <button class="photo-remove" type="button" onclick="event.stopPropagation();removeItemPhoto('${escapeHtml(item.id)}', ${idx});" title="Delete photo">x</button>
+        <button class="photo-thumb" type="button" onclick="openLightbox('${escapeHtml(src)}')"><img src="${escapeHtml(src)}" alt="photo ${idx + 1}"></button>
+        <div class="photo-caption">Photo ${idx + 1}</div>
+      </div>`;
+  }).join('');
+  const canAdd = photos.length < MAX_PHOTOS_ITEM;
+  const addBtn = canAdd ? `
+    <button class="photo-add" onclick="openPhotoSheet('${escapeHtml(item.id)}')" title="Add photo">
+      <span style="font-size:22px;line-height:1">+</span>
+      <span>Photo</span>
+    </button>` : '';
+  return thumbs + addBtn;
+}
+
+async function removeItemPhoto(itemId, photoIndex) {
+  const item = findItem(itemId);
+  if (!item || !Array.isArray(item.photos)) return;
+  if (!confirm('Delete this photo and retake/select another one?')) return;
+  item.photos.splice(photoIndex, 1);
+  const box = document.getElementById(`photos-${itemId}`);
+  if (box) box.innerHTML = renderPhotoGrid(item);
+  await saveDraft();
+  showToast('Photo deleted', 'success');
+}
+
+async function addCustomItem() {
+  const nameEl = document.getElementById('customItemName');
+  const catEl  = document.getElementById('customItemCategory');
+  const name   = (nameEl.value || '').trim();
+  if (!name) return showToast('Please enter a custom item name', 'error');
+  const catId  = catEl.value || '__custom__';
+  const normalizedName = name.toLowerCase().replace(/\s+/g, ' ');
+  const duplicate = inspection.items.find(i =>
+    i.isCustom && i.category === catId && String(i.name || '').trim().toLowerCase().replace(/\s+/g, ' ') === normalizedName
+  );
+  if (duplicate) return showToast('This custom item already exists in the selected category', 'error');
+
+  const id = 'cust_' + Date.now();
+  inspection.items.push({
+    id, category: catId, name,
+    result: 'pending', status: 'pending',
+    severity: null, note: '',
+    linkedDefectId: null, lockedFromPreviousRound: false,
+    photos: [], isCustom: true,
+    forcePassReason: null, forcePassBy: null, forcedPass: false
+  });
+  nameEl.value = '';
+  renderChecklist('__custom__');
+  buildCategoryTabs();
+  updateProgress();
+  await saveDraft();
+  showToast(`Custom item added. Total custom items: ${inspection.items.filter(i => i.isCustom).length}`, 'success');
+}
+
+async function removeCustomItem(itemId) {
+  const item = findItem(itemId);
+  if (!item || !item.isCustom) return;
+  if (!confirm(`Delete custom item "${item.name}"?`)) return;
+  inspection.items = inspection.items.filter(i => i.id !== itemId);
+  renderChecklist(activeCatId);
+  buildCategoryTabs();
+  updateProgress();
+  await saveDraft();
+  showToast(`Custom item deleted. Total custom items: ${inspection.items.filter(i => i.isCustom).length}`, 'success');
+}
+
 let _forcePassTarget = null;  // 'all' = force-pass whole inspection
 
 function openForcePass() {
@@ -932,7 +1129,7 @@ function openSignOff() {
   document.getElementById('soStaffName').value = inspection.inspectedBy || '';
   document.getElementById('soOwnerName').value = inspection.ownerName || '';
   document.getElementById('soAcceptedResult').value = inspection.overallResult !== 'pending' ? inspection.overallResult : '';
-  clearSignatureAndPreview();
+  clearSignatureAndPreview('all');
   document.getElementById('signOffOverlay').classList.add('active');
 }
 
@@ -1089,6 +1286,150 @@ async function confirmSignOff() {
     btn.textContent = 'Sign Off & Lock';
   }
 };
+
+let sigTarget = 'owner';
+let ownerSignatureBlob = null;
+let ownerSignatureDataUrl = '';
+let staffSignatureBlob = null;
+let staffSignatureDataUrl = '';
+
+function openSigPad(target = 'owner') {
+  sigTarget = target === 'staff' ? 'staff' : 'owner';
+  const title = document.querySelector('#sigPadHeader h3');
+  if (title) title.textContent = sigTarget === 'staff' ? 'Sender / Staff Signature' : 'Receiver / Owner Signature';
+  document.getElementById('sigPadOverlay').classList.add('active');
+  requestAnimationFrame(initSigPad);
+}
+
+async function confirmSigPad() {
+  if (!sigHasMark) return showToast('Please sign before confirming', 'error');
+  const canvas = document.getElementById('sigPadCanvas');
+  const dataUrl = canvas.toDataURL('image/png');
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+
+  if (sigTarget === 'staff') {
+    staffSignatureDataUrl = dataUrl;
+    staffSignatureBlob = blob;
+    document.getElementById('staffSigPreview').src = dataUrl;
+    document.getElementById('staffSigPreviewWrap').style.display = 'block';
+    document.getElementById('staffSigStatus').textContent = 'Sender signature captured';
+  } else {
+    ownerSignatureDataUrl = dataUrl;
+    ownerSignatureBlob = blob;
+    sigSignatureDataUrl = dataUrl;
+    sigSignatureBlob = blob;
+    document.getElementById('sigPreview').src = dataUrl;
+    document.getElementById('sigPreviewWrap').style.display = 'block';
+    document.getElementById('sigStatus').textContent = 'Receiver signature captured';
+  }
+  closeSigPad();
+}
+
+function clearSignatureAndPreview(target = 'owner') {
+  const clearOwner = target === 'owner' || target === 'all';
+  const clearStaff = target === 'staff' || target === 'all';
+
+  sigDrawing = false;
+  sigHasMark = false;
+
+  if (clearOwner) {
+    ownerSignatureBlob = null;
+    ownerSignatureDataUrl = '';
+    sigSignatureBlob = null;
+    sigSignatureDataUrl = '';
+    const preview = document.getElementById('sigPreview');
+    if (preview) preview.src = '';
+    const wrap = document.getElementById('sigPreviewWrap');
+    if (wrap) wrap.style.display = 'none';
+    const status = document.getElementById('sigStatus');
+    if (status) status.textContent = '';
+  }
+
+  if (clearStaff) {
+    staffSignatureBlob = null;
+    staffSignatureDataUrl = '';
+    const preview = document.getElementById('staffSigPreview');
+    if (preview) preview.src = '';
+    const wrap = document.getElementById('staffSigPreviewWrap');
+    if (wrap) wrap.style.display = 'none';
+    const status = document.getElementById('staffSigStatus');
+    if (status) status.textContent = '';
+  }
+
+  clearSigPad();
+}
+
+async function confirmSignOff() {
+  const staffName = document.getElementById('soStaffName').value.trim();
+  const ownerName = document.getElementById('soOwnerName').value.trim();
+  const acceptedResult = document.getElementById('soAcceptedResult').value;
+  if (!staffName) return showToast('Staff name is required', 'error');
+  if (!ownerName) return showToast('Receiver name is required', 'error');
+  if (!acceptedResult) return showToast('Owner accepted result is required', 'error');
+  if (!staffSignatureBlob) return showToast('Please capture sender signature first', 'error');
+  if (!ownerSignatureBlob) return showToast('Please capture receiver signature first', 'error');
+
+  const btn = document.getElementById('signOffConfirmBtn');
+  btn.disabled = true;
+  btn.textContent = 'Signing...';
+
+  try {
+    let staffSignaturePath = '';
+    let staffSignatureUrl = staffSignatureDataUrl;
+    let ownerSignaturePath = '';
+    let ownerSignatureUrl = ownerSignatureDataUrl;
+
+    if (typeof uploadSignature === 'function') {
+      const staffSig = await uploadSignature(staffSignatureBlob, inspection.id, {
+        projectId: inspection.projectId,
+        unitId: UNIT_ID,
+        signatureRole: 'staff'
+      });
+      staffSignaturePath = staffSig.storagePath || staffSig.path || '';
+      staffSignatureUrl = staffSig.downloadUrl || staffSig.url || staffSignatureUrl;
+
+      const ownerSig = await uploadSignature(ownerSignatureBlob, inspection.id, {
+        projectId: inspection.projectId,
+        unitId: UNIT_ID,
+        signatureRole: 'owner'
+      });
+      ownerSignaturePath = ownerSig.storagePath || ownerSig.path || '';
+      ownerSignatureUrl = ownerSig.downloadUrl || ownerSig.url || ownerSignatureUrl;
+    }
+
+    const signData = {
+      staffName,
+      ownerName,
+      ownerAcceptedResult: acceptedResult,
+      ownerAcceptedDefectIds: [],
+      staffSignaturePath,
+      staffSignatureUrl,
+      ownerSignaturePath,
+      ownerSignatureUrl,
+      signedDeviceInfo: {
+        userAgent: navigator.userAgent,
+        platform: /iPhone|iPad|Android/.test(navigator.userAgent) ? 'Mobile' : 'Desktop',
+        screenWidth: screen.width,
+        screenHeight: screen.height
+      }
+    };
+
+    if (USE_FIREBASE && USE_CALLABLE_FUNCTIONS && typeof firebase !== 'undefined' && firebase.functions) {
+      const fn = firebase.functions().httpsCallable('cloudFn_signOffInspection');
+      await fn({ inspectionId: inspection.id, ...signData });
+    } else {
+      await signOffInspection(inspection.id, signData);
+    }
+
+    closeSignOff();
+    showToast('Inspection signed off and locked', 'success');
+    setTimeout(() => location.href = 'index.html', 1400);
+  } catch (e) {
+    showToast('Sign-off failed: ' + e.message, 'error');
+    btn.disabled = false;
+    btn.textContent = 'Sign Off & Lock';
+  }
+}
 
 function openLightbox(url) {
   if (!url) return;
@@ -1289,6 +1630,190 @@ function showAllCatsForPrint() {
       document.getElementById('printDoc').innerHTML = '';
     }, 1200);
   }, 200);
+}
+
+function resultPrintLabel(result) {
+  return result === 'pass' ? 'PASS'
+    : result === 'fail' ? 'FAIL'
+    : result === 'na' ? 'N/A'
+    : result === 'conditional_pass' ? 'CONDITIONAL PASS'
+    : 'PENDING';
+}
+
+function resultPrintClass(result) {
+  return result === 'pass' ? 'pd-result-pass'
+    : result === 'fail' ? 'pd-result-fail'
+    : result === 'na' ? 'pd-result-na'
+    : 'pd-result-pend';
+}
+
+function printDateValue(value) {
+  if (!value) return '';
+  if (typeof value === 'string') return value.split('T')[0];
+  if (value.toDate && typeof value.toDate === 'function') return value.toDate().toISOString().split('T')[0];
+  if (value.seconds) return new Date(value.seconds * 1000).toISOString().split('T')[0];
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? String(value) : parsed.toISOString().split('T')[0];
+}
+
+function printPhotoStrip(item) {
+  const photos = item.photos || [];
+  if (!photos.length) return '<span style="color:#999">No photo</span>';
+  const imgs = photos.map((p, idx) => {
+    const src = photoSrc(p);
+    if (!src) return '';
+    const link = p.storagePath || p.path || p.downloadUrl || p.url || '';
+    return `
+      <div class="pd-photo-card">
+        <img src="${escapeHtml(src)}" alt="photo ${idx + 1}">
+        ${link ? `<div>${escapeHtml(String(link).slice(0, 70))}</div>` : ''}
+      </div>`;
+  }).join('');
+  return `<div class="pd-photo-row">${imgs}</div>`;
+}
+
+function waitForPrintImages(timeoutMs = 1800) {
+  const imgs = Array.from(document.querySelectorAll('#printDoc img'));
+  if (!imgs.length) return Promise.resolve();
+  return new Promise(resolve => {
+    let done = false;
+    let remaining = imgs.length;
+    const finishOne = () => {
+      remaining -= 1;
+      if (!done && remaining <= 0) {
+        done = true;
+        resolve();
+      }
+    };
+    setTimeout(() => {
+      if (!done) {
+        done = true;
+        resolve();
+      }
+    }, timeoutMs);
+    imgs.forEach(img => {
+      if (img.complete) finishOne();
+      else {
+        img.onload = finishOne;
+        img.onerror = finishOne;
+      }
+    });
+  });
+}
+
+async function showAllCatsForPrint() {
+  collectMeta();
+  const u = currentUnit || {};
+  const insp = inspection || {};
+  const items = insp.items || [];
+  const todayText = new Date().toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' });
+  const pass = items.filter(i => (i.result || i.status) === 'pass').length;
+  const fail = items.filter(i => (i.result || i.status) === 'fail').length;
+  const na = items.filter(i => (i.result || i.status) === 'na').length;
+  const pending = items.filter(i => !i.result || (i.result || i.status) === 'pending').length;
+  const photoCount = items.reduce((sum, item) => sum + ((item.photos || []).length), 0);
+  const sign = insp.sign || {};
+  const staffSig = sign.staffSignatureUrl ? `<img src="${escapeHtml(sign.staffSignatureUrl)}" alt="Staff signature">` : '';
+  const ownerSig = sign.ownerSignatureUrl ? `<img src="${escapeHtml(sign.ownerSignatureUrl)}" alt="Owner signature">` : '';
+
+  const rows = [];
+  let rowNum = 0;
+  const allCats = [...CHECKLIST_TEMPLATE, { id: '__custom__', name: 'Custom Items', icon: '' }];
+  allCats.forEach(cat => {
+    const catItems = cat.id === '__custom__'
+      ? items.filter(i => i.isCustom)
+      : items.filter(i => i.category === cat.id);
+    if (!catItems.length) return;
+    rows.push(`<tr class="pd-cat-row"><td colspan="6">${escapeHtml(cat.name)}</td></tr>`);
+    catItems.forEach(item => {
+      rowNum += 1;
+      const result = item.result || item.status || 'pending';
+      rows.push(`
+        <tr>
+          <td style="text-align:center;width:28px">${rowNum}</td>
+          <td>
+            <strong>${escapeHtml(item.name)}</strong>
+            ${item.isCustom ? '<span class="pd-force-pass">CUSTOM</span>' : ''}
+            ${item.forcedPass ? `<span class="pd-force-pass">FORCE PASS: ${escapeHtml(item.forcePassBy || '')}</span>` : ''}
+          </td>
+          <td style="text-align:center;width:82px" class="${resultPrintClass(result)}">${resultPrintLabel(result)}</td>
+          <td style="text-align:center;width:70px">${result === 'fail' ? escapeHtml(item.severity || 'minor') : '-'}</td>
+          <td>${item.note ? escapeHtml(item.note) : '-'}</td>
+          <td style="width:230px">${printPhotoStrip(item)}</td>
+        </tr>`);
+    });
+  });
+
+  document.getElementById('printDoc').innerHTML = `
+    <div class="pd-header">
+      <div>
+        <div class="pd-company">Ananda Development - Retail Inspection</div>
+        <div class="pd-subtitle">Retail Unit Handover Inspection / Final Checklist Report</div>
+      </div>
+      <div class="pd-docno">
+        <div>Document No.: <strong>${escapeHtml(insp.id ? insp.id.slice(-8).toUpperCase() : '-')}</strong></div>
+        <div>Round: ${escapeHtml(insp.round || 1)}</div>
+        <div>Printed: ${todayText}</div>
+      </div>
+    </div>
+
+    <table class="pd-info-table">
+      <tr><td>Unit</td><td>${escapeHtml(u.unitNumber || '-')}</td><td>Project</td><td>${escapeHtml(u.projectName || u.project || '-')}</td></tr>
+      <tr><td>Building / Floor</td><td>${escapeHtml((u.building || '-') + ' / ' + (u.floor || '-'))}</td><td>Room Type</td><td>${escapeHtml(u.type || '-')}</td></tr>
+      <tr><td>Inspector</td><td>${escapeHtml(insp.inspectedBy || '-')}</td><td>Receiver</td><td>${escapeHtml(insp.ownerName || '-')}</td></tr>
+      <tr><td>Inspection Date</td><td>${escapeHtml(printDateValue(insp.inspectedAt) || '-')}</td><td>Appointment</td><td>${escapeHtml(printDateValue(insp.appointmentAt) || '-')}</td></tr>
+      <tr><td>Electric Meter</td><td>${escapeHtml(insp.electricStart || '-')}</td><td>Water Meter</td><td>${escapeHtml(insp.waterStart || '-')}</td></tr>
+      <tr><td>Overall Result</td><td colspan="3"><strong class="${resultPrintClass(insp.overallResult)}">${resultPrintLabel(insp.overallResult)}</strong></td></tr>
+      ${insp.notes ? `<tr><td>Notes</td><td colspan="3">${escapeHtml(insp.notes)}</td></tr>` : ''}
+    </table>
+
+    <div class="pd-section-title">Inspection Summary</div>
+    <table class="pd-info-table">
+      <tr>
+        <td>Total Items</td><td>${items.length}</td>
+        <td>Photos</td><td>${photoCount}</td>
+      </tr>
+      <tr>
+        <td>PASS</td><td class="pd-result-pass">${pass}</td>
+        <td>FAIL</td><td class="pd-result-fail">${fail}</td>
+      </tr>
+      <tr>
+        <td>N/A</td><td class="pd-result-na">${na}</td>
+        <td>Pending</td><td class="pd-result-pend">${pending}</td>
+      </tr>
+    </table>
+
+    <div class="pd-section-title">Item List With Evidence Photos</div>
+    <table class="pd-items-table">
+      <thead>
+        <tr><th>#</th><th>Inspection Item</th><th>Result</th><th>Severity</th><th>Note</th><th>Photos / Links</th></tr>
+      </thead>
+      <tbody>${rows.join('')}</tbody>
+    </table>
+
+    <div class="pd-sign-section">
+      <div class="pd-sign-box">
+        <div class="pd-sign-title">Sender / Staff</div>
+        <div class="pd-sign-image">${staffSig}</div>
+        <div class="pd-sign-line"></div>
+        <div class="pd-sign-name">Name: ${escapeHtml(sign.staffName || insp.inspectedBy || '')}</div>
+        <div class="pd-sign-name">Date: ${escapeHtml(printDateValue(sign.staffSignedAt || sign.ownerSignedAt) || '')}</div>
+      </div>
+      <div class="pd-sign-box">
+        <div class="pd-sign-title">Receiver / Owner</div>
+        <div class="pd-sign-image">${ownerSig}</div>
+        <div class="pd-sign-line"></div>
+        <div class="pd-sign-name">Name: ${escapeHtml(sign.ownerName || insp.ownerName || '')}</div>
+        <div class="pd-sign-name">Accepted Result: ${resultPrintLabel(sign.ownerAcceptedResult || insp.overallResult)}</div>
+      </div>
+    </div>
+
+    <div class="pd-footer">Generated from Retail Inspection APP | Ref: ${escapeHtml(insp.id || '-')}</div>`;
+
+  showToast('Preparing print / PDF...');
+  await waitForPrintImages();
+  window.print();
+  setTimeout(() => { document.getElementById('printDoc').innerHTML = ''; }, 1400);
 }
 
 function showToast(msg, type = 'default') {

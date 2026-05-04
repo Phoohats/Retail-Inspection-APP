@@ -128,7 +128,16 @@ exports.cloudFn_submitInspection = onCall(async (request) => {
 
 exports.cloudFn_signOffInspection = onCall(async (request) => {
   const { uid } = assertRole(request, ["admin", "manager"]);
-  const { inspectionId, ownerSignaturePath, ownerAcceptedResult, ownerAcceptedDefectIds = [], signedDeviceInfo = {} } = request.data || {};
+  const {
+    inspectionId,
+    staffSignaturePath = "",
+    staffSignatureUrl = "",
+    ownerSignaturePath = "",
+    ownerSignatureUrl = "",
+    ownerAcceptedResult,
+    ownerAcceptedDefectIds = [],
+    signedDeviceInfo = {}
+  } = request.data || {};
   if (!inspectionId) throw new HttpsError("invalid-argument", "inspectionId is required.");
   const VALID_RESULTS = ["pass", "conditional_pass", "fail"];
   if (!ownerAcceptedResult || !VALID_RESULTS.includes(ownerAcceptedResult)) {
@@ -154,11 +163,14 @@ exports.cloudFn_signOffInspection = onCall(async (request) => {
         staffName: actorName(request, uid),
         staffId: uid,
         staffSignedAt: FieldValue.serverTimestamp(),
+        staffSignaturePath,
+        staffSignatureUrl,
         ownerName,
         ownerSignedAt: FieldValue.serverTimestamp(),
         ownerAcceptedResult,
         ownerAcceptedDefectIds,
-        ownerSignaturePath: ownerSignaturePath || "",
+        ownerSignaturePath,
+        ownerSignatureUrl,
         signedDeviceInfo,
         signedIpHash
       },

@@ -1035,3 +1035,34 @@ Risks/Notes:
 
 Next recommended step:
 - Enable Firebase Storage in Console, then deploy Storage rules.
+
+## 2026-05-04 19:39 - Codex
+
+Phase: Print, signature, photo review, custom item, and Excel export hardening
+
+Changed:
+- Created backup `versions/retail-inspection_20260504_1924_before_print_signature_photo_excel_fixes.zip`.
+- `inspect.html`: rebuilt the print/PDF output as a professional A4 inspection report with PASS/FAIL/N/A/PENDING status, summary counts, item list, evidence photos/links, and sender/receiver signature blocks.
+- `inspect.html`: added sender/staff signature capture alongside owner/receiver signature capture; both use the existing full-screen signature pad and are stored for PDF print.
+- `inspect.html`: made photo previews show under each checklist item, added delete/retake support, kept camera/gallery add flow available, and preserved mobile sticky PDF button.
+- `inspect.html`: improved custom item UX with visible custom counts, duplicate prevention within the same category, delete support, and immediate draft save after add/delete.
+- `dashboard.html`: replaced CSV-like export with formatted Excel-compatible `.xls` item-list export, including unit metadata, checklist result, severity, notes, custom/force-pass fields, and photo links.
+- `src/data/storage.js`, `src/data/firestore.js`, `functions/index.js`: added sender/staff signature path/url fields while keeping owner signature fields.
+- `index.html`, `inspect.html`, `dashboard.html`, `defects.html`, `manager.html`: bumped script cache key to `20260504-print-sign`.
+- `firebase.json`: added no-cache headers for HTML so Hosting does not serve stale page shells.
+
+Tested:
+- `npm run check:syntax` - PASS
+- `npm run check` - PASS
+- `npm run check:release` - PASS, no warnings
+- `node tests/phase7-manager-checks.js` - PASS, 40/40
+- Inline JS parse for `inspect.html` and `dashboard.html` - PASS
+- Local HTTP smoke for `index`, `inspect`, `dashboard`, `defects`, `manager` - PASS
+
+Remaining:
+- Deploy Hosting and verify live page loads `20260504-print-sign`.
+- Firebase Storage still needs Console setup before cloud-hosted evidence/signature image paths can be relied on; current fallback can still keep inspection/signature data usable for online testing.
+
+Risks/Notes:
+- Smartphone PDF output depends on the browser/OS print sheet (`window.print()`), so Android/iOS users should choose Save PDF/share from the native print dialog.
+- Public Link Mode remains intentionally open for link-based testing, not production security.
