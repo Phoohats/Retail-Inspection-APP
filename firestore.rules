@@ -30,26 +30,6 @@ service cloud.firestore {
       return request.auth != null ? request.auth.uid : "public-link-user";
     }
 
-    function notArchivingFromClient() {
-      return !request.resource.data.diff(resource.data).affectedKeys()
-        .hasAny(["isArchived", "archivedAt", "archivedBy"]);
-    }
-
-    function notChangingLockedFields() {
-      return !request.resource.data.diff(resource.data).affectedKeys()
-        .hasAny([
-          "overallResult",
-          "overallResultSource",
-          "workflowStatus",
-          "submittedAt",
-          "submittedBy",
-          "isFinal",
-          "lockedAt",
-          "lockedBy",
-          "sign"
-        ]);
-    }
-
     match /projects/{projectId} {
       allow read: if isSignedIn();
       allow create: if isAdmin()
@@ -90,6 +70,7 @@ service cloud.firestore {
         && request.resource.data.createdBy == callerUid();
       // Public Link Mode allows client submit/sign-off/manager edits because callable
       // Functions are disabled for this temporary shared-link test mode.
+      // The client may write final-state fields such as isFinal and lockedAt here.
       allow update: if isInspector();
       allow delete: if false;
     }
