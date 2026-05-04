@@ -966,3 +966,29 @@ Risks/Notes:
 
 Next recommended step:
 - Deploy to Firebase and verify the live URL no longer shows a login popup or stale cached config.
+
+## 2026-05-04 18:13 - Codex
+
+Phase: Public Link Mode online deploy verification
+
+Changed:
+- Pushed Public Link Mode commits to GitHub `main`: `06b3d02`, then rules cleanup `a5c0779`.
+- Deployed Firebase Hosting for `https://retail-inspection-app-9783d.web.app`.
+- Deployed Firestore rules for public-link access with no compiler warnings after cleanup.
+- Attempted Storage rules deploy; Firebase Storage is not set up yet in Console.
+
+Tested:
+- Live Hosting config header - PASS (`Cache-Control: no-cache, no-store, must-revalidate`)
+- Live Hosting content - PASS: page loads `20260504-public-link`, no Firebase Auth SDK, no auth panel strings.
+- Online Firestore public smoke - PASS: unauthenticated REST writes created `codex-public-unit-mor3pkg3` and `codex-public-insp-mor3pkg3`, then updated inspection/unit to submitted/pass.
+
+Remaining:
+- Enable Firebase Storage in Console, then deploy `storage.rules`.
+- Real-device UI test for photo upload/signature remains needed after Storage is enabled.
+
+Risks/Notes:
+- Public Link Mode is live online and intentionally allows anyone with the link to write Firestore data.
+- Evidence image upload will still fail or fall back until Firebase Storage is initialized.
+
+Next recommended step:
+- Open the live Hosting URL in a phone browser and run one real inspection flow; enable Storage before relying on image uploads.
