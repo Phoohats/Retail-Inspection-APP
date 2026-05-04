@@ -63,20 +63,24 @@ async function uploadSignature(blobOrFile, inspectionId, context = {}) {
   const storagePath = `signatures/${projectId}/${unitId}/${inspectionId}/owner_${photoId}.png`;
 
   if (USE_FIREBASE && storage) {
-    const ref = storage.ref(storagePath);
-    const snap = await ref.put(blobOrFile, {
-      contentType: 'image/png',
-      customMetadata: { photoId, photoType: 'signature', projectId, unitId, inspectionId }
-    });
-    const downloadUrl = await snap.ref.getDownloadURL();
-    return _photoPayload({
-      photoId,
-      photoType: 'signature',
-      storagePath,
-      downloadUrl,
-      name: 'owner_signature.png',
-      sizeBytes: blobOrFile.size || 0
-    });
+    try {
+      const ref = storage.ref(storagePath);
+      const snap = await ref.put(blobOrFile, {
+        contentType: 'image/png',
+        customMetadata: { photoId, photoType: 'signature', projectId, unitId, inspectionId }
+      });
+      const downloadUrl = await snap.ref.getDownloadURL();
+      return _photoPayload({
+        photoId,
+        photoType: 'signature',
+        storagePath,
+        downloadUrl,
+        name: 'owner_signature.png',
+        sizeBytes: blobOrFile.size || 0
+      });
+    } catch (e) {
+      console.warn('uploadSignature Firebase failed:', e.message);
+    }
   }
 
   return _photoPayload({

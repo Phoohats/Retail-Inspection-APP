@@ -992,3 +992,24 @@ Risks/Notes:
 
 Next recommended step:
 - Open the live Hosting URL in a phone browser and run one real inspection flow; enable Storage before relying on image uploads.
+
+## 2026-05-04 18:18 - Codex
+
+Phase: Public Link Mode Storage fallback hardening
+
+Changed:
+- `src/data/storage.js`: added Firebase failure fallback for `uploadSignature()` so sign-off can continue with the captured local signature data even when Firebase Storage has not been initialized yet.
+
+Tested:
+- `npm run check:syntax` - PASS
+- `npm run check` - PASS
+
+Remaining:
+- Deploy Hosting again so the signature fallback is live.
+- Enable Firebase Storage in Console before relying on cloud-hosted evidence/signature image storage.
+
+Risks/Notes:
+- Until Storage is enabled, photos/signatures may be stored in Firestore records as local data URLs/fallback payloads instead of cloud Storage paths.
+
+Next recommended step:
+- Deploy Hosting and then test sign-off on the live URL.
