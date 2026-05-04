@@ -1066,3 +1066,34 @@ Remaining:
 Risks/Notes:
 - Smartphone PDF output depends on the browser/OS print sheet (`window.print()`), so Android/iOS users should choose Save PDF/share from the native print dialog.
 - Public Link Mode remains intentionally open for link-based testing, not production security.
+
+## 2026-05-05 20:34 - Codex
+
+Phase: Mobile inspection touch/sign/photo/print fix
+
+Changed:
+- Created backup `versions/retail-inspection_20260505_2015_before_mobile_sign_photo_print_fixes.zip`.
+- `inspect.html`: kept PASS button highlighted green when an item is already pass/force-pass, and prevented force-pass items from toggling back to pending by tapping PASS again.
+- `inspect.html`: locked page/body scrolling while the full-screen signature pad is open, added touchmove prevention, pointer capture, and reset drawing state per signature session.
+- `inspect.html`: compressed signature canvas snapshots before saving, added upload/sign-off timeouts, and kept local signature data as fallback so the sign-off button does not stay stuck on `Signing...` if Storage is slow/not initialized.
+- `inspect.html`: added immediate local photo previews under each item before cloud upload completes, preserved delete/retake support, and queued cloud retry if Storage upload is unavailable.
+- `inspect.html`: changed mobile PDF/print flow to call the native print dialog immediately after building the document, avoiding mobile browser blocking caused by waiting on async image loading.
+- `src/data/storage.js`: allowed signature fallback payloads to carry the compressed local data URL.
+- HTML pages: bumped runtime script cache key to `20260505-mobile-fix`.
+
+Tested:
+- `npm run check:syntax` - PASS
+- Inline JS parse for `inspect.html` - PASS
+- Feature pattern check for mobile signature/photo/print fixes - PASS
+- `npm run check` - PASS
+- `npm run check:release` - PASS, no warnings
+- `node tests/phase7-manager-checks.js` - PASS, 40/40
+- Local HTTP smoke for `index`, `inspect`, `dashboard`, `defects`, `manager` - PASS
+
+Remaining:
+- Deploy Hosting and verify live pages load `20260505-mobile-fix`.
+- Real iPhone/iPad/Android print dialog and signature touch test should be repeated on the live URL.
+
+Risks/Notes:
+- Firebase Storage is still not initialized in Console, so image/signature cloud URLs may continue using local fallback data until Storage is enabled.
+- Mobile PDF export still relies on the browser/OS print sheet; users need to select Save PDF/share from that native dialog.

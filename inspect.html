@@ -108,6 +108,7 @@
 .sig-guide-line{position:absolute;left:5%;right:5%;border-top:1px dashed #ccc;pointer-events:none}
 #sigPadFooter{display:flex;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border);flex-shrink:0}
 #sigPadFooter .btn{flex:1;padding:13px}
+body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch-action:none;overscroll-behavior:none}
 /* Signature preview thumbnail in sign-off form */
 #sigPreviewWrap{margin-top:8px;display:none}
 #sigPreview{border:1px solid var(--border);border-radius:8px;max-width:100%;max-height:120px;display:block}
@@ -400,10 +401,10 @@
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260504-print-sign"></script>
-<script src="src/data/firestore.js?v=20260504-print-sign"></script>
-<script src="src/data/storage.js?v=20260504-print-sign"></script>
-<script src="src/data/checklist-template.js?v=20260504-print-sign"></script>
+<script src="src/config/firebase.js?v=20260505-mobile-fix"></script>
+<script src="src/data/firestore.js?v=20260505-mobile-fix"></script>
+<script src="src/data/storage.js?v=20260505-mobile-fix"></script>
+<script src="src/data/checklist-template.js?v=20260505-mobile-fix"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -612,7 +613,7 @@ function renderItem(item) {
       <div class="item-top">
         <div class="item-name">${customBadge} ${escapeHtml(item.name)}</div>
         <div class="item-actions">
-          <button class="status-btn ${result === 'pass' && !isForced ? 'active-pass' : ''}" onclick="setResult('${item.id}','pass')">Pass</button>
+          <button class="status-btn ${result === 'pass' ? 'active-pass' : ''}" onclick="setResult('${item.id}','pass')">Pass</button>
           <button class="status-btn ${result === 'fail' ? 'active-fail' : ''}" onclick="setResult('${item.id}','fail')">Fail</button>
           <button class="status-btn ${result === 'na' ? 'active-na' : ''}" onclick="setResult('${item.id}','na')">N/A</button>
           ${item.isCustom ? `<button class="status-btn" style="color:#dc2626" onclick="removeCustomItem('${item.id}')">✕</button>` : ''}
@@ -657,7 +658,7 @@ function renderPhotoGrid(item) {
 function setResult(itemId, result) {
   const item = findItem(itemId);
   const current = item.result || item.status || 'pending';
-  const next = current === result ? 'pending' : result;
+  const next = current === result && !item.forcedPass ? 'pending' : result;
   item.result = next;
   item.status = next;
   item.severity = next === 'fail' ? (item.severity || 'minor') : null;
@@ -754,16 +755,33 @@ handlePhoto = async function(itemId, input) {
 
   let added = 0;
   for (const file of uploadFiles) {
+    const photoType = item.result === 'fail' ? 'defect_before' : 'inspection';
+    let localPhoto = null;
     try {
-      const photo = await uploadPhoto(file, inspection.id, itemId, {
+      localPhoto = await localPhotoFromFile(file, itemId, photoType);
+      item.photos.push(localPhoto);
+      added += 1;
+      const box = document.getElementById(`photos-${itemId}`);
+      if (box) box.innerHTML = renderPhotoGrid(item);
+
+      const photo = await withTimeout(uploadPhoto(file, inspection.id, itemId, {
         projectId: inspection.projectId,
         unitId: UNIT_ID,
-        photoType: item.result === 'fail' ? 'defect_before' : 'inspection'
+        photoType
+      }), 9000, 'photo upload');
+      Object.assign(localPhoto, photo, {
+        downloadUrl: photo.downloadUrl || photo.url || localPhoto.downloadUrl,
+        url: photo.url || photo.downloadUrl || localPhoto.url,
+        dataUrl: photo.dataUrl || localPhoto.dataUrl
       });
-      item.photos.push(photo);
-      added += 1;
+      if (box) box.innerHTML = renderPhotoGrid(item);
     } catch (e) {
-      showToast('Photo upload failed - queued for retry', 'error');
+      if (!localPhoto) {
+        showToast('Photo preview failed - please try again', 'error');
+        continue;
+      }
+      console.warn('Photo cloud upload deferred:', e.message);
+      showToast('Photo saved locally - cloud upload will need retry after Storage is ready', 'error');
       if (typeof enqueuePendingWrite === 'function') {
         enqueuePendingWrite({
           type: 'photo_retry',
@@ -905,7 +923,62 @@ function categoryName(catId) {
 function photoSrc(photo) {
   if (!photo) return '';
   if (typeof photo === 'string') return photo;
-  return photo.downloadUrl || photo.url || photo.dataUrl || photo.path || '';
+  return photo.downloadUrl || photo.url || photo.dataUrl || photo.localUrl || photo.previewUrl || '';
+}
+
+function withTimeout(promise, timeoutMs, label = 'operation') {
+  let timer;
+  return Promise.race([
+    Promise.resolve(promise).finally(() => clearTimeout(timer)),
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`${label} timed out`)), timeoutMs);
+    })
+  ]);
+}
+
+function localPhotoFromFile(file, itemId, photoType = 'inspection') {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = ev => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        const maxWidth = 1280;
+        let w = img.width;
+        let h = img.height;
+        if (w > maxWidth) {
+          h = Math.round(h * maxWidth / w);
+          w = maxWidth;
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+        const now = new Date().toISOString();
+        const photoId = `local_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        resolve({
+          photoId,
+          photoType,
+          itemId,
+          storagePath: '',
+          path: '',
+          downloadUrl: dataUrl,
+          url: dataUrl,
+          dataUrl,
+          name: file.name,
+          sizeBytes: file.size,
+          size: file.size,
+          addedAt: now,
+          addedBy: currentUid(),
+          local: true
+        });
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 function buildCategoryTabs() {
@@ -972,7 +1045,7 @@ function renderItem(item) {
           ${item.isCustom ? `<div class="custom-row-meta">Custom category: ${escapeHtml(categoryName(item.category))}</div>` : ''}
         </div>
         <div class="item-actions">
-          <button class="status-btn ${result === 'pass' && !isForced ? 'active-pass' : ''}" onclick="setResult('${item.id}','pass')">Pass</button>
+          <button class="status-btn ${result === 'pass' ? 'active-pass' : ''}" onclick="setResult('${item.id}','pass')">Pass</button>
           <button class="status-btn ${result === 'fail' ? 'active-fail' : ''}" onclick="setResult('${item.id}','fail')">Fail</button>
           <button class="status-btn ${result === 'na' ? 'active-na' : ''}" onclick="setResult('${item.id}','na')">N/A</button>
           ${item.isCustom ? `<button class="status-btn" style="color:#dc2626" onclick="removeCustomItem('${item.id}')">Delete</button>` : ''}
@@ -1138,12 +1211,34 @@ function closeSignOff() {
 }
 
 function openSigPad() {
+  lockSigPadScroll();
   document.getElementById('sigPadOverlay').classList.add('active');
   requestAnimationFrame(initSigPad);
 }
 
 function closeSigPad() {
   document.getElementById('sigPadOverlay').classList.remove('active');
+  unlockSigPadScroll();
+}
+
+let sigPadScrollY = 0;
+function preventSigPadScroll(e) {
+  const overlay = document.getElementById('sigPadOverlay');
+  if (overlay && overlay.classList.contains('active')) e.preventDefault();
+}
+
+function lockSigPadScroll() {
+  sigPadScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+  document.body.style.top = `-${sigPadScrollY}px`;
+  document.body.classList.add('sig-pad-open');
+  document.addEventListener('touchmove', preventSigPadScroll, { passive: false });
+}
+
+function unlockSigPadScroll() {
+  document.removeEventListener('touchmove', preventSigPadScroll);
+  document.body.classList.remove('sig-pad-open');
+  document.body.style.top = '';
+  if (sigPadScrollY) window.scrollTo(0, sigPadScrollY);
 }
 
 function initSigPad() {
@@ -1167,13 +1262,17 @@ function initSigPad() {
   sigPadCtx.lineWidth = 3;
   sigPadCtx.lineCap = 'round';
   sigPadCtx.lineJoin = 'round';
+  sigDrawing = false;
+  sigHasMark = false;
 
   function point(e) {
+    const src = e.touches && e.touches.length ? e.touches[0] : (e.changedTouches && e.changedTouches.length ? e.changedTouches[0] : e);
     const r = cv.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
+    return { x: src.clientX - r.left, y: src.clientY - r.top };
   }
   function start(e) {
     e.preventDefault();
+    if (e.pointerId && cv.setPointerCapture) cv.setPointerCapture(e.pointerId);
     sigDrawing = true;
     const p = point(e);
     sigPadCtx.beginPath();
@@ -1189,9 +1288,14 @@ function initSigPad() {
   }
   function end(e) {
     e.preventDefault();
+    if (e.pointerId && cv.releasePointerCapture) {
+      try { cv.releasePointerCapture(e.pointerId); } catch (_) {}
+    }
     sigDrawing = false;
   }
 
+  cv.addEventListener('touchstart', preventSigPadScroll, { passive: false });
+  cv.addEventListener('touchmove', preventSigPadScroll, { passive: false });
   cv.addEventListener('pointerdown', start, { passive: false });
   cv.addEventListener('pointermove', move, { passive: false });
   cv.addEventListener('pointerup', end, { passive: false });
@@ -1297,15 +1401,31 @@ function openSigPad(target = 'owner') {
   sigTarget = target === 'staff' ? 'staff' : 'owner';
   const title = document.querySelector('#sigPadHeader h3');
   if (title) title.textContent = sigTarget === 'staff' ? 'Sender / Staff Signature' : 'Receiver / Owner Signature';
+  lockSigPadScroll();
   document.getElementById('sigPadOverlay').classList.add('active');
   requestAnimationFrame(initSigPad);
 }
 
+async function signatureCanvasSnapshot() {
+  const source = document.getElementById('sigPadCanvas');
+  const ratio = source.width / Math.max(source.height, 1);
+  const outW = Math.min(900, source.width);
+  const outH = Math.max(220, Math.round(outW / ratio));
+  const out = document.createElement('canvas');
+  out.width = outW;
+  out.height = outH;
+  const ctx = out.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, out.width, out.height);
+  ctx.drawImage(source, 0, 0, source.width, source.height, 0, 0, out.width, out.height);
+  const dataUrl = out.toDataURL('image/png');
+  const blob = await new Promise(resolve => out.toBlob(resolve, 'image/png'));
+  return { dataUrl, blob };
+}
+
 async function confirmSigPad() {
   if (!sigHasMark) return showToast('Please sign before confirming', 'error');
-  const canvas = document.getElementById('sigPadCanvas');
-  const dataUrl = canvas.toDataURL('image/png');
-  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+  const { dataUrl, blob } = await signatureCanvasSnapshot();
 
   if (sigTarget === 'staff') {
     staffSignatureDataUrl = dataUrl;
@@ -1359,6 +1479,28 @@ function clearSignatureAndPreview(target = 'owner') {
   clearSigPad();
 }
 
+async function uploadSignatureSafe(blob, dataUrl, signatureRole) {
+  if (typeof uploadSignature !== 'function') {
+    return { storagePath: '', path: '', downloadUrl: dataUrl, url: dataUrl, local: true };
+  }
+  try {
+    const payload = await withTimeout(uploadSignature(blob, inspection.id, {
+      projectId: inspection.projectId,
+      unitId: UNIT_ID,
+      signatureRole,
+      fallbackDataUrl: dataUrl
+    }), 9000, `${signatureRole} signature upload`);
+    return {
+      ...payload,
+      downloadUrl: payload.downloadUrl || payload.url || dataUrl,
+      url: payload.url || payload.downloadUrl || dataUrl
+    };
+  } catch (e) {
+    console.warn(`${signatureRole} signature cloud upload deferred:`, e.message);
+    return { storagePath: '', path: '', downloadUrl: dataUrl, url: dataUrl, local: true };
+  }
+}
+
 async function confirmSignOff() {
   const staffName = document.getElementById('soStaffName').value.trim();
   const ownerName = document.getElementById('soOwnerName').value.trim();
@@ -1379,23 +1521,13 @@ async function confirmSignOff() {
     let ownerSignaturePath = '';
     let ownerSignatureUrl = ownerSignatureDataUrl;
 
-    if (typeof uploadSignature === 'function') {
-      const staffSig = await uploadSignature(staffSignatureBlob, inspection.id, {
-        projectId: inspection.projectId,
-        unitId: UNIT_ID,
-        signatureRole: 'staff'
-      });
-      staffSignaturePath = staffSig.storagePath || staffSig.path || '';
-      staffSignatureUrl = staffSig.downloadUrl || staffSig.url || staffSignatureUrl;
+    const staffSig = await uploadSignatureSafe(staffSignatureBlob, staffSignatureDataUrl, 'staff');
+    staffSignaturePath = staffSig.storagePath || staffSig.path || '';
+    staffSignatureUrl = staffSig.downloadUrl || staffSig.url || staffSignatureUrl;
 
-      const ownerSig = await uploadSignature(ownerSignatureBlob, inspection.id, {
-        projectId: inspection.projectId,
-        unitId: UNIT_ID,
-        signatureRole: 'owner'
-      });
-      ownerSignaturePath = ownerSig.storagePath || ownerSig.path || '';
-      ownerSignatureUrl = ownerSig.downloadUrl || ownerSig.url || ownerSignatureUrl;
-    }
+    const ownerSig = await uploadSignatureSafe(ownerSignatureBlob, ownerSignatureDataUrl, 'owner');
+    ownerSignaturePath = ownerSig.storagePath || ownerSig.path || '';
+    ownerSignatureUrl = ownerSig.downloadUrl || ownerSig.url || ownerSignatureUrl;
 
     const signData = {
       staffName,
@@ -1416,9 +1548,9 @@ async function confirmSignOff() {
 
     if (USE_FIREBASE && USE_CALLABLE_FUNCTIONS && typeof firebase !== 'undefined' && firebase.functions) {
       const fn = firebase.functions().httpsCallable('cloudFn_signOffInspection');
-      await fn({ inspectionId: inspection.id, ...signData });
+      await withTimeout(fn({ inspectionId: inspection.id, ...signData }), 15000, 'sign-off');
     } else {
-      await signOffInspection(inspection.id, signData);
+      await withTimeout(signOffInspection(inspection.id, signData), 15000, 'sign-off');
     }
 
     closeSignOff();
@@ -1447,7 +1579,11 @@ function goBack() {
 
 // ── Print / PDF — Professional A4 Form ───────────────────
 function printOrShare() {
-  showAllCatsForPrint();
+  showAllCatsForPrint({ immediatePrint: isMobilePrintDevice() });
+}
+
+function isMobilePrintDevice() {
+  return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') || window.innerWidth <= 760;
 }
 
 function showAllCatsForPrint() {
@@ -1701,7 +1837,7 @@ function waitForPrintImages(timeoutMs = 1800) {
   });
 }
 
-async function showAllCatsForPrint() {
+async function showAllCatsForPrint(options = {}) {
   collectMeta();
   const u = currentUnit || {};
   const insp = inspection || {};
@@ -1811,6 +1947,11 @@ async function showAllCatsForPrint() {
     <div class="pd-footer">Generated from Retail Inspection APP | Ref: ${escapeHtml(insp.id || '-')}</div>`;
 
   showToast('Preparing print / PDF...');
+  if (options.immediatePrint) {
+    window.print();
+    setTimeout(() => { document.getElementById('printDoc').innerHTML = ''; }, 1400);
+    return;
+  }
   await waitForPrintImages();
   window.print();
   setTimeout(() => { document.getElementById('printDoc').innerHTML = ''; }, 1400);
@@ -1842,3 +1983,4 @@ function escapeHtml(value) {
 </script>
 </body>
 </html>
+

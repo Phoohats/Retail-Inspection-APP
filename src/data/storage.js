@@ -88,7 +88,7 @@ async function uploadSignature(blobOrFile, inspectionId, context = {}) {
     photoId,
     photoType: 'signature',
     storagePath: '',
-    downloadUrl: '',
+    downloadUrl: context.fallbackDataUrl || '',
     name: `${signatureRole}_signature.png`,
     sizeBytes: blobOrFile.size || 0,
     local: true
