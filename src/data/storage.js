@@ -3,8 +3,8 @@
 //  Source of truth: storagePath. downloadUrl is a cache only.
 // ============================================================
 
-const MAX_PHOTO_WIDTH = 1200;
-const JPEG_QUALITY = 0.82;
+const MAX_PHOTO_WIDTH = 960;
+const JPEG_QUALITY = 0.72;
 const MAX_PHOTOS_ITEM = 5;
 
 async function uploadPhoto(file, inspectionId, itemId, context = {}) {

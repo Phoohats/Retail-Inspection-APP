@@ -401,10 +401,10 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260505-mobile-fix"></script>
-<script src="src/data/firestore.js?v=20260505-mobile-fix"></script>
-<script src="src/data/storage.js?v=20260505-mobile-fix"></script>
-<script src="src/data/checklist-template.js?v=20260505-mobile-fix"></script>
+<script src="src/config/firebase.js?v=20260505-photo-clean"></script>
+<script src="src/data/firestore.js?v=20260505-photo-clean"></script>
+<script src="src/data/storage.js?v=20260505-photo-clean"></script>
+<script src="src/data/checklist-template.js?v=20260505-photo-clean"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -599,62 +599,6 @@ function renderChecklist(catId) {
     </section>`;
 }
 
-function renderItem(item) {
-  const result = item.result || item.status || 'pending';
-  const isForced = item.forcedPass === true;
-  const failClass = result === 'fail' ? 'fail' : '';
-  const severity = item.severity || 'minor';
-  const customBadge = item.isCustom ? '<span class="item-custom-badge">Custom</span>' : '';
-  const forcedBanner = isForced
-    ? `<div class="force-pass-banner">⚡ Force Pass — ${escapeHtml(item.forcePassReason || '')} (${escapeHtml(item.forcePassBy || '')})</div>`
-    : '';
-  return `
-    <div class="item ${failClass}" id="item-${item.id}">
-      <div class="item-top">
-        <div class="item-name">${customBadge} ${escapeHtml(item.name)}</div>
-        <div class="item-actions">
-          <button class="status-btn ${result === 'pass' ? 'active-pass' : ''}" onclick="setResult('${item.id}','pass')">Pass</button>
-          <button class="status-btn ${result === 'fail' ? 'active-fail' : ''}" onclick="setResult('${item.id}','fail')">Fail</button>
-          <button class="status-btn ${result === 'na' ? 'active-na' : ''}" onclick="setResult('${item.id}','na')">N/A</button>
-          ${item.isCustom ? `<button class="status-btn" style="color:#dc2626" onclick="removeCustomItem('${item.id}')">✕</button>` : ''}
-        </div>
-      </div>
-      ${forcedBanner}
-      <div class="item-detail">
-        <div class="severity-row">
-          <label class="form-label">Severity</label>
-          <select class="form-select" onchange="setSeverity('${item.id}', this.value)">
-            <option value="minor" ${severity === 'minor' ? 'selected' : ''}>Minor</option>
-            <option value="major" ${severity === 'major' ? 'selected' : ''}>Major</option>
-            <option value="critical" ${severity === 'critical' ? 'selected' : ''}>Critical</option>
-          </select>
-        </div>
-        <textarea class="form-textarea" placeholder="Note / defect details..." oninput="setNote('${item.id}', this.value)">${escapeHtml(item.note || '')}</textarea>
-        <div class="photo-grid" id="photos-${item.id}">${renderPhotoGrid(item)}</div>
-        <!-- Camera input: forces camera on mobile -->
-        <input type="file" id="cam-${item.id}" accept="image/*" capture="environment" style="display:none" onchange="handlePhoto('${item.id}', this)">
-        <!-- Gallery input: opens photo library and allows selecting existing phone photos -->
-        <input type="file" id="file-${item.id}" accept="image/*" multiple style="display:none" onchange="handlePhoto('${item.id}', this)">
-      </div>
-    </div>`;
-}
-
-function renderPhotoGrid(item) {
-  const photos = item.photos || [];
-  const thumbs = photos.map((p, idx) => {
-    const src = p.downloadUrl || p.url || '';
-    return `<button class="photo-thumb" onclick="openLightbox('${escapeHtml(src)}')"><img src="${escapeHtml(src)}" alt="photo ${idx+1}"></button>`;
-  }).join('');
-  const canAdd = photos.length < MAX_PHOTOS_ITEM;
-  // Single "+" button → opens action sheet (Camera / Gallery choice)
-  const addBtn = canAdd ? `
-    <button class="photo-add" onclick="openPhotoSheet('${escapeHtml(item.id)}')" title="เพิ่มรูปภาพ">
-      <span style="font-size:22px;line-height:1">+</span>
-      <span>รูปภาพ</span>
-    </button>` : '';
-  return thumbs + addBtn;
-}
-
 function setResult(itemId, result) {
   const item = findItem(itemId);
   const current = item.result || item.status || 'pending';
@@ -707,40 +651,6 @@ function triggerGallery() {
 }
 
 async function handlePhoto(itemId, input) {
-  const file = input.files[0];
-  input.value = '';
-  if (!file) return;
-  const item = findItem(itemId);
-  if ((item.photos || []).length >= MAX_PHOTOS_ITEM) return showToast('Max photos reached', 'error');
-  showToast('Uploading photo...');
-  try {
-    const photo = await uploadPhoto(file, inspection.id, itemId, {
-      projectId: inspection.projectId,
-      unitId: UNIT_ID,
-      photoType: item.result === 'fail' ? 'defect_before' : 'inspection'
-    });
-    item.photos = item.photos || [];
-    item.photos.push(photo);
-    document.getElementById(`photos-${itemId}`).innerHTML = renderPhotoGrid(item);
-    await saveDraft();
-    showToast('Photo added', 'success');
-  } catch (e) {
-    showToast('Photo upload failed — queued for retry', 'error');
-    if (typeof enqueuePendingWrite === 'function') {
-      enqueuePendingWrite({
-        type: 'photo_retry',
-        inspectionId: inspection.id,
-        unitId: UNIT_ID,
-        itemId,
-        fileName: file.name,
-        fileSize: file.size
-      });
-      updateQueueBadge();
-    }
-  }
-}
-
-handlePhoto = async function(itemId, input) {
   const files = Array.from(input.files || []);
   input.value = '';
   if (!files.length) return;
@@ -758,7 +668,7 @@ handlePhoto = async function(itemId, input) {
     const photoType = item.result === 'fail' ? 'defect_before' : 'inspection';
     let localPhoto = null;
     try {
-      localPhoto = await localPhotoFromFile(file, itemId, photoType);
+      localPhoto = localPhotoFromFile(file, itemId, photoType);
       item.photos.push(localPhoto);
       added += 1;
       const box = document.getElementById(`photos-${itemId}`);
@@ -769,10 +679,13 @@ handlePhoto = async function(itemId, input) {
         unitId: UNIT_ID,
         photoType
       }), 9000, 'photo upload');
+      revokePhotoPreview(localPhoto);
       Object.assign(localPhoto, photo, {
         downloadUrl: photo.downloadUrl || photo.url || localPhoto.downloadUrl,
         url: photo.url || photo.downloadUrl || localPhoto.url,
-        dataUrl: photo.dataUrl || localPhoto.dataUrl
+        dataUrl: photo.dataUrl || '',
+        localUrl: '',
+        previewOnly: false
       });
       if (box) box.innerHTML = renderPhotoGrid(item);
     } catch (e) {
@@ -781,6 +694,11 @@ handlePhoto = async function(itemId, input) {
         continue;
       }
       console.warn('Photo cloud upload deferred:', e.message);
+      const fallback = await fallbackPhotoFromFile(file, itemId, photoType);
+      revokePhotoPreview(localPhoto);
+      Object.assign(localPhoto, fallback);
+      const box = document.getElementById(`photos-${itemId}`);
+      if (box) box.innerHTML = renderPhotoGrid(item);
       showToast('Photo saved locally - cloud upload will need retry after Storage is ready', 'error');
       if (typeof enqueuePendingWrite === 'function') {
         enqueuePendingWrite({
@@ -937,6 +855,34 @@ function withTimeout(promise, timeoutMs, label = 'operation') {
 }
 
 function localPhotoFromFile(file, itemId, photoType = 'inspection') {
+  const url = URL.createObjectURL(file);
+  const now = new Date().toISOString();
+  const photoId = `preview_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  return {
+    photoId,
+    photoType,
+    itemId,
+    storagePath: '',
+    path: '',
+    downloadUrl: url,
+    url,
+    localUrl: url,
+    name: file.name,
+    sizeBytes: file.size,
+    size: file.size,
+    addedAt: now,
+    addedBy: currentUid(),
+    local: true,
+    previewOnly: true
+  };
+}
+
+function revokePhotoPreview(photo) {
+  const url = photo && (photo.localUrl || photo.previewUrl);
+  if (url && url.startsWith('blob:')) URL.revokeObjectURL(url);
+}
+
+function fallbackPhotoFromFile(file, itemId, photoType = 'inspection') {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = reject;
@@ -944,7 +890,7 @@ function localPhotoFromFile(file, itemId, photoType = 'inspection') {
       const img = new Image();
       img.onerror = reject;
       img.onload = () => {
-        const maxWidth = 1280;
+        const maxWidth = 900;
         let w = img.width;
         let h = img.height;
         if (w > maxWidth) {
@@ -955,7 +901,7 @@ function localPhotoFromFile(file, itemId, photoType = 'inspection') {
         canvas.width = w;
         canvas.height = h;
         canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.66);
         const now = new Date().toISOString();
         const photoId = `local_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
         resolve({
@@ -1210,12 +1156,6 @@ function closeSignOff() {
   document.getElementById('signOffOverlay').classList.remove('active');
 }
 
-function openSigPad() {
-  lockSigPadScroll();
-  document.getElementById('sigPadOverlay').classList.add('active');
-  requestAnimationFrame(initSigPad);
-}
-
 function closeSigPad() {
   document.getElementById('sigPadOverlay').classList.remove('active');
   unlockSigPadScroll();
@@ -1309,87 +1249,6 @@ function clearSigPad() {
   sigPadCtx.clearRect(0, 0, canvas.width, canvas.height);
   sigHasMark = false;
 }
-
-async function confirmSigPad() {
-  if (!sigHasMark) return showToast('Please sign before confirming', 'error');
-  const canvas = document.getElementById('sigPadCanvas');
-  sigSignatureDataUrl = canvas.toDataURL('image/png');
-  sigSignatureBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-  document.getElementById('sigPreview').src = sigSignatureDataUrl;
-  document.getElementById('sigPreviewWrap').style.display = 'block';
-  document.getElementById('sigStatus').textContent = 'Signature captured';
-  closeSigPad();
-}
-
-function clearSignatureAndPreview() {
-  sigDrawing = false;
-  sigHasMark = false;
-  sigSignatureBlob = null;
-  sigSignatureDataUrl = '';
-  const preview = document.getElementById('sigPreview');
-  if (preview) preview.src = '';
-  const wrap = document.getElementById('sigPreviewWrap');
-  if (wrap) wrap.style.display = 'none';
-  const status = document.getElementById('sigStatus');
-  if (status) status.textContent = '';
-  clearSigPad();
-}
-
-async function confirmSignOff() {
-  const staffName = document.getElementById('soStaffName').value.trim();
-  const ownerName = document.getElementById('soOwnerName').value.trim();
-  const acceptedResult = document.getElementById('soAcceptedResult').value;
-  if (!staffName) return showToast('Staff name is required', 'error');
-  if (!acceptedResult) return showToast('Owner accepted result is required', 'error');
-  if (!sigSignatureBlob) return showToast('Please capture owner signature first', 'error');
-
-  const btn = document.getElementById('signOffConfirmBtn');
-  btn.disabled = true;
-  btn.textContent = 'Signing...';
-
-  try {
-    let ownerSignaturePath = '';
-    let ownerSignatureUrl = sigSignatureDataUrl;
-    if (typeof uploadSignature === 'function') {
-      const sig = await uploadSignature(sigSignatureBlob, inspection.id, {
-        projectId: inspection.projectId,
-        unitId: UNIT_ID
-      });
-      ownerSignaturePath = sig.storagePath || sig.path || '';
-      ownerSignatureUrl = sig.downloadUrl || sig.url || ownerSignatureUrl;
-    }
-
-    const signData = {
-      staffName,
-      ownerName,
-      ownerAcceptedResult: acceptedResult,
-      ownerAcceptedDefectIds: [],
-      ownerSignaturePath,
-      ownerSignatureUrl,
-      signedDeviceInfo: {
-        userAgent: navigator.userAgent,
-        platform: /iPhone|iPad|Android/.test(navigator.userAgent) ? 'Mobile' : 'Desktop',
-        screenWidth: screen.width,
-        screenHeight: screen.height
-      }
-    };
-
-    if (USE_FIREBASE && USE_CALLABLE_FUNCTIONS && typeof firebase !== 'undefined' && firebase.functions) {
-      const fn = firebase.functions().httpsCallable('cloudFn_signOffInspection');
-      await fn({ inspectionId: inspection.id, ...signData });
-    } else {
-      await signOffInspection(inspection.id, signData);
-    }
-
-    closeSignOff();
-    showToast('Inspection signed off and locked', 'success');
-    setTimeout(() => location.href = 'index.html', 1400);
-  } catch (e) {
-    showToast('Sign-off failed: ' + e.message, 'error');
-    btn.disabled = false;
-    btn.textContent = 'Sign Off & Lock';
-  }
-};
 
 let sigTarget = 'owner';
 let ownerSignatureBlob = null;
@@ -1584,188 +1443,6 @@ function printOrShare() {
 
 function isMobilePrintDevice() {
   return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') || window.innerWidth <= 760;
-}
-
-function showAllCatsForPrint() {
-  const u    = currentUnit || {};
-  const insp = inspection  || {};
-  const today = new Date().toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' });
-  const resultLabel = { pass: 'ผ่าน ✓', fail: 'ไม่ผ่าน ✗', conditional_pass: 'ผ่านมีเงื่อนไข', pending: 'รอตรวจ' };
-  const stageLbl  = { before: 'ก่อนส่งมอบ', after: 'หลังส่งมอบ' };
-  const typeLbl   = { initial: 'ตรวจครั้งแรก', follow_up: 'ตรวจติดตาม', final: 'ตรวจครั้งสุดท้าย' };
-  const overallCls = { pass: 'pd-result-pass', fail: 'pd-result-fail', conditional_pass: 'pd-result-fail', pending: 'pd-result-pend' };
-
-  // ── Info Table ────────────────────────────────────────────
-  const infoTable = `
-    <table class="pd-info-table">
-      <tr>
-        <td>หมายเลขห้อง</td><td>${escapeHtml(u.unitNumber || '-')}</td>
-        <td>โครงการ</td><td>${escapeHtml(u.projectName || u.project || '-')}</td>
-      </tr>
-      <tr>
-        <td>อาคาร / ชั้น</td><td>${escapeHtml((u.building || '-') + ' / ' + (u.floor || '-'))}</td>
-        <td>ประเภทห้อง</td><td>${escapeHtml(u.type || '-')}</td>
-      </tr>
-      <tr>
-        <td>ผู้ตรวจ</td><td>${escapeHtml(insp.inspectedBy || '-')}</td>
-        <td>เจ้าของ / ผู้รับ</td><td>${escapeHtml(insp.ownerName || '-')}</td>
-      </tr>
-      <tr>
-        <td>วันที่ตรวจ</td><td>${escapeHtml((insp.inspectedAt || '').split('T')[0] || '-')}</td>
-        <td>วันนัดหมาย</td><td>${escapeHtml((insp.appointmentAt || '').split('T')[0] || '-')}</td>
-      </tr>
-      <tr>
-        <td>Handover Stage</td><td>${stageLbl[insp.handoverStage] || insp.handoverStage || '-'}</td>
-        <td>ประเภทการตรวจ</td><td>${typeLbl[insp.inspectionType] || insp.inspectionType || '-'}</td>
-      </tr>
-      <tr>
-        <td>มิเตอร์ไฟฟ้า</td><td>${escapeHtml(insp.electricStart || '-')} kWh</td>
-        <td>มิเตอร์น้ำ</td><td>${escapeHtml(insp.waterStart || '-')} ลบ.ม.</td>
-      </tr>
-      <tr>
-        <td>ผลการตรวจโดยรวม</td>
-        <td colspan="3"><strong class="${overallCls[insp.overallResult] || 'pd-result-pend'}">
-          ${resultLabel[insp.overallResult] || insp.overallResult || 'รอตรวจ'}
-          ${insp.overallResultSource === 'force_pass' ? ' <span class="pd-force-pass">⚡ Force Pass — ' + escapeHtml(insp.forcePassBy || '') + '</span>' : ''}
-        </strong></td>
-      </tr>
-      ${insp.notes ? `<tr><td>หมายเหตุ</td><td colspan="3">${escapeHtml(insp.notes)}</td></tr>` : ''}
-    </table>`;
-
-  // ── Checklist Rows ────────────────────────────────────────
-  function resultCls(r) {
-    return r === 'pass' ? 'pd-result-pass' : r === 'fail' ? 'pd-result-fail' : r === 'na' ? 'pd-result-na' : 'pd-result-pend';
-  }
-  function resultTH(r) {
-    return r === 'pass' ? 'ผ่าน ✓' : r === 'fail' ? 'ไม่ผ่าน ✗' : r === 'na' ? 'N/A' : 'รอตรวจ';
-  }
-  function photoCells(item) {
-    const photos = item.photos || [];
-    if (!photos.length) return '';
-    const imgs = photos.map(p => {
-      const src = p.downloadUrl || p.url || '';
-      return src ? `<img src="${escapeHtml(src)}" onerror="this.style.display='none'" alt="">` : '';
-    }).join('');
-    return `<div class="pd-photo-row">${imgs}</div>`;
-  }
-
-  const allCats = [...CHECKLIST_TEMPLATE, { id: '__custom__', name: 'Custom Items', icon: '➕' }];
-  let tableRows = '';
-  let rowNum = 0;
-  allCats.forEach(cat => {
-    const items = cat.id === '__custom__'
-      ? insp.items.filter(i => i.isCustom)
-      : insp.items.filter(i => i.category === cat.id);
-    if (!items.length) return;
-    tableRows += `<tr class="pd-cat-row"><td colspan="5">${cat.icon || ''} ${escapeHtml(cat.name)}</td></tr>`;
-    items.forEach(item => {
-      rowNum++;
-      const r = item.result || 'pending';
-      const fpBadge = item.forcedPass
-        ? `<span class="pd-force-pass">⚡ ${escapeHtml(item.forcePassBy || '')}</span>` : '';
-      tableRows += `
-        <tr>
-          <td style="text-align:center;width:28px">${rowNum}</td>
-          <td>${escapeHtml(item.name)} ${fpBadge}</td>
-          <td style="text-align:center;width:70px" class="${resultCls(r)}">${resultTH(r)}</td>
-          <td style="text-align:center;width:60px">${item.severity && r === 'fail' ? escapeHtml(item.severity) : '-'}</td>
-          <td>
-            ${item.note ? escapeHtml(item.note) : ''}
-            ${photoCells(item)}
-          </td>
-        </tr>`;
-    });
-  });
-
-  // ── Summary Row ───────────────────────────────────────────
-  const total  = insp.items.length;
-  const pass   = insp.items.filter(i => i.result === 'pass').length;
-  const fail   = insp.items.filter(i => i.result === 'fail').length;
-  const na     = insp.items.filter(i => i.result === 'na').length;
-  const pend   = insp.items.filter(i => !i.result || i.result === 'pending').length;
-  const summaryRow = `
-    <tr style="background:#f0f4ff;font-weight:700;font-size:9pt">
-      <td colspan="2" style="text-align:right">สรุปผล:</td>
-      <td colspan="3">
-        <span class="pd-result-pass">ผ่าน: ${pass}</span> &nbsp;
-        <span class="pd-result-fail">ไม่ผ่าน: ${fail}</span> &nbsp;
-        <span class="pd-result-na">N/A: ${na}</span> &nbsp;
-        <span class="pd-result-pend">รอตรวจ: ${pend}</span> &nbsp;
-        รวม: ${total} รายการ
-      </td>
-    </tr>`;
-
-  // ── Signature Block ───────────────────────────────────────
-  const ownerSigImg = insp.sign && insp.sign.ownerSignatureUrl
-    ? `<img src="${escapeHtml(insp.sign.ownerSignatureUrl)}" alt="Owner signature" style="max-height:44px;margin:2px 0 4px">`
-    : '';
-  const signBlock = `
-    <div class="pd-sign-section">
-      <div class="pd-sign-box">
-        <div class="pd-sign-title">ผู้ส่งมอบ (Landlord / เจ้าหน้าที่)</div>
-        <div style="height:50px"></div>
-        <div class="pd-sign-line"></div>
-        <div class="pd-sign-name">ชื่อ: ............................................</div>
-        <div class="pd-sign-name" style="margin-top:4px">วันที่: ...............................&nbsp;&nbsp;&nbsp;ลายเซ็น</div>
-        ${insp.sign && insp.sign.ownerSignaturePath
-          ? `<div style="margin-top:6px;font-size:8pt;color:#555">ลายเซ็น Digital: <em>${escapeHtml(insp.sign.ownerSignaturePath)}</em></div>` : ''}
-      </div>
-      <div class="pd-sign-box">
-        <div class="pd-sign-title">ผู้รับมอบ (Tenant / เจ้าของห้อง)</div>
-        <div style="height:50px">${ownerSigImg}</div>
-        <div class="pd-sign-line"></div>
-        <div class="pd-sign-name">ชื่อ: ............................................</div>
-        <div class="pd-sign-name" style="margin-top:4px">วันที่: ...............................&nbsp;&nbsp;&nbsp;ลายเซ็น</div>
-      </div>
-    </div>`;
-
-  // ── Force Pass note ───────────────────────────────────────
-  const fpNote = insp.forcePassReason ? `
-    <div style="background:#fef3c7;border:1px solid #fbbf24;border-radius:4px;padding:6px 10px;margin:8px 0;font-size:8.5pt;color:#92400e">
-      ⚡ <strong>Force Pass</strong> — อนุมัติโดย: ${escapeHtml(insp.forcePassBy || '-')} |
-      เหตุผล: ${escapeHtml(insp.forcePassReason)} |
-      วันที่: ${(insp.forcePassAt || '').split('T')[0] || '-'}
-    </div>` : '';
-
-  // ── Assemble full document ────────────────────────────────
-  document.getElementById('printDoc').innerHTML = `
-    <div class="pd-header">
-      <div>
-        <div class="pd-company">🏢 Ananda Development — Retail Inspection</div>
-        <div class="pd-subtitle">แบบฟอร์มตรวจรับมอบพื้นที่ค้าปลีก (Retail Unit Handover Inspection)</div>
-      </div>
-      <div class="pd-docno">
-        <div>เลขที่: <strong>${escapeHtml(insp.id ? insp.id.slice(-8).toUpperCase() : '-')}</strong></div>
-        <div>รอบที่: ${insp.round || 1}</div>
-        <div>พิมพ์: ${today}</div>
-      </div>
-    </div>
-    ${infoTable}
-    ${fpNote}
-    <div class="pd-section-title">รายละเอียดการตรวจ Checklist</div>
-    <table class="pd-items-table">
-      <thead>
-        <tr>
-          <th>#</th>
-          <th>รายการตรวจ</th>
-          <th>ผล</th>
-          <th>ระดับ</th>
-          <th>หมายเหตุ / รูปภาพ</th>
-        </tr>
-      </thead>
-      <tbody>${tableRows}${summaryRow}</tbody>
-    </table>
-    ${signBlock}
-    <div class="pd-footer">
-      Retail Unit Inspection System — Ananda Development | พิมพ์: ${today} | Ref: ${escapeHtml(insp.id || '-')}
-    </div>`;
-
-  setTimeout(() => {
-    window.print();
-    setTimeout(() => {
-      document.getElementById('printDoc').innerHTML = '';
-    }, 1200);
-  }, 200);
 }
 
 function resultPrintLabel(result) {

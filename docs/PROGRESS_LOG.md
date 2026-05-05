@@ -1097,3 +1097,32 @@ Remaining:
 Risks/Notes:
 - Firebase Storage is still not initialized in Console, so image/signature cloud URLs may continue using local fallback data until Storage is enabled.
 - Mobile PDF export still relies on the browser/OS print sheet; users need to select Save PDF/share from that native dialog.
+
+## 2026-05-05 13:25 - Codex
+
+Phase: Photo performance and inspect code cleanup
+
+Changed:
+- Created backup `versions/retail-inspection_20260505_before_photo_clean_conflict_fix.zip`.
+- `inspect.html`: removed duplicate legacy implementations for checklist item rendering, photo grid rendering, old single-photo upload, old sign-off handlers, and old print document builder so runtime now has one source of truth for each flow.
+- `inspect.html`: changed photo preview flow to show a temporary object URL immediately after camera/gallery selection, then replace it with the uploaded/fallback payload after upload finishes.
+- `inspect.html`: added object URL cleanup and smaller fallback image generation only on upload timeout/failure, reducing duplicate resize work during normal capture.
+- `src/data/storage.js`: reduced upload resize target/quality from 1200px/0.82 to 960px/0.72 to improve mobile photo upload speed and reduce fallback document size risk.
+- HTML pages: bumped runtime script cache key to `20260505-photo-clean`.
+
+Tested:
+- `npm run check:syntax` - PASS
+- Inline JS parse for all HTML pages - PASS
+- Duplicate function scan for `inspect.html` - PASS: one active function each for render item/photo grid/sign-off/print flow.
+- `npm run check` - PASS
+- `npm run check:release` - PASS, no warnings
+- `node tests/phase7-manager-checks.js` - PASS, 40/40
+- Local HTTP smoke for `index`, `inspect`, `dashboard`, `defects`, `manager` - PASS
+
+Remaining:
+- Deploy Hosting and verify live pages load `20260505-photo-clean`.
+- Real smartphone camera/gallery timing test remains recommended because file picker/camera latency depends on device and browser.
+
+Risks/Notes:
+- If Firebase Storage is still unavailable, fallback photos can still be embedded in the inspection document, but they are now generated smaller and only after upload timeout/failure.
+- Evidence photo quality is reduced slightly to favor mobile speed and smaller Firebase writes.
