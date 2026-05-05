@@ -1126,3 +1126,31 @@ Remaining:
 Risks/Notes:
 - If Firebase Storage is still unavailable, fallback photos can still be embedded in the inspection document, but they are now generated smaller and only after upload timeout/failure.
 - Evidence photo quality is reduced slightly to favor mobile speed and smaller Firebase writes.
+
+## 2026-05-05 13:35 - Codex
+
+Phase: Sign-off commitment wording and Update-Program verification
+
+Changed:
+- Created backup `versions/retail-inspection_20260505_before_signoff_commit_icon.zip`.
+- `inspect.html`: changed the submitted-state sign button from lock wording/icon to `🤝 Commit`.
+- `inspect.html`: changed the sign-off modal title from lock wording to `🤝 Handover Commitment`.
+- `inspect.html`: changed the final confirm button from `Sign Off & Lock` to `🤝 Confirm Handover`, including the error-reset text.
+- HTML pages: bumped runtime script cache key to `20260505-sign-commit`.
+
+Tested:
+- Review finding re-check: Firebase config points to `retail-inspection-app-9783d`, Public Link Mode is enabled, and no `sigCanvas` reference remains.
+- `npm run check:syntax` - PASS
+- Inline JS parse for all HTML pages - PASS
+- Duplicate function scan for `inspect.html` - PASS
+- `npm run check` - PASS
+- `npm run check:release` - PASS, no warnings
+- `node tests/phase7-manager-checks.js` - PASS, 40/40
+- Local HTTP smoke for `index`, `inspect`, `dashboard`, `defects`, `manager` - PASS
+
+Remaining:
+- Deploy Hosting and verify live pages load `20260505-sign-commit`.
+- Real smartphone sign/print/photo test remains recommended after deploy.
+
+Risks/Notes:
+- The lock icon still appears in manager KPI/final-status labels, but not in the user-facing sign-off action. This was left unchanged because it represents final/locked record status, not the commitment action.

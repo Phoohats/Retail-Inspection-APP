@@ -195,7 +195,7 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
     <button class="btn btn-white btn-sm" id="saveDraftBtn" onclick="saveDraft()">💾<span class="btn-lbl"> Save</span></button>
     <button class="btn btn-success btn-sm" id="submitBtn" onclick="submitCurrentInspection()" disabled>✓<span class="btn-lbl"> Submit</span></button>
     <button class="btn btn-warning btn-sm" id="forcePassBtn" onclick="openForcePass()" style="display:none">⚡<span class="btn-lbl"> Pass</span></button>
-    <button class="btn btn-primary btn-sm" id="signOffBtn" onclick="openSignOff()" style="display:none">🔒<span class="btn-lbl"> Sign</span></button>
+    <button class="btn btn-primary btn-sm" id="signOffBtn" onclick="openSignOff()" style="display:none">🤝<span class="btn-lbl"> Commit</span></button>
   </div>
 </header>
 
@@ -288,8 +288,8 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
 <!-- Sign-off panel (shown after submitted) -->
 <div class="confirm-overlay" id="signOffOverlay">
   <div class="confirm-box" style="max-width:480px;text-align:left;max-height:92vh;overflow-y:auto">
-    <h3 style="margin-bottom:4px">🔒 Sign Off Inspection</h3>
-    <p style="font-size:12px;color:var(--text-muted);margin-bottom:14px">Manager / senior inspector only. This action locks the record.</p>
+    <h3 style="margin-bottom:4px">🤝 Handover Commitment</h3>
+    <p style="font-size:12px;color:var(--text-muted);margin-bottom:14px">Both parties confirm the handover result together. This action finalizes the record.</p>
 
     <div class="form-grid">
       <div class="form-group full">
@@ -336,7 +336,7 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
 
     <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap">
       <button class="btn btn-outline btn-sm" onclick="closeSignOff()">Cancel</button>
-      <button class="btn btn-success" id="signOffConfirmBtn" onclick="confirmSignOff()">🔒 Sign Off & Lock</button>
+      <button class="btn btn-success" id="signOffConfirmBtn" onclick="confirmSignOff()">🤝 Confirm Handover</button>
     </div>
   </div>
 </div>
@@ -401,10 +401,10 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260505-photo-clean"></script>
-<script src="src/data/firestore.js?v=20260505-photo-clean"></script>
-<script src="src/data/storage.js?v=20260505-photo-clean"></script>
-<script src="src/data/checklist-template.js?v=20260505-photo-clean"></script>
+<script src="src/config/firebase.js?v=20260505-sign-commit"></script>
+<script src="src/data/firestore.js?v=20260505-sign-commit"></script>
+<script src="src/data/storage.js?v=20260505-sign-commit"></script>
+<script src="src/data/checklist-template.js?v=20260505-sign-commit"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -1418,7 +1418,7 @@ async function confirmSignOff() {
   } catch (e) {
     showToast('Sign-off failed: ' + e.message, 'error');
     btn.disabled = false;
-    btn.textContent = 'Sign Off & Lock';
+    btn.textContent = 'Confirm Handover';
   }
 }
 
