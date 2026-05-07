@@ -1283,3 +1283,48 @@ Remaining (real-device QA needed):
 - Test print PDF on iPhone (Share → Print)
 - Test year filter on mobile (dropdown usable on small screen)
 - Firebase Firestore/Storage credentials still placeholder — live data sync not active yet
+
+## 2026-05-07 - Claude (Code Review + Clean Code Pass)
+
+Phase: Refactor — dead code removal, XSS fix, Thai localization, filter-aware export
+
+Changed:
+
+- **Dead code removal — inspect.html (3 duplicate function pairs):**
+  - Removed dead `renderChecklist` (first definition, ~lines 557–585): showed Thai labels but lacked photo count, answered-item count, and per-item conditional logic
+  - Removed dead `addCustomItem` (first definition, ~lines 788–809): synchronous, no duplicate-name guard, English-only toast messages
+  - Removed dead `removeCustomItem` (first definition, ~lines 811–817): no null check, no confirm dialog, no English fallback guard
+  - Root cause: multiple development sessions each added improved versions without removing the previous ones; JS function hoisting means the LAST definition always wins, making earlier definitions unreachable dead code
+
+- **Thai localization — inspect.html:**
+  - Active `addCustomItem()` toast `'Please enter a custom item name'` → `'กรุณาใส่ชื่อหัวข้อ'`
+  - Active `addCustomItem()` toast `'This custom item already exists in...'` → `'มีหัวข้อนี้อยู่แล้วในหมวดที่เลือก'`
+  - Active `addCustomItem()` toast `'Custom item added. Total...'` → `'เพิ่มหัวข้อ Custom แล้ว (รวม N รายการ)'`
+  - Active `removeCustomItem()` confirm `'Delete custom item "name"?'` → `'ลบรายการ "name" หรือไม่?'`
+  - Active `removeCustomItem()` toast → `'ลบหัวข้อ Custom แล้ว (เหลือ N รายการ)'`
+
+- **XSS fix — index.html URL filter banner:**
+  - Before: `banner.innerHTML = \`...\${filterLabels[_urlFilter] || _urlFilter}\`...` — raw URL param `?filter=<img onerror=...>` would execute
+  - After: whitelist-only label via `const _safeLabel = filterLabels[_urlFilter] || 'ไม่ระบุ'`; raw `_urlFilter` never reaches innerHTML
+
+- **Dead exportExcel removal + filter-awareness — dashboard.html:**
+  - Removed dead `exportExcel` (first definition, ~lines 536–656): CSV-based, Thai headers, used `_fRooms` but was overridden by second definition
+  - Active `exportExcel` updated to use `_fInspections` + `_fRooms` (respects year/project filter from Session C); previously used full `allInspections`/`allRooms` ignoring active filters
+
+- **New regression test — tests/code-quality-checks.js:**
+  - 17 checks: no duplicate functions, XSS guard active, Array.isArray guards present, _localSet surfaces quota errors, no English-only Thai UI toasts, exportExcel filter-aware, loadRooms has try/catch, buildCategoryTabs shows done/total
+  - Fixed test regex bug: `\s` → `\s`, `\b` → `\b` in RegExp constructor string
+
+Tested:
+- `node tests/code-quality-checks.js` — 17/17 PASS
+- `node tests/phase1-checks.js` — PASS
+- `node tests/phase7-manager-checks.js` — 40/40 PASS
+- `node tests/release-readiness.js` — PASS
+- Total: 149 checks, 0 failed
+
+Git: commit `5b2fb9e` pushed to GitHub main
+Deploy: Firebase Hosting updated — https://retail-inspection-app-9783d.web.app
+
+Remaining:
+- Real-device QA (unchanged from Session D): iPhone/Android
+- Firebase Firestore/Storage credentials still placeholder
