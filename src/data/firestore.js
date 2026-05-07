@@ -828,12 +828,16 @@ function _normalizeItem(item) {
 
 function _normalizePhoto(photo) {
   const photoId = photo.photoId || _uid('photo');
+  // Only persist https:// cloud URLs to Firestore — strip blob: and data: URIs
+  // which are transient browser values that can overflow the 1 MiB document limit.
+  const _safeUrl = v => (v && typeof v === 'string' && v.startsWith('https://')) ? v : '';
+  const cloudUrl = _safeUrl(photo.downloadUrl) || _safeUrl(photo.url) || '';
   return {
     photoId,
     photoType: photo.photoType || 'inspection',
     storagePath: photo.storagePath || photo.path || '',
-    downloadUrl: photo.downloadUrl || photo.url || '',
-    url: photo.downloadUrl || photo.url || '',
+    downloadUrl: cloudUrl,
+    url: cloudUrl,
     path: photo.storagePath || photo.path || '',
     downloadUrlUpdatedAt: photo.downloadUrlUpdatedAt || photo.addedAt || _now(),
     name: photo.name || '',
@@ -842,13 +846,15 @@ function _normalizePhoto(photo) {
     addedAt: photo.addedAt || _now(),
     addedBy: photo.addedBy || _currentUid(),
     local: Boolean(photo.local),
-    // Preserve local/fallback display URLs so photos survive save/reload
-    // when Firebase Storage is not yet configured
-    localUrl:    photo.localUrl    || '',
-    dataUrl:     photo.dataUrl     || '',
-    previewUrl:  photo.previewUrl  || '',
+    uploadFailed:  Boolean(photo.uploadFailed),
+    pendingUpload: Boolean(photo.pendingUpload),
+    // localUrl / dataUrl / previewUrl are transient browser values —
+    // never persist them to Firestore to prevent document-size overflow.
+    localUrl:    '',
+    dataUrl:     '',
+    previewUrl:  '',
     previewOnly: Boolean(photo.previewOnly),
-    itemId:      photo.itemId      || ''
+    itemId:      photo.itemId || ''
   };
 }
 

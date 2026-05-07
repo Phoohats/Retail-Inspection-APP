@@ -45,14 +45,19 @@ async function uploadPhoto(file, inspectionId, itemId, context = {}) {
     }
   }
 
+  // Upload failed and Firebase is unavailable.
+  // Return empty downloadUrl — DO NOT store base64 dataUrl here as it can
+  // overflow the Firestore 1 MiB document limit when multiple items fail.
+  // The caller (handlePhoto) retains a blob-URL preview for the current session.
   return _photoPayload({
     photoId,
     photoType,
     storagePath: '',
-    downloadUrl: resized.dataUrl,
+    downloadUrl: '',      // no cloud URL — blob preview managed by caller
     name: file.name,
     sizeBytes: resized.blob.size,
-    local: true
+    local: true,
+    uploadFailed: true
   });
 }
 
@@ -110,7 +115,7 @@ async function deletePhoto(storagePath) {
   return false;
 }
 
-function _photoPayload({ photoId, photoType, storagePath, downloadUrl, name, sizeBytes, local = false }) {
+function _photoPayload({ photoId, photoType, storagePath, downloadUrl, name, sizeBytes, local = false, uploadFailed = false }) {
   const addedAt = new Date().toISOString();
   const addedBy = typeof PUBLIC_USER_ID !== 'undefined' && PUBLIC_USER_ID
     ? PUBLIC_USER_ID
@@ -128,7 +133,8 @@ function _photoPayload({ photoId, photoType, storagePath, downloadUrl, name, siz
     size: sizeBytes,
     addedAt,
     addedBy,
-    local
+    local,
+    uploadFailed
   };
 }
 

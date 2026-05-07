@@ -401,10 +401,10 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260507-sessionB"></script>
-<script src="src/data/firestore.js?v=20260507-sessionB"></script>
-<script src="src/data/storage.js?v=20260507-sessionB"></script>
-<script src="src/data/checklist-template.js?v=20260507-sessionB"></script>
+<script src="src/config/firebase.js?v=20260508-photo-print-fix"></script>
+<script src="src/data/firestore.js?v=20260508-photo-print-fix"></script>
+<script src="src/data/storage.js?v=20260508-photo-print-fix"></script>
+<script src="src/data/checklist-template.js?v=20260508-photo-print-fix"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -649,12 +649,16 @@ async function handlePhoto(itemId, input) {
         continue;
       }
       console.warn('Photo cloud upload deferred:', e.message);
-      const fallback = await fallbackPhotoFromFile(file, itemId, photoType);
-      revokePhotoPreview(localPhoto);
-      Object.assign(localPhoto, fallback);
+      // DO NOT call fallbackPhotoFromFile() — it encodes a base64 dataUrl into
+      // the photo object which can overflow the Firestore 1 MiB document limit.
+      // Keep the blob-URL preview that localPhotoFromFile() already created.
+      // Mark as pendingUpload so the retry queue can re-attempt later.
+      localPhoto.uploadFailed  = true;
+      localPhoto.pendingUpload = true;
+      localPhoto.dataUrl       = ''; // ensure no stale base64 reaches Firestore
       const box = document.getElementById(`photos-${itemId}`);
       if (box) box.innerHTML = renderPhotoGrid(item);
-      showToast('Photo saved locally - cloud upload will need retry after Storage is ready', 'error');
+      showToast('Photo preview ready — cloud upload will retry on reconnect', 'error');
       if (typeof enqueuePendingWrite === 'function') {
         enqueuePendingWrite({
           type: 'photo_retry',
@@ -1616,20 +1620,22 @@ function exportThisInspection() {
 }
 function printOrShare() {
   buildPrintDoc();
-  // Double requestAnimationFrame ensures the browser has fully painted
-  // the new printDoc innerHTML before the print dialog opens.
-  // Single RAF is enough for gesture activation on iOS 15+.
+  // Double RAF keeps us inside the user-gesture window required by iOS print.
+  // After paint, waitForPrintImages() waits up to 2 s for evidence photos
+  // (Firebase Storage / data-url) to finish loading before the dialog opens.
   var _isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
   requestAnimationFrame(function() {
     requestAnimationFrame(function() {
-      if (_isIOS) {
-        showToast('กด Share → Save to Files หรือ Print เพื่อบันทึก PDF', 'success');
-      }
-      window.print();
-      setTimeout(function() {
-        var pd = document.getElementById('printDoc');
-        if (pd) pd.innerHTML = '';
-      }, 3000);
+      waitForPrintImages(2000).then(function() {
+        if (_isIOS) {
+          showToast('กด Share → Save to Files หรือ Print เพื่อบันทึก PDF', 'success');
+        }
+        window.print();
+        setTimeout(function() {
+          var pd = document.getElementById('printDoc');
+          if (pd) pd.innerHTML = '';
+        }, 3000);
+      });
     });
   });
 }
