@@ -125,6 +125,12 @@
         <option value="fail">ไม่ผ่าน ✗</option>
       </select>
     </div>
+    <div class="filter-group form-group">
+      <label class="form-label">ปี</label>
+      <select class="form-select" id="filterYear" onchange="applyFilters()">
+        <option value="">ทั้งหมด</option>
+      </select>
+    </div>
     <button class="btn btn-ghost btn-sm" onclick="clearFilters()">✕ ล้าง</button>
   </div>
 
@@ -263,13 +269,15 @@ async function loadRooms() {
     unsubscribeRooms = watchRooms(rooms => {
       allRooms = rooms;
       document.getElementById('lastSync').textContent = 'อัปเดต ' + new Date().toLocaleTimeString('th-TH');
-      applyFilters();
       populateProjectFilter();
+      populateYearFilter();
+      applyFilters();
     });
   } else {
     allRooms = await getRooms();
-    applyFilters();
     populateProjectFilter();
+    populateYearFilter();
+    applyFilters();
   }
 }
 
@@ -278,12 +286,14 @@ function applyFilters() {
   const q       = document.getElementById('searchInput').value.toLowerCase();
   const proj    = document.getElementById('filterProject').value;
   const status  = document.getElementById('filterStatus').value;
+  const year    = document.getElementById('filterYear').value;
 
   let filtered = allRooms.filter(r => {
     const matchQ = !q || r.unitNumber.toLowerCase().includes(q) || (r.project||'').toLowerCase().includes(q);
     const matchP = !proj   || r.project === proj;
     const matchS = !status || r.status  === status;
-    return matchQ && matchP && matchS;
+    const matchY = !year   || _roomYear(r) === year;
+    return matchQ && matchP && matchS && matchY;
   });
 
   renderKPI(filtered);
@@ -438,8 +448,9 @@ async function saveRoomForm() {
       const idx = allRooms.findIndex(r => r.id === editingRoomId);
       if (idx >= 0) allRooms[idx] = saved;
     }
-    applyFilters();
     populateProjectFilter();
+    populateYearFilter();
+    applyFilters();
     closeRoomModal();
     showToast(editingRoomId ? '✅ แก้ไขข้อมูลห้องแล้ว' : '✅ เพิ่มห้องใหม่แล้ว');
   } catch (e) {
@@ -457,8 +468,9 @@ function confirmDeleteRoom(id, unit) {
   document.getElementById('confirmOkBtn').onclick = async () => {
     await deleteRoom(_pendingDeleteId);
     allRooms = allRooms.filter(r => r.id !== _pendingDeleteId);
-    applyFilters();
     populateProjectFilter();
+    populateYearFilter();
+    applyFilters();
     closeConfirm();
     showToast('🗑 ลบห้องแล้ว');
   };
@@ -480,10 +492,25 @@ function populateProjectFilter() {
   datalist.innerHTML = projects.map(p => `<option value="${p}">`).join('');
 }
 
+function _roomYear(r) {
+  // Use updatedAt if the room has been inspected, else createdAt
+  const ts = r.updatedAt || r.createdAt || '';
+  return ts ? String(new Date(ts).getFullYear()) : '';
+}
+
+function populateYearFilter() {
+  const sel  = document.getElementById('filterYear');
+  const cur  = sel.value;
+  const years = [...new Set(allRooms.map(_roomYear).filter(Boolean))].sort((a, b) => b - a);
+  sel.innerHTML = '<option value="">ทั้งหมด</option>' + years.map(y => `<option value="${y}">${y}</option>`).join('');
+  if (cur && years.includes(cur)) sel.value = cur;
+}
+
 function clearFilters() {
   document.getElementById('searchInput').value   = '';
   document.getElementById('filterProject').value = '';
   document.getElementById('filterStatus').value  = '';
+  document.getElementById('filterYear').value    = '';
   applyFilters();
 }
 

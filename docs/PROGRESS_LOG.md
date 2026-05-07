@@ -1154,3 +1154,85 @@ Remaining:
 
 Risks/Notes:
 - The lock icon still appears in manager KPI/final-status labels, but not in the user-facing sign-off action. This was left unchanged because it represents final/locked record status, not the commitment action.
+
+## 2026-05-07 - Claude (Session A — 4 Mobile Critical Fixes)
+
+Phase: Mobile bug fixes — Pass button color, Signature pad hang, Photo persistence, Print PDF
+
+Changed:
+
+- **FIX A1 — Pass/Fail/N/A buttons not showing color on iOS** (`assets/css/components.css`):
+  - Root cause: `-webkit-appearance: button` was overriding background on iOS Safari
+  - Added `-webkit-appearance: none; appearance: none` to `.status-btn`
+  - Changed from light tint colors to solid opaque colors with white text
+  - `.active-pass` → `#16a34a` green, `.active-fail` → `#dc2626` red, `.active-na` → `#64748b` slate
+  - Added `box-shadow: 0 0 0 2px <ring>` for visual ring instead of border tint
+  - Added `.active-pass.force-passed` for amber-green distinction
+  - (`inspect.html`) pass button now applies `force-passed` class when `isForced` is true
+
+- **FIX A2 — Signature pad stuck on "กำลังบันทึก..." forever** (`inspect.html`):
+  - Root cause: `toBlob()` wrapped in Promise with no reject/timeout → hung forever on some mobile browsers
+  - `signatureCanvasSnapshot()` now uses `Promise.race()` with a 5-second timeout (returns null if toBlob hangs)
+  - `confirmSigPad()` now disables confirm button during save, resets on any error, shows Thai error toast
+  - `closeSigPad()` now resets confirm button text + disabled state when overlay closes
+  - Added `id="sigPadConfirmBtn"` to confirm button HTML so it can be targeted by all three functions
+
+- **FIX A3 — Photos not showing after save/reload** (`src/data/firestore.js`):
+  - Root cause: `_normalizePhoto()` was a whitelist that stripped `localUrl`, `dataUrl`, `previewUrl`, `previewOnly`, `itemId`
+  - After `saveDraft()`, `photoSrc()` got empty string → broken/invisible images
+  - Added 5 missing fields to `_normalizePhoto()`: `localUrl`, `dataUrl`, `previewUrl`, `previewOnly`, `itemId`
+
+- **FIX A4 — Print PDF blocked on iOS Safari** (`inspect.html`):
+  - Root cause: `showAllCatsForPrint` was `async`, breaking the user-gesture chain required for `window.print()` on iOS
+  - Wrapped `window.print()` call in `requestAnimationFrame()` to stay within user-gesture frame
+  - Added iOS-specific toast hint: "กด Share → Save to Files หรือ Print"
+
+Backup created: `versions/retail-inspection_20260507_before_sessionA.zip`
+
+Tested:
+- `node tests/phase1-checks.js` — PASS
+- `node tests/phase2-4-local-workflow.js` — PASS
+- `node tests/phase7-manager-checks.js` — 40/40 PASS
+- `node tests/add-room-regression.js` — PASS
+- `node tests/mobile-ui-readiness.js` — 16/16 PASS
+- `node tests/release-readiness.js` — PASS
+
+## 2026-05-07 - Claude (Session C — Year Filter)
+
+Phase: Year filter UI on index.html and dashboard.html
+
+Changed:
+
+- **FIX C1 — Year filter on Room List** (`index.html`):
+  - Added `<select id="filterYear">` to filter-bar between status and clear button
+  - Added `_roomYear(r)` helper — extracts year from `r.updatedAt || r.createdAt`
+  - Added `populateYearFilter()` — builds year options sorted newest-first from current allRooms
+  - Updated `applyFilters()` to apply `matchY = !year || _roomYear(r) === year`
+  - Updated `clearFilters()` to also reset `filterYear`
+  - Called `populateYearFilter()` in `loadRooms()` (both Firebase watch and localStorage paths)
+  - Called `populateYearFilter()` after save and after delete to keep options in sync
+
+- **FIX C2 — Year + Project filter on Dashboard** (`dashboard.html`):
+  - Added filter bar HTML between status bar and KPI section
+  - Added `.dash-filter-bar` CSS (responsive, hidden in print)
+  - Added state vars `_fRooms` / `_fInspections` — filtered subsets used by all render functions
+  - Added `_roomYearDash()`, `_inspYearDash()` helpers
+  - Added `_populateDashFilters()` — builds project + year options from allRooms
+  - Added `applyDashFilters()` — filters rooms by project + year; filters inspections by roomId set and year
+  - Added `clearDashFilters()` — resets both selects and re-renders
+  - Updated `loadData()` to call `_populateDashFilters()` then `applyDashFilters()` instead of rendering directly
+  - Updated `renderKPI()`, `renderProjectTable()`, `renderRecentList()`, `rebuildCharts()` to use `_fRooms`/`_fInspections`
+  - `renderRecentList()` still searches full `allRooms` for room metadata on each inspection item
+
+Tested:
+- Year filter logic unit test — PASS (2025 filter → 1 room, 2026 filter → 2 rooms, no filter → 3 rooms)
+- `node tests/phase1-checks.js` — PASS
+- `node tests/add-room-regression.js` — PASS
+- `node tests/mobile-ui-readiness.js` — PASS
+- `node tests/phase7-manager-checks.js` — 40/40 PASS
+- `node tests/release-readiness.js` — PASS
+
+Remaining:
+- Deploy to Firebase Hosting: `firebase deploy --only hosting`
+- Git push to GitHub: `https://github.com/Phoohats/Retail-Inspection-APP.git`
+- Real-device QA: iPhone/Android year filter + Pass button color + Signature pad + Print PDF

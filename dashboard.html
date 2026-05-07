@@ -66,8 +66,21 @@
   .recent-item { display: block; }
   .recent-item-time { margin-top: 4px; text-align: left; max-width: none; }
 }
+/* dashboard filter bar */
+.dash-filter-bar {
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end;
+  background: var(--surface); border-radius: var(--radius-lg);
+  border: 1px solid var(--border); padding: 12px 16px;
+  margin-bottom: 16px;
+}
+.dash-filter-bar .filter-group { min-width: 130px; }
+@media (max-width: 640px) {
+  .dash-filter-bar { padding: 12px; gap: 10px; }
+  .dash-filter-bar .filter-group { min-width: calc(50% - 8px); }
+}
 @media print {
-  .app-header, .status-bar, .bottom-nav, .btn, button { display: none !important; }
+  .app-header, .status-bar, .bottom-nav, .btn, button,
+  .dash-filter-bar { display: none !important; }
   body { background: #fff; }
   .main { padding: 0; }
   .kpi-card { break-inside: avoid; }
@@ -104,6 +117,23 @@
 </div>
 
 <div class="main">
+
+  <!-- FILTER BAR -->
+  <div class="dash-filter-bar">
+    <div class="filter-group form-group">
+      <label class="form-label">โครงการ</label>
+      <select class="form-select" id="dashFilterProject" onchange="applyDashFilters()">
+        <option value="">ทั้งหมด</option>
+      </select>
+    </div>
+    <div class="filter-group form-group">
+      <label class="form-label">ปี</label>
+      <select class="form-select" id="dashFilterYear" onchange="applyDashFilters()">
+        <option value="">ทั้งหมด</option>
+      </select>
+    </div>
+    <button class="btn btn-ghost btn-sm" onclick="clearDashFilters()">✕ ล้าง</button>
+  </div>
 
   <!-- KPI ROW — each card is clickable and filters index.html -->
   <div class="kpi-grid" style="grid-template-columns:repeat(5,1fr);margin-bottom:20px" id="kpiGrid">
@@ -239,6 +269,10 @@ let allInspections = [];
 let allDefects = [];
 let chartProject, chartDonut;
 
+// filtered subsets used by all render functions
+let _fRooms = [];
+let _fInspections = [];
+
 // ── SAFE HTML ──────────────────────────────────────────────
 function escapeHtml(str) {
   const map = { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' };
@@ -267,24 +301,84 @@ async function loadData() {
       (typeof getDefects === 'function' ? getDefects() : Promise.resolve([]))
     ]);
     document.getElementById('lastSync').textContent = 'อัปเดต ' + new Date().toLocaleTimeString('th-TH');
-    renderKPI();
-    renderDefectKPI();
-    renderProjectTable();
-    renderRecentList();
-    rebuildCharts();
+    _populateDashFilters();
+    applyDashFilters();
   } catch (e) {
     showToast('โหลดข้อมูลไม่สำเร็จ: ' + e.message, 'error');
   }
 }
 
+// ── DASHBOARD FILTERS ──────────────────────────────────────
+function _roomYearDash(r) {
+  const ts = r.updatedAt || r.createdAt || '';
+  return ts ? String(new Date(ts).getFullYear()) : '';
+}
+
+function _inspYearDash(insp) {
+  const ts = insp.submittedAt || insp.inspectedAt || insp.updatedAt || insp.createdAt || '';
+  return ts ? String(new Date(ts).getFullYear()) : '';
+}
+
+function _populateDashFilters() {
+  // Project
+  const projSel = document.getElementById('dashFilterProject');
+  const curProj = projSel.value;
+  const projects = [...new Set(allRooms.map(r => r.project).filter(Boolean))].sort();
+  projSel.innerHTML = '<option value="">ทั้งหมด</option>' +
+    projects.map(p => `<option value="${p}">${escapeHtml(p)}</option>`).join('');
+  if (curProj && projects.includes(curProj)) projSel.value = curProj;
+
+  // Year
+  const yearSel = document.getElementById('dashFilterYear');
+  const curYear = yearSel.value;
+  const years = [...new Set(allRooms.map(_roomYearDash).filter(Boolean))].sort((a, b) => b - a);
+  yearSel.innerHTML = '<option value="">ทั้งหมด</option>' +
+    years.map(y => `<option value="${y}">${y}</option>`).join('');
+  if (curYear && years.includes(curYear)) yearSel.value = curYear;
+}
+
+function applyDashFilters() {
+  const proj = document.getElementById('dashFilterProject').value;
+  const year = document.getElementById('dashFilterYear').value;
+
+  _fRooms = allRooms.filter(r => {
+    const matchP = !proj || r.project === proj;
+    const matchY = !year || _roomYearDash(r) === year;
+    return matchP && matchY;
+  });
+
+  // Match inspections to filtered room IDs
+  const roomIds = new Set(_fRooms.map(r => r.id));
+  _fInspections = allInspections.filter(insp => {
+    const uid = insp.unitId || insp.roomId;
+    // if room-based filter is active, match room; else match year directly on inspection
+    if (proj && !roomIds.has(uid)) return false;
+    if (year && _inspYearDash(insp) !== year) return false;
+    return true;
+  });
+
+  renderKPI();
+  renderDefectKPI();
+  renderProjectTable();
+  renderRecentList();
+  rebuildCharts();
+}
+
+function clearDashFilters() {
+  document.getElementById('dashFilterProject').value = '';
+  document.getElementById('dashFilterYear').value    = '';
+  applyDashFilters();
+}
+
 // ── KPI ────────────────────────────────────────────────────
 function renderKPI() {
-  const total          = allRooms.length;
+  const rooms = _fRooms;
+  const total    = rooms.length;
   // pass counts both 'pass' AND 'conditional_pass' (ตรวจแล้ว)
-  const pass           = allRooms.filter(r => r.status === 'pass').length;
-  const condPass       = allRooms.filter(r => r.status === 'conditional_pass').length;
-  const fail           = allRooms.filter(r => r.status === 'fail').length;
-  const pending        = allRooms.filter(r => !r.status || r.status === 'pending').length;
+  const pass     = rooms.filter(r => r.status === 'pass').length;
+  const condPass = rooms.filter(r => r.status === 'conditional_pass').length;
+  const fail     = rooms.filter(r => r.status === 'fail').length;
+  const pending  = rooms.filter(r => !r.status || r.status === 'pending').length;
   document.getElementById('kpiTotal').textContent   = total;
   document.getElementById('kpiPass').textContent    = pass + condPass;  // ตรวจแล้ว = pass + conditional
   document.getElementById('kpiFail').textContent    = fail;
@@ -308,7 +402,7 @@ function renderDefectKPI() {
 // ── PROJECT TABLE ──────────────────────────────────────────
 function renderProjectTable() {
   const byProject = {};
-  allRooms.forEach(r => {
+  _fRooms.forEach(r => {
     const p = r.project || 'ไม่ระบุ';
     if (!byProject[p]) byProject[p] = { total:0, pass:0, fail:0, pending:0 };
     byProject[p].total++;
@@ -343,7 +437,7 @@ function renderProjectTable() {
 
 // ── RECENT LIST ────────────────────────────────────────────
 function renderRecentList() {
-  const recent = [...allInspections]
+  const recent = [..._fInspections]
     .sort((a,b) => (b.updatedAt||'').localeCompare(a.updatedAt||''))
     .slice(0, 10);
 
@@ -357,7 +451,7 @@ function renderRecentList() {
   const lblMap   = { pass:'ผ่าน ✓', fail:'ไม่ผ่าน ✗', pending:'รอตรวจ' };
 
   document.getElementById('recentList').innerHTML = recent.map(insp => {
-    const unit = allRooms.find(r => r.id === (insp.unitId || insp.roomId));
+    const unit = allRooms.find(r => r.id === (insp.unitId || insp.roomId)); // always search full list for room info
     const unitNum = escapeHtml(unit ? unit.unitNumber : (insp.unitId || insp.roomId || '—'));
     const proj = escapeHtml(unit ? unit.project : '—');
     const inspector = escapeHtml(insp.inspectedBy || '');
@@ -389,9 +483,9 @@ function rebuildCharts() {
   if (chartProject) { chartProject.destroy(); chartProject = null; }
   if (chartDonut)   { chartDonut.destroy();   chartDonut   = null; }
 
-  // Group by project
+  // Group by project (use filtered rooms)
   const byProject = {};
-  allRooms.forEach(r => {
+  _fRooms.forEach(r => {
     const p = r.project || 'ไม่ระบุ';
     if (!byProject[p]) byProject[p] = { pass:0, fail:0, pending:0 };
     byProject[p][r.status || 'pending']++;
@@ -418,9 +512,9 @@ function rebuildCharts() {
     }
   });
 
-  const pass    = allRooms.filter(r => r.status === 'pass').length;
-  const fail    = allRooms.filter(r => r.status === 'fail').length;
-  const pending = allRooms.filter(r => r.status === 'pending').length;
+  const pass    = _fRooms.filter(r => r.status === 'pass').length;
+  const fail    = _fRooms.filter(r => r.status === 'fail').length;
+  const pending = _fRooms.filter(r => r.status === 'pending').length;
   chartDonut = new Chart(document.getElementById('chartDonut'), {
     type: 'doughnut',
     data: {

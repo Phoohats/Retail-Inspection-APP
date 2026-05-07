@@ -354,7 +354,7 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
   </div>
   <div id="sigPadFooter">
     <button class="btn btn-outline" onclick="clearSigPad()">🗑️ ล้าง</button>
-    <button class="btn btn-success" onclick="confirmSigPad()">✓ ยืนยันลายเซ็น</button>
+    <button class="btn btn-success" id="sigPadConfirmBtn" onclick="confirmSigPad()">✓ ยืนยันลายเซ็น</button>
   </div>
 </div>
 
@@ -991,8 +991,8 @@ function renderItem(item) {
           ${item.isCustom ? `<div class="custom-row-meta">Custom category: ${escapeHtml(categoryName(item.category))}</div>` : ''}
         </div>
         <div class="item-actions">
-          <button class="status-btn ${result === 'pass' ? 'active-pass' : ''}" onclick="setResult('${item.id}','pass')">Pass</button>
-          <button class="status-btn ${result === 'fail' ? 'active-fail' : ''}" onclick="setResult('${item.id}','fail')">Fail</button>
+          <button class="status-btn ${result === 'pass' ? 'active-pass' + (isForced ? ' force-passed' : '') : ''}" onclick="setResult('${item.id}','pass')">✓ Pass</button>
+          <button class="status-btn ${result === 'fail' ? 'active-fail' : ''}" onclick="setResult('${item.id}','fail')">✗ Fail</button>
           <button class="status-btn ${result === 'na' ? 'active-na' : ''}" onclick="setResult('${item.id}','na')">N/A</button>
           ${item.isCustom ? `<button class="status-btn" style="color:#dc2626" onclick="removeCustomItem('${item.id}')">Delete</button>` : ''}
         </div>
@@ -1159,6 +1159,9 @@ function closeSignOff() {
 function closeSigPad() {
   document.getElementById('sigPadOverlay').classList.remove('active');
   unlockSigPadScroll();
+  // Always reset confirm button so it's ready next time
+  const btn = document.getElementById('sigPadConfirmBtn');
+  if (btn) { btn.disabled = false; btn.textContent = '✓ ยืนยันลายเซ็น'; }
 }
 
 let sigPadScrollY = 0;
@@ -1278,13 +1281,31 @@ async function signatureCanvasSnapshot() {
   ctx.fillRect(0, 0, out.width, out.height);
   ctx.drawImage(source, 0, 0, source.width, source.height, 0, 0, out.width, out.height);
   const dataUrl = out.toDataURL('image/png');
-  const blob = await new Promise(resolve => out.toBlob(resolve, 'image/png'));
+  // toBlob with 5s timeout — prevents infinite hang on some mobile browsers
+  const blob = await Promise.race([
+    new Promise(resolve => out.toBlob(resolve, 'image/png')),
+    new Promise(resolve => setTimeout(() => resolve(null), 5000))
+  ]);
   return { dataUrl, blob };
 }
 
 async function confirmSigPad() {
-  if (!sigHasMark) return showToast('Please sign before confirming', 'error');
-  const { dataUrl, blob } = await signatureCanvasSnapshot();
+  if (!sigHasMark) return showToast('กรุณาวาดลายเซ็นก่อนกด ยืนยัน', 'error');
+  // Guard against double-tap
+  const confirmBtn = document.getElementById('sigPadConfirmBtn');
+  if (confirmBtn) { confirmBtn.disabled = true; confirmBtn.textContent = 'กำลังบันทึก...'; }
+  let dataUrl = '', blob = null;
+  try {
+    const snap = await signatureCanvasSnapshot();
+    dataUrl = snap.dataUrl; blob = snap.blob;
+  } catch(e) {
+    if (confirmBtn) { confirmBtn.disabled = false; confirmBtn.textContent = '✓ ยืนยันลายเซ็น'; }
+    return showToast('ไม่สามารถบันทึกลายเซ็นได้ กรุณาลองใหม่', 'error');
+  }
+  if (!dataUrl) {
+    if (confirmBtn) { confirmBtn.disabled = false; confirmBtn.textContent = '✓ ยืนยันลายเซ็น'; }
+    return showToast('ไม่สามารถบันทึกลายเซ็นได้ กรุณาลองใหม่', 'error');
+  }
 
   if (sigTarget === 'staff') {
     staffSignatureDataUrl = dataUrl;
@@ -1624,14 +1645,24 @@ async function showAllCatsForPrint(options = {}) {
     <div class="pd-footer">Generated from Retail Inspection APP | Ref: ${escapeHtml(insp.id || '-')}</div>`;
 
   showToast('Preparing print / PDF...');
-  if (options.immediatePrint) {
-    window.print();
-    setTimeout(() => { document.getElementById('printDoc').innerHTML = ''; }, 1400);
-    return;
-  }
-  await waitForPrintImages();
-  window.print();
-  setTimeout(() => { document.getElementById('printDoc').innerHTML = ''; }, 1400);
+  // Use rAF so browser paints printDoc before print dialog opens
+  // On iOS Safari the print() call must stay in the same call stack
+  // as the user gesture — rAF keeps it close enough (same frame)
+  requestAnimationFrame(() => {
+    if (options.immediatePrint) {
+      // Mobile: print immediately — show hint for iOS users
+      if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+        showToast('กด Share → Save to Files หรือ Print เพื่อบันทึก PDF', 'success');
+      }
+      window.print();
+      setTimeout(() => { document.getElementById('printDoc').innerHTML = ''; }, 2000);
+      return;
+    }
+    waitForPrintImages().then(() => {
+      window.print();
+      setTimeout(() => { document.getElementById('printDoc').innerHTML = ''; }, 2000);
+    });
+  });
 }
 
 function showToast(msg, type = 'default') {

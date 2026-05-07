@@ -222,14 +222,34 @@
 .status-btn {
   padding: 6px 10px; border-radius: var(--radius-sm);
   font-size: 11px; font-weight: 700; cursor: pointer;
-  border: 1.5px solid var(--border);
+  border: 2px solid var(--border);
   background: var(--surface); color: var(--text-muted);
-  transition: all .12s; min-height: var(--touch-min); min-width: 52px;
+  transition: background .08s, color .08s, border-color .08s;
+  min-height: var(--touch-min); min-width: 52px;
   font-family: inherit;
+  /* Fix iOS Safari overriding custom button styles */
+  -webkit-appearance: none; appearance: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
-.status-btn.active-pass   { background: var(--green-lt); color: var(--green);  border-color: var(--green); }
-.status-btn.active-fail   { background: var(--red-lt);   color: var(--red);    border-color: var(--red); }
-.status-btn.active-na     { background: var(--gray-lt);  color: var(--gray);   border-color: var(--border-md); }
+/* Active states — solid colour so they read clearly on all screens */
+.status-btn.active-pass {
+  background: #16a34a; color: #fff; border-color: #15803d;
+  box-shadow: 0 0 0 2px #bbf7d0;
+}
+.status-btn.active-fail {
+  background: #dc2626; color: #fff; border-color: #b91c1c;
+  box-shadow: 0 0 0 2px #fecaca;
+}
+.status-btn.active-na {
+  background: #64748b; color: #fff; border-color: #475569;
+  box-shadow: 0 0 0 2px #e2e8f0;
+}
+/* Force-passed items — keep pass button distinctly green */
+.status-btn.active-pass.force-passed {
+  background: #15803d; border-color: #166534;
+  box-shadow: 0 0 0 2px #86efac;
+}
 
 /* ── CATEGORY HEADER ── */
 .cat-header {

@@ -811,7 +811,14 @@ function _normalizePhoto(photo) {
     size: Number(photo.sizeBytes || photo.size || 0),
     addedAt: photo.addedAt || _now(),
     addedBy: photo.addedBy || _currentUid(),
-    local: Boolean(photo.local)
+    local: Boolean(photo.local),
+    // Preserve local/fallback display URLs so photos survive save/reload
+    // when Firebase Storage is not yet configured
+    localUrl:    photo.localUrl    || '',
+    dataUrl:     photo.dataUrl     || '',
+    previewUrl:  photo.previewUrl  || '',
+    previewOnly: Boolean(photo.previewOnly),
+    itemId:      photo.itemId      || ''
   };
 }
 
