@@ -61,14 +61,36 @@ async function getProject(projectId) {
 async function getUnits() {
   if (USE_FIREBASE && db) {
     try {
-      const snap = await db.collection(COLLECTIONS.UNITS)
-        .where('isArchived', '==', false)
-        .orderBy('unitNumber')
-        .get();
-      return snap.docs.map(d => _normalizeUnit({ id: d.id, ...d.data() }));
-    } catch (e) { console.warn('getUnits:', e.message); }
+      // Use simple .get() (no where+orderBy) to avoid composite-index requirement.
+      // Filter and sort in JS — fine for typical retail unit counts (<500).
+      const snap = await db.collection(COLLECTIONS.UNITS).get();
+      const firestoreUnits = snap.docs
+        .map(d => _normalizeUnit({ id: d.id, ...d.data() }))
+        .filter(u => !u.isArchived)
+        .sort((a, b) => String(a.unitNumber).localeCompare(String(b.unitNumber), 'th'));
+
+      // ── Auto-migration: push any localStorage units not yet in Firestore ──
+      // Runs silently on every device; deduplicates by unit id so multiple
+      // devices can migrate concurrently without creating duplicates.
+      const localRaw = _localGet(LOCAL_KEYS.UNITS);
+      if (Array.isArray(localRaw) && localRaw.length > 0) {
+        const fsIds = new Set(snap.docs.map(d => d.id));
+        const toMigrate = localRaw.filter(u => u.id && !fsIds.has(u.id));
+        if (toMigrate.length > 0) {
+          console.info('getUnits: migrating', toMigrate.length, 'local unit(s) → Firestore');
+          await Promise.all(toMigrate.map(u => saveUnit(u)));
+          // Return merged list so caller sees all units immediately
+          const migrated = toMigrate.map(_normalizeUnit).filter(u => !u.isArchived);
+          return [...firestoreUnits, ...migrated]
+            .sort((a, b) => String(a.unitNumber).localeCompare(String(b.unitNumber), 'th'));
+        }
+      }
+
+      return firestoreUnits;
+    } catch (e) { console.warn('getUnits Firebase failed:', e.message); }
   }
 
+  // ── localStorage fallback (Firebase not configured or query failed) ────
   let units = _localGet(LOCAL_KEYS.UNITS);
   // Guard: treat non-array (corrupted/legacy object format) same as null → re-seed
   if (!Array.isArray(units)) {
@@ -171,11 +193,15 @@ async function updateUnitStatus(unitId, status, extras = {}) {
 
 function watchUnits(callback) {
   if (USE_FIREBASE && db) {
+    // Simple collection snapshot — no composite index required.
+    // Filter isArchived and sort by unitNumber in the callback.
     return db.collection(COLLECTIONS.UNITS)
-      .where('isArchived', '==', false)
-      .orderBy('unitNumber')
       .onSnapshot(snap => {
-        callback(snap.docs.map(d => _normalizeUnit({ id: d.id, ...d.data() })));
+        const units = snap.docs
+          .map(d => _normalizeUnit({ id: d.id, ...d.data() }))
+          .filter(u => !u.isArchived)
+          .sort((a, b) => String(a.unitNumber).localeCompare(String(b.unitNumber), 'th'));
+        callback(units);
       }, err => console.warn('watchUnits:', err.message));
   }
   getUnits().then(callback);
