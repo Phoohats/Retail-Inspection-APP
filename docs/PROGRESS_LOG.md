@@ -1328,3 +1328,38 @@ Deploy: Firebase Hosting updated — https://retail-inspection-app-9783d.web.app
 Remaining:
 - Real-device QA (unchanged from Session D): iPhone/Android
 - Firebase Firestore/Storage credentials still placeholder
+
+## 2026-05-07 — Session E: inspect.html 3-Feature Patch (complete)
+
+### Features delivered
+1. **Signature pad — iOS scroll lock**
+   -  now freezes  overflow → canvas drawing no longer scrolls page behind overlay
+   -  restores overflow on close
+   -  on  (applied in prior session)
+
+2. **Third-party witness signing (ผู้ตรวจสอบร่วม)**
+   - Sign-off overlay rebuilt: 3 sections — ผู้ส่งมอบ / ผู้รับมอบ / ผู้ตรวจสอบร่วม
+   - Dynamic add/remove witnesses via  / 
+   -  wrapper avoids quote-in-quote syntax error
+   -  3-branch dispatch (staff / third / owner)
+   -  uploads witness signatures before saving 
+   -  saved to Firestore on sign-off
+
+3. **Print — iOS sync fix + QR code**
+   -  renamed to  (sync, no async/RAF)
+   -  calls  then  directly in the same call stack → works on iPhone/iPad
+   - QR code (qrcode-generator@1.4.4) generated from inspection URL for offline-to-online link
+   - Thai timestamp + QR in printDoc footer
+
+### Test results
+- code-quality-checks.js: 19/19 pass
+- phase1-checks.js: all pass
+- phase7-manager-checks.js: 40/40 pass
+- release-readiness.js: 32/32 pass
+- JS syntax check: SYNTAX OK
+
+### Commit
+ feat(inspect): sign pad iOS scroll fix, 3-party witness signing, sync print with QR
+
+### Deploy
+Firebase Hosting: https://retail-inspection-app-9783d.web.app
