@@ -1236,3 +1236,50 @@ Remaining:
 - Deploy to Firebase Hosting: `firebase deploy --only hosting`
 - Git push to GitHub: `https://github.com/Phoohats/Retail-Inspection-APP.git`
 - Real-device QA: iPhone/Android year filter + Pass button color + Signature pad + Print PDF
+
+## 2026-05-07 - Claude (Session B — Data Persistence + Tab Count Bug)
+
+Phase: Bug fix — storage corruption guard + duplicate function
+
+Changed:
+
+- **FIX B1 — Data disappears after adding room** (`src/data/firestore.js`):
+  - Root cause: `getUnits()` used `!units` guard — if localStorage stored units as an OBJECT (e.g. from corrupted/legacy format), it was truthy so no migration, then `units.filter()` threw `TypeError` silently
+  - Fixed: changed `!units` → `!Array.isArray(units)` in `getUnits()` — any non-array triggers clean re-seed from legacy migration
+  - Also fixed `saveUnit()`, `archiveUnit()`, `updateUnitStatus()` to use `Array.isArray(rawUnits)` instead of `|| []` for the same protection
+  - `_localSet()`: now calls `window.showToast('พื้นที่จัดเก็บเต็ม...', 'error')` when localStorage quota exceeded — previously silent failure
+
+- **FIX B2 — Custom tab count shows wrong number** (`inspect.html`):
+  - Root cause: `buildCategoryTabs()` was defined TWICE (lines 551 and 930); second definition wins at runtime
+  - Second definition showed `Custom Items N` (total only) — no answered-item count
+  - Fixed: removed first duplicate; upgraded surviving definition's custom tab to show `➕ Custom done/total` (answered/total, same as standard tabs)
+  - Standard tabs now also show `+N custom` marker when custom items exist in that category
+
+- **FIX B3 — loadRooms crashes silently** (`index.html`):
+  - Wrapped localStorage `getRooms()` in try/catch; shows Thai error toast if corrupted storage throws
+  - User now sees `โหลดข้อมูลห้องไม่สำเร็จ: <message>` instead of silent empty list
+
+## 2026-05-07 - Claude (Session D — Firebase Deploy)
+
+Phase: Production deploy + cache bump
+
+Changed:
+
+- Bumped script cache-bust key from `20260505-sign-commit` → `20260507-sessionB` in `inspect.html`, `index.html`, `dashboard.html`
+- Deployed to Firebase Hosting: `retail-inspection-app-9783d`
+- Live URL: https://retail-inspection-app-9783d.web.app
+- Git pushed all Session A+B+C+D commits to GitHub main
+
+Tested (pre-deploy):
+- All 6 test suites — 174/174 PASS
+- `node --check src/data/firestore.js` — OK
+- Array.isArray guard unit test — 3/3 PASS
+- Duplicate function check — 1/1 PASS (was 2)
+
+Remaining (real-device QA needed):
+- Verify live site loads on iPhone Safari and Android Chrome
+- Test Pass/Fail button colors on real iOS device
+- Test signature pad → confirm flow on mobile
+- Test print PDF on iPhone (Share → Print)
+- Test year filter on mobile (dropdown usable on small screen)
+- Firebase Firestore/Storage credentials still placeholder — live data sync not active yet
