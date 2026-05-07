@@ -554,36 +554,6 @@ function switchCat(catId) {
   renderChecklist(catId);
 }
 
-function renderChecklist(catId) {
-  if (catId === '__custom__') {
-    const items = inspection.items.filter(i => i.isCustom);
-    document.getElementById('checklistArea').innerHTML = `
-      <section class="check-section">
-        <div class="check-head"><span>➕ Custom Items</span><span>${items.length} items</span></div>
-        ${items.map(renderItem).join('')}
-      </section>
-      <div class="add-topic-card">
-        <p style="margin:0 0 10px;color:var(--text-muted);font-size:13px">เพิ่มหัวข้อตรวจแบบ Manual (สำหรับเงื่อนไขพิเศษ, ข้อตกลง Tenant/Landlord)</p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
-          <input class="form-input" id="customItemName" placeholder="ชื่อหัวข้อ / ข้อตกลง..." style="max-width:320px">
-          <select class="form-select" id="customItemCategory" style="max-width:160px">
-            ${CHECKLIST_TEMPLATE.map(c => `<option value="${c.id}">${c.icon || ''} ${c.name}</option>`).join('')}
-            <option value="__custom__" selected>Custom</option>
-          </select>
-          <button class="btn btn-primary btn-sm" onclick="addCustomItem()">+ เพิ่มหัวข้อ</button>
-        </div>
-      </div>`;
-    return;
-  }
-  const cat = CHECKLIST_TEMPLATE.find(c => c.id === catId);
-  const items = inspection.items.filter(i => i.category === catId);
-  document.getElementById('checklistArea').innerHTML = `
-    <section class="check-section">
-      <div class="check-head"><span>${cat.icon || ''} ${cat.name}</span><span>${items.length} items</span></div>
-      ${items.map(renderItem).join('')}
-    </section>`;
-}
-
 function setResult(itemId, result) {
   const item = findItem(itemId);
   const current = item.result || item.status || 'pending';
@@ -784,38 +754,6 @@ function findItem(itemId) {
   return inspection.items.find(i => i.id === itemId);
 }
 
-// ── Custom Items (Issue #4) ───────────────────────────────────
-function addCustomItem() {
-  const nameEl = document.getElementById('customItemName');
-  const catEl  = document.getElementById('customItemCategory');
-  const name   = (nameEl.value || '').trim();
-  if (!name) return showToast('กรุณาใส่ชื่อหัวข้อ', 'error');
-  const catId  = catEl.value || '__custom__';
-  const id     = 'cust_' + Date.now();
-  inspection.items.push({
-    id, category: catId, name,
-    result: 'pending', status: 'pending',
-    severity: null, note: '',
-    linkedDefectId: null, lockedFromPreviousRound: false,
-    photos: [], isCustom: true,
-    forcePassReason: null, forcePassBy: null, forcedPass: false
-  });
-  nameEl.value = '';
-  renderChecklist('__custom__');
-  buildCategoryTabs();
-  updateProgress();
-  autoSaveDraft();
-  showToast('เพิ่มหัวข้อ Custom แล้ว', 'success');
-}
-
-function removeCustomItem(itemId) {
-  inspection.items = inspection.items.filter(i => i.id !== itemId);
-  renderChecklist('__custom__');
-  buildCategoryTabs();
-  updateProgress();
-  autoSaveDraft();
-}
-
 // ── Force Pass (Issue #6) ────────────────────────────────────
 function categoryName(catId) {
   if (catId === '__custom__') return 'Custom';
@@ -933,20 +871,20 @@ function renderChecklist(catId) {
     const items = inspection.items.filter(i => i.isCustom);
     document.getElementById('checklistArea').innerHTML = `
       <section class="check-section">
-        <div class="check-head"><span>Custom Items</span><span class="custom-count-chip">${items.length} custom item(s)</span></div>
-        ${items.length ? items.map(renderItem).join('') : '<div class="empty-state" style="padding:18px"><h3>No custom items yet</h3></div>'}
+        <div class="check-head"><span>➕ รายการกำหนดเอง</span><span class="custom-count-chip">${items.length} รายการ</span></div>
+        ${items.length ? items.map(renderItem).join('') : '<div class="empty-state" style="padding:18px"><h3>ยังไม่มีรายการกำหนดเอง</h3></div>'}
       </section>
       <div class="add-topic-card">
-        <p style="margin:0 0 10px;color:var(--text-muted);font-size:13px">Add manual inspection items for special conditions or tenant/landlord agreements.</p>
+        <p style="margin:0 0 10px;color:var(--text-muted);font-size:13px">เพิ่มหัวข้อตรวจแบบ Manual สำหรับเงื่อนไขพิเศษหรือข้อตกลง Tenant/Landlord</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
-          <input class="form-input" id="customItemName" placeholder="Custom item name..." style="max-width:320px">
+          <input class="form-input" id="customItemName" placeholder="ชื่อหัวข้อ / ข้อตกลง..." style="max-width:320px">
           <select class="form-select" id="customItemCategory" style="max-width:180px">
-            <option value="__custom__" selected>Custom tab only</option>
+            <option value="__custom__" selected>เฉพาะแท็บ Custom</option>
             ${CHECKLIST_TEMPLATE.map(c => `<option value="${c.id}">${c.icon || ''} ${c.name}</option>`).join('')}
           </select>
-          <button class="btn btn-primary btn-sm" onclick="addCustomItem()">+ Add Custom Item</button>
+          <button class="btn btn-primary btn-sm" onclick="addCustomItem()">+ เพิ่มหัวข้อ</button>
         </div>
-        <div class="custom-row-meta">Custom count updates immediately. Duplicate item names in the same category are blocked.</div>
+        <div class="custom-row-meta">จำนวนอัปเดตทันที ชื่อซ้ำกันในหมวดหมู่เดียวกันจะถูกป้องกัน</div>
       </div>`;
     return;
   }
@@ -1036,13 +974,13 @@ async function addCustomItem() {
   const nameEl = document.getElementById('customItemName');
   const catEl  = document.getElementById('customItemCategory');
   const name   = (nameEl.value || '').trim();
-  if (!name) return showToast('Please enter a custom item name', 'error');
+  if (!name) return showToast('กรุณาใส่ชื่อหัวข้อ', 'error');
   const catId  = catEl.value || '__custom__';
   const normalizedName = name.toLowerCase().replace(/\s+/g, ' ');
   const duplicate = inspection.items.find(i =>
     i.isCustom && i.category === catId && String(i.name || '').trim().toLowerCase().replace(/\s+/g, ' ') === normalizedName
   );
-  if (duplicate) return showToast('This custom item already exists in the selected category', 'error');
+  if (duplicate) return showToast('มีหัวข้อนี้อยู่แล้วในหมวดที่เลือก', 'error');
 
   const id = 'cust_' + Date.now();
   inspection.items.push({
@@ -1058,19 +996,19 @@ async function addCustomItem() {
   buildCategoryTabs();
   updateProgress();
   await saveDraft();
-  showToast(`Custom item added. Total custom items: ${inspection.items.filter(i => i.isCustom).length}`, 'success');
+  showToast(`เพิ่มหัวข้อ Custom แล้ว (รวม ${inspection.items.filter(i => i.isCustom).length} รายการ)`, 'success');
 }
 
 async function removeCustomItem(itemId) {
   const item = findItem(itemId);
   if (!item || !item.isCustom) return;
-  if (!confirm(`Delete custom item "${item.name}"?`)) return;
+  if (!confirm(`ลบรายการ "${item.name}" หรือไม่?`)) return;
   inspection.items = inspection.items.filter(i => i.id !== itemId);
   renderChecklist(activeCatId);
   buildCategoryTabs();
   updateProgress();
   await saveDraft();
-  showToast(`Custom item deleted. Total custom items: ${inspection.items.filter(i => i.isCustom).length}`, 'success');
+  showToast(`ลบหัวข้อ Custom แล้ว (เหลือ ${inspection.items.filter(i => i.isCustom).length} รายการ)`, 'success');
 }
 
 let _forcePassTarget = null;  // 'all' = force-pass whole inspection
