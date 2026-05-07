@@ -60,8 +60,19 @@ engOnlyToasts.forEach(msg => {
 });
 
 // ── 6. exportExcel respects year/project filter ────────────────
-check('dashboard.html: exportExcel uses _fInspections (filter-aware)',
-  dashboard.includes('_fInspections'));
+// Check that _fInspections appears INSIDE the exportExcel function body
+// (not just anywhere in the file)
+(function() {
+  const fnMatch = dashboard.match(/function exportExcel\(\)([\s\S]*?)^\}/m)
+    || dashboard.match(/function exportExcel\(\)\s*\{([\s\S]*?)\n\}/);
+  const fnBody = fnMatch ? fnMatch[0] : dashboard; // fallback to full file
+  check('dashboard.html: exportExcel body uses _fInspections (filter-aware)',
+    fnBody.includes('_fInspections'));
+  check('dashboard.html: exportExcel body uses _fRooms (filter-aware)',
+    fnBody.includes('_fRooms'));
+  check('dashboard.html: exportExcel shows empty-data guard',
+    fnBody.includes('inspList.length') && fnBody.includes('return'));
+})();
 
 // ── 7. loadRooms has error handling ───────────────────────────
 check('index.html: loadRooms has try/catch for storage errors',
