@@ -70,7 +70,8 @@ async function getUnits() {
   }
 
   let units = _localGet(LOCAL_KEYS.UNITS);
-  if (!units) {
+  // Guard: treat non-array (corrupted/legacy object format) same as null → re-seed
+  if (!Array.isArray(units)) {
     units = (_localGet(LOCAL_KEYS.LEGACY_ROOMS) || []).map(_migrateLegacyRoom);
     _localSet(LOCAL_KEYS.UNITS, units);
   }
@@ -112,7 +113,8 @@ async function saveUnit(unit) {
     } catch (e) { console.warn('saveUnit:', e.message); }
   }
 
-  const units = _localGet(LOCAL_KEYS.UNITS) || [];
+  const rawUnits = _localGet(LOCAL_KEYS.UNITS);
+  const units = Array.isArray(rawUnits) ? rawUnits : [];
   const idx = units.findIndex(u => u.id === id);
   if (idx >= 0) units[idx] = data; else units.push(data);
   _localSet(LOCAL_KEYS.UNITS, units);
@@ -134,7 +136,8 @@ async function archiveUnit(unitId, reason = 'Archived from UI') {
       return;
     } catch (e) { console.warn('archiveUnit:', e.message); }
   }
-  const units = _localGet(LOCAL_KEYS.UNITS) || [];
+  const rawU = _localGet(LOCAL_KEYS.UNITS);
+  const units = Array.isArray(rawU) ? rawU : [];
   const unit = units.find(u => u.id === unitId);
   if (unit) {
     unit.isArchived = true;
@@ -159,7 +162,8 @@ async function updateUnitStatus(unitId, status, extras = {}) {
       return;
     } catch (e) { console.warn('updateUnitStatus:', e.message); }
   }
-  const units = _localGet(LOCAL_KEYS.UNITS) || [];
+  const rawUS = _localGet(LOCAL_KEYS.UNITS);
+  const units = Array.isArray(rawUS) ? rawUS : [];
   const unit = units.find(u => u.id === unitId);
   if (unit) Object.assign(unit, patch, { updatedAt: _now() });
   _localSet(LOCAL_KEYS.UNITS, units);
@@ -908,4 +912,14 @@ function _today() { return new Date().toISOString().split('T')[0]; }
 function _now() { return new Date().toISOString(); }
 function _uid(prefix = 'id') { return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`; }
 function _localGet(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
-function _localSet(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { console.warn('localStorage full:', e); } }
+function _localSet(key, val) {
+  try {
+    localStorage.setItem(key, JSON.stringify(val));
+  } catch (e) {
+    console.error('localStorage write failed:', key, e);
+    // Surface quota error to user if possible
+    if (typeof window !== 'undefined' && window.showToast) {
+      window.showToast('พื้นที่จัดเก็บเต็ม — ข้อมูลอาจไม่ถูกบันทึก กรุณาลบข้อมูลเก่าออกก่อน', 'error');
+    }
+  }
+}

@@ -548,21 +548,6 @@ function collectMeta() {
   inspection.updatedBy = currentUid();
 }
 
-function buildCategoryTabs() {
-  // Standard template tabs
-  const standardTabs = CHECKLIST_TEMPLATE.map(cat => {
-    const items = inspection.items.filter(i => i.category === cat.id);
-    const done = items.filter(i => i.result !== 'pending').length;
-    const active = cat.id === activeCatId ? 'active' : '';
-    return `<button class="tab ${active}" onclick="switchCat('${cat.id}')">${cat.icon || ''} ${cat.name} ${done}/${items.length}</button>`;
-  });
-  // Custom items tab (if any)
-  const customItems = inspection.items.filter(i => i.isCustom);
-  const customActive = activeCatId === '__custom__' ? 'active' : '';
-  const customTab = `<button class="tab ${customActive}" onclick="switchCat('__custom__')">➕ Custom ${customItems.filter(i=>i.result!=='pending').length}/${customItems.length}</button>`;
-  document.getElementById('catTabs').innerHTML = [...standardTabs, customTab].join('');
-}
-
 function switchCat(catId) {
   activeCatId = catId;
   buildCategoryTabs();
@@ -938,7 +923,8 @@ function buildCategoryTabs() {
   });
   const customItems = inspection.items.filter(i => i.isCustom);
   const customActive = activeCatId === '__custom__' ? 'active' : '';
-  const customTab = `<button class="tab ${customActive}" onclick="switchCat('__custom__')">Custom Items ${customItems.length}</button>`;
+  const customDone = customItems.filter(i => i.result !== 'pending').length;
+  const customTab = `<button class="tab ${customActive}" onclick="switchCat('__custom__')">➕ Custom ${customDone}/${customItems.length}</button>`;
   document.getElementById('catTabs').innerHTML = [...standardTabs, customTab].join('');
 }
 

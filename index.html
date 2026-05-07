@@ -274,7 +274,13 @@ async function loadRooms() {
       applyFilters();
     });
   } else {
-    allRooms = await getRooms();
+    try {
+      allRooms = await getRooms();
+    } catch (e) {
+      console.error('loadRooms failed:', e);
+      showToast('โหลดข้อมูลห้องไม่สำเร็จ: ' + e.message, 'error');
+      allRooms = [];
+    }
     populateProjectFilter();
     populateYearFilter();
     applyFilters();
