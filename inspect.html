@@ -867,6 +867,7 @@ function buildCategoryTabs() {
 }
 
 function renderChecklist(catId) {
+  catId = catId || activeCatId; // default to current tab
   if (catId === '__custom__') {
     const items = inspection.items.filter(i => i.isCustom);
     document.getElementById('checklistArea').innerHTML = `
@@ -889,6 +890,7 @@ function renderChecklist(catId) {
     return;
   }
   const cat = CHECKLIST_TEMPLATE.find(c => c.id === catId);
+  if (!cat) { document.getElementById('checklistArea').innerHTML = ''; return; } // guard: unknown catId
   const items = inspection.items.filter(i => i.category === catId);
   const customCount = items.filter(i => i.isCustom).length;
   document.getElementById('checklistArea').innerHTML = `
@@ -1517,6 +1519,7 @@ function exportThisInspection() {
     return;
   }
   var resultLabel = { pass: 'ผ่าน', fail: 'ไม่ผ่าน', conditional_pass: 'ผ่านมีเงื่อนไข', na: 'N/A', pending: 'รอตรวจ' };
+  var statusLabel  = { draft: 'ร่าง', submitted: 'ส่งตรวจแล้ว', final: 'เสร็จสิ้น' };
   var severityLabel = { critical: 'วิกฤต', major: 'สำคัญ', minor: 'เล็กน้อย' };
   var rows = [];
   var no = 0;
@@ -1534,7 +1537,7 @@ function exportThisInspection() {
       '<td>' + escapeHtml(String(insp.round || '')) + '</td>' +
       '<td colspan="9" style="color:#94a3b8;font-style:italic">ยังไม่มีรายการตรวจ</td>' +
       '<td>' + (resultLabel[insp.overallResult] || insp.overallResult || '') + '</td>' +
-      '<td>' + (insp.isFinal ? 'เสร็จสิ้น' : (insp.workflowStatus || '')) + '</td>' +
+      '<td>' + (statusLabel[insp.workflowStatus] || insp.workflowStatus || '') + '</td>' +
       '</tr>'
     );
   } else {
@@ -1556,7 +1559,7 @@ function exportThisInspection() {
         '<td>' + escapeHtml(insp.inspectedBy || '') + '</td>' +
         '<td>' + escapeHtml(insp.ownerName || '') + '</td>' +
         '<td>' + escapeHtml(String(insp.round || '')) + '</td>' +
-        '<td>' + escapeHtml(item.category || '') + '</td>' +
+        '<td>' + escapeHtml(categoryName(item.category) || item.category || '') + '</td>' +
         '<td>' + escapeHtml(item.name || '') + '</td>' +
         '<td>' + (item.isCustom ? 'ใช่' : '') + '</td>' +
         '<td class="result-' + escapeHtml(itemResult) + '">' + (resultLabel[itemResult] || itemResult) + '</td>' +
@@ -1566,7 +1569,7 @@ function exportThisInspection() {
         '<td>' + escapeHtml(item.forcePassReason || '') + '</td>' +
         '<td>' + photoLinks + '</td>' +
         '<td>' + (resultLabel[insp.overallResult] || insp.overallResult || '') + '</td>' +
-        '<td>' + (insp.isFinal ? 'เสร็จสิ้น' : (insp.workflowStatus || '')) + '</td>' +
+        '<td>' + (statusLabel[insp.workflowStatus] || insp.workflowStatus || '') + '</td>' +
         '</tr>'
       );
     });
