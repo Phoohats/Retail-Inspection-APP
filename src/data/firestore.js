@@ -828,17 +828,26 @@ function _normalizeItem(item) {
 
 function _normalizePhoto(photo) {
   const photoId = photo.photoId || _uid('photo');
-  // Only persist https:// cloud URLs to Firestore — strip blob: and data: URIs
-  // which are transient browser values that can overflow the 1 MiB document limit.
+  // Only persist https:// cloud URLs — strip blob: URIs (transient, dead after page reload).
   const _safeUrl = v => (v && typeof v === 'string' && v.startsWith('https://')) ? v : '';
+  const storagePath = photo.storagePath || photo.path || '';
   const cloudUrl = _safeUrl(photo.downloadUrl) || _safeUrl(photo.url) || '';
+
+  // Backward-compat: photos saved before P1 fix may have dataUrl as their only
+  // display option (storagePath empty, no cloud URL). Preserve those rather than
+  // breaking existing Firestore data. New upload-failures never set dataUrl
+  // (handlePhoto sets dataUrl:'' in the catch block), so this only retains
+  // pre-existing base64 — it does not add new base64 to Firestore.
+  const legacyDataUrl = (!cloudUrl && !storagePath &&
+    photo.dataUrl && photo.dataUrl.startsWith('data:')) ? photo.dataUrl : '';
+
   return {
     photoId,
     photoType: photo.photoType || 'inspection',
-    storagePath: photo.storagePath || photo.path || '',
+    storagePath,
     downloadUrl: cloudUrl,
     url: cloudUrl,
-    path: photo.storagePath || photo.path || '',
+    path: storagePath,
     downloadUrlUpdatedAt: photo.downloadUrlUpdatedAt || photo.addedAt || _now(),
     name: photo.name || '',
     sizeBytes: Number(photo.sizeBytes || photo.size || 0),
@@ -848,10 +857,10 @@ function _normalizePhoto(photo) {
     local: Boolean(photo.local),
     uploadFailed:  Boolean(photo.uploadFailed),
     pendingUpload: Boolean(photo.pendingUpload),
-    // localUrl / dataUrl / previewUrl are transient browser values —
-    // never persist them to Firestore to prevent document-size overflow.
+    // localUrl / blob: URLs are never persisted (transient).
+    // dataUrl: preserved only for pre-existing local-only photos (see legacyDataUrl above).
     localUrl:    '',
-    dataUrl:     '',
+    dataUrl:     legacyDataUrl,
     previewUrl:  '',
     previewOnly: Boolean(photo.previewOnly),
     itemId:      photo.itemId || ''

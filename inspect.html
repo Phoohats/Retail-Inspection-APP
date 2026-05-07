@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Retail Unit Inspection - Ananda Retail</title>
+<title>Retail Unit Inspection - Anvinest Retail</title>
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/base.css">
 <link rel="stylesheet" href="assets/css/components.css">
@@ -19,6 +19,11 @@
 .tabs{display:flex;overflow-x:auto;background:var(--surface);border-bottom:2px solid var(--border);padding:0 24px}
 .tab{padding:10px 14px;border:0;border-bottom:2px solid transparent;background:transparent;font-family:inherit;font-size:12px;font-weight:700;white-space:nowrap;color:var(--text-muted);cursor:pointer}
 .tab.active{color:var(--blue);border-bottom-color:var(--blue)}
+/* Tab completion state colours */
+.tab.tab-done{color:#15803d;background:#f0fdf4}
+.tab.tab-done.active{border-bottom-color:#16a34a;color:#15803d}
+.tab.tab-partial{color:#92400e;background:#fffbeb}
+.tab.tab-partial.active{border-bottom-color:#f59e0b;color:#92400e}
 .inspection-shell{padding-bottom:96px}
 .check-section{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;margin-bottom:16px}
 .check-head{background:var(--gray-lt);padding:12px 14px;font-weight:800;display:flex;justify-content:space-between}
@@ -401,10 +406,10 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260508-photo-print-fix"></script>
-<script src="src/data/firestore.js?v=20260508-photo-print-fix"></script>
-<script src="src/data/storage.js?v=20260508-photo-print-fix"></script>
-<script src="src/data/checklist-template.js?v=20260508-photo-print-fix"></script>
+<script src="src/config/firebase.js?v=20260508-ui-fix"></script>
+<script src="src/data/firestore.js?v=20260508-ui-fix"></script>
+<script src="src/data/storage.js?v=20260508-ui-fix"></script>
+<script src="src/data/checklist-template.js?v=20260508-ui-fix"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -634,14 +639,29 @@ async function handlePhoto(itemId, input) {
         unitId: UNIT_ID,
         photoType
       }), 9000, 'photo upload');
-      revokePhotoPreview(localPhoto);
-      Object.assign(localPhoto, photo, {
-        downloadUrl: photo.downloadUrl || photo.url || localPhoto.downloadUrl,
-        url: photo.url || photo.downloadUrl || localPhoto.url,
-        dataUrl: photo.dataUrl || '',
-        localUrl: '',
-        previewOnly: false
-      });
+      if (photo.uploadFailed) {
+        // storage.js internal fallback fired (Firebase unavailable at upload time).
+        // Keep the blob-URL preview alive — do NOT revoke it.
+        // Mark as pending so the retry queue can re-attempt.
+        Object.assign(localPhoto, photo, {
+          downloadUrl: localPhoto.localUrl || localPhoto.downloadUrl || '',
+          url:         localPhoto.localUrl || localPhoto.downloadUrl || '',
+          dataUrl:     '',
+          localUrl:    localPhoto.localUrl || localPhoto.downloadUrl || '',
+          previewOnly: true,
+          uploadFailed:  true,
+          pendingUpload: true
+        });
+      } else {
+        revokePhotoPreview(localPhoto);
+        Object.assign(localPhoto, photo, {
+          downloadUrl: photo.downloadUrl || photo.url || localPhoto.downloadUrl,
+          url: photo.url || photo.downloadUrl || localPhoto.url,
+          dataUrl: photo.dataUrl || '',
+          localUrl: '',
+          previewOnly: false
+        });
+      }
       if (box) box.innerHTML = renderPhotoGrid(item);
     } catch (e) {
       if (!localPhoto) {
@@ -859,14 +879,16 @@ function buildCategoryTabs() {
     const items = inspection.items.filter(i => i.category === cat.id);
     const done = items.filter(i => i.result !== 'pending').length;
     const active = cat.id === activeCatId ? 'active' : '';
+    const completionClass = items.length === 0 ? '' : done === items.length ? 'tab-done' : done > 0 ? 'tab-partial' : '';
     const customCount = items.filter(i => i.isCustom).length;
     const customMark = customCount ? ` +${customCount} custom` : '';
-    return `<button class="tab ${active}" onclick="switchCat('${cat.id}')">${cat.icon || ''} ${cat.name} ${done}/${items.length}${customMark}</button>`;
+    return `<button class="tab ${active} ${completionClass}" onclick="switchCat('${cat.id}')">${cat.icon || ''} ${cat.name} ${done}/${items.length}${customMark}</button>`;
   });
   const customItems = inspection.items.filter(i => i.isCustom);
   const customActive = activeCatId === '__custom__' ? 'active' : '';
   const customDone = customItems.filter(i => i.result !== 'pending').length;
-  const customTab = `<button class="tab ${customActive}" onclick="switchCat('__custom__')">➕ Custom ${customDone}/${customItems.length}</button>`;
+  const customCompletion = customItems.length === 0 ? '' : customDone === customItems.length ? 'tab-done' : customDone > 0 ? 'tab-partial' : '';
+  const customTab = `<button class="tab ${customActive} ${customCompletion}" onclick="switchCat('__custom__')">➕ Custom ${customDone}/${customItems.length}</button>`;
   document.getElementById('catTabs').innerHTML = [...standardTabs, customTab].join('');
 }
 
@@ -1594,7 +1616,7 @@ function exportThisInspection() {
     '.result-pending{background:#fef3c7;color:#d97706;font-weight:700}' +
     'a{color:#2563eb;text-decoration:underline}' +
     '</style></head><body>' +
-    '<div class="title">รายงานการตรวจรับมอบห้อง — Ananda Retail</div>' +
+    '<div class="title">รายงานการตรวจรับมอบห้อง — Anvinest Retail</div>' +
     '<div class="meta">ห้อง: ' + escapeHtml(u.unitNumber || '-') + ' | โครงการ: ' + escapeHtml(u.projectName || u.project || '-') + ' | ส่งออกเมื่อ: ' + dateStr + '</div>' +
     '<table><thead><tr>' +
     '<th>#</th><th>ห้อง/Unit</th><th>โครงการ</th><th>อาคาร</th><th>ชั้น</th>' +
@@ -1759,7 +1781,7 @@ function buildPrintDoc() {
   document.getElementById('printDoc').innerHTML = `
     <div class="pd-header">
       <div>
-        <div class="pd-company">Ananda Development - Retail Inspection</div>
+        <div class="pd-company">Anvinest — Retail Inspection</div>
         <div class="pd-subtitle">Retail Unit Handover Inspection / Final Checklist Report</div>
       </div>
       <div class="pd-docno">
