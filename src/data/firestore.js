@@ -240,7 +240,12 @@ async function getInspectionHistory(unitId) {
   return rows.map(_normalizeInspection).sort((a, b) => (b.round || 0) - (a.round || 0));
 }
 
-async function saveInspection(inspection) {
+async function saveInspection(inspection, opts = {}) {
+  // opts.strict (default false) — when true, throw on Firebase write failure
+  // instead of silently writing to localStorage. Submit/Commit paths use this
+  // so a final state transition cannot be reported as success while the
+  // server actually failed. Draft autosave keeps the offline-first behaviour.
+  const strict = Boolean(opts.strict);
   const normalized = _normalizeInspection(inspection);
   const id = normalized.id || createInspectionId();
   normalized.id = id;
@@ -254,7 +259,10 @@ async function saveInspection(inspection) {
       const { id: _id, ...writeData } = normalized;
       await db.collection(COLLECTIONS.INSPECTIONS).doc(id).set(writeData, { merge: true });
       return normalized;
-    } catch (e) { console.warn('saveInspection:', e.message); }
+    } catch (e) {
+      console.warn('saveInspection:', e.message);
+      if (strict) throw e;
+    }
   }
 
   const all = _localGet(LOCAL_KEYS.INSPECTIONS) || {};
@@ -298,7 +306,9 @@ async function submitInspection(inspectionId) {
     submittedAt: _serverOrIso()
   });
 
-  const saved = await saveInspection(inspection);
+  // strict:true so a Firestore failure during the final transition does not
+  // get masked as success by a localStorage fallback.
+  const saved = await saveInspection(inspection, { strict: true });
   await updateUnitStatus(saved.unitId, saved.overallResult, {
     currentRound: saved.round,
     latestInspectionId: saved.id
@@ -367,6 +377,9 @@ function computeInspectionResult(items) {
 // ------------------------------------------------------------
 
 async function createDefectFromItem(inspection, item) {
+  // Reusing linkedDefectId guarantees idempotency on a re-submit retry —
+  // we set + merge with a fixed doc id so the same defect is not written
+  // twice if the network blips between submit attempts.
   const id = item.linkedDefectId || _uid('defect');
   const data = {
     id,
@@ -391,12 +404,13 @@ async function createDefectFromItem(inspection, item) {
     updatedAt: _serverOrIso()
   };
   if (USE_FIREBASE && db) {
-    try {
-      const { id: _id, ...writeData } = data;
-      await db.collection(COLLECTIONS.DEFECTS).doc(id).set(writeData, { merge: true });
-      return data;
-    } catch (e) { console.warn('createDefectFromItem:', e.message); }
+    // No silent localStorage fallback during submit — if Firebase rejects, we
+    // throw so the caller can surface a real error and the user can retry.
+    const { id: _id, ...writeData } = data;
+    await db.collection(COLLECTIONS.DEFECTS).doc(id).set(writeData, { merge: true });
+    return data;
   }
+  // Firebase not configured — local-only mode is fine for dev.
   const all = _localGet(LOCAL_KEYS.DEFECTS) || {};
   all[id] = { ...data, createdAt: _now(), updatedAt: _now() };
   _localSet(LOCAL_KEYS.DEFECTS, all);
@@ -597,6 +611,16 @@ function _appendAuditLog(action, details = {}) {
 
 const QUEUE_KEY = 'inspect_pending_queue';
 
+// Per-step timeout for photo_retry. Mobile networks can hang a put() forever;
+// without these the manual "Retry sync" UI button would never reject.
+function _queueWithTimeout(promise, ms, label) {
+  let timer;
+  return Promise.race([
+    Promise.resolve(promise).finally(() => clearTimeout(timer)),
+    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(label + ' timed out')), ms); })
+  ]);
+}
+
 function enqueuePendingWrite(operation) {
   const queue = _localGet(QUEUE_KEY) || [];
   queue.push({ ...operation, enqueuedAt: _now(), retries: 0 });
@@ -629,18 +653,25 @@ async function processPendingQueue() {
           throw new Error('Pending photo file is not available on this device');
         }
 
-        const uploaded = await uploadPhoto(file, op.inspectionId, op.itemId, {
-          photoId: op.photoId,
-          projectId: op.projectId,
-          unitId: op.unitId,
-          photoType: op.photoType
-        });
+        // Per-step timeouts so a stuck mobile upload cannot hang the queue.
+        // Keep evidence photos in-queue on timeout (handled below by the
+        // `op.type === 'photo_retry'` keep-evidence rule).
+        const uploaded = await _queueWithTimeout(
+          uploadPhoto(file, op.inspectionId, op.itemId, {
+            photoId: op.photoId,
+            projectId: op.projectId,
+            unitId: op.unitId,
+            photoType: op.photoType
+          }),
+          25000,
+          'photo_retry upload'
+        );
         if (uploaded.uploadFailed || !uploaded.storagePath || !uploaded.downloadUrl) {
           throw new Error('Photo retry upload failed');
         }
 
         const inspRef = db.collection(COLLECTIONS.INSPECTIONS).doc(op.inspectionId);
-        const doc = await inspRef.get();
+        const doc = await _queueWithTimeout(inspRef.get(), 10000, 'photo_retry fetch');
         if (!doc.exists) throw new Error('Inspection not found for photo retry');
 
         const data = doc.data() || {};
@@ -667,11 +698,15 @@ async function processPendingQueue() {
         });
         if (!patched) throw new Error('Pending photo placeholder not found');
 
-        await inspRef.set({
-          items: nextItems,
-          updatedAt: _serverOrIso(),
-          updatedBy: _currentUid()
-        }, { merge: true });
+        await _queueWithTimeout(
+          inspRef.set({
+            items: nextItems,
+            updatedAt: _serverOrIso(),
+            updatedBy: _currentUid()
+          }, { merge: true }),
+          10000,
+          'photo_retry write'
+        );
 
         if (typeof removePendingPhotoBlob === 'function') {
           await removePendingPhotoBlob(op.photoId);
@@ -692,7 +727,13 @@ async function processPendingQueue() {
 
   _localSet(QUEUE_KEY, remaining);
   console.log(`[Queue] processed=${processed} failed=${failed} remaining=${remaining.length}`);
-  return { processed, failed };
+  // Surface the most recent error to the UI so the Retry sync button can
+  // show it. Pick the freshest entry that has a lastError set.
+  if (typeof window !== 'undefined') {
+    const last = remaining.slice().reverse().find(o => o && o.lastError);
+    window.__lastQueueError = last ? { type: last.type, error: last.lastError, retries: last.retries } : null;
+  }
+  return { processed, failed, remaining: remaining.length };
 }
 
 function getPendingQueueCount() {

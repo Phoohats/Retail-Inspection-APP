@@ -53,6 +53,11 @@
 /* Add topic section */
 .add-topic-card{background:var(--surface);border:2px dashed var(--border);border-radius:var(--radius-lg);padding:16px;margin-bottom:16px;text-align:center}
 .sticky-bar{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--border);padding:10px 24px;display:flex;align-items:center;gap:12px;z-index:40;box-shadow:0 -4px 16px rgba(0,0,0,.06);max-width:100vw}
+.submit-step{padding:6px 0;color:#64748b;border-bottom:1px dashed #e5e7eb;font-family:inherit}
+.submit-step:last-child{border-bottom:0}
+.submit-step.done{color:#15803d}
+.submit-step.fail{color:#b91c1c}
+.submit-step.active{color:#1e3a8a;font-weight:600}
 .sticky-progress{flex:1;min-width:0}
 .sticky-progress-text{display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-bottom:4px}
 .sticky-actions{display:flex;gap:8px;align-items:center}
@@ -290,7 +295,7 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
   </div>
   <div class="sticky-actions">
     <button class="btn btn-ghost btn-sm sticky-print-btn" onclick="printOrShare()" title="Print / Save PDF">🖨️<span class="print-lbl"> PDF</span></button>
-    <button class="btn btn-primary" onclick="saveDraft()">Save</button>
+    <button class="btn btn-primary" id="stickyPrimaryBtn" onclick="onStickyPrimary()">Save</button>
   </div>
 </div>
 
@@ -367,6 +372,58 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
 <!-- Print Document (hidden, shown only on @media print) -->
 <div id="printDoc"></div>
 
+<!-- Submit Stepper Modal (Save & Submit / Pending photos warn) -->
+<div class="confirm-overlay" id="submitOverlay">
+  <div class="confirm-box" style="max-width:480px;text-align:left">
+    <h3 id="submitTitle" style="margin-bottom:4px">📤 Save &amp; Submit Inspection?</h3>
+    <p id="submitSub" style="font-size:13px;color:var(--text-muted);margin-bottom:14px">
+      ระบบจะบันทึกร่าง แล้ว Submit เพื่อสร้างรายการบกพร่อง (defect) อัตโนมัติ
+    </p>
+    <div id="submitWarn" style="display:none;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;border-radius:6px;padding:10px;margin-bottom:14px;font-size:12.5px">
+      <b>⚠️ มีภาพที่ยังอัปโหลดไม่เสร็จ <span id="submitWarnCount">0</span> ภาพ</b><br>
+      ถ้า Submit ตอนนี้ รายงาน/PDF อาจไม่แสดงภาพเหล่านั้นในตอนแรก
+    </div>
+    <div id="submitSteps" style="margin-bottom:14px;font-size:13px;display:none">
+      <div class="submit-step" data-step="save">⏳ Saving draft…</div>
+      <div class="submit-step" data-step="submit">⏳ Submitting inspection…</div>
+      <div class="submit-step" data-step="reload">⏳ Refreshing result…</div>
+      <div class="submit-step" data-step="done">⏳ Done</div>
+    </div>
+    <div id="submitError" style="display:none;background:#fee2e2;color:#991b1b;border:1px solid #ef4444;border-radius:6px;padding:10px;margin-bottom:14px;font-size:12.5px"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+      <button class="btn btn-ghost" id="submitRetryBtn" onclick="onSubmitRetrySync()" style="display:none">🔄 Retry sync first</button>
+      <button class="btn btn-ghost" id="submitCancelBtn" onclick="closeSubmitOverlay()">Cancel</button>
+      <button class="btn btn-primary" id="submitConfirmBtn" onclick="onSubmitConfirm()">✓ Save &amp; Submit</button>
+    </div>
+  </div>
+</div>
+
+<!-- Commit / Sign-off pre-submit Modal (replaces native confirm) -->
+<div class="confirm-overlay" id="commitOverlay">
+  <div class="confirm-box" style="max-width:480px;text-align:left">
+    <h3 style="margin-bottom:4px">🤝 Submit before Commit?</h3>
+    <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px">
+      การตรวจยังเป็น draft — ต้อง Submit ก่อนจึงลงนามได้<br>
+      ระบบจะ Save → Submit → เปิดหน้าลงนามให้
+    </p>
+    <div id="commitWarn" style="display:none;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;border-radius:6px;padding:10px;margin-bottom:14px;font-size:12.5px">
+      <b>⚠️ มีภาพที่ยังอัปโหลดไม่เสร็จ <span id="commitWarnCount">0</span> ภาพ</b>
+    </div>
+    <div id="commitSteps" style="margin-bottom:14px;font-size:13px;display:none">
+      <div class="submit-step" data-step="save">⏳ Saving draft…</div>
+      <div class="submit-step" data-step="submit">⏳ Submitting inspection…</div>
+      <div class="submit-step" data-step="reload">⏳ Refreshing result…</div>
+      <div class="submit-step" data-step="signoff">⏳ Opening sign-off…</div>
+    </div>
+    <div id="commitError" style="display:none;background:#fee2e2;color:#991b1b;border:1px solid #ef4444;border-radius:6px;padding:10px;margin-bottom:14px;font-size:12.5px"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+      <button class="btn btn-ghost" id="commitRetryBtn" onclick="onCommitRetrySync()" style="display:none">🔄 Retry sync first</button>
+      <button class="btn btn-ghost" id="commitCancelBtn" onclick="closeCommitOverlay()">Cancel</button>
+      <button class="btn btn-primary" id="commitConfirmBtn" onclick="onCommitConfirm()">✓ Submit &amp; Sign</button>
+    </div>
+  </div>
+</div>
+
 <!-- Force Pass Overlay (Issue #6) -->
 <div class="confirm-overlay" id="forcePassOverlay">
   <div class="confirm-box" style="max-width:440px;text-align:left">
@@ -407,10 +464,10 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260508-photofix2"></script>
-<script src="src/data/firestore.js?v=20260508-photofix2"></script>
-<script src="src/data/storage.js?v=20260508-photofix2"></script>
-<script src="src/data/checklist-template.js?v=20260508-photofix2"></script>
+<script src="src/config/firebase.js?v=20260508-flowfix"></script>
+<script src="src/data/firestore.js?v=20260508-flowfix"></script>
+<script src="src/data/storage.js?v=20260508-flowfix"></script>
+<script src="src/data/checklist-template.js?v=20260508-flowfix"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -419,10 +476,50 @@ let inspection = null;
 let activeCatId = CHECKLIST_TEMPLATE[0].id;
 let saveTimer = null;
 
+// ── Global concurrency guards ────────────────────────────────────────────
+// operationLock: a single in-flight write op (save/submit/commit/sign-off).
+//   While set, all primary-action buttons are disabled and autosave is
+//   blocked, so user clicks and the autosave timer cannot stack writes.
+// syncInFlight: a separate guard for processPendingQueue() so a manual
+//   "Retry sync" press during an autosave sync doesn't run twice in parallel.
+let operationLock = null; // null | 'save' | 'submit' | 'commit' | 'signoff'
+let syncInFlight = false;
+
+function isLocked() { return operationLock !== null; }
+
+function setOperationLock(reason) {
+  operationLock = reason;
+  applyLockToButtons(true);
+}
+
+function clearOperationLock() {
+  operationLock = null;
+  applyLockToButtons(false);
+}
+
+function applyLockToButtons(locked) {
+  const ids = ['saveDraftBtn', 'submitBtn', 'signOffBtn', 'stickyPrimaryBtn', 'forcePassBtn'];
+  ids.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (locked) {
+      el.dataset.prevDisabled = el.disabled ? '1' : '0';
+      el.disabled = true;
+    } else if (el.dataset.prevDisabled !== undefined) {
+      el.disabled = el.dataset.prevDisabled === '1';
+      delete el.dataset.prevDisabled;
+    } else {
+      el.disabled = false;
+    }
+  });
+}
+
 document.addEventListener('DOMContentLoaded', init);
 window.addEventListener('online', () => {
+  // Single entry point — updateStatusBar() also calls syncPendingQueueAndRefresh()
+  // when connected, so do NOT call it twice here. The syncInFlight guard inside
+  // syncPendingQueueAndRefresh() further protects against parallel runs.
   updateStatusBar();
-  syncPendingQueueAndRefresh();
   showToast('กลับมาออนไลน์แล้ว — กำลัง sync...', 'success');
 });
 window.addEventListener('offline', () => {
@@ -538,7 +635,11 @@ async function manualRetrySync() {
 }
 
 async function syncPendingQueueAndRefresh() {
-  if (typeof processPendingQueue !== 'function') return;
+  if (typeof processPendingQueue !== 'function') return { processed: 0, failed: 0 };
+  // Re-entry guard — both online-event and updateStatusBar() will call us, plus
+  // manual Retry sync. Without this they could run two queue passes in parallel.
+  if (syncInFlight) return { processed: 0, failed: 0, skipped: true };
+  syncInFlight = true;
   try {
     const result = await processPendingQueue();
     updateQueueBadge();
@@ -553,9 +654,13 @@ async function syncPendingQueueAndRefresh() {
       }
       showToast('Photo sync completed', 'success');
     }
+    return result;
   } catch (e) {
     updateQueueBadge();
     console.warn('syncPendingQueueAndRefresh:', e.message);
+    return { processed: 0, failed: 0, error: e.message };
+  } finally {
+    syncInFlight = false;
   }
 }
 
@@ -808,18 +913,64 @@ function updateProgress() {
   const hasIssues = isDraft && (!allDone || inspection.items.some(i => (i.result||'pending') === 'fail'));
   const fpBtn = document.getElementById('forcePassBtn');
   if (fpBtn) fpBtn.style.display = hasIssues ? '' : 'none';
+  updateStickyPrimary();
+}
+
+// Drives the single primary action button in the mobile sticky bar so the
+// user does not have to scroll back up to the header to advance state.
+function updateStickyPrimary() {
+  const btn = document.getElementById('stickyPrimaryBtn');
+  if (!btn || !inspection) return;
+  const total = inspection.items.length;
+  const done = (inspection.items || []).filter(i => i.result !== 'pending').length;
+  const allDone = total > 0 && done === total;
+  const status = inspection.workflowStatus || 'draft';
+  let label = 'Save', handler = 'save';
+  if (status === 'final') {
+    label = '🖨️ Print / PDF'; handler = 'print';
+  } else if (status === 'submitted') {
+    label = '🤝 Commit / Sign-off'; handler = 'commit';
+  } else if (allDone) {
+    label = '📤 Save & Submit'; handler = 'submit';
+  } else {
+    label = '💾 Save'; handler = 'save';
+  }
+  btn.textContent = label;
+  btn.dataset.action = handler;
+  btn.disabled = isLocked();
+}
+
+function onStickyPrimary() {
+  const btn = document.getElementById('stickyPrimaryBtn');
+  if (!btn || isLocked()) return;
+  const action = btn.dataset.action || 'save';
+  if (action === 'print')  return printOrShare();
+  if (action === 'commit') return openSignOff();
+  if (action === 'submit') return submitCurrentInspection();
+  return saveDraft();
 }
 
 function autoSaveDraft() {
   clearTimeout(saveTimer);
   document.getElementById('saveState').textContent = 'Unsaved changes';
-  saveTimer = setTimeout(saveDraft, 3000);
+  saveTimer = setTimeout(() => {
+    // Skip the autosave tick if a manual op is mid-flight; saveDraft itself
+    // also re-checks the lock so a stacked timer cannot win.
+    if (isLocked()) return;
+    saveDraft();
+  }, 3000);
 }
 
 async function saveDraft() {
+  // Cancel any pending autosave so two writes don't race.
+  clearTimeout(saveTimer);
+  if (isLocked()) {
+    // Do not throw — a queued autosave or a fast user re-tap is benign.
+    return inspection;
+  }
+  setOperationLock('save');
   collectMeta();
   const btn = document.getElementById('saveDraftBtn');
-  btn.disabled = true;
   btn.innerHTML = '💾<span class="btn-lbl"> Saving…</span>';
   document.getElementById('saveState').textContent = 'Saving...';
   // Snapshot in-memory photo URLs (blob:/localUrl) before saveInspection()
@@ -853,35 +1004,129 @@ async function saveDraft() {
     document.getElementById('saveState').textContent = 'Save failed';
     showToast('Save failed: ' + e.message, 'error');
   } finally {
-    btn.disabled = false;
     btn.innerHTML = '💾<span class="btn-lbl"> Save</span>';
+    clearOperationLock();
+    updateStickyPrimary();
+  }
+  return inspection;
+}
+
+// Open the Save & Submit modal. Keeps the user on-page and shows pending-
+// photo warnings + a 4-step stepper instead of a raw native dialog.
+function submitCurrentInspection() {
+  collectMeta();
+  if (!inspection || !inspection.inspectedBy) return showToast('Inspector name is required', 'error');
+  if (isLocked()) return; // a save/submit/commit is already in flight
+  // Reset modal UI
+  const ov = document.getElementById('submitOverlay');
+  document.getElementById('submitTitle').textContent = '📤 Save & Submit Inspection?';
+  document.getElementById('submitSub').textContent = 'ระบบจะบันทึกร่าง แล้ว Submit เพื่อสร้างรายการบกพร่อง (defect) อัตโนมัติ';
+  _resetStepper('submitSteps');
+  document.getElementById('submitSteps').style.display = 'none';
+  document.getElementById('submitError').style.display = 'none';
+  document.getElementById('submitConfirmBtn').disabled = false;
+  document.getElementById('submitConfirmBtn').textContent = '✓ Save & Submit';
+  document.getElementById('submitCancelBtn').disabled = false;
+  // Pending-photo warning
+  const pending = _countPendingPhotos();
+  document.getElementById('submitWarn').style.display = pending > 0 ? '' : 'none';
+  document.getElementById('submitWarnCount').textContent = pending;
+  document.getElementById('submitRetryBtn').style.display = pending > 0 ? '' : 'none';
+  ov.classList.add('active');
+}
+
+function closeSubmitOverlay() {
+  document.getElementById('submitOverlay').classList.remove('active');
+}
+
+async function onSubmitRetrySync() {
+  const btn = document.getElementById('submitRetryBtn');
+  btn.disabled = true; btn.textContent = '⏳ Syncing…';
+  try {
+    await syncPendingQueueAndRefresh();
+    const pending = _countPendingPhotos();
+    document.getElementById('submitWarn').style.display = pending > 0 ? '' : 'none';
+    document.getElementById('submitWarnCount').textContent = pending;
+    if (pending === 0) {
+      btn.style.display = 'none';
+      showToast('Photos synced — ready to submit', 'success');
+    } else {
+      showToast(pending + ' photo(s) still pending', 'error');
+    }
+  } finally {
+    btn.disabled = false; btn.textContent = '🔄 Retry sync first';
   }
 }
 
-async function submitCurrentInspection() {
-  collectMeta();
-  if (!inspection.inspectedBy) return showToast('Inspector name is required', 'error');
-  const btn = document.getElementById('submitBtn');
-  btn.disabled = true;
-  btn.textContent = 'Submitting...';
+async function onSubmitConfirm() {
+  if (isLocked()) return;
+  setOperationLock('submit');
+  const confirmBtn = document.getElementById('submitConfirmBtn');
+  const cancelBtn = document.getElementById('submitCancelBtn');
+  const errBox = document.getElementById('submitError');
+  confirmBtn.disabled = true; cancelBtn.disabled = true;
+  errBox.style.display = 'none';
+  document.getElementById('submitSteps').style.display = '';
+  _resetStepper('submitSteps');
   try {
-    inspection = await withTimeout(saveInspection(inspection), 12000, 'save before submit');
-    const res = await withTimeout(submitInspection(inspection.id), 15000, 'submit');
-    // Reload inspection to get server-written workflowStatus + counts
-    const refreshed = await withTimeout(getInspectionById(inspection.id), 10000, 'reload inspection');
+    _setStep('submitSteps', 'save', 'active', '⏳ Saving draft…');
+    inspection = await withTimeout(saveInspection(inspection), 15000, 'save before submit');
+    _setStep('submitSteps', 'save', 'done', '✅ Draft saved');
+
+    _setStep('submitSteps', 'submit', 'active', '⏳ Submitting inspection…');
+    const res = await withTimeout(submitInspection(inspection.id), 20000, 'submit');
+    _setStep('submitSteps', 'submit', 'done', '✅ Submitted (' + res.overallResult + (res.defectCount ? ' · ' + res.defectCount + ' defect' : '') + ')');
+
+    _setStep('submitSteps', 'reload', 'active', '⏳ Refreshing result…');
+    const refreshed = await withTimeout(getInspectionById(inspection.id), 12000, 'reload inspection');
     if (refreshed) inspection = refreshed;
     updateProgress();
     await hydratePendingPhotoPreviews();
-    const defectMsg = res.defectCount > 0 ? ` · ${res.defectCount} defect(s) created` : '';
-    showToast(`Submitted: ${res.overallResult}${defectMsg}`, 'success');
-    // Stay on page so manager can sign off immediately
+    _setStep('submitSteps', 'reload', 'done', '✅ Result refreshed');
+
+    _setStep('submitSteps', 'done', 'done', '✅ Done');
+    confirmBtn.textContent = 'Close';
+    confirmBtn.onclick = () => { closeSubmitOverlay(); confirmBtn.onclick = onSubmitConfirm; };
+    confirmBtn.disabled = false;
+    showToast('Submitted: ' + res.overallResult, 'success');
   } catch (e) {
-    showToast('Submit failed: ' + e.message, 'error');
+    // Mark the step that was active as failed
+    const active = document.querySelector('#submitSteps .submit-step.active');
+    if (active) { active.classList.remove('active'); active.classList.add('fail'); active.textContent = '❌ ' + (active.dataset.step || '') + ' failed'; }
+    errBox.textContent = 'Submit failed: ' + (e.message || e);
+    errBox.style.display = '';
+    confirmBtn.disabled = false; cancelBtn.disabled = false;
+    confirmBtn.textContent = 'Retry';
+    showToast('Submit failed: ' + (e.message || e), 'error');
   } finally {
-    // Always re-enable; updateProgress() hides the button when workflowStatus != draft
-    btn.disabled = false;
-    btn.textContent = 'Submit';
+    clearOperationLock();
+    updateStickyPrimary();
   }
+}
+
+function _resetStepper(containerId) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  container.querySelectorAll('.submit-step').forEach(el => {
+    el.classList.remove('active', 'done', 'fail');
+    const k = el.dataset.step;
+    const labels = {
+      save:    '⏳ Saving draft…',
+      submit:  '⏳ Submitting inspection…',
+      reload:  '⏳ Refreshing result…',
+      signoff: '⏳ Opening sign-off…',
+      done:    '⏳ Done'
+    };
+    el.textContent = labels[k] || el.textContent;
+  });
+}
+
+function _setStep(containerId, stepKey, state, label) {
+  const el = document.querySelector('#' + containerId + ' .submit-step[data-step="' + stepKey + '"]');
+  if (!el) return;
+  el.classList.remove('active', 'done', 'fail');
+  if (state) el.classList.add(state);
+  if (label) el.textContent = label;
 }
 
 function findItem(itemId) {
@@ -1237,31 +1482,92 @@ let sigPadCtx = null;
 let sigSignatureBlob = null;
 let sigSignatureDataUrl = '';
 
-async function openSignOff() {
+// Commit / sign-off entry. Replaces the legacy native confirm() with an
+// app modal + 4-step stepper so the user has visible progress and lock.
+function openSignOff() {
   if (!inspection) {
     return showToast('ยังไม่ได้โหลดข้อมูลการตรวจ', 'error');
   }
   if (inspection.workflowStatus === 'final') {
     return showToast('การตรวจนี้เสร็จสิ้นและลงนามแล้ว', 'error');
   }
+  if (isLocked()) return;
   if (inspection.workflowStatus === 'draft') {
-    if (!confirm('การตรวจยังไม่ได้ Submit \n\nต้อง Submit ก่อนจึงลงนามได้ \n\nกด Submit แล้วลงนาม ?')) {
-      return;
-    }
-    try {
-      inspection = await withTimeout(saveInspection(inspection), 12000, 'save before commit');
-      await withTimeout(submitInspection(inspection.id), 15000, 'submit before commit');
-      const refreshed = await withTimeout(getInspectionById(inspection.id), 10000, 'reload inspection');
-      if (refreshed) inspection = refreshed;
-      updateProgress();
-      await hydratePendingPhotoPreviews();
-      _openSignOffDialog();
-    } catch (e) {
-      showToast('ไม่สามารถ Submit ได้: ' + (e.message || e), 'error');
-    }
+    _resetStepper('commitSteps');
+    document.getElementById('commitSteps').style.display = 'none';
+    document.getElementById('commitError').style.display = 'none';
+    document.getElementById('commitConfirmBtn').disabled = false;
+    document.getElementById('commitConfirmBtn').textContent = '✓ Submit & Sign';
+    document.getElementById('commitCancelBtn').disabled = false;
+    const pending = _countPendingPhotos();
+    document.getElementById('commitWarn').style.display = pending > 0 ? '' : 'none';
+    document.getElementById('commitWarnCount').textContent = pending;
+    document.getElementById('commitRetryBtn').style.display = pending > 0 ? '' : 'none';
+    document.getElementById('commitOverlay').classList.add('active');
     return;
   }
   _openSignOffDialog();
+}
+
+function closeCommitOverlay() {
+  document.getElementById('commitOverlay').classList.remove('active');
+}
+
+async function onCommitRetrySync() {
+  const btn = document.getElementById('commitRetryBtn');
+  btn.disabled = true; btn.textContent = '⏳ Syncing…';
+  try {
+    await syncPendingQueueAndRefresh();
+    const pending = _countPendingPhotos();
+    document.getElementById('commitWarn').style.display = pending > 0 ? '' : 'none';
+    document.getElementById('commitWarnCount').textContent = pending;
+    if (pending === 0) btn.style.display = 'none';
+  } finally {
+    btn.disabled = false; btn.textContent = '🔄 Retry sync first';
+  }
+}
+
+async function onCommitConfirm() {
+  if (isLocked()) return;
+  setOperationLock('commit');
+  const confirmBtn = document.getElementById('commitConfirmBtn');
+  const cancelBtn  = document.getElementById('commitCancelBtn');
+  const errBox     = document.getElementById('commitError');
+  confirmBtn.disabled = true; cancelBtn.disabled = true;
+  errBox.style.display = 'none';
+  document.getElementById('commitSteps').style.display = '';
+  _resetStepper('commitSteps');
+  try {
+    _setStep('commitSteps', 'save', 'active', '⏳ Saving draft…');
+    inspection = await withTimeout(saveInspection(inspection), 15000, 'save before commit');
+    _setStep('commitSteps', 'save', 'done', '✅ Draft saved');
+
+    _setStep('commitSteps', 'submit', 'active', '⏳ Submitting inspection…');
+    await withTimeout(submitInspection(inspection.id), 20000, 'submit before commit');
+    _setStep('commitSteps', 'submit', 'done', '✅ Submitted');
+
+    _setStep('commitSteps', 'reload', 'active', '⏳ Refreshing result…');
+    const refreshed = await withTimeout(getInspectionById(inspection.id), 12000, 'reload inspection');
+    if (refreshed) inspection = refreshed;
+    updateProgress();
+    await hydratePendingPhotoPreviews();
+    _setStep('commitSteps', 'reload', 'done', '✅ Result refreshed');
+
+    _setStep('commitSteps', 'signoff', 'done', '✅ Opening sign-off');
+    closeCommitOverlay();
+    _openSignOffDialog();
+  } catch (e) {
+    const active = document.querySelector('#commitSteps .submit-step.active');
+    if (active) { active.classList.remove('active'); active.classList.add('fail'); active.textContent = '❌ ' + (active.dataset.step || '') + ' failed'; }
+    errBox.textContent = 'ไม่สามารถ Submit ได้: ' + (e.message || e);
+    errBox.style.display = '';
+    confirmBtn.disabled = false; cancelBtn.disabled = false;
+    confirmBtn.textContent = 'Retry';
+    showToast('Commit failed: ' + (e.message || e), 'error');
+  } finally {
+    clearOperationLock();
+    updateStickyPrimary();
+  }
 }
 
 function _openSignOffDialog() {

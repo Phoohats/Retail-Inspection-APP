@@ -24,14 +24,18 @@ check('B1-innerHTML',  sdBlock.includes('btn.innerHTML'),                  'btn.
 check('B1-noTextCont', !sdBlock.includes("btn.textContent = 'Save Draft'"),'btn.textContent Save Draft not present',                 "btn.textContent 'Save Draft' still present — will destroy emoji");
 check('B1-finally',    sdBlock.includes('} finally {'),                    'finally block present in saveDraft',                     'no finally block — button may stay disabled on error');
 
-// ─── B3a: submitCurrentInspection finally block ────────────────────────────
-const siIdx   = src.indexOf('async function submitCurrentInspection()');
-const siEnd   = src.indexOf('\nfunction findItem(', siIdx);
-const siBlock = src.slice(siIdx, siEnd);
+// ─── B3a: submit-flow finally / button-recovery ────────────────────────────
+// The submit flow has moved into the modal handler onSubmitConfirm(). The
+// "button never stuck" guarantee is now provided by the operationLock —
+// clearOperationLock() runs in `finally` and re-enables every primary button
+// via applyLockToButtons(false). We assert the structural equivalent.
+const siIdx   = src.indexOf('async function onSubmitConfirm(');
+const siEnd   = src.indexOf('\nfunction _resetStepper(', siIdx);
+const siBlock = siIdx >= 0 ? src.slice(siIdx, siEnd > siIdx ? siEnd : siIdx + 4000) : '';
 
-check('B3a-finally',    siBlock.includes('} finally {'),                              'finally block in submitCurrentInspection',               'no finally — button stuck on success');
-check('B3a-reenable',   siBlock.includes('btn.disabled = false'),                     'btn re-enabled in finally',                             'btn.disabled = false missing');
-check('B3a-noDup',      (siBlock.match(/btn\.disabled = false/g) || []).length === 1, 'btn.disabled = false appears exactly once (in finally)', 'duplicate btn.disabled = false — catch still has manual re-enable');
+check('B3a-finally',    siBlock.includes('} finally {'),                                  'finally block in onSubmitConfirm',                       'no finally — button stuck on success');
+check('B3a-reenable',   siBlock.includes('clearOperationLock()'),                         'lock cleared in finally so all buttons re-enable',       'clearOperationLock() missing from finally');
+check('B3a-noDup',      (siBlock.match(/clearOperationLock\(\)/g) || []).length === 1,    'clearOperationLock() appears exactly once (in finally)', 'duplicate clearOperationLock() — catch still has manual re-enable');
 
 // ─── B3b: openSignOff passes inspection.id ─────────────────────────────────
 check('B3b-inspId',  src.includes('submitInspection(inspection.id)') || src.includes("submitInspection(inspection.id), 15000, 'submit before commit'"),    'submitInspection called with inspection.id',   'submitInspection() called without id — Commit always fails in draft');

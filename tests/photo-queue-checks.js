@@ -23,16 +23,18 @@ check('hydrate-pending-previews', inspect.includes('async function hydratePendin
 check('render-pending-no-broken-img', inspect.includes('Upload pending<br>Retake if needed'), 'renderPhotoGrid shows a pending placeholder instead of an empty broken image');
 
 check('queue-photo-retry-branch', firestore.includes("op.type === 'photo_retry'"), 'processPendingQueue handles photo_retry');
-check('queue-upload-photo', firestore.includes('const uploaded = await uploadPhoto(file, op.inspectionId, op.itemId'), 'photo_retry uploads the cached file to Storage');
+check('queue-upload-photo', /const uploaded = await _queueWithTimeout\([\s\S]{0,200}uploadPhoto\(file, op\.inspectionId, op\.itemId/.test(firestore), 'photo_retry uploads the cached file to Storage (timeout-wrapped)');
 check('queue-patch-inspection', firestore.includes('Pending photo placeholder not found') && firestore.includes('items: nextItems'), 'photo_retry patches the inspection item photo after upload');
 check('queue-no-silent-drop', firestore.includes('Unknown queue operation'), 'unknown queue operations no longer get silently processed');
 check('queue-keeps-evidence', firestore.includes("op.type === 'photo_retry') remaining.push(op)"), 'photo_retry evidence is not dropped after five retries');
 
-check('save-timeout', inspect.includes("withTimeout(saveInspection(inspection), 12000, 'save draft')"), 'saveDraft has a UI timeout');
-check('submit-timeout', inspect.includes("withTimeout(submitInspection(inspection.id), 15000, 'submit')"), 'submitCurrentInspection has a submit timeout');
-check('commit-refresh', inspect.includes("withTimeout(submitInspection(inspection.id), 15000, 'submit before commit')") && inspect.includes('_openSignOffDialog();'), 'Commit from draft submits with id and refreshes before opening sign-off');
-check('commit-save-timeout', inspect.includes("withTimeout(saveInspection(inspection), 12000, 'save before commit')"), 'openSignOff (Commit) wraps saveInspection in withTimeout');
-check('commit-reload-timeout', inspect.includes("withTimeout(getInspectionById(inspection.id), 10000, 'reload inspection')"), 'openSignOff reloads inspection with timeout before sign-off dialog');
+// Save draft uses 15 s — onSubmitConfirm uses the same path so any value
+// >=12 s is acceptable; we pin to >=12 s to catch a future regression.
+check('save-timeout', /withTimeout\(saveInspection\(inspection\),\s*1[2-9]000,\s*'save draft'\)/.test(inspect), 'saveDraft has a UI timeout (>=12 s)');
+check('submit-timeout', /withTimeout\(submitInspection\(inspection\.id\),\s*[12]?[05]000,\s*'submit'\)/.test(inspect), 'submit modal has a submit timeout');
+check('commit-refresh', inspect.includes("'submit before commit'") && inspect.includes('_openSignOffDialog();'), 'Commit from draft submits with id and refreshes before opening sign-off');
+check('commit-save-timeout', /withTimeout\(saveInspection\(inspection\),\s*1[2-9]000,\s*'save before commit'\)/.test(inspect), 'commit modal wraps saveInspection in withTimeout (>=12 s)');
+check('commit-reload-timeout', /withTimeout\(getInspectionById\(inspection\.id\),\s*1[0-9]000,\s*'reload inspection'\)/.test(inspect), 'commit modal reloads inspection with timeout before sign-off dialog');
 
 // Delete-pending photo must also remove the IndexedDB blob — otherwise stale
 // blobs accumulate and a re-uploaded photo with the same id could collide.
@@ -68,6 +70,45 @@ check('toast-shows-error-code', inspect.includes('window.__lastStorageError') &&
 // Print path must warn the user when there are still pending photos so they
 // don't ship a PDF full of "upload pending" placeholders by accident.
 check('print-pending-confirm', inspect.includes('_countPendingPhotos') && inspect.includes('upload pending') && /confirm\([\s\S]{0,200}อัปโหลดไม่เสร็จ/.test(inspect), 'printOrShare confirms before printing if any photo is still pending');
+
+// ── Flow-fix series ─────────────────────────────────────────────────────
+// Mobile sticky bar must expose a single primary action that adapts to
+// workflow state, so the user never has to scroll to the header to advance.
+check('sticky-primary-button', inspect.includes('id="stickyPrimaryBtn"') && inspect.includes('onStickyPrimary') && inspect.includes('updateStickyPrimary'), 'sticky bar has a workflow-aware primary action button');
+check('sticky-primary-states', inspect.includes("status === 'final'") && inspect.includes("status === 'submitted'") && inspect.includes('Save & Submit') && inspect.includes('Print / PDF'), 'sticky primary action covers draft/all-done/submitted/final states');
+
+// Submit must use the in-app modal stepper (not the legacy native confirm).
+check('submit-modal-stepper', inspect.includes('id="submitOverlay"') && inspect.includes('id="submitSteps"') && inspect.includes('onSubmitConfirm'), 'submit uses an app modal with a step list');
+check('submit-stepper-stages', inspect.includes('data-step="save"') && inspect.includes('data-step="submit"') && inspect.includes('data-step="reload"') && inspect.includes('data-step="done"'), 'submit stepper has save / submit / reload / done stages');
+
+// Commit must use the same pattern — no native confirm() on the draft path.
+check('commit-modal-stepper', inspect.includes('id="commitOverlay"') && inspect.includes('id="commitSteps"') && inspect.includes('onCommitConfirm'), 'commit uses an app modal with a step list');
+check('commit-no-native-confirm', !/openSignOff[\s\S]{0,500}confirm\(/.test(inspect), 'openSignOff() no longer calls native confirm()');
+
+// Concurrency lock — autosave + manual save must not stack writes.
+check('operation-lock', inspect.includes('let operationLock') && inspect.includes('setOperationLock') && inspect.includes('clearOperationLock'), 'operationLock global + helpers exist');
+check('autosave-respects-lock', /setTimeout\(\(\)\s*=>\s*\{[\s\S]*?if\s*\(isLocked\(\)\)\s*return;[\s\S]*?saveDraft\(\)/.test(inspect), 'autoSaveDraft skips its tick while a manual op is in flight');
+check('savedraft-takes-lock', /async function saveDraft\(\)[\s\S]{0,400}setOperationLock\('save'\)/.test(inspect), 'saveDraft acquires the operation lock');
+check('submit-takes-lock', inspect.includes("setOperationLock('submit')") && inspect.includes("setOperationLock('commit')"), 'submit + commit acquire distinct lock reasons');
+
+// Sync re-entry guard — duplicate online-event sync removed.
+check('sync-in-flight-guard', inspect.includes('let syncInFlight') && /if\s*\(syncInFlight\)\s*return/.test(inspect), 'syncPendingQueueAndRefresh has a re-entry guard');
+check('online-no-duplicate-sync', !/online[\s\S]{0,200}updateStatusBar\(\);[\s\S]{0,80}syncPendingQueueAndRefresh\(\)/.test(inspect), 'online event no longer calls syncPendingQueueAndRefresh() in addition to updateStatusBar()');
+
+// photo_retry per-step timeouts so a stuck mobile network cannot hang sync.
+check('photo-retry-upload-timeout', firestore.includes("_queueWithTimeout") && firestore.includes("'photo_retry upload'"), 'photo_retry uploadPhoto wrapped in a per-step timeout');
+check('photo-retry-fetch-timeout', firestore.includes("'photo_retry fetch'"), 'photo_retry inspection fetch wrapped in a timeout');
+check('photo-retry-write-timeout', firestore.includes("'photo_retry write'"), 'photo_retry inspection patch wrapped in a timeout');
+check('queue-last-error-surface', firestore.includes('window.__lastQueueError'), 'processPendingQueue surfaces the most recent error to the UI');
+
+// Submit safety — strict saveInspection on the final transition + no silent
+// localStorage fallback inside createDefectFromItem.
+check('save-strict-mode', firestore.includes('opts.strict') && firestore.includes('saveInspection(inspection, { strict: true })'), 'saveInspection has a strict mode used by submitInspection');
+check('defect-no-silent-fallback', !/createDefectFromItem[\s\S]{0,500}catch\s*\(e\)\s*\{[\s\S]{0,200}_localGet\(LOCAL_KEYS\.DEFECTS\)/.test(firestore), 'createDefectFromItem no longer falls back to localStorage on Firebase failure');
+
+// Pending-photo pre-submit warning + retry-first affordance.
+check('submit-pending-warn', inspect.includes('id="submitWarn"') && inspect.includes('id="submitWarnCount"') && inspect.includes('onSubmitRetrySync'), 'submit modal shows pending-photo warning + retry-first button');
+check('commit-pending-warn', inspect.includes('id="commitWarn"') && inspect.includes('onCommitRetrySync'), 'commit modal shows pending-photo warning + retry-first button');
 
 let failed = 0;
 for (const result of results) {
