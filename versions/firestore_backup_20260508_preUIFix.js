@@ -1,0 +1,957 @@
+// ============================================================
+//  Firestore Data Layer - Core v3.1 MVP
+//  Collections: /projects /units /inspections /defects /config
+//  Backward compatible aliases keep the existing HTML working.
+// ============================================================
+
+const COLLECTIONS = {
+  PROJECTS: 'projects',
+  UNITS: 'units',
+  INSPECTIONS: 'inspections',
+  DEFECTS: 'defects',
+  CONFIG: 'config'
+};
+
+const LOCAL_KEYS = {
+  PROJECTS: 'inspect_projects_v31',
+  UNITS: 'inspect_units_v31',
+  INSPECTIONS: 'inspect_inspections_v31',
+  DEFECTS: 'inspect_defects_v31',
+  CONFIG: 'inspect_config_v31',
+  LEGACY_ROOMS: 'inspect_rooms_v1',
+  LEGACY_INSPECTIONS: 'inspect_data_v1'
+};
+
+const DEFAULT_PROJECT_ID = 'default-project';
+const DEFAULT_TEMPLATE_ID = 'standard-retail';
+const DEFAULT_TEMPLATE_VERSION_ID = 'local-v1';
+
+// ------------------------------------------------------------
+// Projects
+// ------------------------------------------------------------
+
+async function getProjects() {
+  if (USE_FIREBASE && db) {
+    try {
+      const snap = await db.collection(COLLECTIONS.PROJECTS)
+        .where('isActive', '==', true)
+        .orderBy('name')
+        .get();
+      return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    } catch (e) { console.warn('getProjects:', e.message); }
+  }
+  return _localGet(LOCAL_KEYS.PROJECTS) || _deriveProjectsFromUnits(await getUnits());
+}
+
+async function getProject(projectId) {
+  if (!projectId) return null;
+  if (USE_FIREBASE && db) {
+    try {
+      const doc = await db.collection(COLLECTIONS.PROJECTS).doc(projectId).get();
+      return doc.exists ? { id: doc.id, ...doc.data() } : null;
+    } catch (e) { console.warn('getProject:', e.message); }
+  }
+  return (await getProjects()).find(p => p.id === projectId) || null;
+}
+
+// ------------------------------------------------------------
+// Units
+// ------------------------------------------------------------
+
+async function getUnits() {
+  if (USE_FIREBASE && db) {
+    try {
+      // Use simple .get() (no where+orderBy) to avoid composite-index requirement.
+      // Filter and sort in JS — fine for typical retail unit counts (<500).
+      const snap = await db.collection(COLLECTIONS.UNITS).get();
+      const firestoreUnits = snap.docs
+        .map(d => _normalizeUnit({ id: d.id, ...d.data() }))
+        .filter(u => !u.isArchived)
+        .sort((a, b) => String(a.unitNumber).localeCompare(String(b.unitNumber), 'th'));
+
+      // ── Auto-migration: push any localStorage units not yet in Firestore ──
+      // Runs silently on every device; deduplicates by unit id so multiple
+      // devices can migrate concurrently without creating duplicates.
+      const localRaw = _localGet(LOCAL_KEYS.UNITS);
+      if (Array.isArray(localRaw) && localRaw.length > 0) {
+        const fsIds = new Set(snap.docs.map(d => d.id));
+        const toMigrate = localRaw.filter(u => u.id && !fsIds.has(u.id));
+        if (toMigrate.length > 0) {
+          console.info('getUnits: migrating', toMigrate.length, 'local unit(s) → Firestore');
+          await Promise.all(toMigrate.map(u => saveUnit(u)));
+          // Return merged list so caller sees all units immediately
+          const migrated = toMigrate.map(_normalizeUnit).filter(u => !u.isArchived);
+          return [...firestoreUnits, ...migrated]
+            .sort((a, b) => String(a.unitNumber).localeCompare(String(b.unitNumber), 'th'));
+        }
+      }
+
+      return firestoreUnits;
+    } catch (e) { console.warn('getUnits Firebase failed:', e.message); }
+  }
+
+  // ── localStorage fallback (Firebase not configured or query failed) ────
+  let units = _localGet(LOCAL_KEYS.UNITS);
+  // Guard: treat non-array (corrupted/legacy object format) same as null → re-seed
+  if (!Array.isArray(units)) {
+    units = (_localGet(LOCAL_KEYS.LEGACY_ROOMS) || []).map(_migrateLegacyRoom);
+    _localSet(LOCAL_KEYS.UNITS, units);
+  }
+  return units.filter(u => !u.isArchived).map(_normalizeUnit);
+}
+
+async function getUnitById(unitId) {
+  if (!unitId) return null;
+  if (USE_FIREBASE && db) {
+    try {
+      const doc = await db.collection(COLLECTIONS.UNITS).doc(unitId).get();
+      return doc.exists ? _normalizeUnit({ id: doc.id, ...doc.data() }) : null;
+    } catch (e) { console.warn('getUnitById:', e.message); }
+  }
+  return (await getUnits()).find(u => u.id === unitId) || null;
+}
+
+async function saveUnit(unit) {
+  const id = unit.id || _uid('unit');
+  const data = _normalizeUnit({
+    ...unit,
+    id,
+    projectId: unit.projectId || _projectIdFromName(unit.project || unit.projectName),
+    projectName: unit.projectName || unit.project || 'Default Project',
+    status: unit.status || 'pending',
+    currentRound: Number(unit.currentRound || 0),
+    latestInspectionId: unit.latestInspectionId || '',
+    isArchived: Boolean(unit.isArchived),
+    createdAt: unit.createdAt || _serverOrIso(),
+    updatedAt: _serverOrIso()
+  });
+
+  if (USE_FIREBASE && db) {
+    try {
+      const { id: _id, project, ...writeData } = data;
+      await db.collection(COLLECTIONS.UNITS).doc(id).set(writeData, { merge: true });
+      await _ensureProject(writeData.projectId, writeData.projectName);
+      return data;
+    } catch (e) { console.warn('saveUnit:', e.message); }
+  }
+
+  const rawUnits = _localGet(LOCAL_KEYS.UNITS);
+  const units = Array.isArray(rawUnits) ? rawUnits : [];
+  const idx = units.findIndex(u => u.id === id);
+  if (idx >= 0) units[idx] = data; else units.push(data);
+  _localSet(LOCAL_KEYS.UNITS, units);
+  _upsertLocalProject(data.projectId, data.projectName);
+  return data;
+}
+
+async function archiveUnit(unitId, reason = 'Archived from UI') {
+  if (USE_FIREBASE && db) {
+    try {
+      await db.collection(COLLECTIONS.UNITS).doc(unitId).set({
+        isArchived: true,
+        archivedAt: _serverOrIso(),
+        archivedBy: _currentUid(),
+        archiveReason: reason,
+        updatedBy: _currentUid(),
+        updatedAt: _serverOrIso()
+      }, { merge: true });
+      return;
+    } catch (e) { console.warn('archiveUnit:', e.message); }
+  }
+  const rawU = _localGet(LOCAL_KEYS.UNITS);
+  const units = Array.isArray(rawU) ? rawU : [];
+  const unit = units.find(u => u.id === unitId);
+  if (unit) {
+    unit.isArchived = true;
+    unit.archivedAt = _now();
+    unit.archivedBy = _currentUid();
+    unit.archiveReason = reason;
+    unit.updatedAt = _now();
+  }
+  _localSet(LOCAL_KEYS.UNITS, units);
+}
+
+async function updateUnitStatus(unitId, status, extras = {}) {
+  const patch = {
+    status,
+    updatedBy: _currentUid(),
+    updatedAt: _serverOrIso(),
+    ...extras
+  };
+  if (USE_FIREBASE && db) {
+    try {
+      await db.collection(COLLECTIONS.UNITS).doc(unitId).set(patch, { merge: true });
+      return;
+    } catch (e) { console.warn('updateUnitStatus:', e.message); }
+  }
+  const rawUS = _localGet(LOCAL_KEYS.UNITS);
+  const units = Array.isArray(rawUS) ? rawUS : [];
+  const unit = units.find(u => u.id === unitId);
+  if (unit) Object.assign(unit, patch, { updatedAt: _now() });
+  _localSet(LOCAL_KEYS.UNITS, units);
+}
+
+function watchUnits(callback) {
+  if (USE_FIREBASE && db) {
+    // Simple collection snapshot — no composite index required.
+    // Filter isArchived and sort by unitNumber in the callback.
+    return db.collection(COLLECTIONS.UNITS)
+      .onSnapshot(snap => {
+        const units = snap.docs
+          .map(d => _normalizeUnit({ id: d.id, ...d.data() }))
+          .filter(u => !u.isArchived)
+          .sort((a, b) => String(a.unitNumber).localeCompare(String(b.unitNumber), 'th'));
+        callback(units);
+      }, err => console.warn('watchUnits:', err.message));
+  }
+  getUnits().then(callback);
+  return () => {};
+}
+
+// ------------------------------------------------------------
+// Inspections
+// ------------------------------------------------------------
+
+function createInspectionId() {
+  if (USE_FIREBASE && db) return db.collection(COLLECTIONS.INSPECTIONS).doc().id;
+  return _uid('insp');
+}
+
+async function getInspection(unitId) {
+  const history = await getInspectionHistory(unitId);
+  return history[0] || null;
+}
+
+async function getInspectionHistory(unitId) {
+  if (USE_FIREBASE && db) {
+    try {
+      const snap = await db.collection(COLLECTIONS.INSPECTIONS)
+        .where('unitId', '==', unitId)
+        .orderBy('round', 'desc')
+        .get();
+      return snap.docs.map(d => _normalizeInspection({ id: d.id, ...d.data() }));
+    } catch (e) { console.warn('getInspectionHistory:', e.message); }
+  }
+
+  const all = _localGet(LOCAL_KEYS.INSPECTIONS) || {};
+  const legacy = _localGet(LOCAL_KEYS.LEGACY_INSPECTIONS) || {};
+  const rows = Object.values(all).filter(i => i.unitId === unitId || i.roomId === unitId);
+  if (!rows.length && legacy[unitId]) rows.push(_migrateLegacyInspection(legacy[unitId], unitId));
+  return rows.map(_normalizeInspection).sort((a, b) => (b.round || 0) - (a.round || 0));
+}
+
+async function saveInspection(inspection) {
+  const normalized = _normalizeInspection(inspection);
+  const id = normalized.id || createInspectionId();
+  normalized.id = id;
+  normalized.updatedBy = _currentUid();
+  normalized.updatedAt = _serverOrIso();
+  normalized.createdAt = normalized.createdAt || _serverOrIso();
+  normalized.createdBy = normalized.createdBy || _currentUid();
+
+  if (USE_FIREBASE && db) {
+    try {
+      const { id: _id, ...writeData } = normalized;
+      await db.collection(COLLECTIONS.INSPECTIONS).doc(id).set(writeData, { merge: true });
+      return normalized;
+    } catch (e) { console.warn('saveInspection:', e.message); }
+  }
+
+  const all = _localGet(LOCAL_KEYS.INSPECTIONS) || {};
+  all[id] = { ...normalized, updatedAt: _now(), createdAt: _toIso(normalized.createdAt) };
+  _localSet(LOCAL_KEYS.INSPECTIONS, all);
+  return all[id];
+}
+
+async function submitInspection(inspectionId) {
+  if (USE_FIREBASE && USE_CALLABLE_FUNCTIONS && typeof firebase !== 'undefined' && firebase.functions) {
+    const fn = firebase.functions().httpsCallable('cloudFn_submitInspection');
+    const result = await fn({ inspectionId });
+    return result.data || result;
+  }
+
+  const inspection = await getInspectionById(inspectionId);
+  if (!inspection) throw new Error('Inspection not found');
+  if (inspection.isFinal) throw new Error('Inspection is locked');
+  if (inspection.workflowStatus && inspection.workflowStatus !== 'draft') {
+    throw new Error('Only draft inspections can be submitted');
+  }
+
+  const result = computeInspectionResult(inspection.items || []);
+  if (!result.canSubmit) throw new Error(result.message);
+
+  const defectIdsByItem = {};
+  for (const item of inspection.items.filter(i => i.result === 'fail')) {
+    const defect = await createDefectFromItem(inspection, item);
+    defectIdsByItem[item.id] = defect.id;
+  }
+
+  inspection.items = inspection.items.map(item => ({
+    ...item,
+    linkedDefectId: item.result === 'fail' ? defectIdsByItem[item.id] : (item.linkedDefectId || null)
+  }));
+  Object.assign(inspection, result.counts, {
+    overallResult: result.overallResult,
+    overallResultSource: 'computed',
+    workflowStatus: 'submitted',
+    submittedBy: _currentUid(),
+    submittedAt: _serverOrIso()
+  });
+
+  const saved = await saveInspection(inspection);
+  await updateUnitStatus(saved.unitId, saved.overallResult, {
+    currentRound: saved.round,
+    latestInspectionId: saved.id
+  });
+
+  return { success: true, inspectionId: saved.id, overallResult: saved.overallResult, defectCount: Object.keys(defectIdsByItem).length };
+}
+
+async function getInspectionById(inspectionId) {
+  if (!inspectionId) return null;
+  if (USE_FIREBASE && db) {
+    try {
+      const doc = await db.collection(COLLECTIONS.INSPECTIONS).doc(inspectionId).get();
+      return doc.exists ? _normalizeInspection({ id: doc.id, ...doc.data() }) : null;
+    } catch (e) { console.warn('getInspectionById:', e.message); }
+  }
+  const all = _localGet(LOCAL_KEYS.INSPECTIONS) || {};
+  return all[inspectionId] ? _normalizeInspection(all[inspectionId]) : null;
+}
+
+async function getAllInspections() {
+  if (USE_FIREBASE && db) {
+    try {
+      const snap = await db.collection(COLLECTIONS.INSPECTIONS).orderBy('updatedAt', 'desc').get();
+      return snap.docs.map(d => _normalizeInspection({ id: d.id, ...d.data() }));
+    } catch (e) { console.warn('getAllInspections:', e.message); }
+  }
+  const all = _localGet(LOCAL_KEYS.INSPECTIONS) || {};
+  const legacy = _localGet(LOCAL_KEYS.LEGACY_INSPECTIONS) || {};
+  return Object.values({ ...legacy, ...all }).map(_normalizeInspection);
+}
+
+function computeInspectionResult(items) {
+  if (!items || !items.length) {
+    return { canSubmit: false, message: 'No checklist items found' };
+  }
+  const pending = items.filter(i => (i.result || i.status) === 'pending');
+  if (pending.length) {
+    return { canSubmit: false, message: 'Please complete every checklist item before submitting' };
+  }
+  const failItems = items.filter(i => (i.result || i.status) === 'fail');
+  const missingSeverity = failItems.find(i => !i.severity);
+  if (missingSeverity) {
+    return { canSubmit: false, message: 'Failed items require severity' };
+  }
+
+  const counts = {
+    totalItems: items.length,
+    passCount: items.filter(i => (i.result || i.status) === 'pass').length,
+    failCount: failItems.length,
+    naCount: items.filter(i => (i.result || i.status) === 'na').length,
+    criticalFailCount: failItems.filter(i => i.severity === 'critical').length,
+    majorFailCount: failItems.filter(i => i.severity === 'major').length,
+    minorFailCount: failItems.filter(i => i.severity === 'minor').length
+  };
+  const overallResult = counts.criticalFailCount || counts.majorFailCount
+    ? 'fail'
+    : counts.minorFailCount
+      ? 'conditional_pass'
+      : 'pass';
+  return { canSubmit: true, overallResult, counts };
+}
+
+// ------------------------------------------------------------
+// Defects
+// ------------------------------------------------------------
+
+async function createDefectFromItem(inspection, item) {
+  const id = item.linkedDefectId || _uid('defect');
+  const data = {
+    id,
+    unitId: inspection.unitId,
+    projectId: inspection.projectId,
+    inspectionId: inspection.id,
+    round: inspection.round || 1,
+    itemId: item.id,
+    category: item.category || '',
+    name: item.name || '',
+    severity: item.severity || 'minor',
+    status: 'open',
+    description: item.note || '',
+    assignedTo: '',
+    dueDate: '',
+    fixNotes: '',
+    photos: item.photos || [],
+    isArchived: false,
+    createdBy: _currentUid(),
+    updatedBy: _currentUid(),
+    createdAt: _serverOrIso(),
+    updatedAt: _serverOrIso()
+  };
+  if (USE_FIREBASE && db) {
+    try {
+      const { id: _id, ...writeData } = data;
+      await db.collection(COLLECTIONS.DEFECTS).doc(id).set(writeData, { merge: true });
+      return data;
+    } catch (e) { console.warn('createDefectFromItem:', e.message); }
+  }
+  const all = _localGet(LOCAL_KEYS.DEFECTS) || {};
+  all[id] = { ...data, createdAt: _now(), updatedAt: _now() };
+  _localSet(LOCAL_KEYS.DEFECTS, all);
+  return all[id];
+}
+
+async function getDefects(filters = {}) {
+  if (USE_FIREBASE && db) {
+    try {
+      let q = db.collection(COLLECTIONS.DEFECTS);
+      if (filters.unitId) q = q.where('unitId', '==', filters.unitId);
+      if (filters.projectId) q = q.where('projectId', '==', filters.projectId);
+      if (filters.inspectionId) q = q.where('inspectionId', '==', filters.inspectionId);
+      if (filters.status) q = q.where('status', '==', filters.status);
+      const snap = await q.get();
+      return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    } catch (e) { console.warn('getDefects:', e.message); }
+  }
+  let defects = Object.values(_localGet(LOCAL_KEYS.DEFECTS) || {});
+  Object.entries(filters).forEach(([key, val]) => {
+    if (val) defects = defects.filter(d => d[key] === val);
+  });
+  return defects;
+}
+
+async function updateDefectStatus(defectId, status, extras = {}) {
+  const patch = {
+    status,
+    updatedBy: _currentUid(),
+    updatedAt: _serverOrIso(),
+    ...extras
+  };
+  if (USE_FIREBASE && db) {
+    try {
+      await db.collection(COLLECTIONS.DEFECTS).doc(defectId).set(patch, { merge: true });
+      return;
+    } catch (e) { console.warn('updateDefectStatus:', e.message); }
+  }
+  const all = _localGet(LOCAL_KEYS.DEFECTS) || {};
+  if (all[defectId]) Object.assign(all[defectId], patch, { updatedAt: _now() });
+  _localSet(LOCAL_KEYS.DEFECTS, all);
+}
+
+async function signOffInspection(inspectionId, signData) {
+  const inspection = await getInspectionById(inspectionId);
+  if (!inspection) throw new Error('Inspection not found');
+  if (inspection.workflowStatus !== 'submitted') throw new Error('Inspection must be submitted before sign-off');
+  if (inspection.isFinal) throw new Error('Inspection is already final');
+
+  const patch = {
+    sign: {
+      staffName: signData.staffName || _currentUid(),
+      staffId: _currentUid(),
+      staffSignedAt: _serverOrIso(),
+      staffSignaturePath: signData.staffSignaturePath || '',
+      staffSignatureUrl: signData.staffSignatureUrl || '',
+      ownerName: signData.ownerName || '',
+      ownerSignedAt: _serverOrIso(),
+      ownerAcceptedResult: signData.ownerAcceptedResult,
+      ownerAcceptedDefectIds: signData.ownerAcceptedDefectIds || [],
+      ownerSignaturePath: signData.ownerSignaturePath || '',
+      ownerSignatureUrl: signData.ownerSignatureUrl || '',
+      signedDeviceInfo: signData.signedDeviceInfo || {},
+      signedIpHash: ''
+    },
+    workflowStatus: 'signed',
+    isFinal: true,
+    lockedAt: _serverOrIso(),
+    lockedBy: _currentUid(),
+    updatedBy: _currentUid(),
+    updatedAt: _serverOrIso()
+  };
+  return saveInspection({ ...inspection, ...patch });
+}
+
+// ------------------------------------------------------------
+// Config
+// ------------------------------------------------------------
+
+async function getConfig(key) {
+  if (USE_FIREBASE && db) {
+    try {
+      const doc = await db.collection(COLLECTIONS.CONFIG).doc(key).get();
+      return doc.exists ? doc.data() : null;
+    } catch (e) { console.warn('getConfig:', e.message); }
+  }
+  const all = _localGet(LOCAL_KEYS.CONFIG) || {};
+  return all[key] || null;
+}
+
+async function setConfig(key, value) {
+  if (USE_FIREBASE && db) {
+    try {
+      await db.collection(COLLECTIONS.CONFIG).doc(key).set(value, { merge: true });
+      return;
+    } catch (e) { console.warn('setConfig:', e.message); }
+  }
+  const all = _localGet(LOCAL_KEYS.CONFIG) || {};
+  all[key] = value;
+  _localSet(LOCAL_KEYS.CONFIG, all);
+}
+
+// ------------------------------------------------------------
+// Manager controls (Phase 7) — local fallbacks
+// ------------------------------------------------------------
+
+async function overrideInspectionResult(inspectionId, newResult, reason) {
+  const VALID = ['pass', 'conditional_pass', 'fail'];
+  if (!VALID.includes(newResult)) throw new Error('newResult ต้องเป็น pass | conditional_pass | fail');
+  if (!reason || reason.trim().length < 10) throw new Error('reason ต้องมีอย่างน้อย 10 ตัวอักษร');
+
+  const patch = {
+    overallResult: newResult,
+    overallResultSource: 'manager_override',
+    overrideReason: reason.trim(),
+    overrideBy: _currentUid(),
+    overrideAt: _serverOrIso(),
+    updatedBy: _currentUid(),
+    updatedAt: _serverOrIso()
+  };
+
+  if (USE_FIREBASE && db) {
+    try {
+      await db.collection(COLLECTIONS.INSPECTIONS).doc(inspectionId).set(patch, { merge: true });
+      _appendAuditLog('override_result', { inspectionId, newResult, reason: reason.trim() });
+      return;
+    } catch (e) { console.warn('overrideInspectionResult:', e.message); }
+  }
+  // INSPECTIONS stored as object {[id]: inspection} — convert to lookup
+  const allInsp = _localGet(LOCAL_KEYS.INSPECTIONS) || {};
+  const insp = allInsp[inspectionId];
+  if (!insp) throw new Error('ไม่พบ inspection: ' + inspectionId);
+  allInsp[inspectionId] = { ...insp, ...patch, overrideAt: _now(), updatedAt: _now() };
+  _localSet(LOCAL_KEYS.INSPECTIONS, allInsp);
+  _appendAuditLog('override_result', { inspectionId, newResult, reason: reason.trim() });
+}
+
+async function unlockInspection(inspectionId, reason) {
+  if (!reason || reason.trim().length < 10) throw new Error('reason ต้องมีอย่างน้อย 10 ตัวอักษร');
+
+  const patch = {
+    workflowStatus: 'draft',
+    isFinal: false,
+    lockedAt: null,
+    lockedBy: '',
+    unlockReason: reason.trim(),
+    unlockedBy: _currentUid(),
+    unlockedAt: _serverOrIso(),
+    updatedBy: _currentUid(),
+    updatedAt: _serverOrIso()
+  };
+
+  if (USE_FIREBASE && db) {
+    try {
+      await db.collection(COLLECTIONS.INSPECTIONS).doc(inspectionId).set(patch, { merge: true });
+      _appendAuditLog('unlock_inspection', { inspectionId, reason: reason.trim() });
+      return;
+    } catch (e) { console.warn('unlockInspection:', e.message); }
+  }
+  // INSPECTIONS stored as object {[id]: inspection} — convert to lookup
+  const allInsp = _localGet(LOCAL_KEYS.INSPECTIONS) || {};
+  const insp = allInsp[inspectionId];
+  if (!insp) throw new Error('ไม่พบ inspection: ' + inspectionId);
+  allInsp[inspectionId] = { ...insp, ...patch, unlockedAt: _now(), updatedAt: _now() };
+  _localSet(LOCAL_KEYS.INSPECTIONS, allInsp);
+  _appendAuditLog('unlock_inspection', { inspectionId, reason: reason.trim() });
+}
+
+async function getAuditLogs(limitCount = 50) {
+  if (USE_FIREBASE && db) {
+    try {
+      const snap = await db.collection('auditLogs')
+        .orderBy('performedAt', 'desc')
+        .limit(limitCount)
+        .get();
+      return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    } catch (e) { console.warn('getAuditLogs:', e.message); }
+  }
+  return (_localGet('inspect_audit_logs') || []).slice(0, limitCount);
+}
+
+function _appendAuditLog(action, details = {}) {
+  const entry = {
+    id: _uid('audit'),
+    action,
+    performedBy: _currentUid(),
+    performedAt: _now(),
+    ...details
+  };
+  const logs = _localGet('inspect_audit_logs') || [];
+  logs.unshift(entry);
+  _localSet('inspect_audit_logs', logs.slice(0, 200));
+}
+
+// ------------------------------------------------------------
+// Offline retry queue (Phase 9)
+// ------------------------------------------------------------
+
+const QUEUE_KEY = 'inspect_pending_queue';
+
+function enqueuePendingWrite(operation) {
+  const queue = _localGet(QUEUE_KEY) || [];
+  queue.push({ ...operation, enqueuedAt: _now(), retries: 0 });
+  _localSet(QUEUE_KEY, queue);
+}
+
+async function processPendingQueue() {
+  if (!USE_FIREBASE || !db) return { processed: 0, failed: 0 };
+  const queue = _localGet(QUEUE_KEY) || [];
+  if (!queue.length) return { processed: 0, failed: 0 };
+
+  let processed = 0, failed = 0;
+  const remaining = [];
+
+  for (const op of queue) {
+    try {
+      if (op.type === 'set') {
+        await db.collection(op.collection).doc(op.docId).set(op.data, { merge: true });
+      } else if (op.type === 'update') {
+        await db.collection(op.collection).doc(op.docId).set(op.data, { merge: true });
+      } else if (op.type === 'defect_status') {
+        await db.collection(COLLECTIONS.DEFECTS).doc(op.defectId).set(op.data, { merge: true });
+      }
+      processed++;
+    } catch (e) {
+      op.retries = (op.retries || 0) + 1;
+      op.lastError = e.message;
+      if (op.retries < 5) remaining.push(op);
+      else failed++;
+    }
+  }
+
+  _localSet(QUEUE_KEY, remaining);
+  console.log(`[Queue] processed=${processed} failed=${failed} remaining=${remaining.length}`);
+  return { processed, failed };
+}
+
+function getPendingQueueCount() {
+  return (_localGet(QUEUE_KEY) || []).length;
+}
+
+// ------------------------------------------------------------
+// Backward-compatible aliases for existing pages
+// ------------------------------------------------------------
+
+const getRooms = getUnits;
+const getRoomById = getUnitById;
+const saveRoom = saveUnit;
+const deleteRoom = archiveUnit;
+const updateRoomStatus = updateUnitStatus;
+const watchRooms = watchUnits;
+
+Object.assign(window, {
+  getProjects,
+  getProject,
+  getUnits,
+  getUnitById,
+  saveUnit,
+  archiveUnit,
+  updateUnitStatus,
+  watchUnits,
+  getRooms,
+  getRoomById,
+  saveRoom,
+  deleteRoom,
+  updateRoomStatus,
+  watchRooms,
+  createInspectionId,
+  getInspection,
+  getInspectionHistory,
+  saveInspection,
+  submitInspection,
+  getInspectionById,
+  getAllInspections,
+  computeInspectionResult,
+  updateDefectStatus,
+  signOffInspection,
+  getDefects,
+  getConfig,
+  setConfig,
+  overrideInspectionResult,
+  unlockInspection,
+  getAuditLogs,
+  enqueuePendingWrite,
+  processPendingQueue,
+  getPendingQueueCount
+});
+
+window.RetailData = Object.freeze({
+  getProjects,
+  getProject,
+  getUnits,
+  getUnitById,
+  saveUnit,
+  archiveUnit,
+  updateUnitStatus,
+  watchUnits,
+  getRooms,
+  getRoomById,
+  saveRoom,
+  deleteRoom,
+  updateRoomStatus,
+  watchRooms,
+  createInspectionId,
+  getInspection,
+  getInspectionHistory,
+  saveInspection,
+  submitInspection,
+  getInspectionById,
+  getAllInspections,
+  computeInspectionResult,
+  updateDefectStatus,
+  signOffInspection,
+  getDefects,
+  getConfig,
+  setConfig,
+  overrideInspectionResult,
+  unlockInspection,
+  getAuditLogs,
+  enqueuePendingWrite,
+  processPendingQueue,
+  getPendingQueueCount
+});
+
+// ------------------------------------------------------------
+// Private helpers
+// ------------------------------------------------------------
+
+function _normalizeUnit(unit) {
+  const projectName = unit.projectName || unit.project || 'Default Project';
+  const projectId = unit.projectId || _projectIdFromName(projectName);
+  return {
+    id: unit.id,
+    projectId,
+    projectName,
+    project: projectName,
+    unitNumber: unit.unitNumber || '',
+    building: unit.building || '',
+    floor: Number(unit.floor || 0),
+    type: unit.type || 'Other',
+    contractNumber: unit.contractNumber || '',
+    scheduledDate: unit.scheduledDate || '',
+    currentRound: Number(unit.currentRound || 0),
+    latestInspectionId: unit.latestInspectionId || '',
+    status: unit.status || 'pending',
+    isArchived: Boolean(unit.isArchived),
+    archivedAt: unit.archivedAt || null,
+    archivedBy: unit.archivedBy || '',
+    createdBy: unit.createdBy || _currentUid(),
+    updatedBy: unit.updatedBy || _currentUid(),
+    createdAt: unit.createdAt || _now(),
+    updatedAt: unit.updatedAt || _now()
+  };
+}
+
+function _normalizeInspection(insp) {
+  const unitId = insp.unitId || insp.roomId;
+  const items = (insp.items || []).map(_normalizeItem);
+  const createdAt = insp.createdAt || _now();
+  return {
+    id: insp.id || null,
+    unitId,
+    roomId: unitId,
+    projectId: insp.projectId || DEFAULT_PROJECT_ID,
+    templateId: insp.templateId || DEFAULT_TEMPLATE_ID,
+    templateVersionId: insp.templateVersionId || DEFAULT_TEMPLATE_VERSION_ID,
+    round: Number(insp.round || 1),
+    inspectionType: insp.inspectionType || 'initial',
+    handoverStage: insp.handoverStage || 'before',
+    workflowStatus: insp.workflowStatus || 'draft',
+    isFinal: Boolean(insp.isFinal),
+    lockedAt: insp.lockedAt || null,
+    lockedBy: insp.lockedBy || '',
+    inspectedBy: insp.inspectedBy || '',
+    inspectedByUid: insp.inspectedByUid || _currentUid(),
+    appointmentAt: insp.appointmentAt || '',
+    inspectedAt: insp.inspectedAt || _today(),
+    overallResult: insp.overallResult || insp.overallStatus || 'pending',
+    overallStatus: insp.overallResult || insp.overallStatus || 'pending',
+    overallResultSource: insp.overallResultSource || 'computed',
+    totalItems: Number(insp.totalItems || items.length || 0),
+    passCount: Number(insp.passCount || 0),
+    failCount: Number(insp.failCount || 0),
+    naCount: Number(insp.naCount || 0),
+    criticalFailCount: Number(insp.criticalFailCount || 0),
+    majorFailCount: Number(insp.majorFailCount || 0),
+    minorFailCount: Number(insp.minorFailCount || 0),
+    electricStart: insp.electricStart || '',
+    waterStart: insp.waterStart || '',
+    notes: insp.notes || '',
+    ownerName: insp.ownerName || '',
+    signedByOwner: Boolean(insp.signedByOwner),
+    signedByStaff: Boolean(insp.signedByStaff),
+    sign: insp.sign || {},
+    items,
+    submittedBy: insp.submittedBy || '',
+    submittedAt: insp.submittedAt || null,
+    // Force-pass audit fields
+    forcePassReason: insp.forcePassReason || null,
+    forcePassBy:     insp.forcePassBy     || null,
+    forcePassAt:     insp.forcePassAt     || null,
+    createdBy: insp.createdBy || _currentUid(),
+    updatedBy: insp.updatedBy || _currentUid(),
+    createdAt,
+    updatedAt: insp.updatedAt || createdAt
+  };
+}
+
+function _normalizeItem(item) {
+  const result = item.result || item.status || 'pending';
+  return {
+    id: item.id,
+    category: item.category || '',
+    name: item.name || '',
+    result,
+    status: result,
+    severity: result === 'fail' ? (item.severity || 'minor') : null,
+    note: item.note || '',
+    linkedDefectId: item.linkedDefectId || null,
+    lockedFromPreviousRound: Boolean(item.lockedFromPreviousRound),
+    photos: (item.photos || []).map(_normalizePhoto),
+    // Custom-item fields — must be preserved through save/load cycles
+    isCustom:        Boolean(item.isCustom),
+    forcedPass:      Boolean(item.forcedPass),
+    forcePassReason: item.forcePassReason || null,
+    forcePassBy:     item.forcePassBy     || null
+  };
+}
+
+function _normalizePhoto(photo) {
+  const photoId = photo.photoId || _uid('photo');
+  // Only persist https:// cloud URLs to Firestore — strip blob: and data: URIs
+  // which are transient browser values that can overflow the 1 MiB document limit.
+  const _safeUrl = v => (v && typeof v === 'string' && v.startsWith('https://')) ? v : '';
+  const cloudUrl = _safeUrl(photo.downloadUrl) || _safeUrl(photo.url) || '';
+  return {
+    photoId,
+    photoType: photo.photoType || 'inspection',
+    storagePath: photo.storagePath || photo.path || '',
+    downloadUrl: cloudUrl,
+    url: cloudUrl,
+    path: photo.storagePath || photo.path || '',
+    downloadUrlUpdatedAt: photo.downloadUrlUpdatedAt || photo.addedAt || _now(),
+    name: photo.name || '',
+    sizeBytes: Number(photo.sizeBytes || photo.size || 0),
+    size: Number(photo.sizeBytes || photo.size || 0),
+    addedAt: photo.addedAt || _now(),
+    addedBy: photo.addedBy || _currentUid(),
+    local: Boolean(photo.local),
+    uploadFailed:  Boolean(photo.uploadFailed),
+    pendingUpload: Boolean(photo.pendingUpload),
+    // localUrl / dataUrl / previewUrl are transient browser values —
+    // never persist them to Firestore to prevent document-size overflow.
+    localUrl:    '',
+    dataUrl:     '',
+    previewUrl:  '',
+    previewOnly: Boolean(photo.previewOnly),
+    itemId:      photo.itemId || ''
+  };
+}
+
+function _migrateLegacyRoom(room) {
+  return _normalizeUnit({
+    ...room,
+    projectName: room.project || room.projectName,
+    projectId: room.projectId || _projectIdFromName(room.project || room.projectName)
+  });
+}
+
+function _migrateLegacyInspection(insp, unitId) {
+  return _normalizeInspection({ ...insp, unitId, id: insp.id || _uid('insp') });
+}
+
+async function _ensureProject(projectId, projectName) {
+  if (!projectId || !projectName) return;
+  if (USE_FIREBASE && db) {
+    const ref = db.collection(COLLECTIONS.PROJECTS).doc(projectId);
+    const doc = await ref.get();
+    if (!doc.exists) {
+      await ref.set({
+        name: projectName,
+        code: projectId,
+        type: 'retail',
+        defaultTemplateId: DEFAULT_TEMPLATE_ID,
+        address: '',
+        isActive: true,
+        createdBy: _currentUid(),
+        updatedBy: _currentUid(),
+        createdAt: _serverOrIso(),
+        updatedAt: _serverOrIso()
+      });
+    }
+  } else {
+    _upsertLocalProject(projectId, projectName);
+  }
+}
+
+function _upsertLocalProject(projectId, projectName) {
+  const projects = _localGet(LOCAL_KEYS.PROJECTS) || [];
+  if (!projects.some(p => p.id === projectId)) {
+    projects.push({
+      id: projectId,
+      name: projectName,
+      code: projectId,
+      type: 'retail',
+      defaultTemplateId: DEFAULT_TEMPLATE_ID,
+      isActive: true,
+      createdAt: _now(),
+      updatedAt: _now()
+    });
+    _localSet(LOCAL_KEYS.PROJECTS, projects);
+  }
+}
+
+function _deriveProjectsFromUnits(units) {
+  const map = {};
+  (units || []).forEach(u => { map[u.projectId] = u.projectName || u.project; });
+  return Object.entries(map).map(([id, name]) => ({ id, name, type: 'retail', isActive: true }));
+}
+
+function _projectIdFromName(name) {
+  const raw = (name || DEFAULT_PROJECT_ID).toString().trim().toLowerCase();
+  return raw.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || DEFAULT_PROJECT_ID;
+}
+
+function _serverOrIso() {
+  return USE_FIREBASE && firebase && firebase.firestore
+    ? firebase.firestore.FieldValue.serverTimestamp()
+    : _now();
+}
+
+function _toIso(value) {
+  if (!value) return _now();
+  if (typeof value === 'string') return value;
+  if (value.toDate) return value.toDate().toISOString();
+  return _now();
+}
+
+function _currentUid() {
+  if (typeof PUBLIC_USER_ID !== 'undefined' && PUBLIC_USER_ID) return PUBLIC_USER_ID;
+  return auth && auth.currentUser ? auth.currentUser.uid : 'local-user';
+}
+
+function _today() { return new Date().toISOString().split('T')[0]; }
+function _now() { return new Date().toISOString(); }
+function _uid(prefix = 'id') { return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`; }
+function _localGet(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
+function _localSet(key, val) {
+  try {
+    localStorage.setItem(key, JSON.stringify(val));
+  } catch (e) {
+    console.error('localStorage write failed:', key, e);
+    // Surface quota error to user if possible
+    if (typeof window !== 'undefined' && window.showToast) {
+      window.showToast('พื้นที่จัดเก็บเต็ม — ข้อมูลอาจไม่ถูกบันทึก กรุณาลบข้อมูลเก่าออกก่อน', 'error');
+    }
+  }
+}

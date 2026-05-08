@@ -46,23 +46,26 @@ if (USE_FIREBASE) {
     console.info("Storage bucket configured:", FIREBASE_CONFIG.storageBucket);
     _updateFirebaseStatusText();
 
-    // Probe the storage bucket once at startup. If the bucket doesn't exist
-    // (mismatched name) or rules deny anonymous metadata reads, surface a
-    // clear console warning + window flag so DevTools / the toast can show it.
-    // Does NOT auto-rewrite the bucket — operator must decide.
+    // Probe the storage bucket once at startup. The probe targets a path that
+    // does not exist; we use the error code to decide bucket health:
+    //  - storage/object-not-found  → bucket exists, file doesn't (HEALTHY)
+    //  - storage/unauthorized      → bucket exists, rules denied us (HEALTHY,
+    //    rules are deployed and active — our catch-all match denies reads on
+    //    paths outside inspections/ defects/ signatures/, which is correct)
+    //  - storage/unknown / network → bucket missing OR Storage not enabled (BAD)
     try {
       const probeRef = storage.ref('__bucket_probe__');
       probeRef.getMetadata().catch(probeErr => {
         const code = probeErr && probeErr.code ? String(probeErr.code) : 'unknown';
-        // 'storage/object-not-found' is the GOOD outcome — bucket exists, file doesn't.
-        // 'storage/unauthorized' / 'storage/unknown' are the BAD outcomes.
-        if (code !== 'storage/object-not-found') {
+        const HEALTHY = ['storage/object-not-found', 'storage/unauthorized'];
+        if (HEALTHY.indexOf(code) === -1) {
           console.warn(`[firebase.js] storage probe code=${code} bucket=${FIREBASE_CONFIG.storageBucket} — check that Storage is enabled and storage.rules are deployed (npx firebase deploy --only storage).`);
           if (typeof window !== 'undefined') {
             window.__storageBucketProbeError = { code, bucket: FIREBASE_CONFIG.storageBucket, at: new Date().toISOString() };
           }
-        } else if (typeof window !== 'undefined') {
-          window.__storageBucketProbeError = null;
+        } else {
+          console.info(`[firebase.js] storage probe OK (code=${code}) — bucket reachable, rules active.`);
+          if (typeof window !== 'undefined') window.__storageBucketProbeError = null;
         }
       });
     } catch (probeOuter) {

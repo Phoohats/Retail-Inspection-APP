@@ -57,7 +57,7 @@ check('storage-diagnostic-fn', storage.includes('uploadPhotoDiagnostic'), 'stora
 
 // firebase.js must probe the bucket at init so a misconfigured bucket name
 // or missing rules surface a clear console warning rather than silent fails.
-check('firebase-bucket-probe', config.includes('__bucket_probe__') && config.includes('storage/object-not-found'), 'firebase.js probes storage bucket at init and treats object-not-found as healthy');
+check('firebase-bucket-probe', config.includes('__bucket_probe__') && config.includes('storage/object-not-found') && config.includes('storage/unauthorized'), 'firebase.js probes storage bucket at init and treats object-not-found AND unauthorized (rules-active) as healthy');
 check('firebase-bucket-warn', config.includes('__storageBucketProbeError'), 'firebase.js exposes window.__storageBucketProbeError on probe failure');
 
 // UI must offer a manual "Retry sync" affordance and surface the storage
