@@ -46,6 +46,29 @@ check('print-no-broken-img', /printPhotoStrip[\s\S]{0,2000}?if\s*\(!src\)/.test(
 // withTimeout helper itself must reject (not silently resolve) on timeout.
 check('withTimeout-rejects', inspect.includes('function withTimeout(') && inspect.includes('reject(new Error') && inspect.includes('timed out'), 'withTimeout rejects with a timed-out error so finally blocks run');
 
+// Photo upload timeout must tolerate cellular networks (>=20 s).
+check('upload-timeout-cellular', /uploadPhoto\([\s\S]*?\)\s*,\s*25000\s*,\s*'photo upload'/.test(inspect), 'photo upload timeout is at least 20 s for cellular tolerance (25 s)');
+
+// storage.js must capture e.code (not just e.message) and expose the
+// diagnostic on window so the UI / DevTools can self-diagnose rules vs bucket vs network.
+const config = fs.readFileSync(path.join(__dirname, '..', 'src', 'config', 'firebase.js'), 'utf8');
+check('storage-error-code', storage.includes('e.code') && storage.includes('window.__lastStorageError'), 'storage.js captures e.code and exposes window.__lastStorageError');
+check('storage-diagnostic-fn', storage.includes('uploadPhotoDiagnostic'), 'storage.js exports uploadPhotoDiagnostic for tests/UI');
+
+// firebase.js must probe the bucket at init so a misconfigured bucket name
+// or missing rules surface a clear console warning rather than silent fails.
+check('firebase-bucket-probe', config.includes('__bucket_probe__') && config.includes('storage/object-not-found'), 'firebase.js probes storage bucket at init and treats object-not-found as healthy');
+check('firebase-bucket-warn', config.includes('__storageBucketProbeError'), 'firebase.js exposes window.__storageBucketProbeError on probe failure');
+
+// UI must offer a manual "Retry sync" affordance and surface the storage
+// error code in the pending toast.
+check('retry-sync-button', inspect.includes('retrySyncBtn') && inspect.includes('manualRetrySync'), 'inspect.html has a Retry sync button + handler');
+check('toast-shows-error-code', inspect.includes('window.__lastStorageError') && inspect.includes('codeSuffix'), 'pending toast surfaces the storage error code when present');
+
+// Print path must warn the user when there are still pending photos so they
+// don't ship a PDF full of "upload pending" placeholders by accident.
+check('print-pending-confirm', inspect.includes('_countPendingPhotos') && inspect.includes('upload pending') && /confirm\([\s\S]{0,200}อัปโหลดไม่เสร็จ/.test(inspect), 'printOrShare confirms before printing if any photo is still pending');
+
 let failed = 0;
 for (const result of results) {
   if (!result.ok) failed += 1;

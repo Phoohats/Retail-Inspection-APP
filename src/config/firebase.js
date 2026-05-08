@@ -43,7 +43,31 @@ if (USE_FIREBASE) {
     });
 
     console.info("Firebase connected in Public Link Mode - Project:", FIREBASE_CONFIG.projectId);
+    console.info("Storage bucket configured:", FIREBASE_CONFIG.storageBucket);
     _updateFirebaseStatusText();
+
+    // Probe the storage bucket once at startup. If the bucket doesn't exist
+    // (mismatched name) or rules deny anonymous metadata reads, surface a
+    // clear console warning + window flag so DevTools / the toast can show it.
+    // Does NOT auto-rewrite the bucket — operator must decide.
+    try {
+      const probeRef = storage.ref('__bucket_probe__');
+      probeRef.getMetadata().catch(probeErr => {
+        const code = probeErr && probeErr.code ? String(probeErr.code) : 'unknown';
+        // 'storage/object-not-found' is the GOOD outcome — bucket exists, file doesn't.
+        // 'storage/unauthorized' / 'storage/unknown' are the BAD outcomes.
+        if (code !== 'storage/object-not-found') {
+          console.warn(`[firebase.js] storage probe code=${code} bucket=${FIREBASE_CONFIG.storageBucket} — check that Storage is enabled and storage.rules are deployed (npx firebase deploy --only storage).`);
+          if (typeof window !== 'undefined') {
+            window.__storageBucketProbeError = { code, bucket: FIREBASE_CONFIG.storageBucket, at: new Date().toISOString() };
+          }
+        } else if (typeof window !== 'undefined') {
+          window.__storageBucketProbeError = null;
+        }
+      });
+    } catch (probeOuter) {
+      console.warn('[firebase.js] storage probe threw:', probeOuter.message);
+    }
   } catch (err) {
     console.error("Firebase init failed:", err.message);
   }

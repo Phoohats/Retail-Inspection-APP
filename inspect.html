@@ -212,6 +212,7 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
   <span id="statusText">Loading...</span>
   <span style="margin-left:auto;font-size:10px;color:var(--text-muted)" id="saveState"></span>
   <span id="queueBadge" style="display:none;margin-left:8px;font-size:10px;font-weight:700;color:#ef4444">🔴 <span id="queueCount">0</span> unsynced</span>
+  <button id="retrySyncBtn" type="button" onclick="manualRetrySync()" style="display:none;margin-left:8px;font-size:10px;font-weight:700;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;border-radius:4px;padding:2px 8px;cursor:pointer">🔄 Retry sync</button>
 </div>
 
 <div class="unit-strip" id="unitStrip" style="display:none">
@@ -406,10 +407,10 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260508-bugfix4"></script>
-<script src="src/data/firestore.js?v=20260508-bugfix4"></script>
-<script src="src/data/storage.js?v=20260508-bugfix4"></script>
-<script src="src/data/checklist-template.js?v=20260508-bugfix4"></script>
+<script src="src/config/firebase.js?v=20260508-photofix"></script>
+<script src="src/data/firestore.js?v=20260508-photofix"></script>
+<script src="src/data/storage.js?v=20260508-photofix"></script>
+<script src="src/data/checklist-template.js?v=20260508-photofix"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -509,8 +510,31 @@ function updateStatusBar() {
 function updateQueueBadge() {
   const count = typeof getPendingQueueCount === 'function' ? getPendingQueueCount() : 0;
   const badge = document.getElementById('queueBadge');
+  const retryBtn = document.getElementById('retrySyncBtn');
   document.getElementById('queueCount').textContent = count;
   badge.style.display = count > 0 ? '' : 'none';
+  if (retryBtn) retryBtn.style.display = count > 0 ? '' : 'none';
+}
+
+async function manualRetrySync() {
+  const btn = document.getElementById('retrySyncBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Syncing…'; }
+  try {
+    const before = typeof getPendingQueueCount === 'function' ? getPendingQueueCount() : 0;
+    await syncPendingQueueAndRefresh();
+    const after = typeof getPendingQueueCount === 'function' ? getPendingQueueCount() : 0;
+    if (after === 0 && before > 0) {
+      showToast('All photos synced to cloud', 'success');
+    } else if (after < before) {
+      showToast(`${before - after} synced, ${after} still pending`, 'success');
+    } else {
+      const lastErr = (typeof window !== 'undefined' && window.__lastStorageError) || null;
+      const code = lastErr && lastErr.code ? ` (${lastErr.code})` : '';
+      showToast(`${after} photo(s) still pending${code}`, 'error');
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = '🔄 Retry sync'; }
+  }
 }
 
 async function syncPendingQueueAndRefresh() {
@@ -685,12 +709,14 @@ async function handlePhoto(itemId, input) {
         });
       }
 
+      // 25 s tolerates cellular uploads of a 960-px JPEG. Below 20 s, weak 3G
+      // routinely times out before the SDK returns getDownloadURL().
       const photo = await withTimeout(uploadPhoto(file, inspection.id, itemId, {
         photoId: localPhoto.photoId,
         projectId: inspection.projectId,
         unitId: UNIT_ID,
         photoType
-      }), 9000, 'photo upload');
+      }), 25000, 'photo upload');
       if (photo.uploadFailed) {
         // storage.js internal fallback fired (Firebase unavailable at upload time).
         // Keep the blob-URL preview alive — do NOT revoke it.
@@ -745,7 +771,12 @@ async function handlePhoto(itemId, input) {
     document.getElementById(`photos-${itemId}`).innerHTML = renderPhotoGrid(item);
     await saveDraft();
     if (pending > 0) {
-      showToast(`${pending} photo(s) saved on this device - cloud upload pending`, 'error');
+      // Append the real Firebase Storage error code (if any) so a user with
+      // DevTools — or a tech support reader of the toast — can self-diagnose
+      // the difference between rules / bucket / network failures.
+      const lastErr = (typeof window !== 'undefined' && window.__lastStorageError) || null;
+      const codeSuffix = lastErr && lastErr.code ? ` (${lastErr.code})` : '';
+      showToast(`${pending} photo(s) saved on this device - cloud upload pending${codeSuffix}`, 'error');
       syncPendingQueueAndRefresh();
     } else {
       showToast(added > 1 ? `${added} photos added` : 'Photo added', 'success');
@@ -1763,7 +1794,34 @@ function exportThisInspection() {
   URL.revokeObjectURL(url);
   showToast('ส่งออก Excel สำเร็จ (' + no + ' รายการ)');
 }
+function _countPendingPhotos() {
+  if (!inspection || !Array.isArray(inspection.items)) return 0;
+  var n = 0;
+  for (var i = 0; i < inspection.items.length; i++) {
+    var photos = inspection.items[i].photos || [];
+    for (var j = 0; j < photos.length; j++) {
+      var p = photos[j] || {};
+      var hasCloud = (p.downloadUrl && String(p.downloadUrl).indexOf('https://') === 0)
+                  || (p.url && String(p.url).indexOf('https://') === 0);
+      if (!hasCloud && (p.pendingUpload || p.uploadFailed || p.previewOnly || !p.storagePath)) n++;
+    }
+  }
+  return n;
+}
+
 function printOrShare() {
+  // If any photos are still pending cloud upload, the print doc will show
+  // "upload pending" placeholders instead of the photo. Warn before printing
+  // so the user can choose to wait + retry or print the partial report.
+  var pendingCount = _countPendingPhotos();
+  if (pendingCount > 0) {
+    var ok = confirm(
+      'ยังมี ' + pendingCount + ' ภาพที่ยังอัปโหลดไม่เสร็จ\n' +
+      'รายงานที่พิมพ์ตอนนี้จะแสดง "upload pending" แทนภาพ\n\n' +
+      'กด OK เพื่อพิมพ์ต่อ หรือ Cancel เพื่อรอ/กด Retry sync ก่อน'
+    );
+    if (!ok) return;
+  }
   buildPrintDoc();
   // Double RAF keeps us in the iOS gesture window for window.print().
   var _isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');

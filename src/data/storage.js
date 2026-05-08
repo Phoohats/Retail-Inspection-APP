@@ -34,6 +34,8 @@ async function uploadPhoto(file, inspectionId, itemId, context = {}) {
         }
       });
       const downloadUrl = await snap.ref.getDownloadURL();
+      // Clear any previous diagnostic so we don't keep showing a stale error
+      if (typeof window !== 'undefined') window.__lastStorageError = null;
       return _photoPayload({
         photoId,
         photoType,
@@ -43,24 +45,55 @@ async function uploadPhoto(file, inspectionId, itemId, context = {}) {
         sizeBytes: resized.blob.size
       });
     } catch (e) {
-      console.warn('uploadPhoto Firebase failed:', e.message);
+      // Surface the real error code so the UI / DevTools can self-diagnose
+      // (storage/unauthorized → rules not deployed; storage/unknown → bucket
+      // mismatch; storage/retry-limit-exceeded → network).
+      const code = e && e.code ? String(e.code) : 'storage/unknown';
+      const bucket = (storage && storage.app && storage.app.options && storage.app.options.storageBucket) || '';
+      console.warn(`[uploadPhoto] code=${code} bucket=${bucket} message=${e && e.message ? e.message : ''}`);
+      if (typeof window !== 'undefined') {
+        window.__lastStorageError = { code, message: e && e.message ? e.message : '', bucket, at: new Date().toISOString() };
+      }
+      return _photoPayload({
+        photoId,
+        photoType,
+        storagePath: '',
+        downloadUrl: '',
+        name: file.name,
+        sizeBytes: resized.blob.size,
+        local: true,
+        uploadFailed: true,
+        errorCode: code
+      });
     }
   }
 
-  // Upload failed and Firebase is unavailable.
-  // Return empty downloadUrl — DO NOT store base64 dataUrl here as it can
-  // overflow the Firestore 1 MiB document limit when multiple items fail.
-  // The caller (handlePhoto) retains a blob-URL preview for the current session.
+  // Firebase SDK not available at all (e.g. localStorage fallback mode).
   return _photoPayload({
     photoId,
     photoType,
     storagePath: '',
-    downloadUrl: '',      // no cloud URL — blob preview managed by caller
+    downloadUrl: '',
     name: file.name,
     sizeBytes: resized.blob.size,
     local: true,
-    uploadFailed: true
+    uploadFailed: true,
+    errorCode: 'storage/no-sdk'
   });
+}
+
+// Test/UI hook — never throws, returns a structured diagnostic.
+async function uploadPhotoDiagnostic(file, inspectionId, itemId, context = {}) {
+  try {
+    const result = await uploadPhoto(file, inspectionId, itemId, context);
+    if (result.uploadFailed) {
+      const last = (typeof window !== 'undefined' && window.__lastStorageError) || {};
+      return { ok: false, code: result.errorCode || last.code || 'storage/unknown', message: last.message || '', bucket: last.bucket || '' };
+    }
+    return { ok: true, storagePath: result.storagePath, downloadUrl: result.downloadUrl };
+  } catch (e) {
+    return { ok: false, code: (e && e.code) || 'storage/throw', message: (e && e.message) || '' };
+  }
 }
 
 async function uploadSignature(blobOrFile, inspectionId, context = {}) {
@@ -117,7 +150,7 @@ async function deletePhoto(storagePath) {
   return false;
 }
 
-function _photoPayload({ photoId, photoType, storagePath, downloadUrl, name, sizeBytes, local = false, uploadFailed = false }) {
+function _photoPayload({ photoId, photoType, storagePath, downloadUrl, name, sizeBytes, local = false, uploadFailed = false, errorCode = '' }) {
   const addedAt = new Date().toISOString();
   const addedBy = typeof PUBLIC_USER_ID !== 'undefined' && PUBLIC_USER_ID
     ? PUBLIC_USER_ID
@@ -136,7 +169,8 @@ function _photoPayload({ photoId, photoType, storagePath, downloadUrl, name, siz
     addedAt,
     addedBy,
     local,
-    uploadFailed
+    uploadFailed,
+    errorCode
   };
 }
 
@@ -288,6 +322,7 @@ if (typeof window !== 'undefined') {
     getPendingPhotoRecord,
     getPendingPhotoFile,
     getPendingPhotoObjectUrl,
-    removePendingPhotoBlob
+    removePendingPhotoBlob,
+    uploadPhotoDiagnostic
   });
 }
