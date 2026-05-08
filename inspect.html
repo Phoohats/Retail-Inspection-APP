@@ -406,10 +406,10 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260508-ui-fix"></script>
-<script src="src/data/firestore.js?v=20260508-ui-fix"></script>
-<script src="src/data/storage.js?v=20260508-ui-fix"></script>
-<script src="src/data/checklist-template.js?v=20260508-ui-fix"></script>
+<script src="src/config/firebase.js?v=20260508-bugfix4"></script>
+<script src="src/data/firestore.js?v=20260508-bugfix4"></script>
+<script src="src/data/storage.js?v=20260508-bugfix4"></script>
+<script src="src/data/checklist-template.js?v=20260508-bugfix4"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -736,10 +736,32 @@ async function saveDraft() {
   collectMeta();
   const btn = document.getElementById('saveDraftBtn');
   btn.disabled = true;
-  btn.textContent = 'Saving...';
+  btn.innerHTML = '💾<span class="btn-lbl"> Saving…</span>';
   document.getElementById('saveState').textContent = 'Saving...';
+  // Snapshot in-memory photo URLs (blob:/localUrl) before saveInspection()
+  // calls _normalizePhoto() which strips them for Firestore safety.
+  // After write completes we restore them so thumbnails keep showing.
+  const _liveMap = {};
+  (inspection.items || []).forEach(function(item) {
+    if (Array.isArray(item.photos)) {
+      _liveMap[item.id] = item.photos.map(function(p) { return Object.assign({}, p); });
+    }
+  });
   try {
     inspection = await saveInspection(inspection);
+    // Re-apply transient preview URLs for photos that have no cloud URL yet
+    (inspection.items || []).forEach(function(item) {
+      var origList = _liveMap[item.id] || [];
+      (item.photos || []).forEach(function(p) {
+        var orig = origList.find(function(x) { return x.photoId === p.photoId; });
+        if (orig && !p.downloadUrl && (orig.downloadUrl || orig.localUrl || orig.previewUrl)) {
+          p.downloadUrl = orig.downloadUrl || orig.localUrl || orig.previewUrl || '';
+          p.url         = p.downloadUrl;
+          p.localUrl    = orig.localUrl  || orig.downloadUrl || '';
+          p.previewUrl  = orig.previewUrl || '';
+        }
+      });
+    });
     document.getElementById('saveState').textContent = 'Saved ' + new Date().toLocaleTimeString();
     showToast('Draft saved', 'success');
   } catch (e) {
@@ -747,7 +769,7 @@ async function saveDraft() {
     showToast('Save failed: ' + e.message, 'error');
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Save Draft';
+    btn.innerHTML = '💾<span class="btn-lbl"> Save</span>';
   }
 }
 
@@ -769,6 +791,8 @@ async function submitCurrentInspection() {
     // Stay on page so manager can sign off immediately
   } catch (e) {
     showToast('Submit failed: ' + e.message, 'error');
+  } finally {
+    // Always re-enable; updateProgress() hides the button when workflowStatus != draft
     btn.disabled = false;
     btn.textContent = 'Submit';
   }
@@ -1104,7 +1128,7 @@ function openSignOff() {
     if (!confirm('การตรวจยังไม่ได้ Submit \n\nต้อง Submit ก่อนจึงลงนามได้ \n\nกด Submit แล้วลงนาม ?')) {
       return;
     }
-    submitInspection && submitInspection().then(function() { _openSignOffDialog(); }).catch(function(e) { showToast('ไม่สามารถ Submit ได้: ' + (e.message || e), 'error'); });
+    submitInspection && submitInspection(inspection.id).then(function() { _openSignOffDialog(); }).catch(function(e) { showToast('ไม่สามารถ Submit ได้: ' + (e.message || e), 'error'); });
     return;
   }
   _openSignOffDialog();
@@ -1642,22 +1666,30 @@ function exportThisInspection() {
 }
 function printOrShare() {
   buildPrintDoc();
-  // Double RAF keeps us inside the user-gesture window required by iOS print.
-  // After paint, waitForPrintImages() waits up to 2 s for evidence photos
-  // (Firebase Storage / data-url) to finish loading before the dialog opens.
+  // Double RAF keeps us in the iOS gesture window for window.print().
   var _isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
   requestAnimationFrame(function() {
     requestAnimationFrame(function() {
-      waitForPrintImages(2000).then(function() {
-        if (_isIOS) {
-          showToast('กด Share → Save to Files หรือ Print เพื่อบันทึก PDF', 'success');
-        }
+      if (_isIOS) {
+        // iOS Safari suppresses window.print() when called from a Promise .then()
+        // because the async callback is outside the synchronous gesture chain.
+        // Print immediately after the double-RAF repaint — no image-wait here.
+        showToast('กด Share → Save to Files หรือ Print เพื่อบันทึก PDF', 'success');
         window.print();
         setTimeout(function() {
           var pd = document.getElementById('printDoc');
           if (pd) pd.innerHTML = '';
         }, 3000);
-      });
+      } else {
+        // Desktop / Android: wait up to 4 s for Firebase Storage CDN images.
+        waitForPrintImages(4000).then(function() {
+          window.print();
+          setTimeout(function() {
+            var pd = document.getElementById('printDoc');
+            if (pd) pd.innerHTML = '';
+          }, 3000);
+        });
+      }
     });
   });
 }
