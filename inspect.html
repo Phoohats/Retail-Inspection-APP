@@ -421,6 +421,7 @@ let saveTimer = null;
 document.addEventListener('DOMContentLoaded', init);
 window.addEventListener('online', () => {
   updateStatusBar();
+  syncPendingQueueAndRefresh();
   showToast('กลับมาออนไลน์แล้ว — กำลัง sync...', 'success');
 });
 window.addEventListener('offline', () => {
@@ -463,6 +464,7 @@ async function init() {
   buildCategoryTabs();
   renderChecklist(activeCatId);
   updateProgress();
+  await hydratePendingPhotoPreviews();
 }
 
 function makeDraftInspection() {
@@ -500,7 +502,7 @@ function updateStatusBar() {
   document.getElementById('statusText').textContent = connected ? 'Firebase connected' : 'Local fallback mode';
   updateQueueBadge();
   if (connected && typeof processPendingQueue === 'function') {
-    processPendingQueue().then(r => { if (r.processed > 0) updateQueueBadge(); });
+    syncPendingQueueAndRefresh();
   }
 }
 
@@ -509,6 +511,28 @@ function updateQueueBadge() {
   const badge = document.getElementById('queueBadge');
   document.getElementById('queueCount').textContent = count;
   badge.style.display = count > 0 ? '' : 'none';
+}
+
+async function syncPendingQueueAndRefresh() {
+  if (typeof processPendingQueue !== 'function') return;
+  try {
+    const result = await processPendingQueue();
+    updateQueueBadge();
+    if (result.processed > 0 && inspection && inspection.id) {
+      const refreshed = await getInspectionById(inspection.id);
+      if (refreshed) {
+        inspection = refreshed;
+        populateMeta();
+        renderChecklist(activeCatId);
+        updateProgress();
+        await hydratePendingPhotoPreviews();
+      }
+      showToast('Photo sync completed', 'success');
+    }
+  } catch (e) {
+    updateQueueBadge();
+    console.warn('syncPendingQueueAndRefresh:', e.message);
+  }
 }
 
 function renderUnitInfo() {
@@ -610,6 +634,23 @@ function triggerGallery() {
   if (input) input.click();
 }
 
+function queuePhotoRetry(photo, itemId, file, photoType) {
+  if (!photo || !photo.photoId || typeof enqueuePendingWrite !== 'function') return;
+  enqueuePendingWrite({
+    type: 'photo_retry',
+    inspectionId: inspection.id,
+    unitId: UNIT_ID,
+    projectId: inspection.projectId,
+    itemId,
+    photoId: photo.photoId,
+    photoType,
+    fileName: file && file.name ? file.name : photo.name || `${photo.photoId}.jpg`,
+    fileSize: file && file.size ? file.size : photo.sizeBytes || photo.size || 0,
+    fileType: file && file.type ? file.type : 'image/jpeg'
+  });
+  updateQueueBadge();
+}
+
 async function handlePhoto(itemId, input) {
   const files = Array.from(input.files || []);
   input.value = '';
@@ -624,6 +665,7 @@ async function handlePhoto(itemId, input) {
   showToast(uploadFiles.length > 1 ? `Uploading ${uploadFiles.length} photos...` : 'Uploading photo...');
 
   let added = 0;
+  let pending = 0;
   for (const file of uploadFiles) {
     const photoType = item.result === 'fail' ? 'defect_before' : 'inspection';
     let localPhoto = null;
@@ -633,8 +675,18 @@ async function handlePhoto(itemId, input) {
       added += 1;
       const box = document.getElementById(`photos-${itemId}`);
       if (box) box.innerHTML = renderPhotoGrid(item);
+      if (typeof cachePendingPhotoBlob === 'function') {
+        await cachePendingPhotoBlob(localPhoto.photoId, file, {
+          inspectionId: inspection.id,
+          unitId: UNIT_ID,
+          projectId: inspection.projectId,
+          itemId,
+          photoType
+        });
+      }
 
       const photo = await withTimeout(uploadPhoto(file, inspection.id, itemId, {
+        photoId: localPhoto.photoId,
         projectId: inspection.projectId,
         unitId: UNIT_ID,
         photoType
@@ -652,6 +704,8 @@ async function handlePhoto(itemId, input) {
           uploadFailed:  true,
           pendingUpload: true
         });
+        queuePhotoRetry(localPhoto, itemId, file, photoType);
+        pending += 1;
       } else {
         revokePhotoPreview(localPhoto);
         Object.assign(localPhoto, photo, {
@@ -661,6 +715,9 @@ async function handlePhoto(itemId, input) {
           localUrl: '',
           previewOnly: false
         });
+        if (typeof removePendingPhotoBlob === 'function') {
+          await removePendingPhotoBlob(localPhoto.photoId);
+        }
       }
       if (box) box.innerHTML = renderPhotoGrid(item);
     } catch (e) {
@@ -679,24 +736,20 @@ async function handlePhoto(itemId, input) {
       const box = document.getElementById(`photos-${itemId}`);
       if (box) box.innerHTML = renderPhotoGrid(item);
       showToast('Photo preview ready — cloud upload will retry on reconnect', 'error');
-      if (typeof enqueuePendingWrite === 'function') {
-        enqueuePendingWrite({
-          type: 'photo_retry',
-          inspectionId: inspection.id,
-          unitId: UNIT_ID,
-          itemId,
-          fileName: file.name,
-          fileSize: file.size
-        });
-        updateQueueBadge();
-      }
+      queuePhotoRetry(localPhoto, itemId, file, photoType);
+      pending += 1;
     }
   }
 
   if (added) {
     document.getElementById(`photos-${itemId}`).innerHTML = renderPhotoGrid(item);
     await saveDraft();
-    showToast(added > 1 ? `${added} photos added` : 'Photo added', 'success');
+    if (pending > 0) {
+      showToast(`${pending} photo(s) saved on this device - cloud upload pending`, 'error');
+      syncPendingQueueAndRefresh();
+    } else {
+      showToast(added > 1 ? `${added} photos added` : 'Photo added', 'success');
+    }
   }
 }
 
@@ -748,7 +801,7 @@ async function saveDraft() {
     }
   });
   try {
-    inspection = await saveInspection(inspection);
+    inspection = await withTimeout(saveInspection(inspection), 12000, 'save draft');
     // Re-apply transient preview URLs for photos that have no cloud URL yet
     (inspection.items || []).forEach(function(item) {
       var origList = _liveMap[item.id] || [];
@@ -762,6 +815,7 @@ async function saveDraft() {
         }
       });
     });
+    await hydratePendingPhotoPreviews();
     document.getElementById('saveState').textContent = 'Saved ' + new Date().toLocaleTimeString();
     showToast('Draft saved', 'success');
   } catch (e) {
@@ -780,12 +834,13 @@ async function submitCurrentInspection() {
   btn.disabled = true;
   btn.textContent = 'Submitting...';
   try {
-    inspection = await saveInspection(inspection);
-    const res = await submitInspection(inspection.id);
+    inspection = await withTimeout(saveInspection(inspection), 12000, 'save before submit');
+    const res = await withTimeout(submitInspection(inspection.id), 15000, 'submit');
     // Reload inspection to get server-written workflowStatus + counts
-    const refreshed = await getInspectionById(inspection.id);
+    const refreshed = await withTimeout(getInspectionById(inspection.id), 10000, 'reload inspection');
     if (refreshed) inspection = refreshed;
     updateProgress();
+    await hydratePendingPhotoPreviews();
     const defectMsg = res.defectCount > 0 ? ` · ${res.defectCount} defect(s) created` : '';
     showToast(`Submitted: ${res.overallResult}${defectMsg}`, 'success');
     // Stay on page so manager can sign off immediately
@@ -813,6 +868,32 @@ function photoSrc(photo) {
   if (!photo) return '';
   if (typeof photo === 'string') return photo;
   return photo.downloadUrl || photo.url || photo.dataUrl || photo.localUrl || photo.previewUrl || '';
+}
+
+function isCloudPhotoUrl(value) {
+  return typeof value === 'string' && value.startsWith('https://');
+}
+
+async function hydratePendingPhotoPreviews() {
+  if (!inspection || typeof getPendingPhotoObjectUrl !== 'function') return 0;
+  let restored = 0;
+  for (const item of inspection.items || []) {
+    for (const photo of item.photos || []) {
+      const hasCloud = isCloudPhotoUrl(photo.downloadUrl) || isCloudPhotoUrl(photo.url);
+      if (hasCloud || !(photo.pendingUpload || photo.uploadFailed || photo.previewOnly) || !photo.photoId) continue;
+      if (photo.localUrl || photo.previewUrl) continue;
+      const url = await getPendingPhotoObjectUrl(photo.photoId);
+      if (url) {
+        photo.localUrl = url;
+        photo.previewUrl = url;
+        restored += 1;
+      } else {
+        photo.missingLocalFile = true;
+      }
+    }
+  }
+  if (restored > 0) renderChecklist(activeCatId);
+  return restored;
 }
 
 function withTimeout(promise, timeoutMs, label = 'operation') {
@@ -995,11 +1076,15 @@ function renderPhotoGrid(item) {
   const photos = item.photos || [];
   const thumbs = photos.map((p, idx) => {
     const src = photoSrc(p);
+    const pending = p.pendingUpload || p.uploadFailed || p.previewOnly;
+    const thumb = src
+      ? `<button class="photo-thumb" type="button" onclick="openLightbox('${escapeHtml(src)}')"><img src="${escapeHtml(src)}" alt="photo ${idx + 1}"></button>`
+      : `<div class="photo-thumb" style="display:flex;align-items:center;justify-content:center;text-align:center;color:#b45309;font-size:11px;padding:6px;background:#fffbeb;border-color:#facc15">Upload pending<br>Retake if needed</div>`;
     return `
       <div class="photo-wrap">
         <button class="photo-remove" type="button" onclick="event.stopPropagation();removeItemPhoto('${escapeHtml(item.id)}', ${idx});" title="Delete photo">x</button>
-        <button class="photo-thumb" type="button" onclick="openLightbox('${escapeHtml(src)}')"><img src="${escapeHtml(src)}" alt="photo ${idx + 1}"></button>
-        <div class="photo-caption">Photo ${idx + 1}</div>
+        ${thumb}
+        <div class="photo-caption">Photo ${idx + 1}${pending ? ' - pending' : ''}</div>
       </div>`;
   }).join('');
   const canAdd = photos.length < MAX_PHOTOS_ITEM;
@@ -1015,7 +1100,11 @@ async function removeItemPhoto(itemId, photoIndex) {
   const item = findItem(itemId);
   if (!item || !Array.isArray(item.photos)) return;
   if (!confirm('Delete this photo and retake/select another one?')) return;
-  item.photos.splice(photoIndex, 1);
+  const removed = item.photos.splice(photoIndex, 1)[0];
+  revokePhotoPreview(removed);
+  if (removed && removed.photoId && typeof removePendingPhotoBlob === 'function') {
+    await removePendingPhotoBlob(removed.photoId);
+  }
   const box = document.getElementById(`photos-${itemId}`);
   if (box) box.innerHTML = renderPhotoGrid(item);
   await saveDraft();
@@ -1117,7 +1206,7 @@ let sigPadCtx = null;
 let sigSignatureBlob = null;
 let sigSignatureDataUrl = '';
 
-function openSignOff() {
+async function openSignOff() {
   if (!inspection) {
     return showToast('ยังไม่ได้โหลดข้อมูลการตรวจ', 'error');
   }
@@ -1128,7 +1217,17 @@ function openSignOff() {
     if (!confirm('การตรวจยังไม่ได้ Submit \n\nต้อง Submit ก่อนจึงลงนามได้ \n\nกด Submit แล้วลงนาม ?')) {
       return;
     }
-    submitInspection && submitInspection(inspection.id).then(function() { _openSignOffDialog(); }).catch(function(e) { showToast('ไม่สามารถ Submit ได้: ' + (e.message || e), 'error'); });
+    try {
+      inspection = await withTimeout(saveInspection(inspection), 12000, 'save before commit');
+      await withTimeout(submitInspection(inspection.id), 15000, 'submit before commit');
+      const refreshed = await withTimeout(getInspectionById(inspection.id), 10000, 'reload inspection');
+      if (refreshed) inspection = refreshed;
+      updateProgress();
+      await hydratePendingPhotoPreviews();
+      _openSignOffDialog();
+    } catch (e) {
+      showToast('ไม่สามารถ Submit ได้: ' + (e.message || e), 'error');
+    }
     return;
   }
   _openSignOffDialog();
@@ -1727,7 +1826,9 @@ function printPhotoStrip(item) {
   if (!photos.length) return '<span style="color:#999">No photo</span>';
   const imgs = photos.map((p, idx) => {
     const src = photoSrc(p);
-    if (!src) return '';
+    if (!src) {
+      return `<div class="pd-photo-card" style="color:#b45309">Photo ${idx + 1}<br>upload pending</div>`;
+    }
     const link = p.storagePath || p.path || p.downloadUrl || p.url || '';
     return `
       <div class="pd-photo-card">

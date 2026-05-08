@@ -1329,6 +1329,20 @@ Remaining:
 - Real-device QA (unchanged from Session D): iPhone/Android
 - Firebase Firestore/Storage credentials still placeholder
 
+## 2026-05-08 - Photo Queue Debug Fix
+
+Changed:
+- Added IndexedDB caching for pending inspection photo blobs so failed Storage uploads can retry with the real file.
+- Updated `photo_retry` queue processing to upload cached photos to Storage and patch the matching inspection item with the cloud URL.
+- Stopped unknown queue operations from being silently counted as processed.
+- Restored pending local previews after save/reload on the same device and showed a pending placeholder instead of a broken image when the local blob is unavailable.
+- Added timeouts around Save, Submit, and Commit-from-draft submit flows so mobile network stalls recover the buttons.
+- Added regression coverage in `tests/photo-queue-checks.js`.
+
+Known limitations:
+- Pending local photo blobs are device-local until Storage retry succeeds; opening the same inspection on another device before sync will show the pending placeholder, not the image.
+- If Firebase Storage rules/bucket are not enabled online, retry will remain pending until the backend is fixed.
+
 ## 2026-05-07 — Session E: inspect.html 3-Feature Patch (complete)
 
 ### Features delivered

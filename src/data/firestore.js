@@ -619,12 +619,73 @@ async function processPendingQueue() {
         await db.collection(op.collection).doc(op.docId).set(op.data, { merge: true });
       } else if (op.type === 'defect_status') {
         await db.collection(COLLECTIONS.DEFECTS).doc(op.defectId).set(op.data, { merge: true });
+      } else if (op.type === 'photo_retry') {
+        if (typeof getPendingPhotoFile !== 'function' || typeof uploadPhoto !== 'function') {
+          throw new Error('Photo retry helpers are not loaded');
+        }
+
+        const file = await getPendingPhotoFile(op.photoId);
+        if (!file) {
+          throw new Error('Pending photo file is not available on this device');
+        }
+
+        const uploaded = await uploadPhoto(file, op.inspectionId, op.itemId, {
+          photoId: op.photoId,
+          projectId: op.projectId,
+          unitId: op.unitId,
+          photoType: op.photoType
+        });
+        if (uploaded.uploadFailed || !uploaded.storagePath || !uploaded.downloadUrl) {
+          throw new Error('Photo retry upload failed');
+        }
+
+        const inspRef = db.collection(COLLECTIONS.INSPECTIONS).doc(op.inspectionId);
+        const doc = await inspRef.get();
+        if (!doc.exists) throw new Error('Inspection not found for photo retry');
+
+        const data = doc.data() || {};
+        const items = Array.isArray(data.items) ? data.items : [];
+        let patched = false;
+        const nextItems = items.map(item => {
+          if (item.id !== op.itemId || !Array.isArray(item.photos)) return item;
+          const nextPhotos = item.photos.map(photo => {
+            if (photo.photoId !== op.photoId) return photo;
+            patched = true;
+            return {
+              ...photo,
+              ...uploaded,
+              local: false,
+              uploadFailed: false,
+              pendingUpload: false,
+              previewOnly: false,
+              localUrl: '',
+              previewUrl: '',
+              dataUrl: ''
+            };
+          });
+          return { ...item, photos: nextPhotos };
+        });
+        if (!patched) throw new Error('Pending photo placeholder not found');
+
+        await inspRef.set({
+          items: nextItems,
+          updatedAt: _serverOrIso(),
+          updatedBy: _currentUid()
+        }, { merge: true });
+
+        if (typeof removePendingPhotoBlob === 'function') {
+          await removePendingPhotoBlob(op.photoId);
+        }
+      } else {
+        throw new Error(`Unknown queue operation: ${op.type || 'unknown'}`);
       }
       processed++;
     } catch (e) {
       op.retries = (op.retries || 0) + 1;
       op.lastError = e.message;
-      if (op.retries < 5) remaining.push(op);
+      // Evidence photos are user-critical; keep retrying instead of silently
+      // dropping them after a small retry count.
+      if (op.retries < 5 || op.type === 'photo_retry') remaining.push(op);
       else failed++;
     }
   }

@@ -6,6 +6,8 @@
 const MAX_PHOTO_WIDTH = 960;
 const JPEG_QUALITY = 0.72;
 const MAX_PHOTOS_ITEM = 5;
+const PHOTO_BLOB_DB = 'retail_inspection_photo_blobs_v1';
+const PHOTO_BLOB_STORE = 'photoBlobs';
 
 async function uploadPhoto(file, inspectionId, itemId, context = {}) {
   const resized = await _resizeImage(file, MAX_PHOTO_WIDTH, JPEG_QUALITY);
@@ -170,4 +172,122 @@ function _resizeImage(file, maxWidth, quality) {
 
 function _uid(prefix = 'id') {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function _openPhotoBlobDb() {
+  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(PHOTO_BLOB_DB, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(PHOTO_BLOB_STORE)) {
+        db.createObjectStore(PHOTO_BLOB_STORE, { keyPath: 'photoId' });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
+  });
+}
+
+function _idbRequest(req) {
+  return new Promise((resolve, reject) => {
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error('IndexedDB request failed'));
+  });
+}
+
+function _idbTxDone(tx) {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error || new Error('IndexedDB transaction failed'));
+    tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
+  });
+}
+
+async function cachePendingPhotoBlob(photoId, file, meta = {}) {
+  if (!photoId || !file) return false;
+  const db = await _openPhotoBlobDb();
+  if (!db) return false;
+  try {
+    const blob = file instanceof Blob
+      ? file
+      : new Blob([file], { type: file.type || meta.type || 'image/jpeg' });
+    const tx = db.transaction(PHOTO_BLOB_STORE, 'readwrite');
+    tx.objectStore(PHOTO_BLOB_STORE).put({
+      photoId,
+      blob,
+      name: file.name || meta.name || `${photoId}.jpg`,
+      type: file.type || blob.type || meta.type || 'image/jpeg',
+      lastModified: file.lastModified || Date.now(),
+      meta,
+      savedAt: new Date().toISOString()
+    });
+    await _idbTxDone(tx);
+    return true;
+  } catch (e) {
+    console.warn('cachePendingPhotoBlob:', e.message);
+    return false;
+  } finally {
+    db.close();
+  }
+}
+
+async function getPendingPhotoRecord(photoId) {
+  const db = await _openPhotoBlobDb();
+  if (!db) return null;
+  try {
+    const tx = db.transaction(PHOTO_BLOB_STORE, 'readonly');
+    const record = await _idbRequest(tx.objectStore(PHOTO_BLOB_STORE).get(photoId));
+    db.close();
+    return record || null;
+  } catch (e) {
+    db.close();
+    console.warn('getPendingPhotoRecord:', e.message);
+    return null;
+  }
+}
+
+async function getPendingPhotoFile(photoId) {
+  const record = await getPendingPhotoRecord(photoId);
+  if (!record || !record.blob) return null;
+  const name = record.name || `${photoId}.jpg`;
+  const type = record.type || record.blob.type || 'image/jpeg';
+  if (typeof File === 'function') {
+    return new File([record.blob], name, { type, lastModified: record.lastModified || Date.now() });
+  }
+  const blob = new Blob([record.blob], { type });
+  blob.name = name;
+  return blob;
+}
+
+async function getPendingPhotoObjectUrl(photoId) {
+  const record = await getPendingPhotoRecord(photoId);
+  if (!record || !record.blob || typeof URL === 'undefined') return '';
+  return URL.createObjectURL(record.blob);
+}
+
+async function removePendingPhotoBlob(photoId) {
+  const db = await _openPhotoBlobDb();
+  if (!db) return false;
+  try {
+    const tx = db.transaction(PHOTO_BLOB_STORE, 'readwrite');
+    tx.objectStore(PHOTO_BLOB_STORE).delete(photoId);
+    await _idbTxDone(tx);
+    return true;
+  } catch (e) {
+    console.warn('removePendingPhotoBlob:', e.message);
+    return false;
+  } finally {
+    db.close();
+  }
+}
+
+if (typeof window !== 'undefined') {
+  Object.assign(window, {
+    cachePendingPhotoBlob,
+    getPendingPhotoRecord,
+    getPendingPhotoFile,
+    getPendingPhotoObjectUrl,
+    removePendingPhotoBlob
+  });
 }

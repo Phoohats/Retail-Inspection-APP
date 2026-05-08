@@ -34,7 +34,7 @@ check('B3a-reenable',   siBlock.includes('btn.disabled = false'),               
 check('B3a-noDup',      (siBlock.match(/btn\.disabled = false/g) || []).length === 1, 'btn.disabled = false appears exactly once (in finally)', 'duplicate btn.disabled = false — catch still has manual re-enable');
 
 // ─── B3b: openSignOff passes inspection.id ─────────────────────────────────
-check('B3b-inspId',  src.includes('submitInspection(inspection.id).then'),    'submitInspection called with inspection.id',   'submitInspection() called without id — Commit always fails in draft');
+check('B3b-inspId',  src.includes('submitInspection(inspection.id)') || src.includes("submitInspection(inspection.id), 15000, 'submit before commit'"),    'submitInspection called with inspection.id',   'submitInspection() called without id — Commit always fails in draft');
 check('B3b-noBlank', !src.includes('submitInspection && submitInspection().then'), 'no bare submitInspection() without id',    'bare submitInspection() still present');
 
 // ─── B4: printOrShare iOS sync vs desktop async ────────────────────────────
