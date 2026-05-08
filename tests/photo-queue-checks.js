@@ -31,6 +31,20 @@ check('queue-keeps-evidence', firestore.includes("op.type === 'photo_retry') rem
 check('save-timeout', inspect.includes("withTimeout(saveInspection(inspection), 12000, 'save draft')"), 'saveDraft has a UI timeout');
 check('submit-timeout', inspect.includes("withTimeout(submitInspection(inspection.id), 15000, 'submit')"), 'submitCurrentInspection has a submit timeout');
 check('commit-refresh', inspect.includes("withTimeout(submitInspection(inspection.id), 15000, 'submit before commit')") && inspect.includes('_openSignOffDialog();'), 'Commit from draft submits with id and refreshes before opening sign-off');
+check('commit-save-timeout', inspect.includes("withTimeout(saveInspection(inspection), 12000, 'save before commit')"), 'openSignOff (Commit) wraps saveInspection in withTimeout');
+check('commit-reload-timeout', inspect.includes("withTimeout(getInspectionById(inspection.id), 10000, 'reload inspection')"), 'openSignOff reloads inspection with timeout before sign-off dialog');
+
+// Delete-pending photo must also remove the IndexedDB blob — otherwise stale
+// blobs accumulate and a re-uploaded photo with the same id could collide.
+check('delete-removes-idb-blob', inspect.includes('removePendingPhotoBlob(removed.photoId)'), 'removeItemPhoto removes the IndexedDB blob for pending photos');
+
+// Print: pending photos must NOT render <img> with empty src (broken image).
+// Must show explicit "upload pending" placeholder instead.
+check('print-pending-placeholder', inspect.includes('upload pending') && inspect.includes('pd-photo-card'), 'printPhotoStrip renders an "upload pending" placeholder when no src is available');
+check('print-no-broken-img', /printPhotoStrip[\s\S]{0,2000}?if\s*\(!src\)/.test(inspect), 'printPhotoStrip guards against rendering an <img> with an empty src');
+
+// withTimeout helper itself must reject (not silently resolve) on timeout.
+check('withTimeout-rejects', inspect.includes('function withTimeout(') && inspect.includes('reject(new Error') && inspect.includes('timed out'), 'withTimeout rejects with a timed-out error so finally blocks run');
 
 let failed = 0;
 for (const result of results) {
