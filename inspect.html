@@ -466,10 +466,10 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260509-codexfix"></script>
-<script src="src/data/firestore.js?v=20260509-codexfix"></script>
-<script src="src/data/storage.js?v=20260509-codexfix"></script>
-<script src="src/data/checklist-template.js?v=20260509-codexfix"></script>
+<script src="src/config/firebase.js?v=20260509-printfix"></script>
+<script src="src/data/firestore.js?v=20260509-printfix"></script>
+<script src="src/data/storage.js?v=20260509-printfix"></script>
+<script src="src/data/checklist-template.js?v=20260509-printfix"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -2251,6 +2251,31 @@ function _countPendingPhotos() {
   return n;
 }
 
+// Single in-flight guard for window.print(). iOS Safari shows "This website
+// has been blocked from automatically printing" when print() is called more
+// than once in a short window — exactly what happens when an impatient user
+// double/triple taps the Print button. The lock + visual disable prevents
+// stacking calls; the second tap inside the window opens the browser modal
+// instead, which gives the user a real path forward.
+var _printInFlight = false;
+var _printLastTapAt = 0;
+var _offeredBrowserFallback = false;
+
+// Reliable iOS-in-app detection: real iOS Safari sets BOTH `Safari/` AND
+// `Version/` in its UA. WKWebView-hosted apps (LINE, FB, IG, Messenger,
+// Telegram, X, TikTok, WeChat — all of them) drop `Safari/` and most drop
+// `Version/`. So `iOS && !(Safari && Version)` catches in-app webviews
+// without needing to enumerate every app's UA token.
+function _detectIOSInApp() {
+  var ua = navigator.userAgent || '';
+  var isIOS = /iPhone|iPad|iPod/i.test(ua);
+  if (!isIOS) return { isIOS: false, isInApp: false };
+  var hasSafari = /Safari\//.test(ua);
+  var hasVersion = /Version\/[\d.]+/.test(ua);
+  var realSafari = hasSafari && hasVersion;
+  return { isIOS: true, isInApp: !realSafari, ua: ua };
+}
+
 function printOrShare() {
   // If any photos are still pending cloud upload, the print doc will show
   // "upload pending" placeholders instead of the photo. Warn before printing
@@ -2265,19 +2290,39 @@ function printOrShare() {
     if (!ok) return;
   }
 
-  var ua = navigator.userAgent || '';
-  var _isIOS = /iPhone|iPad|iPod/i.test(ua);
-  var _isLine = /Line\//i.test(ua);
-  var _isFBor = /\bFBAN\b|\bFBAV\b|\bInstagram\b|\bMessenger\b/i.test(ua);
-  var _isInApp = _isLine || _isFBor;
+  var detect = _detectIOSInApp();
+  var _isIOS = detect.isIOS;
+  var _isInApp = detect.isInApp;
 
-  // In-app webviews (LINE, Facebook, Messenger) on iOS strip window.print()
-  // entirely — calling it does nothing and never opens the share sheet.
-  // Offer the user a clear path: copy URL + open in real browser.
-  if (_isInApp && _isIOS) {
+  // In-app webviews (LINE, Facebook, Messenger, etc.) on iOS strip
+  // window.print() entirely — calling it does nothing and never opens the
+  // share sheet. Offer the user a clear path: copy URL + open in real
+  // browser. Detection is now UA-feature-based, not app-name-enumerated.
+  if (_isInApp) {
     _showOpenInBrowserModal();
     return;
   }
+
+  // Debounce — second tap within 6 s either while print is in flight, or
+  // shortly after the first attempt, almost certainly means the iOS print
+  // dialog was suppressed (or never opened). Show the open-in-browser modal
+  // instead of trying again, which would just trigger Safari's anti-spam
+  // dialog ("This website has been blocked from automatically printing").
+  var now = Date.now();
+  var sinceLastTap = now - _printLastTapAt;
+  if (_printInFlight) {
+    showToast('หน้าต่าง Print กำลังเปิด — รอสักครู่', 'default');
+    return;
+  }
+  if (_printLastTapAt > 0 && sinceLastTap < 6000) {
+    // Second tap too soon — Safari is probably blocking. Offer browser
+    // fallback (Web Share / clipboard URL) so user has a real way out.
+    _showOpenInBrowserModal();
+    return;
+  }
+  _printLastTapAt = now;
+  _printInFlight = true;
+  _setPrintButtonsBusy(true);
 
   buildPrintDoc();
   // Double RAF keeps us in the iOS gesture window for window.print().
@@ -2292,20 +2337,18 @@ function printOrShare() {
           window.print();
         } catch (e) {
           _showOpenInBrowserModal();
+          _releasePrintLock();
           return;
         }
-        // If print did not open after 1.5 s (some webviews swallow it
-        // silently), fall back to the open-in-browser modal.
+        // Soft fallback hint — non-blocking, only shown once per session.
         setTimeout(function() {
-          // navigator.standalone is only meaningful for iOS — heuristic:
-          // if we got here and the user is still in-page, suggest browser.
-          // (Cannot reliably detect dialog open state on iOS.)
           _maybeOfferBrowserFallback();
-        }, 1500);
+        }, 1800);
         setTimeout(function() {
           var pd = document.getElementById('printDoc');
           if (pd) pd.innerHTML = '';
-        }, 3000);
+          _releasePrintLock();
+        }, 6000);
       } else {
         // Desktop / Android: wait up to 4 s for Firebase Storage CDN images.
         waitForPrintImages(4000).then(function() {
@@ -2313,22 +2356,43 @@ function printOrShare() {
           setTimeout(function() {
             var pd = document.getElementById('printDoc');
             if (pd) pd.innerHTML = '';
+            _releasePrintLock();
           }, 3000);
-        });
+        }).catch(function() { _releasePrintLock(); });
       }
     });
   });
 }
 
-// Tracks whether the user has been offered the browser fallback this session
-// so we don't nag them after every print attempt.
-var _offeredBrowserFallback = false;
+function _releasePrintLock() {
+  _printInFlight = false;
+  _setPrintButtonsBusy(false);
+}
+
+function _setPrintButtonsBusy(busy) {
+  // Both header Print and sticky Print/PDF point to printOrShare. Disable
+  // them visually so impatient users don't double-tap and trip iOS's
+  // anti-automatic-print protection.
+  var headerPrints = document.querySelectorAll('button[onclick="printOrShare()"]');
+  for (var i = 0; i < headerPrints.length; i++) {
+    headerPrints[i].disabled = !!busy;
+    if (busy) headerPrints[i].dataset.printBusy = '1';
+    else delete headerPrints[i].dataset.printBusy;
+  }
+  // Sticky primary button when its action is 'print'
+  var sticky = document.getElementById('stickyPrimaryBtn');
+  if (sticky && sticky.dataset.action === 'print') {
+    sticky.disabled = !!busy || isLocked();
+  }
+}
+
 function _maybeOfferBrowserFallback() {
   if (_offeredBrowserFallback) return;
   _offeredBrowserFallback = true;
   // Heuristic only — many iOS Safari versions don't expose a print-dialog
-  // signal. We just nudge the user with a non-blocking toast.
-  showToast('ถ้าหน้าต่าง Print ไม่ขึ้น กดปุ่ม "เปิดในเบราว์เซอร์" ที่ด้านล่าง', 'default');
+  // signal. Non-blocking nudge — user can also re-tap Print which will now
+  // route to the open-in-browser modal because of the 6 s debounce.
+  showToast('ถ้าหน้าต่าง Print ไม่ขึ้น แตะปุ่ม Print อีกครั้ง — จะเปิดเบราว์เซอร์ให้', 'default');
 }
 
 function _showOpenInBrowserModal() {

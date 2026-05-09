@@ -128,9 +128,14 @@ check('purge-stuck-queue', firestore.includes('purgeStuckQueueEntries'), 'purgeS
 check('manual-retry-shows-queue-error', inspect.includes('window.__lastQueueError') && inspect.includes('purgeStuckQueueEntries'), 'manualRetrySync surfaces queue error + offers purge for orphans');
 
 // iOS in-app webview print fallback.
-check('print-line-detection', /function printOrShare\(\)[\s\S]{0,1200}\/Line\\\//.test(inspect), 'printOrShare detects LINE in-app browser');
+check('print-line-detection', inspect.includes('_detectIOSInApp') && /Safari\\\//.test(inspect) && /Version\\\//.test(inspect), 'printOrShare detects iOS in-app browsers via Safari/Version UA tokens (catches LINE/FB/IG/etc.)');
 check('print-inapp-modal', inspect.includes('_showOpenInBrowserModal') && inspect.includes('navigator.share'), 'in-app print falls back to Web Share / clipboard URL');
 check('print-clipboard-fallback', inspect.includes('navigator.clipboard'), 'print fallback uses clipboard write when share API missing');
+
+// Print debounce — prevents iOS auto-print-block dialog from impatient tapping.
+check('print-debounce-lock', /var _printInFlight\s*=\s*false/.test(inspect) && inspect.includes('_releasePrintLock'), 'printOrShare guards against double-taps with _printInFlight');
+check('print-double-tap-fallback', /sinceLastTap\s*<\s*6000[\s\S]{0,200}_showOpenInBrowserModal/.test(inspect), 'second print tap within 6 s opens browser modal instead of re-triggering print');
+check('print-buttons-busy-helper', inspect.includes('_setPrintButtonsBusy'), 'print buttons disabled while print is in flight');
 
 // ── Codex review fixes ──────────────────────────────────────────────────
 // P1: purgeStuckQueueEntries must scope by type+errorPattern so unrelated
