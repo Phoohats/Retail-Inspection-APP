@@ -31,10 +31,10 @@ check('queue-keeps-evidence', firestore.includes("op.type === 'photo_retry') rem
 // Save draft uses 15 s — onSubmitConfirm uses the same path so any value
 // >=12 s is acceptable; we pin to >=12 s to catch a future regression.
 check('save-timeout', /withTimeout\(saveInspection\(inspection\),\s*1[2-9]000,\s*'save draft'\)/.test(inspect), 'saveDraft has a UI timeout (>=12 s)');
-check('submit-timeout', /withTimeout\(submitInspection\(inspection\.id\),\s*[12]?[05]000,\s*'submit'\)/.test(inspect), 'submit modal has a submit timeout');
+check('submit-timeout', /withTimeout\(submitInspection\(inspection\.id\),\s*CLOUD_SUBMIT_TIMEOUT_MS,\s*'submit'\)/.test(inspect), 'submit modal has a submit timeout');
 check('commit-refresh', inspect.includes("'submit before commit'") && inspect.includes('_openSignOffDialog();'), 'Commit from draft submits with id and refreshes before opening sign-off');
-check('commit-save-timeout', /withTimeout\(saveInspection\(inspection\),\s*1[2-9]000,\s*'save before commit'\)/.test(inspect), 'commit modal wraps saveInspection in withTimeout (>=12 s)');
-check('commit-reload-timeout', /withTimeout\(getInspectionById\(inspection\.id\),\s*1[0-9]000,\s*'reload inspection'\)/.test(inspect), 'commit modal reloads inspection with timeout before sign-off dialog');
+check('commit-save-timeout', /withTimeout\(saveInspection\(inspection,\s*\{\s*strict:\s*true\s*\}\),\s*CLOUD_SAVE_TIMEOUT_MS,\s*'save before commit'\)/.test(inspect), 'commit modal wraps strict saveInspection in a cloud timeout');
+check('commit-reload-timeout', /withTimeout\(getInspectionById\(inspection\.id\),\s*CLOUD_RELOAD_TIMEOUT_MS,\s*'reload inspection'\)/.test(inspect), 'commit modal reloads inspection with timeout before sign-off dialog');
 
 // Delete-pending photo must also remove the IndexedDB blob — otherwise stale
 // blobs accumulate and a re-uploaded photo with the same id could collide.
@@ -75,7 +75,7 @@ check('print-pending-confirm', inspect.includes('_countPendingPhotos') && inspec
 // Mobile sticky bar must expose a single primary action that adapts to
 // workflow state, so the user never has to scroll to the header to advance.
 check('sticky-primary-button', inspect.includes('id="stickyPrimaryBtn"') && inspect.includes('onStickyPrimary') && inspect.includes('updateStickyPrimary'), 'sticky bar has a workflow-aware primary action button');
-check('sticky-primary-states', inspect.includes("status === 'final'") && inspect.includes("status === 'submitted'") && inspect.includes('Save & Submit') && inspect.includes('Print / PDF'), 'sticky primary action covers draft/all-done/submitted/final states');
+check('sticky-primary-states', inspect.includes('isFinal') && inspect.includes("status === 'submitted'") && inspect.includes('Save & Submit') && inspect.includes('Print / PDF'), 'sticky primary action covers draft/all-done/submitted/final states');
 
 // Submit must use the in-app modal stepper (not the legacy native confirm).
 check('submit-modal-stepper', inspect.includes('id="submitOverlay"') && inspect.includes('id="submitSteps"') && inspect.includes('onSubmitConfirm'), 'submit uses an app modal with a step list');
@@ -109,6 +109,53 @@ check('defect-no-silent-fallback', !/createDefectFromItem[\s\S]{0,500}catch\s*\(
 // Pending-photo pre-submit warning + retry-first affordance.
 check('submit-pending-warn', inspect.includes('id="submitWarn"') && inspect.includes('id="submitWarnCount"') && inspect.includes('onSubmitRetrySync'), 'submit modal shows pending-photo warning + retry-first button');
 check('commit-pending-warn', inspect.includes('id="commitWarn"') && inspect.includes('onCommitRetrySync'), 'commit modal shows pending-photo warning + retry-first button');
+
+// ── Final-state recognition ─────────────────────────────────────────────
+// sign-off writes workflowStatus:'signed' + isFinal:true. Any UI affordance
+// that wants to hide write actions on a terminal inspection MUST treat
+// 'signed' / 'final' / isFinal:true as the same locked state.
+check('final-state-helper', inspect.includes('function _isInspectionFinal'), '_isInspectionFinal() helper exists');
+check('final-state-helper-signed', /_isInspectionFinal[\s\S]{0,300}'signed'/.test(inspect), '_isInspectionFinal recognises workflowStatus === signed');
+check('final-state-helper-isFinal', /_isInspectionFinal[\s\S]{0,300}isFinal === true/.test(inspect), '_isInspectionFinal trusts isFinal flag');
+check('signoff-uses-final-helper', /function openSignOff\(\)[\s\S]{0,800}_isInspectionFinal\(inspection\)/.test(inspect), 'openSignOff() rejects via _isInspectionFinal (no longer === final only)');
+check('submit-rejects-final', /submitCurrentInspection[\s\S]{0,500}_isInspectionFinal\(inspection\)/.test(inspect), 'submitCurrentInspection rejects when inspection is already final');
+check('progress-hides-signoff-when-final', /signOffBtn[\s\S]{0,200}!isFinal/.test(inspect), 'updateProgress hides signOff button when isFinal');
+check('sticky-uses-final-helper', /updateStickyPrimary[\s\S]{0,500}_isInspectionFinal\(inspection\)/.test(inspect), 'updateStickyPrimary uses _isInspectionFinal — final/signed shows Print');
+
+// Stuck-queue cleanup — orphaned photo_retry must not retry forever.
+check('orphan-photo-retry-cleanup', firestore.includes('Pending photo placeholder not found') && /isOrphan[\s\S]{0,200}retries >= 3/.test(firestore), 'processPendingQueue drops orphaned photo_retry after 3 retries');
+check('purge-stuck-queue', firestore.includes('purgeStuckQueueEntries'), 'purgeStuckQueueEntries() helper exposed');
+check('manual-retry-shows-queue-error', inspect.includes('window.__lastQueueError') && inspect.includes('purgeStuckQueueEntries'), 'manualRetrySync surfaces queue error + offers purge for orphans');
+
+// iOS in-app webview print fallback.
+check('print-line-detection', /function printOrShare\(\)[\s\S]{0,1200}\/Line\\\//.test(inspect), 'printOrShare detects LINE in-app browser');
+check('print-inapp-modal', inspect.includes('_showOpenInBrowserModal') && inspect.includes('navigator.share'), 'in-app print falls back to Web Share / clipboard URL');
+check('print-clipboard-fallback', inspect.includes('navigator.clipboard'), 'print fallback uses clipboard write when share API missing');
+
+// ── Codex review fixes ──────────────────────────────────────────────────
+// P1: purgeStuckQueueEntries must scope by type+errorPattern so unrelated
+// queue ops (set/update/defect_status) are never silently dropped.
+check('purge-typeFilter', firestore.includes('opts.typeFilter') && firestore.includes('opts.errorPattern'), 'purgeStuckQueueEntries supports typeFilter + errorPattern (P1)');
+check('purge-returns-kept-byType', /purgeStuckQueueEntries[\s\S]{0,1500}return\s*\{[\s\S]{0,200}kept[\s\S]{0,100}byType/.test(firestore), 'purgeStuckQueueEntries returns kept count + byType breakdown');
+check('manualRetry-scoped-purge', /purgeStuckQueueEntries\(1,\s*\{[\s\S]{0,200}typeFilter:\s*'photo_retry'[\s\S]{0,200}errorPattern:\s*\/Pending photo placeholder not found/.test(inspect), 'manualRetrySync uses scoped purge (typeFilter + errorPattern) so unrelated writes survive');
+check('manualRetry-shows-kept-count', inspect.includes('r.kept') && inspect.includes('เก็บ') && inspect.includes('ล้างคิว photo_retry แล้ว'), 'manual retry toast reports both purged and kept counts');
+
+// P2: updateUnitStatus must support strict mode and submit must use it
+check('updateUnitStatus-strict', /async function updateUnitStatus[\s\S]{0,1200}if\s*\(strict\)\s*throw/.test(firestore) && firestore.includes('opts.strict'), 'updateUnitStatus supports strict mode that rethrows on Firebase failure (P2)');
+check('submit-strict-unit-status', /submitInspection[\s\S]{0,3000}updateUnitStatus\([\s\S]{0,400}\{\s*strict:\s*true\s*\}\)/.test(firestore), 'submitInspection passes strict:true to updateUnitStatus (P2)');
+check('updateUnitStatus-firestore-error-tracked', /updateUnitStatus[\s\S]{0,500}__lastFirestoreError/.test(firestore), 'updateUnitStatus tracks lastFirestoreError on failure');
+
+// P2: Deterministic defect ID — retry idempotent
+check('deterministic-defect-id', firestore.includes('_deterministicDefectId') && /defect_\$\{inspId\}_\$\{itemId\}_r\$\{round\}/.test(firestore), 'createDefectFromItem uses deterministic ID (P2)');
+check('createDefectFromItem-uses-deterministic', /createDefectFromItem[\s\S]{0,600}item\.linkedDefectId\s*\|\|\s*_deterministicDefectId\(inspection, item\)/.test(firestore), 'createDefectFromItem prefers linkedDefectId then falls back to deterministic id');
+
+// Save/Submit debug hardening: longer mobile-friendly cloud timeout, strict
+// pre-submit cloud save, visible diagnostics, and no legacy base64 persistence.
+check('submit-save-strict-timeout', /saveInspection\(inspection,\s*\{\s*strict:\s*true\s*\}\),\s*CLOUD_SAVE_TIMEOUT_MS,\s*'save before submit'/.test(inspect), 'Save & Submit uses strict cloud save with the longer mobile timeout');
+check('mobile-save-timeout-45s', inspect.includes('const CLOUD_SAVE_TIMEOUT_MS = 45000'), 'cloud save timeout is 45 s for mobile/WebView Firestore ACK delays');
+check('submit-diagnostics-ui', inspect.includes('id="submitDiag"') && inspect.includes('_cloudWriteErrorMessage') && inspect.includes('_isLineInAppBrowser'), 'submit modal shows actionable diagnostics after save/submit errors');
+check('firestore-error-diagnostic', firestore.includes('window.__lastFirestoreError') && firestore.includes('firestore/unknown'), 'Firestore write errors are captured for UI diagnostics');
+check('legacy-dataurl-stripped', firestore.includes('hadLegacyDataUrl') && /dataUrl:\s*''/.test(firestore) && !firestore.includes('legacyDataUrl'), 'legacy base64 dataUrl is stripped from inspection documents');
 
 let failed = 0;
 for (const result of results) {

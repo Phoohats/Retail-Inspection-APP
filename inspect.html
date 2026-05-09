@@ -383,13 +383,14 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
       <b>⚠️ มีภาพที่ยังอัปโหลดไม่เสร็จ <span id="submitWarnCount">0</span> ภาพ</b><br>
       ถ้า Submit ตอนนี้ รายงาน/PDF อาจไม่แสดงภาพเหล่านั้นในตอนแรก
     </div>
+    <div id="submitDiag" style="display:none;background:#eff6ff;color:#1e3a8a;border:1px solid #93c5fd;border-radius:6px;padding:10px;margin-bottom:14px;font-size:12.5px;white-space:pre-line"></div>
     <div id="submitSteps" style="margin-bottom:14px;font-size:13px;display:none">
       <div class="submit-step" data-step="save">⏳ Saving draft…</div>
       <div class="submit-step" data-step="submit">⏳ Submitting inspection…</div>
       <div class="submit-step" data-step="reload">⏳ Refreshing result…</div>
       <div class="submit-step" data-step="done">⏳ Done</div>
     </div>
-    <div id="submitError" style="display:none;background:#fee2e2;color:#991b1b;border:1px solid #ef4444;border-radius:6px;padding:10px;margin-bottom:14px;font-size:12.5px"></div>
+    <div id="submitError" style="display:none;background:#fee2e2;color:#991b1b;border:1px solid #ef4444;border-radius:6px;padding:10px;margin-bottom:14px;font-size:12.5px;white-space:pre-line"></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
       <button class="btn btn-ghost" id="submitRetryBtn" onclick="onSubmitRetrySync()" style="display:none">🔄 Retry sync first</button>
       <button class="btn btn-ghost" id="submitCancelBtn" onclick="closeSubmitOverlay()">Cancel</button>
@@ -409,13 +410,14 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
     <div id="commitWarn" style="display:none;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;border-radius:6px;padding:10px;margin-bottom:14px;font-size:12.5px">
       <b>⚠️ มีภาพที่ยังอัปโหลดไม่เสร็จ <span id="commitWarnCount">0</span> ภาพ</b>
     </div>
+    <div id="commitDiag" style="display:none;background:#eff6ff;color:#1e3a8a;border:1px solid #93c5fd;border-radius:6px;padding:10px;margin-bottom:14px;font-size:12.5px;white-space:pre-line"></div>
     <div id="commitSteps" style="margin-bottom:14px;font-size:13px;display:none">
       <div class="submit-step" data-step="save">⏳ Saving draft…</div>
       <div class="submit-step" data-step="submit">⏳ Submitting inspection…</div>
       <div class="submit-step" data-step="reload">⏳ Refreshing result…</div>
       <div class="submit-step" data-step="signoff">⏳ Opening sign-off…</div>
     </div>
-    <div id="commitError" style="display:none;background:#fee2e2;color:#991b1b;border:1px solid #ef4444;border-radius:6px;padding:10px;margin-bottom:14px;font-size:12.5px"></div>
+    <div id="commitError" style="display:none;background:#fee2e2;color:#991b1b;border:1px solid #ef4444;border-radius:6px;padding:10px;margin-bottom:14px;font-size:12.5px;white-space:pre-line"></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
       <button class="btn btn-ghost" id="commitRetryBtn" onclick="onCommitRetrySync()" style="display:none">🔄 Retry sync first</button>
       <button class="btn btn-ghost" id="commitCancelBtn" onclick="closeCommitOverlay()">Cancel</button>
@@ -464,10 +466,10 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260508-flowfix"></script>
-<script src="src/data/firestore.js?v=20260508-flowfix"></script>
-<script src="src/data/storage.js?v=20260508-flowfix"></script>
-<script src="src/data/checklist-template.js?v=20260508-flowfix"></script>
+<script src="src/config/firebase.js?v=20260509-codexfix"></script>
+<script src="src/data/firestore.js?v=20260509-codexfix"></script>
+<script src="src/data/storage.js?v=20260509-codexfix"></script>
+<script src="src/data/checklist-template.js?v=20260509-codexfix"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -484,6 +486,10 @@ let saveTimer = null;
 //   "Retry sync" press during an autosave sync doesn't run twice in parallel.
 let operationLock = null; // null | 'save' | 'submit' | 'commit' | 'signoff'
 let syncInFlight = false;
+const CLOUD_SAVE_TIMEOUT_MS = 45000;
+const CLOUD_SUBMIT_TIMEOUT_MS = 45000;
+const CLOUD_RELOAD_TIMEOUT_MS = 18000;
+const DOC_SIZE_WARN_BYTES = 700 * 1024;
 
 function isLocked() { return operationLock !== null; }
 
@@ -625,8 +631,32 @@ async function manualRetrySync() {
     } else if (after < before) {
       showToast(`${before - after} synced, ${after} still pending`, 'success');
     } else {
-      const lastErr = (typeof window !== 'undefined' && window.__lastStorageError) || null;
-      const code = lastErr && lastErr.code ? ` (${lastErr.code})` : '';
+      // Surface queue-level error first (specific to the stuck job), then
+      // fall back to last storage SDK error.
+      const queueErr = (typeof window !== 'undefined' && window.__lastQueueError) || null;
+      const storeErr = (typeof window !== 'undefined' && window.__lastStorageError) || null;
+      // Orphaned photo_retry — offer one-tap purge SCOPED to that type +
+      // error. Without scoping, an offline checklist edit (set/update) that
+      // happens to share retries >= 1 would also be dropped silently (P1).
+      if (queueErr && /Pending photo placeholder not found/i.test(queueErr.error || '')) {
+        const ok = confirm(
+          `${after} photo(s) ติดอยู่ในคิวเพราะหา placeholder ไม่เจอ\n` +
+          'อาจเป็นเพราะลบภาพไปแล้วหรือ inspection ถูกเขียนทับโดยเครื่องอื่น\n\n' +
+          'กด OK เพื่อล้างเฉพาะคิว photo_retry ที่ค้าง (ไม่กระทบงาน save/edit อื่น)'
+        );
+        if (ok && typeof purgeStuckQueueEntries === 'function') {
+          const r = await purgeStuckQueueEntries(1, {
+            typeFilter: 'photo_retry',
+            errorPattern: /Pending photo placeholder not found/i
+          });
+          updateQueueBadge();
+          const keptMsg = r.kept > 0 ? ` (เก็บ ${r.kept} งานอื่นไว้)` : '';
+          showToast(`ล้างคิว photo_retry แล้ว ${r.purged} รายการ${keptMsg}`, 'success');
+          return;
+        }
+      }
+      const code = queueErr ? ` (${queueErr.error})` :
+                   storeErr ? ` (${storeErr.code})` : '';
       showToast(`${after} photo(s) still pending${code}`, 'error');
     }
   } finally {
@@ -889,6 +919,17 @@ async function handlePhoto(itemId, input) {
   }
 }
 
+// Terminal-state predicate. Sign-off writes workflowStatus:'signed' + isFinal:true.
+// Earlier code paths checked === 'final' which never matched the actual value, so
+// every "should be hidden after sign-off" UI affordance leaked through.
+// Treat both 'signed' and 'final' (legacy) as the same terminal state, and trust
+// isFinal as the authoritative flag.
+function _isInspectionFinal(insp) {
+  if (!insp) return false;
+  if (insp.isFinal === true) return true;
+  return insp.workflowStatus === 'signed' || insp.workflowStatus === 'final';
+}
+
 function updateProgress() {
   const total = inspection.items.length;
   const done = inspection.items.filter(i => i.result !== 'pending').length;
@@ -902,13 +943,16 @@ function updateProgress() {
   const badge = document.getElementById('overallBadge');
   badge.className = `badge ${result === 'pass' ? 'badge-pass' : result === 'fail' ? 'badge-fail' : 'badge-pending'}`;
   badge.textContent = result;
-  const isDraft     = inspection.workflowStatus === 'draft';
-  const isSubmitted = inspection.workflowStatus === 'submitted';
+  const isDraft     = inspection.workflowStatus === 'draft' && !inspection.isFinal;
+  const isSubmitted = inspection.workflowStatus === 'submitted' && !inspection.isFinal;
+  const isFinal     = _isInspectionFinal(inspection);
   const allDone     = done === total && total > 0;
   document.getElementById('submitBtn').disabled = !allDone || !isDraft;
   document.getElementById('submitBtn').style.display    = isDraft ? '' : 'none';
   document.getElementById('saveDraftBtn').style.display = isDraft ? '' : 'none';
-  document.getElementById('signOffBtn').style.display   = (inspection && inspection.workflowStatus !== 'final') ? '' : 'none';
+  // Sign-off button is only meaningful between submit and final. Hide once
+  // workflowStatus is 'signed' / 'final' or isFinal is true (terminal state).
+  document.getElementById('signOffBtn').style.display   = (!isFinal) ? '' : 'none';
   // Force Pass button: only in draft mode when there are still pending/fail items
   const hasIssues = isDraft && (!allDone || inspection.items.some(i => (i.result||'pending') === 'fail'));
   const fpBtn = document.getElementById('forcePassBtn');
@@ -925,8 +969,11 @@ function updateStickyPrimary() {
   const done = (inspection.items || []).filter(i => i.result !== 'pending').length;
   const allDone = total > 0 && done === total;
   const status = inspection.workflowStatus || 'draft';
+  const isFinal = _isInspectionFinal(inspection);
   let label = 'Save', handler = 'save';
-  if (status === 'final') {
+  if (isFinal) {
+    // Terminal state — only Print remains useful. Covers 'signed', 'final',
+    // or isFinal:true with any workflowStatus value.
     label = '🖨️ Print / PDF'; handler = 'print';
   } else if (status === 'submitted') {
     label = '🤝 Commit / Sign-off'; handler = 'commit';
@@ -1016,6 +1063,15 @@ async function saveDraft() {
 function submitCurrentInspection() {
   collectMeta();
   if (!inspection || !inspection.inspectedBy) return showToast('Inspector name is required', 'error');
+  // Hard-stop: if the inspection has reached a terminal state, the server
+  // would reject this with "Inspection is locked". Tell the user up-front
+  // rather than running through the modal stepper to fail at submit step.
+  if (_isInspectionFinal(inspection)) {
+    return showToast('การตรวจนี้เสร็จสิ้นและลงนามแล้วไม่สามารถ Submit ใหม่ได้', 'error');
+  }
+  if (inspection.workflowStatus === 'submitted') {
+    return showToast('การตรวจนี้ Submit แล้ว — กด Commit เพื่อลงนาม', 'success');
+  }
   if (isLocked()) return; // a save/submit/commit is already in flight
   // Reset modal UI
   const ov = document.getElementById('submitOverlay');
@@ -1024,6 +1080,7 @@ function submitCurrentInspection() {
   _resetStepper('submitSteps');
   document.getElementById('submitSteps').style.display = 'none';
   document.getElementById('submitError').style.display = 'none';
+  _showSubmitDiagnostics('submitDiag');
   document.getElementById('submitConfirmBtn').disabled = false;
   document.getElementById('submitConfirmBtn').textContent = '✓ Save & Submit';
   document.getElementById('submitCancelBtn').disabled = false;
@@ -1070,15 +1127,17 @@ async function onSubmitConfirm() {
   _resetStepper('submitSteps');
   try {
     _setStep('submitSteps', 'save', 'active', '⏳ Saving draft…');
-    inspection = await withTimeout(saveInspection(inspection), 15000, 'save before submit');
+    clearTimeout(saveTimer);
+    collectMeta();
+    inspection = await withTimeout(saveInspection(inspection, { strict: true }), CLOUD_SAVE_TIMEOUT_MS, 'save before submit');
     _setStep('submitSteps', 'save', 'done', '✅ Draft saved');
 
     _setStep('submitSteps', 'submit', 'active', '⏳ Submitting inspection…');
-    const res = await withTimeout(submitInspection(inspection.id), 20000, 'submit');
+    const res = await withTimeout(submitInspection(inspection.id), CLOUD_SUBMIT_TIMEOUT_MS, 'submit');
     _setStep('submitSteps', 'submit', 'done', '✅ Submitted (' + res.overallResult + (res.defectCount ? ' · ' + res.defectCount + ' defect' : '') + ')');
 
     _setStep('submitSteps', 'reload', 'active', '⏳ Refreshing result…');
-    const refreshed = await withTimeout(getInspectionById(inspection.id), 12000, 'reload inspection');
+    const refreshed = await withTimeout(getInspectionById(inspection.id), CLOUD_RELOAD_TIMEOUT_MS, 'reload inspection');
     if (refreshed) inspection = refreshed;
     updateProgress();
     await hydratePendingPhotoPreviews();
@@ -1093,8 +1152,9 @@ async function onSubmitConfirm() {
     // Mark the step that was active as failed
     const active = document.querySelector('#submitSteps .submit-step.active');
     if (active) { active.classList.remove('active'); active.classList.add('fail'); active.textContent = '❌ ' + (active.dataset.step || '') + ' failed'; }
-    errBox.textContent = 'Submit failed: ' + (e.message || e);
+    errBox.textContent = _cloudWriteErrorMessage(e, 'Submit');
     errBox.style.display = '';
+    _showSubmitDiagnostics('submitDiag');
     confirmBtn.disabled = false; cancelBtn.disabled = false;
     confirmBtn.textContent = 'Retry';
     showToast('Submit failed: ' + (e.message || e), 'error');
@@ -1180,6 +1240,73 @@ function withTimeout(promise, timeoutMs, label = 'operation') {
       timer = setTimeout(() => reject(new Error(`${label} timed out`)), timeoutMs);
     })
   ]);
+}
+
+function _estimateInspectionBytes(insp = inspection) {
+  try {
+    return new Blob([JSON.stringify(insp || {})]).size;
+  } catch (e) {
+    return 0;
+  }
+}
+
+function _isLineInAppBrowser() {
+  return /Line\//i.test(navigator.userAgent || '');
+}
+
+function _formatBytes(bytes) {
+  if (!bytes) return '0 KB';
+  if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+  return Math.ceil(bytes / 1024) + ' KB';
+}
+
+function _submitDiagnostics() {
+  const notes = [];
+  const bytes = _estimateInspectionBytes();
+  if (_isLineInAppBrowser()) {
+    notes.push('LINE in-app browser detected. If Save times out, open this link in Safari/Chrome and retry.');
+  }
+  if (bytes >= DOC_SIZE_WARN_BYTES) {
+    notes.push('Inspection document is large (' + _formatBytes(bytes) + '). Old embedded photos can slow Firebase saves.');
+  }
+  const pending = _countPendingPhotos();
+  if (pending > 0) {
+    notes.push(pending + ' photo(s) are still pending cloud upload.');
+  }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    notes.push('Device reports offline. Save/Submit needs a live Firebase connection.');
+  }
+  const lastStorage = (typeof window !== 'undefined' && window.__lastStorageError) || null;
+  if (lastStorage && lastStorage.code) {
+    notes.push('Last Storage error: ' + lastStorage.code);
+  }
+  const lastFirestore = (typeof window !== 'undefined' && window.__lastFirestoreError) || null;
+  if (lastFirestore && lastFirestore.code) {
+    notes.push('Last Firestore error: ' + lastFirestore.code);
+  }
+  return notes;
+}
+
+function _showSubmitDiagnostics(boxId) {
+  const box = document.getElementById(boxId);
+  if (!box) return;
+  const notes = _submitDiagnostics();
+  box.style.display = notes.length ? '' : 'none';
+  box.textContent = notes.join('\n');
+}
+
+function _cloudWriteErrorMessage(error, phase) {
+  const err = error || {};
+  const lines = [phase + ' failed: ' + (err.message || err)];
+  const lastFirestore = (typeof window !== 'undefined' && window.__lastFirestoreError) || null;
+  if (lastFirestore && lastFirestore.code) {
+    lines.push('Firestore: ' + lastFirestore.code + (lastFirestore.message ? ' - ' + lastFirestore.message : ''));
+  }
+  lines.push(..._submitDiagnostics());
+  if ((err.message || '').indexOf('timed out') !== -1) {
+    lines.push('Tip: keep this page open and retry once. If you are inside LINE, open in Safari/Chrome.');
+  }
+  return lines.filter(Boolean).join('\n');
 }
 
 function localPhotoFromFile(file, itemId, photoType = 'inspection') {
@@ -1488,7 +1615,11 @@ function openSignOff() {
   if (!inspection) {
     return showToast('ยังไม่ได้โหลดข้อมูลการตรวจ', 'error');
   }
-  if (inspection.workflowStatus === 'final') {
+  // Use the unified terminal-state predicate — was previously checking only
+  // `=== 'final'`, which missed the actual sign-off value `'signed'` and let
+  // a fully-signed inspection re-enter the sign-off dialog (then fail at the
+  // server with "Inspection must be submitted before sign-off").
+  if (_isInspectionFinal(inspection)) {
     return showToast('การตรวจนี้เสร็จสิ้นและลงนามแล้ว', 'error');
   }
   if (isLocked()) return;
@@ -1496,6 +1627,7 @@ function openSignOff() {
     _resetStepper('commitSteps');
     document.getElementById('commitSteps').style.display = 'none';
     document.getElementById('commitError').style.display = 'none';
+    _showSubmitDiagnostics('commitDiag');
     document.getElementById('commitConfirmBtn').disabled = false;
     document.getElementById('commitConfirmBtn').textContent = '✓ Submit & Sign';
     document.getElementById('commitCancelBtn').disabled = false;
@@ -1539,15 +1671,17 @@ async function onCommitConfirm() {
   _resetStepper('commitSteps');
   try {
     _setStep('commitSteps', 'save', 'active', '⏳ Saving draft…');
-    inspection = await withTimeout(saveInspection(inspection), 15000, 'save before commit');
+    clearTimeout(saveTimer);
+    collectMeta();
+    inspection = await withTimeout(saveInspection(inspection, { strict: true }), CLOUD_SAVE_TIMEOUT_MS, 'save before commit');
     _setStep('commitSteps', 'save', 'done', '✅ Draft saved');
 
     _setStep('commitSteps', 'submit', 'active', '⏳ Submitting inspection…');
-    await withTimeout(submitInspection(inspection.id), 20000, 'submit before commit');
+    await withTimeout(submitInspection(inspection.id), CLOUD_SUBMIT_TIMEOUT_MS, 'submit before commit');
     _setStep('commitSteps', 'submit', 'done', '✅ Submitted');
 
     _setStep('commitSteps', 'reload', 'active', '⏳ Refreshing result…');
-    const refreshed = await withTimeout(getInspectionById(inspection.id), 12000, 'reload inspection');
+    const refreshed = await withTimeout(getInspectionById(inspection.id), CLOUD_RELOAD_TIMEOUT_MS, 'reload inspection');
     if (refreshed) inspection = refreshed;
     updateProgress();
     await hydratePendingPhotoPreviews();
@@ -1563,6 +1697,8 @@ async function onCommitConfirm() {
     errBox.style.display = '';
     confirmBtn.disabled = false; cancelBtn.disabled = false;
     confirmBtn.textContent = 'Retry';
+    errBox.textContent = _cloudWriteErrorMessage(e, 'Commit');
+    _showSubmitDiagnostics('commitDiag');
     showToast('Commit failed: ' + (e.message || e), 'error');
   } finally {
     clearOperationLock();
@@ -2128,17 +2264,44 @@ function printOrShare() {
     );
     if (!ok) return;
   }
+
+  var ua = navigator.userAgent || '';
+  var _isIOS = /iPhone|iPad|iPod/i.test(ua);
+  var _isLine = /Line\//i.test(ua);
+  var _isFBor = /\bFBAN\b|\bFBAV\b|\bInstagram\b|\bMessenger\b/i.test(ua);
+  var _isInApp = _isLine || _isFBor;
+
+  // In-app webviews (LINE, Facebook, Messenger) on iOS strip window.print()
+  // entirely — calling it does nothing and never opens the share sheet.
+  // Offer the user a clear path: copy URL + open in real browser.
+  if (_isInApp && _isIOS) {
+    _showOpenInBrowserModal();
+    return;
+  }
+
   buildPrintDoc();
   // Double RAF keeps us in the iOS gesture window for window.print().
-  var _isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
   requestAnimationFrame(function() {
     requestAnimationFrame(function() {
       if (_isIOS) {
-        // iOS Safari suppresses window.print() when called from a Promise .then()
-        // because the async callback is outside the synchronous gesture chain.
-        // Print immediately after the double-RAF repaint — no image-wait here.
+        // iOS Safari (real, not in-app) suppresses window.print() if called
+        // from a Promise .then() because that's outside the synchronous
+        // gesture chain. Call print immediately — no image-wait here.
         showToast('กด Share → Save to Files หรือ Print เพื่อบันทึก PDF', 'success');
-        window.print();
+        try {
+          window.print();
+        } catch (e) {
+          _showOpenInBrowserModal();
+          return;
+        }
+        // If print did not open after 1.5 s (some webviews swallow it
+        // silently), fall back to the open-in-browser modal.
+        setTimeout(function() {
+          // navigator.standalone is only meaningful for iOS — heuristic:
+          // if we got here and the user is still in-page, suggest browser.
+          // (Cannot reliably detect dialog open state on iOS.)
+          _maybeOfferBrowserFallback();
+        }, 1500);
         setTimeout(function() {
           var pd = document.getElementById('printDoc');
           if (pd) pd.innerHTML = '';
@@ -2155,6 +2318,55 @@ function printOrShare() {
       }
     });
   });
+}
+
+// Tracks whether the user has been offered the browser fallback this session
+// so we don't nag them after every print attempt.
+var _offeredBrowserFallback = false;
+function _maybeOfferBrowserFallback() {
+  if (_offeredBrowserFallback) return;
+  _offeredBrowserFallback = true;
+  // Heuristic only — many iOS Safari versions don't expose a print-dialog
+  // signal. We just nudge the user with a non-blocking toast.
+  showToast('ถ้าหน้าต่าง Print ไม่ขึ้น กดปุ่ม "เปิดในเบราว์เซอร์" ที่ด้านล่าง', 'default');
+}
+
+function _showOpenInBrowserModal() {
+  var url = location.href;
+  var msg = 'หน้านี้เปิดใน LINE/in-app browser ซึ่งบล็อก window.print()\n\n' +
+            'วิธีพิมพ์ PDF:\n' +
+            '1. ก็อปลิงก์นี้ → 2. เปิดใน Safari/Chrome → 3. กด Print/Share → Save to Files\n\n' +
+            url;
+  // Try Web Share API first (preferred on iOS — opens native share sheet)
+  if (navigator.share) {
+    try {
+      navigator.share({
+        title: 'Retail Inspection Report',
+        text: 'รายงานการตรวจรับมอบห้อง',
+        url: url
+      }).catch(function() {
+        _copyAndShowFallback(url, msg);
+      });
+      return;
+    } catch (e) {
+      _copyAndShowFallback(url, msg);
+      return;
+    }
+  }
+  _copyAndShowFallback(url, msg);
+}
+
+function _copyAndShowFallback(url, msg) {
+  // Best-effort clipboard copy; fall back to alert if not available.
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(function() {
+      alert('ก็อปลิงก์เรียบร้อย — เปิดใน Safari/Chrome แล้ววางใน address bar\n\n' + url);
+    }).catch(function() {
+      alert(msg);
+    });
+  } else {
+    alert(msg);
+  }
 }
 
 function isMobilePrintDevice() {

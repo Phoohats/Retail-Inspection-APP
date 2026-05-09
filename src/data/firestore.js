@@ -171,7 +171,12 @@ async function archiveUnit(unitId, reason = 'Archived from UI') {
   _localSet(LOCAL_KEYS.UNITS, units);
 }
 
-async function updateUnitStatus(unitId, status, extras = {}) {
+async function updateUnitStatus(unitId, status, extras = {}, opts = {}) {
+  // opts.strict (default false) — when true, throw on Firebase write failure
+  // instead of silently writing only to localStorage. Submit/Commit paths use
+  // strict mode so a unit-status write failure cannot be reported as success
+  // while the cloud copy stays stale (dashboard then shows wrong status).
+  const strict = Boolean(opts.strict);
   const patch = {
     status,
     updatedBy: _currentUid(),
@@ -182,7 +187,18 @@ async function updateUnitStatus(unitId, status, extras = {}) {
     try {
       await db.collection(COLLECTIONS.UNITS).doc(unitId).set(patch, { merge: true });
       return;
-    } catch (e) { console.warn('updateUnitStatus:', e.message); }
+    } catch (e) {
+      console.warn('updateUnitStatus:', e.message);
+      if (typeof window !== 'undefined') {
+        window.__lastFirestoreError = {
+          code: e && e.code ? String(e.code) : 'firestore/unknown',
+          message: e && e.message ? String(e.message) : '',
+          where: 'updateUnitStatus',
+          at: _now()
+        };
+      }
+      if (strict) throw e;
+    }
   }
   const rawUS = _localGet(LOCAL_KEYS.UNITS);
   const units = Array.isArray(rawUS) ? rawUS : [];
@@ -258,9 +274,17 @@ async function saveInspection(inspection, opts = {}) {
     try {
       const { id: _id, ...writeData } = normalized;
       await db.collection(COLLECTIONS.INSPECTIONS).doc(id).set(writeData, { merge: true });
+      if (typeof window !== 'undefined') window.__lastFirestoreError = null;
       return normalized;
     } catch (e) {
       console.warn('saveInspection:', e.message);
+      if (typeof window !== 'undefined') {
+        window.__lastFirestoreError = {
+          code: e && e.code ? String(e.code) : 'firestore/unknown',
+          message: e && e.message ? String(e.message) : '',
+          at: _now()
+        };
+      }
       if (strict) throw e;
     }
   }
@@ -307,12 +331,14 @@ async function submitInspection(inspectionId) {
   });
 
   // strict:true so a Firestore failure during the final transition does not
-  // get masked as success by a localStorage fallback.
+  // get masked as success by a localStorage fallback. Both inspection AND
+  // unit writes need to succeed; otherwise the dashboard would show a stale
+  // unit status while the inspection itself is marked submitted.
   const saved = await saveInspection(inspection, { strict: true });
   await updateUnitStatus(saved.unitId, saved.overallResult, {
     currentRound: saved.round,
     latestInspectionId: saved.id
-  });
+  }, { strict: true });
 
   return { success: true, inspectionId: saved.id, overallResult: saved.overallResult, defectCount: Object.keys(defectIdsByItem).length };
 }
@@ -376,11 +402,27 @@ function computeInspectionResult(items) {
 // Defects
 // ------------------------------------------------------------
 
+// Deterministic defect ID — keeps retry idempotent even if a previous
+// submit attempt created defects but failed to persist linkedDefectId on
+// the inspection (because the final saveInspection threw). Re-submitting
+// hits the SAME doc id and set+merge overwrites in place rather than
+// creating a duplicate. Inspection round is included so a separate
+// re-inspection round (manager-initiated round 2) gets fresh defects.
+function _deterministicDefectId(inspection, item) {
+  const inspId = String(inspection && inspection.id || 'noinsp')
+    .replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 48);
+  const itemId = String(item && item.id || 'noitem')
+    .replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 48);
+  const round = Number(inspection && inspection.round || 1);
+  return `defect_${inspId}_${itemId}_r${round}`;
+}
+
 async function createDefectFromItem(inspection, item) {
-  // Reusing linkedDefectId guarantees idempotency on a re-submit retry —
-  // we set + merge with a fixed doc id so the same defect is not written
-  // twice if the network blips between submit attempts.
-  const id = item.linkedDefectId || _uid('defect');
+  // Prefer the existing linkedDefectId for backward compatibility with
+  // inspections that already have a non-deterministic defect linked from
+  // before this fix. Otherwise compute a deterministic id so retry after
+  // partial submit failure cannot create duplicate defect docs.
+  const id = item.linkedDefectId || _deterministicDefectId(inspection, item);
   const data = {
     id,
     unitId: inspection.unitId,
@@ -718,8 +760,23 @@ async function processPendingQueue() {
     } catch (e) {
       op.retries = (op.retries || 0) + 1;
       op.lastError = e.message;
+      // 'Pending photo placeholder not found' is a permanent error — the
+      // photoId in the queue does not match any item.photo on Firestore
+      // (e.g. the user deleted the photo, or the inspection was overwritten
+      // by another device). Retrying forever just spams the network and
+      // confuses the queue badge. Drop after 3 attempts and clean up the
+      // orphan IndexedDB blob if any.
+      const isOrphan = op.type === 'photo_retry'
+        && /Pending photo placeholder not found/i.test(op.lastError || '');
+      if (isOrphan && op.retries >= 3) {
+        if (typeof removePendingPhotoBlob === 'function' && op.photoId) {
+          try { await removePendingPhotoBlob(op.photoId); } catch (_) {}
+        }
+        failed++;
+        continue;
+      }
       // Evidence photos are user-critical; keep retrying instead of silently
-      // dropping them after a small retry count.
+      // dropping them after a small retry count (unless orphaned, see above).
       if (op.retries < 5 || op.type === 'photo_retry') remaining.push(op);
       else failed++;
     }
@@ -738,6 +795,46 @@ async function processPendingQueue() {
 
 function getPendingQueueCount() {
   return (_localGet(QUEUE_KEY) || []).length;
+}
+
+// Emergency helper exposed via the "Retry sync" button area. Drops queue
+// entries that match BOTH the retry threshold AND optional type/error
+// filters. The default (no filters) keeps the safe behaviour of dropping
+// only entries that have been tried at least `keepUnder` times AND match
+// a specific type — prevents silent data loss when an unrelated write
+// (e.g. user's offline checklist edit) happens to share a high retry count.
+//
+// opts.typeFilter   — string, restrict to one queue op type (e.g. 'photo_retry')
+// opts.errorPattern — RegExp, restrict to ops whose lastError matches
+// Returns { purged, kept, remaining, byType: {<type>: <count>} } so the UI
+// can show the user exactly what was dropped vs. preserved.
+async function purgeStuckQueueEntries(keepUnder = 3, opts = {}) {
+  const queue = _localGet(QUEUE_KEY) || [];
+  const remaining = [];
+  const byType = {};
+  let purged = 0;
+  let kept = 0;
+  for (const op of queue) {
+    const overThreshold = (op.retries || 0) >= keepUnder;
+    const typeMatches = !opts.typeFilter || op.type === opts.typeFilter;
+    const errorMatches = !opts.errorPattern
+      || (opts.errorPattern instanceof RegExp && opts.errorPattern.test(op.lastError || ''));
+    if (overThreshold && typeMatches && errorMatches) {
+      if (op.type === 'photo_retry' && op.photoId && typeof removePendingPhotoBlob === 'function') {
+        try { await removePendingPhotoBlob(op.photoId); } catch (_) {}
+      }
+      byType[op.type || 'unknown'] = (byType[op.type || 'unknown'] || 0) + 1;
+      purged++;
+    } else {
+      remaining.push(op);
+      kept++;
+    }
+  }
+  _localSet(QUEUE_KEY, remaining);
+  if (typeof window !== 'undefined' && purged > 0 && remaining.length === 0) {
+    window.__lastQueueError = null;
+  }
+  return { purged, kept, remaining: remaining.length, byType };
 }
 
 // ------------------------------------------------------------
@@ -784,7 +881,8 @@ Object.assign(window, {
   getAuditLogs,
   enqueuePendingWrite,
   processPendingQueue,
-  getPendingQueueCount
+  getPendingQueueCount,
+  purgeStuckQueueEntries
 });
 
 window.RetailData = Object.freeze({
@@ -820,7 +918,8 @@ window.RetailData = Object.freeze({
   getAuditLogs,
   enqueuePendingWrite,
   processPendingQueue,
-  getPendingQueueCount
+  getPendingQueueCount,
+  purgeStuckQueueEntries
 });
 
 // ------------------------------------------------------------
@@ -935,13 +1034,12 @@ function _normalizePhoto(photo) {
   const storagePath = photo.storagePath || photo.path || '';
   const cloudUrl = _safeUrl(photo.downloadUrl) || _safeUrl(photo.url) || '';
 
-  // Backward-compat: photos saved before P1 fix may have dataUrl as their only
-  // display option (storagePath empty, no cloud URL). Preserve those rather than
-  // breaking existing Firestore data. New upload-failures never set dataUrl
-  // (handlePhoto sets dataUrl:'' in the catch block), so this only retains
-  // pre-existing base64 — it does not add new base64 to Firestore.
-  const legacyDataUrl = (!cloudUrl && !storagePath &&
-    photo.dataUrl && photo.dataUrl.startsWith('data:')) ? photo.dataUrl : '';
+  // Backward-compat: photos saved by old builds may contain base64 dataUrl.
+  // Mark those as pending/local, but do not persist the base64 again.
+  // Large embedded dataUrl values can make mobile Save/Submit time out.
+  // New upload failures use IndexedDB plus photo_retry instead.
+  const hadLegacyDataUrl = Boolean(!cloudUrl && !storagePath &&
+    photo.dataUrl && photo.dataUrl.startsWith('data:'));
 
   return {
     photoId,
@@ -956,15 +1054,15 @@ function _normalizePhoto(photo) {
     size: Number(photo.sizeBytes || photo.size || 0),
     addedAt: photo.addedAt || _now(),
     addedBy: photo.addedBy || _currentUid(),
-    local: Boolean(photo.local),
-    uploadFailed:  Boolean(photo.uploadFailed),
-    pendingUpload: Boolean(photo.pendingUpload),
+    local: Boolean(photo.local || hadLegacyDataUrl),
+    uploadFailed:  Boolean(photo.uploadFailed || hadLegacyDataUrl),
+    pendingUpload: Boolean(photo.pendingUpload || hadLegacyDataUrl),
     // localUrl / blob: URLs are never persisted (transient).
-    // dataUrl: preserved only for pre-existing local-only photos (see legacyDataUrl above).
+    // dataUrl is intentionally stripped to keep Firestore documents small.
     localUrl:    '',
-    dataUrl:     legacyDataUrl,
+    dataUrl:     '',
     previewUrl:  '',
-    previewOnly: Boolean(photo.previewOnly),
+    previewOnly: Boolean(photo.previewOnly || hadLegacyDataUrl),
     itemId:      photo.itemId || ''
   };
 }

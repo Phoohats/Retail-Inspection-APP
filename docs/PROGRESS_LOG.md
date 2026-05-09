@@ -1329,6 +1329,20 @@ Remaining:
 - Real-device QA (unchanged from Session D): iPhone/Android
 - Firebase Firestore/Storage credentials still placeholder
 
+## 2026-05-08 - Save/Submit Mobile Debug Patch
+
+Changed:
+- Increased Save-before-Submit and Commit pre-submit cloud timeouts to tolerate slower mobile/WebView Firestore acknowledgements.
+- Submit/Commit now use strict cloud draft saves before final transitions so Firebase write failures are surfaced instead of looking like local success.
+- Added Save/Submit diagnostic messages for LINE in-app browser, large inspection documents, offline state, pending photos, and last Firebase error code.
+- Captured Firestore write errors on `window.__lastFirestoreError` for support/debugging.
+- Stopped preserving legacy base64 `dataUrl` evidence inside inspection documents; old local-only photos are marked pending/local instead to keep Firestore documents smaller.
+- Bumped runtime script cache tags to `20260508-submitdebug`.
+
+Known limitations:
+- If the Firebase Storage bucket is still not enabled, photos remain pending until Storage is fixed.
+- If a user stays inside LINE in-app browser and the WebView stalls Firebase writes, Safari/Chrome remains the safer test path.
+
 ## 2026-05-08 - Photo Queue Debug Fix
 
 Changed:
