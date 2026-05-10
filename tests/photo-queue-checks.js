@@ -132,9 +132,12 @@ check('print-line-detection', inspect.includes('_detectIOSInApp') && /Safari\\\/
 check('print-inapp-modal', inspect.includes('_showOpenInBrowserModal') && inspect.includes('navigator.share'), 'in-app print falls back to Web Share / clipboard URL');
 check('print-clipboard-fallback', inspect.includes('navigator.clipboard'), 'print fallback uses clipboard write when share API missing');
 
-// Print debounce — prevents iOS auto-print-block dialog from impatient tapping.
-check('print-debounce-lock', /var _printInFlight\s*=\s*false/.test(inspect) && inspect.includes('_releasePrintLock'), 'printOrShare guards against double-taps with _printInFlight');
-check('print-double-tap-fallback', /sinceLastTap\s*<\s*6000[\s\S]{0,200}_showOpenInBrowserModal/.test(inspect), 'second print tap within 6 s opens browser modal instead of re-triggering print');
+// Print debounce — prevents stacking PDF generations from impatient tapping.
+check('print-debounce-lock', /var _printInFlight\s*=\s*false/.test(inspect) && inspect.includes('_setPrintButtonsBusy'), 'printOrShare guards against double-taps with _printInFlight');
+// Note: legacy double-tap-to-modal logic is no longer in the primary path —
+// the new PDF flow handles all platforms uniformly. The legacy fallback
+// (_legacyBrowserPrint) still uses _showOpenInBrowserModal for in-app webviews.
+check('legacy-fallback-inapp-modal', /_legacyBrowserPrint[\s\S]{0,400}_showOpenInBrowserModal/.test(inspect), 'legacy print fallback opens browser modal for in-app webviews');
 check('print-buttons-busy-helper', inspect.includes('_setPrintButtonsBusy'), 'print buttons disabled while print is in flight');
 
 // ── Codex review fixes ──────────────────────────────────────────────────

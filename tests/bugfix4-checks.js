@@ -41,21 +41,25 @@ check('B3a-noDup',      (siBlock.match(/clearOperationLock\(\)/g) || []).length 
 check('B3b-inspId',  src.includes('submitInspection(inspection.id)') || src.includes("submitInspection(inspection.id), 15000, 'submit before commit'"),    'submitInspection called with inspection.id',   'submitInspection() called without id — Commit always fails in draft');
 check('B3b-noBlank', !src.includes('submitInspection && submitInspection().then'), 'no bare submitInspection() without id',    'bare submitInspection() still present');
 
-// ─── B4: printOrShare iOS sync vs desktop async ────────────────────────────
-const prIdx   = src.indexOf('function printOrShare()');
-const prEnd   = src.indexOf('\nfunction isMobilePrintDevice()', prIdx);
-const prBlock = src.slice(prIdx, prEnd);
+// ─── B4: legacy print fallback retains iOS-sync vs desktop-async split ────
+// Note: printOrShare is now PDF-based (PdfReport.generateInspectionPdfBlob).
+// The old window.print() iOS gesture-chain logic moved into _legacyBrowserPrint
+// and only fires when pdfmake fails. We still assert it stays correct so a
+// future refactor doesn't break the emergency fallback.
+const prIdx   = src.indexOf('function _legacyBrowserPrint()');
+const prEnd   = src.indexOf('\nfunction _releasePrintLock(', prIdx);
+const prBlock = prIdx >= 0 ? src.slice(prIdx, prEnd > prIdx ? prEnd : prIdx + 4000) : '';
 
-const iosIdx  = prBlock.indexOf('if (_isIOS)');
+const iosIdx  = prBlock.indexOf('if (detect.isIOS)');
 const elseIdx = prBlock.indexOf('} else {', iosIdx);
-const iosPath    = prBlock.slice(iosIdx, elseIdx);
-const desktopPath = prBlock.slice(elseIdx);
+const iosPath    = iosIdx >= 0 ? prBlock.slice(iosIdx, elseIdx > iosIdx ? elseIdx : iosIdx + 2000) : '';
+const desktopPath = elseIdx >= 0 ? prBlock.slice(elseIdx) : '';
 
-check('B4-isBranch',    prBlock.includes('if (_isIOS)'),                              'iOS branch exists in printOrShare',             'no _isIOS branch');
-check('B4-iosNoThen',   !iosPath.includes('.then(function()'),                        'iOS path has no Promise .then() before print',  'iOS path uses .then() — gesture chain broken on iOS');
-check('B4-iosPrintSync',iosPath.includes('window.print()'),                           'iOS calls window.print() synchronously',         'iOS does not call window.print()');
-check('B4-desktopWait', desktopPath.includes('waitForPrintImages(4000)'),             'desktop waits 4s for images',                   'waitForPrintImages(4000) not found in desktop path');
-check('B4-desktopThen', desktopPath.includes('.then(function()'),                     'desktop uses .then() after image wait',         'desktop .then() not found');
+check('B4-isBranch',    prBlock.includes('if (detect.isIOS)'),                        'iOS branch exists in _legacyBrowserPrint',         'no detect.isIOS branch');
+check('B4-iosNoThen',   !iosPath.includes('.then(function()'),                        'iOS path has no Promise .then() before print',     'iOS path uses .then() — gesture chain broken on iOS');
+check('B4-iosPrintSync',iosPath.includes('window.print()'),                           'iOS calls window.print() synchronously',           'iOS does not call window.print()');
+check('B4-desktopWait', desktopPath.includes('waitForPrintImages(4000)'),             'desktop waits 4s for images',                      'waitForPrintImages(4000) not found in desktop path');
+check('B4-desktopThen', /\.then\(function\s*\(/.test(desktopPath),                    'desktop uses .then() after image wait',            'desktop .then() not found');
 
 // ─── SUMMARY ───────────────────────────────────────────────────────────────
 const passed = results.filter(r => r.ok).length;

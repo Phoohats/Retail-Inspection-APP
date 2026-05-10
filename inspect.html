@@ -466,10 +466,15 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260509-printfix"></script>
-<script src="src/data/firestore.js?v=20260509-printfix"></script>
-<script src="src/data/storage.js?v=20260509-printfix"></script>
-<script src="src/data/checklist-template.js?v=20260509-printfix"></script>
+<script src="src/config/firebase.js?v=20260510-pdf"></script>
+<script src="src/data/firestore.js?v=20260510-pdf"></script>
+<script src="src/data/storage.js?v=20260510-pdf"></script>
+<script src="src/data/checklist-template.js?v=20260510-pdf"></script>
+<script src="src/print/pdfFonts.js?v=20260510-pdf"></script>
+<script src="src/print/pdfImages.js?v=20260510-pdf"></script>
+<script src="src/print/pdfDocDef.js?v=20260510-pdf"></script>
+<script src="src/print/pdfReport.js?v=20260510-pdf"></script>
+<script src="src/print/pdfShare.js?v=20260510-pdf"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -2276,89 +2281,98 @@ function _detectIOSInApp() {
   return { isIOS: true, isInApp: !realSafari, ua: ua };
 }
 
-function printOrShare() {
-  // If any photos are still pending cloud upload, the print doc will show
-  // "upload pending" placeholders instead of the photo. Warn before printing
-  // so the user can choose to wait + retry or print the partial report.
+// ── Print / Share (real PDF via pdfmake) ─────────────────────────────────
+// The thin orchestrator. Heavy lifting lives in the src/print/ modules:
+//   PdfReport.generateInspectionPdfBlob  → builds the Blob
+//   PdfShare.sharePdfBlob                → Web Share / download / open
+// Legacy buildPrintDoc()+window.print() stays in this file ONLY as the
+// emergency fallback if pdfmake itself fails to load.
+async function printOrShare() {
+  // P1 readiness guard — Print button stays clickable in DOM before
+  // init() finishes loading the inspection. Without this, collectMeta()
+  // throws "Cannot set properties of null (setting 'handoverStage')".
+  if (!inspection || !currentUnit) {
+    showToast('ยังโหลดข้อมูลไม่เสร็จ — รอสักครู่แล้วลองใหม่', 'default');
+    return;
+  }
+
+  // Optional pre-print sync warning (cloud-only photos that haven't synced
+  // will appear as 'upload pending' in the PDF; IndexedDB embed is Phase 2).
   var pendingCount = _countPendingPhotos();
   if (pendingCount > 0) {
     var ok = confirm(
       'ยังมี ' + pendingCount + ' ภาพที่ยังอัปโหลดไม่เสร็จ\n' +
-      'รายงานที่พิมพ์ตอนนี้จะแสดง "upload pending" แทนภาพ\n\n' +
-      'กด OK เพื่อพิมพ์ต่อ หรือ Cancel เพื่อรอ/กด Retry sync ก่อน'
+      'PDF จะแสดง "upload pending" แทนภาพเหล่านั้น\n\n' +
+      'กด OK เพื่อสร้าง PDF ตอนนี้ หรือ Cancel เพื่อรอ Retry sync ก่อน'
     );
     if (!ok) return;
   }
 
-  var detect = _detectIOSInApp();
-  var _isIOS = detect.isIOS;
-  var _isInApp = detect.isInApp;
-
-  // In-app webviews (LINE, Facebook, Messenger, etc.) on iOS strip
-  // window.print() entirely — calling it does nothing and never opens the
-  // share sheet. Offer the user a clear path: copy URL + open in real
-  // browser. Detection is now UA-feature-based, not app-name-enumerated.
-  if (_isInApp) {
-    _showOpenInBrowserModal();
-    return;
-  }
-
-  // Debounce — second tap within 6 s either while print is in flight, or
-  // shortly after the first attempt, almost certainly means the iOS print
-  // dialog was suppressed (or never opened). Show the open-in-browser modal
-  // instead of trying again, which would just trigger Safari's anti-spam
-  // dialog ("This website has been blocked from automatically printing").
-  var now = Date.now();
-  var sinceLastTap = now - _printLastTapAt;
+  // Re-entry guard — same lock used by the legacy print path so a second
+  // tap during PDF generation does nothing.
   if (_printInFlight) {
-    showToast('หน้าต่าง Print กำลังเปิด — รอสักครู่', 'default');
+    showToast('กำลังสร้าง PDF — รอสักครู่', 'default');
     return;
   }
-  if (_printLastTapAt > 0 && sinceLastTap < 6000) {
-    // Second tap too soon — Safari is probably blocking. Offer browser
-    // fallback (Web Share / clipboard URL) so user has a real way out.
-    _showOpenInBrowserModal();
-    return;
-  }
-  _printLastTapAt = now;
   _printInFlight = true;
   _setPrintButtonsBusy(true);
+  showToast('กำลังสร้าง PDF...', 'default');
 
-  buildPrintDoc();
-  // Double RAF keeps us in the iOS gesture window for window.print().
-  requestAnimationFrame(function() {
-    requestAnimationFrame(function() {
-      if (_isIOS) {
-        // iOS Safari (real, not in-app) suppresses window.print() if called
-        // from a Promise .then() because that's outside the synchronous
-        // gesture chain. Call print immediately — no image-wait here.
-        showToast('กด Share → Save to Files หรือ Print เพื่อบันทึก PDF', 'success');
-        try {
-          window.print();
-        } catch (e) {
-          _showOpenInBrowserModal();
-          _releasePrintLock();
-          return;
+  try {
+    // PdfReport handles: lazy-load pdfmake → fetch images → build doc → blob.
+    var blob = await PdfReport.generateInspectionPdfBlob(inspection, currentUnit, {
+      imageTimeoutMs: 8000,
+      maxParallelImages: 4,
+      onProgress: function (ev) {
+        if (ev.stage === 'fetch-images-done' && ev.total > 0) {
+          showToast('โหลดภาพแล้ว ' + ev.fetched + '/' + ev.total + ' ภาพ', 'default');
         }
-        // Soft fallback hint — non-blocking, only shown once per session.
-        setTimeout(function() {
-          _maybeOfferBrowserFallback();
-        }, 1800);
-        setTimeout(function() {
+      }
+    });
+    var filename = PdfReport.suggestedPdfFilename(inspection, currentUnit);
+
+    // PdfShare picks the best path: Web Share API with file (iOS 16+/Android),
+    // anchor download (desktop), or new-tab fallback.
+    var result = await PdfShare.sharePdfBlob(blob, filename);
+    if (result.outcome === 'shared')      showToast('ส่ง PDF สำเร็จ', 'success');
+    else if (result.outcome === 'downloaded') showToast('ดาวน์โหลด PDF สำเร็จ', 'success');
+    else if (result.outcome === 'opened')     showToast('เปิด PDF ในแท็บใหม่ — กดค้างเพื่อบันทึก', 'success');
+    else if (result.outcome === 'cancelled')  { /* user dismissed share sheet */ }
+    else                                      throw (result.error || new Error('share failed'));
+  } catch (e) {
+    console.warn('[printOrShare] PDF path failed:', e && e.message);
+    showToast('PDF ล้มเหลว — สลับไปใช้ print เบราว์เซอร์', 'error');
+    // Fallback: legacy browser print path. Kept verbatim so a pdfmake outage
+    // (CDN block, OOM, etc.) still leaves a working print option.
+    _legacyBrowserPrint();
+  } finally {
+    _printInFlight = false;
+    _setPrintButtonsBusy(false);
+  }
+}
+
+// Legacy fallback — old window.print() path, used only when pdfmake fails.
+function _legacyBrowserPrint() {
+  if (!inspection || !currentUnit) return;
+  var detect = _detectIOSInApp();
+  if (detect.isInApp) { _showOpenInBrowserModal(); return; }
+  buildPrintDoc();
+  requestAnimationFrame(function () {
+    requestAnimationFrame(function () {
+      if (detect.isIOS) {
+        try { window.print(); } catch (e) { _showOpenInBrowserModal(); return; }
+        setTimeout(function () {
           var pd = document.getElementById('printDoc');
           if (pd) pd.innerHTML = '';
-          _releasePrintLock();
         }, 6000);
       } else {
-        // Desktop / Android: wait up to 4 s for Firebase Storage CDN images.
-        waitForPrintImages(4000).then(function() {
+        waitForPrintImages(4000).then(function () {
           window.print();
-          setTimeout(function() {
+          setTimeout(function () {
             var pd = document.getElementById('printDoc');
             if (pd) pd.innerHTML = '';
-            _releasePrintLock();
           }, 3000);
-        }).catch(function() { _releasePrintLock(); });
+        });
       }
     });
   });
