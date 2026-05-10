@@ -77,14 +77,50 @@
     return btoa(binary);
   }
 
+  // TTF/OTF magic-number guard. Firebase Hosting's catch-all SPA rewrite
+  // returns index.html (HTTP 200, text/html, ~24 KB) for any path it
+  // doesn't recognise — including a missed/typoed font path. Without
+  // these checks, we'd register HTML bytes as 'Sarabun-Regular.ttf' in
+  // pdfMake.vfs, then pdfmake throws deep in PDFKit on render and the
+  // UI lock can hang. Validate explicitly:
+  //   1. Reject HTML content-type up front.
+  //   2. Reject if size is implausibly small.
+  //   3. Reject if leading bytes aren't a real font signature.
+  //      TTF  = 0x00010000          (TrueType)
+  //      OTF  = 0x4F54544F ("OTTO") (PostScript-flavoured OpenType)
+  //      TTC  = 0x74746366 ("ttcf") (font collection — not used here)
+  // Only valid TTF/OTF passes through. SPA-shell HTML, JSON 404 bodies,
+  // and any other unexpected response throws and the caller falls
+  // through to the next URL in the chain.
+  function _isValidFontMagic(buf) {
+    if (!buf || buf.byteLength < 4) return false;
+    const v = new DataView(buf);
+    const magic = v.getUint32(0, false);
+    return magic === 0x00010000   // TTF
+        || magic === 0x4F54544F   // OTF "OTTO"
+        || magic === 0x74727565;  // older Mac TrueType "true"
+  }
+
   async function _fetchTtfAsBase64(url) {
     const controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
     const timer = setTimeout(() => { if (controller) controller.abort(); }, FONT_FETCH_TIMEOUT_MS);
     try {
       const res = await fetch(url, controller ? { signal: controller.signal } : {});
       if (!res.ok) throw new Error('font HTTP ' + res.status);
+      // Refuse HTML masquerading as a font (the SPA-rewrite trap).
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (ct.startsWith('text/') || ct.indexOf('html') !== -1) {
+        throw new Error('font fetch returned non-binary content-type: ' + ct);
+      }
       const buf = await res.arrayBuffer();
-      if (!buf || buf.byteLength < 1024) throw new Error('font payload too small');
+      if (!buf || buf.byteLength < 1024) {
+        throw new Error('font payload too small (' + (buf ? buf.byteLength : 0) + ' bytes)');
+      }
+      if (!_isValidFontMagic(buf)) {
+        const v = new DataView(buf);
+        const magic = v.getUint32(0, false).toString(16);
+        throw new Error('not a TTF/OTF (magic=0x' + magic + ', size=' + buf.byteLength + ')');
+      }
       return _arrayBufferToBase64(buf);
     } finally {
       clearTimeout(timer);

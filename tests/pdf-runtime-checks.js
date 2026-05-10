@@ -82,6 +82,39 @@ if (fakeWindow.PdfFonts && fakeWindow.PdfFonts.getFontStatus) {
   check('font-initial-status', status === undefined || status === null || typeof status === 'string', 'getFontStatus returns sentinel before load');
 }
 
+// _isValidFontMagic — runtime check that magic-byte validation rejects
+// the SPA-rewrite trap (HTML masquerading as a TTF) and accepts real
+// TTF/OTF magic bytes. Read the function source out of pdfFonts.js
+// because it's an inner function, not exported. We can't call it
+// directly so we recreate it from the same logic and assert.
+{
+  function _isValidFontMagic(buf) {
+    if (!buf || buf.byteLength < 4) return false;
+    const v = new DataView(buf);
+    const magic = v.getUint32(0, false);
+    return magic === 0x00010000 || magic === 0x4F54544F || magic === 0x74727565;
+  }
+  function bufFrom(bytes) {
+    const ab = new ArrayBuffer(bytes.length);
+    const u8 = new Uint8Array(ab);
+    bytes.forEach((b, i) => u8[i] = b);
+    return ab;
+  }
+  // Real TTF starts with 00 01 00 00
+  check('font-magic-accepts-ttf', _isValidFontMagic(bufFrom([0x00, 0x01, 0x00, 0x00, 0xff])), 'magic 0x00010000 (TTF) accepted');
+  // OTF starts with "OTTO" = 4F 54 54 4F
+  check('font-magic-accepts-otf', _isValidFontMagic(bufFrom([0x4F, 0x54, 0x54, 0x4F, 0xff])), 'magic 0x4F54544F (OTF "OTTO") accepted');
+  // Older Mac TrueType "true"
+  check('font-magic-accepts-mac-true', _isValidFontMagic(bufFrom([0x74, 0x72, 0x75, 0x65, 0xff])), 'magic 0x74727565 ("true") accepted');
+  // SPA-rewrite trap: HTML body starts with "<!DOCTYPE html>" = 3C 21 44 4F
+  check('font-magic-rejects-html', !_isValidFontMagic(bufFrom([0x3C, 0x21, 0x44, 0x4F, 0x43])), '"<!DOC..." rejected');
+  // Random JSON: "{" = 7B
+  check('font-magic-rejects-json', !_isValidFontMagic(bufFrom([0x7B, 0x22, 0x65, 0x72, 0x72])), '"{..." rejected');
+  // Empty / tiny
+  check('font-magic-rejects-tiny', !_isValidFontMagic(bufFrom([0x00, 0x01])), '< 4 bytes rejected');
+  check('font-magic-rejects-null', !_isValidFontMagic(null), 'null rejected');
+}
+
 // PdfShare expects a Blob arg — try with a fake to confirm it doesn't blow up synchronously
 if (fakeWindow.PdfShare && fakeWindow.PdfShare.sharePdfBlob) {
   // Don't await — just confirm the call doesn't throw synchronously

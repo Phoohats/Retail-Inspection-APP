@@ -103,6 +103,15 @@ check('sarabun-bundled-locally', fs.existsSync(localTtf), 'assets/fonts/Sarabun-
 check('fonts-tries-local-first', /SARABUN_REGULAR_LOCAL\s*=\s*'assets\/fonts/.test(fonts) && /_fetchSarabunPair/.test(fonts), 'pdfFonts tries same-origin TTF first, falls back to CDN');
 check('fonts-registers-roboto-too', /pdfMake\.fonts\s*=\s*\{[\s\S]{0,400}Sarabun:[\s\S]{0,400}Roboto:/.test(fonts), 'pdfFonts registers BOTH Sarabun and Roboto on success so docDef can pick either');
 
+// Fix A (preventive) — guard against Firebase Hosting SPA-rewrite returning
+// HTML for a missing font path. Without these checks HTML bytes would land
+// in pdfMake.vfs as a "TTF" and pdfmake would throw at render time.
+check('fonts-magic-helper', /function _isValidFontMagic\(/.test(fonts), '_isValidFontMagic helper exists');
+check('fonts-magic-ttf', /0x00010000/.test(fonts), 'TTF magic 0x00010000 recognised');
+check('fonts-magic-otf', /0x4F54544F/.test(fonts), 'OTF magic 0x4F54544F (OTTO) recognised');
+check('fonts-rejects-html-mime', /content-type[\s\S]{0,200}text\/[\s\S]{0,200}throw/i.test(fonts), 'fetch rejects text/html content-type');
+check('fonts-validates-magic-on-fetch', /_isValidFontMagic\(buf\)[\s\S]{0,300}throw/.test(fonts), 'fetch validates magic bytes before encoding');
+
 // pdfDocDef.js — pure builder
 check('docDef-public', /function buildDocDefinition\(/.test(docDef), 'pdfDocDef exposes buildDocDefinition');
 check('docDef-no-window', !/window\./.test(docDef), 'pdfDocDef has no window.* access (pure)');
