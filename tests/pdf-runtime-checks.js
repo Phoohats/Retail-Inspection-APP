@@ -82,6 +82,28 @@ if (fakeWindow.PdfFonts && fakeWindow.PdfFonts.getFontStatus) {
   check('font-initial-status', status === undefined || status === null || typeof status === 'string', 'getFontStatus returns sentinel before load');
 }
 
+// docDef placeholder semantics — verify the three states are rendered
+// with distinct labels so users can tell why a photo is missing.
+if (fakeWindow.PdfDocDef && fakeWindow.PdfDocDef.buildDocDefinition) {
+  const inspWithCloudPhoto = {
+    id: 'x', items: [{ id: 'i1', name: 'a', result: 'pass',
+      photos: [
+        { photoId: 'p1', downloadUrl: 'https://firebasestorage.googleapis.com/v0/b/test/o/p1.jpg?alt=media' },  // cloud, fetch failed
+        { photoId: 'p2', downloadUrl: 'https://firebasestorage.googleapis.com/v0/b/test/o/p2.jpg?alt=media' },  // cloud, fetch ok
+        { photoId: 'p3', pendingUpload: true }  // truly pending
+      ]
+    }], inspectedBy: 'A', ownerName: 'B' };
+  const map = new Map();
+  map.set('https://firebasestorage.googleapis.com/v0/b/test/o/p1.jpg?alt=media', null);  // fetch attempted, failed
+  map.set('https://firebasestorage.googleapis.com/v0/b/test/o/p2.jpg?alt=media', 'data:image/jpeg;base64,abc');  // fetch ok
+  // p3 has no cloud URL → not in map at all
+  const doc = fakeWindow.PdfDocDef.buildDocDefinition(inspWithCloudPhoto, { unitNumber: '1' }, map, {});
+  const docStr = JSON.stringify(doc);
+  check('placeholder-image-unavailable', docStr.indexOf('image\\nunavailable') !== -1, '"image unavailable" rendered for cloud-fetch failure');
+  check('placeholder-upload-pending', docStr.indexOf('upload\\npending') !== -1, '"upload pending" rendered for no-cloud-url photo');
+  check('placeholder-real-image-embedded', docStr.indexOf('data:image/jpeg;base64,abc') !== -1, 'real dataUrl embedded when fetch succeeded');
+}
+
 // _isValidFontMagic — runtime check that magic-byte validation rejects
 // the SPA-rewrite trap (HTML masquerading as a TTF) and accepts real
 // TTF/OTF magic bytes. Read the function source out of pdfFonts.js

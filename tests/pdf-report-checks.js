@@ -79,7 +79,10 @@ check('cors-config-exists', fs.existsSync(corsPath), 'storage.cors.json exists a
 if (fs.existsSync(corsPath)) {
   const cors = JSON.parse(fs.readFileSync(corsPath, 'utf8'));
   check('cors-includes-web-app-origin', Array.isArray(cors) && cors[0] && Array.isArray(cors[0].origin) && cors[0].origin.includes('https://retail-inspection-app-9783d.web.app'), 'CORS allows live web.app origin');
-  check('cors-allows-get-head', Array.isArray(cors) && cors[0] && Array.isArray(cors[0].method) && cors[0].method.includes('GET'), 'CORS allows GET method');
+  check('cors-includes-localhost-127', Array.isArray(cors) && cors[0] && Array.isArray(cors[0].origin) && cors[0].origin.includes('http://127.0.0.1:5000'), 'CORS allows http://127.0.0.1:5000 (Codex spec)');
+  check('cors-allows-get-head', Array.isArray(cors) && cors[0] && Array.isArray(cors[0].method) && cors[0].method.includes('GET') && cors[0].method.includes('HEAD'), 'CORS allows GET + HEAD methods');
+  check('cors-allows-options', Array.isArray(cors) && cors[0] && Array.isArray(cors[0].method) && cors[0].method.includes('OPTIONS'), 'CORS allows OPTIONS preflight method');
+  check('cors-exposes-acao-header', Array.isArray(cors) && cors[0] && Array.isArray(cors[0].responseHeader) && cors[0].responseHeader.includes('Access-Control-Allow-Origin'), 'CORS responseHeader includes Access-Control-Allow-Origin');
 }
 const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
 check('pkg-deploy-cors-script', pkg.scripts && pkg.scripts['deploy:cors'] && pkg.scripts['deploy:cors'].includes('storage.cors.json'), 'package.json has deploy:cors script wired');
@@ -95,7 +98,9 @@ check('hosting-ignores-cors-json', fbjson.hosting && Array.isArray(fbjson.hostin
 check('report-snapshot-log', /window\.__lastPdfFetchLog\s*=\s*window\.__pdfFetchLog\.slice\(\)/.test(report), 'pdfReport snapshots full fetch log to __lastPdfFetchLog (Codex Finding 3)');
 check('report-diagnose-uses-separate-log', /window\.__pdfDiagnoseLog/.test(report), 'diagnose() writes to __pdfDiagnoseLog (does not clobber __pdfFetchLog)');
 check('report-diagnose-shows-both', /Last full PDF run/.test(report), 'diagnose() summary includes the previous full-run result');
-check('report-suggest-next-step', /_suggestNextStep/.test(report) && /STORAGE_CORS_SETUP/.test(report) === false && /storage\.cors\.json/.test(report), 'diagnose() includes a plain-language next-step hint');
+check('report-suggest-next-step', /_suggestNextStep/.test(report) && /storage\.cors\.json/.test(report), 'diagnose() includes a plain-language next-step hint');
+check('report-extracts-bucket', /_extractBucketFromUrl/.test(report) && /\\\/v0\\\/b\\\//.test(report), 'diagnose() extracts bucket name from probe URL for the gcloud command');
+check('report-shows-origin', /Origin:\s*'\s*\+\s*origin/.test(report) || /Origin:\s*'\s*\+\s*\(/.test(report) || report.indexOf("'Origin: ' + origin") !== -1, 'diagnose() shows current page origin');
 
 // Bundled Sarabun TTF for offline / CDN-block resilience
 const localTtf = path.join(__dirname, '..', 'assets', 'fonts', 'Sarabun-Regular.ttf');
@@ -116,6 +121,11 @@ check('fonts-validates-magic-on-fetch', /_isValidFontMagic\(buf\)[\s\S]{0,300}th
 check('docDef-public', /function buildDocDefinition\(/.test(docDef), 'pdfDocDef exposes buildDocDefinition');
 check('docDef-no-window', !/window\./.test(docDef), 'pdfDocDef has no window.* access (pure)');
 check('docDef-pending-placeholder', docDef.includes('upload\\npending') || docDef.includes('upload\npending'), 'pdfDocDef renders pending-photo placeholder');
+// Distinct placeholder for cloud-fetch-failed (e.g. CORS missing) so users
+// don't see "upload pending" for photos that DO have a cloud URL but
+// just couldn't be downloaded into the PDF.
+check('docDef-cors-failed-placeholder', docDef.includes('image\\nunavailable') || docDef.includes('image\nunavailable'), 'pdfDocDef renders distinct "image unavailable" placeholder for cloud-fetch failures');
+check('docDef-distinguishes-fetch-failed', /imageMap\.has\(cloudUrl\)\s*&&\s*imageMap\.get\(cloudUrl\)\s*==\s*null/.test(docDef), 'pdfDocDef checks map.has() + null to distinguish fetch-failed from no-url');
 check('docDef-namespace', docDef.includes('root.PdfDocDef'), 'pdfDocDef attaches to window.PdfDocDef');
 check('docDef-sarabun-default', /DEFAULT_FONT\s*=\s*'Sarabun'/.test(docDef), 'pdfDocDef defaults to Sarabun font');
 check('docDef-default-style-uses-font', /defaultStyle:\s*\{\s*font:\s*fontFamily/.test(docDef), 'pdfDocDef defaultStyle uses configured font family');

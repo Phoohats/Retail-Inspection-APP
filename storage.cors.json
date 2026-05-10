@@ -4,20 +4,17 @@
       "https://retail-inspection-app-9783d.web.app",
       "https://retail-inspection-app-9783d.firebaseapp.com",
       "http://localhost:5000",
+      "http://127.0.0.1:5000",
       "http://localhost:8080"
     ],
-    "method": ["GET", "HEAD"],
-    "maxAgeSeconds": 3600,
+    "method": ["GET", "HEAD", "OPTIONS"],
     "responseHeader": [
       "Content-Type",
+      "Access-Control-Allow-Origin",
       "Content-Length",
-      "Content-Disposition",
       "Cache-Control",
-      "ETag",
-      "Last-Modified",
-      "x-goog-meta-photoId",
-      "x-goog-meta-photoType",
-      "x-goog-meta-inspectionId"
-    ]
+      "ETag"
+    ],
+    "maxAgeSeconds": 3600
   }
 ]

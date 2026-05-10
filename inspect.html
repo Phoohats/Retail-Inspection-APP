@@ -467,15 +467,15 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260510-pdf5"></script>
-<script src="src/data/firestore.js?v=20260510-pdf5"></script>
-<script src="src/data/storage.js?v=20260510-pdf5"></script>
-<script src="src/data/checklist-template.js?v=20260510-pdf5"></script>
-<script src="src/print/pdfFonts.js?v=20260510-pdf5"></script>
-<script src="src/print/pdfImages.js?v=20260510-pdf5"></script>
-<script src="src/print/pdfDocDef.js?v=20260510-pdf5"></script>
-<script src="src/print/pdfReport.js?v=20260510-pdf5"></script>
-<script src="src/print/pdfShare.js?v=20260510-pdf5"></script>
+<script src="src/config/firebase.js?v=20260510-pdf6"></script>
+<script src="src/data/firestore.js?v=20260510-pdf6"></script>
+<script src="src/data/storage.js?v=20260510-pdf6"></script>
+<script src="src/data/checklist-template.js?v=20260510-pdf6"></script>
+<script src="src/print/pdfFonts.js?v=20260510-pdf6"></script>
+<script src="src/print/pdfImages.js?v=20260510-pdf6"></script>
+<script src="src/print/pdfDocDef.js?v=20260510-pdf6"></script>
+<script src="src/print/pdfReport.js?v=20260510-pdf6"></script>
+<script src="src/print/pdfShare.js?v=20260510-pdf6"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -2337,12 +2337,14 @@ async function printOrShare() {
       onProgress: function (ev) {
         if (ev.stage === 'fetch-images-done' && ev.total > 0) {
           if (ev.fetched === 0) {
-            // ALL images failed — be explicit. PDF will contain
-            // placeholders only. This is almost always Storage CORS.
+            // ALL images failed — be explicit. PDF will show
+            // "image unavailable" placeholders (cloud-fetch-failed),
+            // NOT "upload pending" (which means truly no cloud URL).
+            // Almost always Firebase Storage bucket CORS is missing.
             var firstFail0 = (ev.log || []).find(function (x) { return !x.ok; });
             var why0 = firstFail0 ? (' [' + (firstFail0.error || ('HTTP ' + firstFail0.status)) + ']') : '';
             showToast('ภาพในรายงาน ' + ev.total + ' ภาพโหลดไม่ได้' + why0 +
-                      ' — PDF จะใช้ "upload pending" แทน. ตรวจ CORS ของ Firebase Storage', 'error');
+                      ' — PDF จะใช้ "image unavailable" แทน. ต้องตั้งค่า CORS ของ Firebase Storage Bucket', 'error');
           } else if (ev.failed > 0) {
             var firstFail = (ev.log || []).find(function (x) { return !x.ok; });
             var why = firstFail ? (' (' + (firstFail.error || ('HTTP ' + firstFail.status)) + ')') : '';

@@ -187,9 +187,16 @@
     const result = map.get(sampleUrl);
     const lastFullOk = lastFull.filter(x => x && x.ok).length;
     const lastFullTotal = lastFull.length;
+    // Surface bucket + origin so the user can compare against
+    // storage.cors.json without leaving the alert.
+    const origin = (typeof window !== 'undefined' && window.location)
+      ? window.location.origin : 'unknown';
+    const bucket = _extractBucketFromUrl(sampleUrl);
     return [
       'PDF DIAGNOSE',
       '─────────────────',
+      'Origin: ' + origin,
+      'Storage bucket: ' + bucket,
       'Total cloud URLs in inspection: ' + urls.length,
       'Last full PDF run: ' + lastFullOk + '/' + lastFullTotal + ' images succeeded',
       '',
@@ -203,17 +210,29 @@
       '',
       'Font status: ' + (root.PdfFonts && root.PdfFonts.getFontStatus ? root.PdfFonts.getFontStatus() : 'unknown'),
       '',
-      _suggestNextStep(entry)
+      _suggestNextStep(entry, bucket)
     ].join('\n');
   }
 
-  function _suggestNextStep(entry) {
+  // Extract gs:// bucket name from a Firebase Storage download URL like
+  //   https://firebasestorage.googleapis.com/v0/b/<bucket>/o/<path>?...
+  function _extractBucketFromUrl(url) {
+    if (typeof url !== 'string') return 'unknown';
+    const m = url.match(/\/v0\/b\/([^\/]+)\//);
+    return m ? m[1] : 'unknown';
+  }
+
+  function _suggestNextStep(entry, bucket) {
     if (!entry) return '';
     const err = String(entry.error || '');
+    const b = bucket || '<bucket>';
     if (entry.ok) return 'PDF embed should work. If images still missing, check pdfmake font/render error.';
     if (/Load failed|Failed to fetch/i.test(err) && /img:/i.test(err)) {
-      return 'Both fetch + <img> path failed. Firebase Storage CORS likely missing for this origin. ' +
-             'Operator must run: gcloud storage buckets update <bucket> --cors-file=storage.cors.json';
+      return 'Both fetch + <img> path failed. Firebase Storage CORS missing for this origin.\n' +
+             'Operator: open Cloud Shell from console.cloud.google.com and run:\n' +
+             '  gcloud storage buckets update gs://' + b + ' \\\n' +
+             '    --cors-file=storage.cors.json\n' +
+             'See docs/STORAGE_CORS_SETUP.md for details.';
     }
     if (/HTTP 403/i.test(err)) {
       return 'Storage rules denied read. Check storage.rules deployment.';

@@ -48,12 +48,41 @@
 
   // Photo cell — 80 wide × 60 tall is large enough to recognise the
   // subject but still fits 2 per row in a 170pt table cell.
+  // Three states:
+  //   1. cached  → embed image
+  //   2. cloud URL exists but imageMap.get() returned null
+  //      → cloud-fetch failed (CORS / network / token revoked).
+  //        Render an orange "image unavailable / CORS blocked"
+  //        placeholder so users don't confuse it with a still-uploading
+  //        photo.
+  //   3. no cloud URL at all (photo.pendingUpload / uploadFailed / no
+  //      storagePath) → genuine "upload pending" — yellow placeholder.
   function _photoCell(photo, imageMap) {
     const cloudUrl = photo && (photo.downloadUrl || photo.url);
-    const cached = cloudUrl && imageMap && imageMap.get(cloudUrl);
+    const isCloudUrl = typeof cloudUrl === 'string' && /^https?:\/\//i.test(cloudUrl);
+    const cached = isCloudUrl && imageMap && imageMap.get(cloudUrl);
     if (cached) {
       return { image: cached, width: 80, height: 60, margin: [0, 0, 4, 4] };
     }
+    // Distinguish (2) cloud-fetch-failed from (3) genuine pending upload
+    const fetchFailed = isCloudUrl && imageMap && imageMap.has(cloudUrl) && imageMap.get(cloudUrl) == null;
+    if (fetchFailed) {
+      return {
+        table: {
+          widths: [76],
+          body: [[{ text: 'image\nunavailable', alignment: 'center', fontSize: 8, color: '#9a3412' }]]
+        },
+        layout: {
+          hLineColor: () => '#fb923c',
+          vLineColor: () => '#fb923c',
+          fillColor: () => '#fff7ed',
+          paddingTop: () => 18, paddingBottom: () => 18
+        },
+        width: 80,
+        margin: [0, 0, 4, 4]
+      };
+    }
+    // Genuine upload-pending — no cloud URL at all
     return {
       table: {
         widths: [76],
