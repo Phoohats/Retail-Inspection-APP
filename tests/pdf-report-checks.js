@@ -46,6 +46,17 @@ check('images-mime-normalise', /function _normaliseMime\(/.test(images) && /'ima
 check('images-fetch-log', images.includes('__pdfFetchLog'), 'pdfImages exposes per-image fetch log to window.__pdfFetchLog');
 check('images-cors-mode', /mode:\s*'cors'/.test(images), 'pdfImages uses cors mode explicitly');
 
+// Layer 2 fallback: <img crossorigin> + canvas.toDataURL when fetch fails
+// (common in iOS WKWebView / LINE in-app browser)
+check('images-img-fallback-fn', /_imageElementToDataUrl/.test(images), 'pdfImages has <img crossorigin> + canvas fallback');
+check('images-img-crossorigin', /img\.crossOrigin\s*=\s*'anonymous'/.test(images), 'fallback sets img.crossOrigin = anonymous so canvas isn\'t tainted');
+check('images-img-canvas-toDataURL', /canvas\.toDataURL\('image\/jpeg'/.test(images), 'fallback exports via canvas.toDataURL with pdfmake-compatible MIME');
+check('images-fallback-source-tag', images.includes("entry.source = 'img-canvas'") && images.includes("entry.source = 'fetch'"), 'fetch log records which layer succeeded (fetch | img-canvas)');
+
+// Diagnose helper — for users in LINE webview / iOS who can't open DevTools
+check('report-diagnose', /function diagnose\(inspection\)/.test(report) && /Probe URL/.test(report), 'pdfReport exposes diagnose(inspection) for in-app testing');
+check('inspect-diagnose-button', inspect.includes('id="diagPrintBtn"') && inspect.includes('diagnosePrintIssues'), 'inspect.html has 🔍 ตรวจ Print button wired to diagnose helper');
+
 // pdfDocDef.js — pure builder
 check('docDef-public', /function buildDocDefinition\(/.test(docDef), 'pdfDocDef exposes buildDocDefinition');
 check('docDef-no-window', !/window\./.test(docDef), 'pdfDocDef has no window.* access (pure)');

@@ -106,5 +106,32 @@
     return 'inspection_' + unitNo + '_' + date + '.pdf';
   }
 
-  root.PdfReport = { generateInspectionPdfBlob, suggestedPdfFilename };
+  // Diagnostic helper exposed to window — call via DevTools Console OR
+  // bind to a UI button to debug "images failed to load" issues without
+  // leaving the in-app browser. Returns a human-readable summary.
+  async function diagnose(inspection) {
+    if (!inspection) return 'no inspection in scope';
+    if (!root.PdfImages) return 'PdfImages module not loaded';
+    const urls = _allCloudPhotoUrls(inspection);
+    if (!urls.length) return 'no cloud photo URLs found in this inspection';
+    const sampleUrl = urls[0];
+    const map = await root.PdfImages.fetchImagesAsDataUrls([sampleUrl], { timeoutMs: 8000 });
+    const log = (typeof window !== 'undefined') ? (window.__pdfFetchLog || []) : [];
+    const entry = log[0] || {};
+    const result = map.get(sampleUrl);
+    return [
+      'PDF DIAGNOSE',
+      '─────────────────',
+      'Total cloud URLs in inspection: ' + urls.length,
+      'Probe URL: ' + sampleUrl.slice(0, 96) + (sampleUrl.length > 96 ? '...' : ''),
+      'Fetch result: ' + (result ? 'OK (' + (result.length / 1024).toFixed(1) + ' KB dataUrl)' : 'FAILED'),
+      'Source: ' + (entry.source || 'n/a'),
+      'HTTP: ' + (entry.status || 'n/a'),
+      'Content-Type: ' + (entry.contentType || 'n/a'),
+      'Error: ' + (entry.error || '(none)'),
+      'Font status: ' + (root.PdfFonts && root.PdfFonts.getFontStatus ? root.PdfFonts.getFontStatus() : 'unknown')
+    ].join('\n');
+  }
+
+  root.PdfReport = { generateInspectionPdfBlob, suggestedPdfFilename, diagnose };
 })(typeof window !== 'undefined' ? window : globalThis);

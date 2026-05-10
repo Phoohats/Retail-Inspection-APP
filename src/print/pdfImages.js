@@ -65,10 +65,61 @@
     });
   }
 
+  // Layer 2 fallback: <img crossorigin="anonymous"> + canvas.toDataURL.
+  // Different network code path in WebKit/WKWebView — sometimes works when
+  // fetch() rejects with a generic "Load failed" because <img> requests
+  // don't trigger CORS preflight. Canvas readback still requires the
+  // response to carry Access-Control-Allow-Origin (otherwise canvas is
+  // tainted and toDataURL throws SecurityError); Firebase Storage CDN
+  // sets that header, so this should succeed where fetch fails.
+  function _imageElementToDataUrl(url, timeoutMs) {
+    return new Promise((resolve, reject) => {
+      if (typeof Image === 'undefined' || typeof document === 'undefined') {
+        return reject(new Error('Image/canvas unavailable'));
+      }
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      let done = false;
+      const timer = setTimeout(() => {
+        if (done) return;
+        done = true;
+        img.src = '';
+        reject(new Error('img timeout'));
+      }, timeoutMs);
+      img.onload = function () {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        try {
+          const w = img.naturalWidth || img.width || 1;
+          const h = img.naturalHeight || img.height || 1;
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0);
+          // toDataURL throws SecurityError if canvas is tainted (response
+          // had no CORS header for our origin). pdfmake-friendly MIME.
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+          resolve(dataUrl);
+        } catch (e) {
+          reject(new Error('canvas tainted: ' + (e && e.message ? e.message : e)));
+        }
+      };
+      img.onerror = function () {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        reject(new Error('img load error'));
+      };
+      img.src = url;
+    });
+  }
+
   async function _fetchOne(url, timeoutMs, log) {
-    const entry = { url: url, ok: false, status: 0, contentType: '', size: 0, error: '' };
+    const entry = { url: url, ok: false, status: 0, contentType: '', size: 0, error: '', source: '' };
     if (_isDataUrl(url)) {
-      entry.ok = true; entry.contentType = 'data-url'; entry.size = url.length;
+      entry.ok = true; entry.contentType = 'data-url'; entry.size = url.length; entry.source = 'data-url';
       log.push(entry);
       return url;
     }
@@ -77,6 +128,7 @@
       log.push(entry);
       return null;
     }
+    // ── Layer 1: fetch + blob ──────────────────────────────────────────
     const controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
     const timer = setTimeout(() => { if (controller) controller.abort(); }, timeoutMs);
     try {
@@ -96,16 +148,34 @@
       const dataUrl = await _blobToDataUrl(blob, mime);
       entry.ok = true;
       entry.contentType = mime;
+      entry.source = 'fetch';
       log.push(entry);
       return dataUrl;
     } catch (e) {
       entry.error = (e && e.name === 'AbortError') ? 'timeout' : (e && e.message) || String(e);
       console.warn('[pdfImages] fetch failed:', url.slice(0, 80), entry.error);
-      log.push(entry);
-      return null;
     } finally {
       clearTimeout(timer);
     }
+    // ── Layer 2: <img crossorigin> + canvas fallback ───────────────────
+    // Triggered for "Load failed" / TypeError fetch failures common in
+    // iOS WKWebView (LINE in-app browser), where <img> requests pass
+    // CORS but fetch() does not. Canvas readback still requires the
+    // server to send Access-Control-Allow-Origin in the response.
+    let fallbackDataUrl = null;
+    try {
+      fallbackDataUrl = await _imageElementToDataUrl(url, timeoutMs);
+      entry.ok = true;
+      entry.error = ''; // clear fetch error since fallback succeeded
+      entry.source = 'img-canvas';
+      entry.size = fallbackDataUrl.length;
+      console.info('[pdfImages] recovered via <img> fallback:', url.slice(0, 80));
+    } catch (e2) {
+      entry.error = entry.error + ' / img: ' + ((e2 && e2.message) || String(e2));
+      console.warn('[pdfImages] <img> fallback also failed:', entry.error);
+    }
+    log.push(entry);
+    return fallbackDataUrl; // null if both layers failed
   }
 
   async function _runWithConcurrency(items, worker, max) {
