@@ -70,7 +70,13 @@
     _addLocalSignatures(inspection, imageMap);
 
     const fetched = Array.from(imageMap.values()).filter(Boolean).length;
-    onProgress({ stage: 'fetch-images-done', fetched, total: cloudUrls.length });
+    const failed = cloudUrls.length - fetched;
+    onProgress({
+      stage: 'fetch-images-done',
+      fetched, failed, total: cloudUrls.length,
+      // Pass-through the per-image log for UI diagnostics (window.__pdfFetchLog)
+      log: (typeof window !== 'undefined') ? window.__pdfFetchLog : null
+    });
 
     onProgress({ stage: 'build-doc' });
     const docDef = root.PdfDocDef.buildDocDefinition(inspection, unit, imageMap, {});

@@ -7,18 +7,21 @@
 //  Public API:
 //    buildDocDefinition(inspection, unit, imageMap, opts) -> docDef
 //      • imageMap: Map<url, dataUrl|null>
-//      • opts.todayText: optional pre-formatted Thai date
+//      • opts.todayText:  optional pre-formatted Thai date
+//      • opts.fontFamily: 'Sarabun' (default) | 'Roboto'
 //
 //  Design:
 //    • No DOM access — keeps unit-testable.
 //    • All photo slots fall through to a "upload pending" stub
-//      when their cloud URL is missing or imageMap entry is null
-//      (Phase 1 — Phase 2 will swap in IndexedDB blobs).
-//    • Layout mirrors the existing #printDoc HTML one-to-one
-//      so the printed report visually matches what users know.
+//      when their cloud URL is missing or imageMap entry is null.
+//    • Layout uses Sarabun by default (matches screen UI font).
+//    • Sizes tuned for A4 — 11pt body, 9.5pt table, 16pt header,
+//      photo cells 80×60 (4:3 aspect, ~2 photos per row in cell).
 // ============================================================
 
 (function (root) {
+
+  const DEFAULT_FONT = 'Sarabun';
 
   function _esc(s) { return (s == null ? '' : String(s)); }
 
@@ -37,36 +40,48 @@
   }
 
   function _stageLabel(s) {
-    return s === 'before' ? 'ก่อนรับมอบ' : s === 'after' ? 'หลังรับมอบ' : s === 'movein' ? 'เข้าอยู่' : (s || '-');
+    return s === 'before' ? 'ก่อนรับมอบ'
+      : s === 'after' ? 'หลังรับมอบ'
+      : s === 'movein' ? 'เข้าอยู่'
+      : (s || '-');
   }
 
+  // Photo cell — 80 wide × 60 tall is large enough to recognise the
+  // subject but still fits 2 per row in a 170pt table cell.
   function _photoCell(photo, imageMap) {
     const cloudUrl = photo && (photo.downloadUrl || photo.url);
     const cached = cloudUrl && imageMap && imageMap.get(cloudUrl);
     if (cached) {
-      return { image: cached, width: 64, height: 64, margin: [0, 0, 4, 4] };
+      return { image: cached, width: 80, height: 60, margin: [0, 0, 4, 4] };
     }
-    // Pending / failed — render a 64×64 yellow placeholder text cell.
     return {
       table: {
-        widths: [60],
-        body: [[{ text: 'upload\npending', alignment: 'center', fontSize: 7, color: '#b45309' }]]
+        widths: [76],
+        body: [[{ text: 'upload\npending', alignment: 'center', fontSize: 8, color: '#b45309' }]]
       },
       layout: {
-        hLineColor: () => '#facc15', vLineColor: () => '#facc15',
+        hLineColor: () => '#facc15',
+        vLineColor: () => '#facc15',
         fillColor: () => '#fffbeb',
         paddingTop: () => 18, paddingBottom: () => 18
       },
-      width: 64,
+      width: 80,
       margin: [0, 0, 4, 4]
     };
   }
 
+  // Wrap photos into rows of two so the cell stays under its column
+  // width (170pt). columnGap 4 + 2 × 80 = 164 fits.
   function _photoRow(item, imageMap) {
     const photos = (item.photos || []);
-    if (!photos.length) return { text: 'ไม่มีภาพ', italics: true, color: '#999', fontSize: 8 };
-    const cells = photos.map(p => _photoCell(p, imageMap));
-    return { columns: cells, columnGap: 4 };
+    if (!photos.length) return { text: 'ไม่มีภาพ', italics: true, color: '#999', fontSize: 9 };
+    const rows = [];
+    for (let i = 0; i < photos.length; i += 2) {
+      const a = _photoCell(photos[i], imageMap);
+      const b = (i + 1 < photos.length) ? _photoCell(photos[i + 1], imageMap) : { text: '' };
+      rows.push({ columns: [a, b], columnGap: 4, margin: [0, 0, 0, 2] });
+    }
+    return { stack: rows };
   }
 
   function _itemRow(no, item, imageMap) {
@@ -75,45 +90,45 @@
       { text: String(no), alignment: 'center' },
       { text: _esc(item.name) },
       { text: _resultLabel(r), color: _resultColor(r), bold: true, alignment: 'center' },
-      { text: _esc(item.severity || (r === 'fail' ? 'minor' : '-')), alignment: 'center', fontSize: 8 },
-      { text: _esc(item.note), fontSize: 8 },
+      { text: _esc(item.severity || (r === 'fail' ? 'minor' : '-')), alignment: 'center', fontSize: 9 },
+      { text: _esc(item.note), fontSize: 9 },
       _photoRow(item, imageMap)
     ];
   }
 
-  function _categoryRow(catName, span = 6) {
-    return [{ text: _esc(catName), colSpan: span, fillColor: '#dbeafe', bold: true, color: '#1e40af', margin: [4, 4, 4, 4] }, '', '', '', '', ''];
+  function _categoryHeaderRow(catName) {
+    return [{ text: _esc(catName), colSpan: 6, fillColor: '#dbeafe', bold: true, color: '#1e40af', margin: [4, 4, 4, 4], fontSize: 10 }, '', '', '', '', ''];
   }
 
   function _signatureSection(insp, imageMap) {
     const owner = (insp.signatures && insp.signatures.owner) || insp.ownerSignature || '';
     const staff = (insp.signatures && insp.signatures.staff) || insp.staffSignature || '';
     const sigImg = (sigUrl) => sigUrl && imageMap && imageMap.get(sigUrl)
-      ? { image: imageMap.get(sigUrl), width: 110, height: 50, fit: [110, 50] }
-      : { text: ' ', margin: [0, 30, 0, 0] };
+      ? { image: imageMap.get(sigUrl), width: 130, height: 60, fit: [130, 60] }
+      : { text: ' ', margin: [0, 32, 0, 0] };
     return {
       columns: [
         {
           width: '*',
           stack: [
-            { text: 'ผู้ส่งมอบ (Inspector)', bold: true, color: '#1e3a8a', fontSize: 9 },
+            { text: 'ผู้ส่งมอบ (Inspector)', bold: true, color: '#1e3a8a', fontSize: 10 },
             sigImg(staff),
-            { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 200, y2: 0, lineColor: '#555' }], margin: [0, 8, 0, 2] },
-            { text: _esc(insp.inspectedBy || '-'), fontSize: 9, color: '#555' }
+            { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 220, y2: 0, lineColor: '#555' }], margin: [0, 8, 0, 2] },
+            { text: _esc(insp.inspectedBy || '-'), fontSize: 10, color: '#555' }
           ]
         },
         {
           width: '*',
           stack: [
-            { text: 'ผู้รับมอบ (Owner)', bold: true, color: '#1e3a8a', fontSize: 9 },
+            { text: 'ผู้รับมอบ (Owner)', bold: true, color: '#1e3a8a', fontSize: 10 },
             sigImg(owner),
-            { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 200, y2: 0, lineColor: '#555' }], margin: [0, 8, 0, 2] },
-            { text: _esc(insp.ownerName || '-'), fontSize: 9, color: '#555' }
+            { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 220, y2: 0, lineColor: '#555' }], margin: [0, 8, 0, 2] },
+            { text: _esc(insp.ownerName || '-'), fontSize: 10, color: '#555' }
           ]
         }
       ],
-      columnGap: 20,
-      margin: [0, 16, 0, 0]
+      columnGap: 24,
+      margin: [0, 20, 0, 0]
     };
   }
 
@@ -123,12 +138,13 @@
     const items = insp.items || [];
     const todayText = opts.todayText
       || new Date().toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' });
+    const fontFamily = opts.fontFamily || DEFAULT_FONT;
     const pass = items.filter(i => (i.result || i.status) === 'pass').length;
     const fail = items.filter(i => (i.result || i.status) === 'fail').length;
     const na = items.filter(i => (i.result || i.status) === 'na').length;
     const pending = items.filter(i => !i.result || (i.result || i.status) === 'pending').length;
 
-    // Group items by category
+    // Group items by category so the table reads naturally with section headers
     const byCat = {};
     items.forEach(it => {
       const c = it.category || it.categoryName || 'อื่น ๆ';
@@ -137,17 +153,17 @@
 
     const tableBody = [
       [
-        { text: '#', bold: true, fillColor: '#1e3a8a', color: '#fff', alignment: 'center' },
-        { text: 'รายการ', bold: true, fillColor: '#1e3a8a', color: '#fff' },
-        { text: 'ผล', bold: true, fillColor: '#1e3a8a', color: '#fff', alignment: 'center' },
-        { text: 'ระดับ', bold: true, fillColor: '#1e3a8a', color: '#fff', alignment: 'center' },
-        { text: 'หมายเหตุ', bold: true, fillColor: '#1e3a8a', color: '#fff' },
-        { text: 'ภาพ', bold: true, fillColor: '#1e3a8a', color: '#fff', alignment: 'center' }
+        { text: '#', bold: true, fillColor: '#1e3a8a', color: '#fff', alignment: 'center', fontSize: 10 },
+        { text: 'รายการ', bold: true, fillColor: '#1e3a8a', color: '#fff', fontSize: 10 },
+        { text: 'ผล', bold: true, fillColor: '#1e3a8a', color: '#fff', alignment: 'center', fontSize: 10 },
+        { text: 'ระดับ', bold: true, fillColor: '#1e3a8a', color: '#fff', alignment: 'center', fontSize: 10 },
+        { text: 'หมายเหตุ', bold: true, fillColor: '#1e3a8a', color: '#fff', fontSize: 10 },
+        { text: 'ภาพหลักฐาน', bold: true, fillColor: '#1e3a8a', color: '#fff', alignment: 'center', fontSize: 10 }
       ]
     ];
     let no = 1;
     Object.keys(byCat).forEach(catName => {
-      tableBody.push(_categoryRow(catName));
+      tableBody.push(_categoryHeaderRow(catName));
       byCat[catName].forEach(item => {
         tableBody.push(_itemRow(no++, item, imageMap));
       });
@@ -155,8 +171,8 @@
 
     return {
       pageSize: 'A4',
-      pageMargins: [28, 32, 28, 36],
-      defaultStyle: { font: 'Roboto', fontSize: 9, color: '#111' },
+      pageMargins: [28, 38, 28, 42],
+      defaultStyle: { font: fontFamily, fontSize: 11, color: '#111', lineHeight: 1.15 },
       content: [
         // Header
         {
@@ -164,22 +180,21 @@
             {
               width: '*',
               stack: [
-                { text: 'Anvinest Retail', bold: true, fontSize: 13, color: '#1e3a8a' },
-                { text: 'รายงานการตรวจรับมอบห้อง', fontSize: 9, color: '#555' }
+                { text: 'Anvinest Retail', bold: true, fontSize: 16, color: '#1e3a8a' },
+                { text: 'รายงานการตรวจรับมอบห้อง — Inspection Report', fontSize: 10, color: '#555', margin: [0, 2, 0, 0] }
               ]
             },
             {
               width: 'auto',
               alignment: 'right',
               stack: [
-                { text: 'Inspection Report', fontSize: 9, color: '#555' },
-                { text: 'หมายเลขเอกสาร', fontSize: 8, color: '#999' },
-                { text: _esc(insp.id || '-'), bold: true, fontSize: 10, color: '#1e3a8a' },
-                { text: 'พิมพ์เมื่อ ' + todayText, fontSize: 8, color: '#999' }
+                { text: 'หมายเลขเอกสาร', fontSize: 9, color: '#999' },
+                { text: _esc(insp.id || '-'), bold: true, fontSize: 11, color: '#1e3a8a' },
+                { text: 'พิมพ์เมื่อ ' + todayText, fontSize: 9, color: '#999', margin: [0, 4, 0, 0] }
               ]
             }
           ],
-          margin: [0, 0, 0, 12]
+          margin: [0, 0, 0, 14]
         },
         // Unit info
         {
@@ -204,44 +219,45 @@
                 { text: 'ผลรวม', fillColor: '#f0f4ff', bold: true },
                 {
                   text: _resultLabel(insp.overallResult || 'pending'),
-                  color: _resultColor(insp.overallResult || 'pending'), bold: true
+                  color: _resultColor(insp.overallResult || 'pending'),
+                  bold: true
                 }
               ]
             ]
           },
-          fontSize: 9,
-          margin: [0, 0, 0, 8]
+          fontSize: 10,
+          margin: [0, 0, 0, 10]
         },
         // Summary line
         {
-          text: 'รวม ' + items.length + ' รายการ · ' +
-                'Pass ' + pass + ' · Fail ' + fail + ' · N/A ' + na + ' · Pending ' + pending,
-          fontSize: 9, color: '#555', margin: [0, 0, 0, 8]
+          text: 'รวม ' + items.length + ' รายการ  ·  ' +
+                'Pass ' + pass + '  ·  Fail ' + fail + '  ·  N/A ' + na + '  ·  Pending ' + pending,
+          fontSize: 10, color: '#555', margin: [0, 0, 0, 10]
         },
         // Items table
         {
           table: {
             headerRows: 1,
-            widths: [18, '*', 32, 36, 80, 140],
+            widths: [20, '*', 36, 40, 110, 170],
             body: tableBody
           },
-          fontSize: 8,
+          fontSize: 9.5,
           layout: {
             hLineColor: () => '#cbd5e1',
             vLineColor: () => '#cbd5e1',
-            paddingLeft: () => 3, paddingRight: () => 3,
-            paddingTop: () => 3, paddingBottom: () => 3
+            paddingLeft: () => 4, paddingRight: () => 4,
+            paddingTop: () => 4, paddingBottom: () => 4
           }
         },
         // Notes
-        insp.notes ? { text: 'หมายเหตุ: ' + _esc(insp.notes), fontSize: 9, margin: [0, 8, 0, 0] } : null,
+        insp.notes ? { text: 'หมายเหตุ: ' + _esc(insp.notes), fontSize: 10, margin: [0, 10, 0, 0] } : null,
         // Signatures
         _signatureSection(insp, imageMap)
       ].filter(Boolean),
       footer: function (currentPage, pageCount) {
         return {
           text: 'หน้า ' + currentPage + ' / ' + pageCount + '   ·   Anvinest Retail Inspection',
-          alignment: 'center', fontSize: 7, color: '#999', margin: [0, 12, 0, 0]
+          alignment: 'center', fontSize: 8, color: '#999', margin: [0, 14, 0, 0]
         };
       }
     };

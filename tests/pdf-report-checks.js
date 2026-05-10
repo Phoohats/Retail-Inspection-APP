@@ -24,6 +24,15 @@ check('fonts-singleton', /_loadPromise\s*=\s*null/.test(fonts), 'pdfFonts caches
 check('fonts-cdn', fonts.includes('cdnjs.cloudflare.com/ajax/libs/pdfmake'), 'pdfFonts uses pdfmake CDN');
 check('fonts-namespace', fonts.includes('root.PdfFonts'), 'pdfFonts attaches to window.PdfFonts');
 
+// Sarabun Thai font registration — Roboto alone renders Thai as boxes,
+// so we MUST embed Sarabun (or fall back loudly).
+check('fonts-sarabun-cdn', fonts.includes('Sarabun-Regular.ttf') && fonts.includes('Sarabun-Bold.ttf'), 'pdfFonts fetches Sarabun TTF from CDN');
+check('fonts-sarabun-vfs', /pdfMake\.vfs\['Sarabun-Regular\.ttf'\]\s*=/.test(fonts), 'pdfFonts injects Sarabun into pdfMake.vfs');
+check('fonts-sarabun-default', /Sarabun:\s*\{[\s\S]{0,200}normal:\s*'Sarabun-Regular\.ttf'/.test(fonts), 'pdfFonts registers Sarabun as default font family');
+check('fonts-base64-chunked', /CHUNK\s*=\s*0x8000/.test(fonts), 'pdfFonts uses chunked base64 conversion to avoid call-stack overflow on large TTFs');
+check('fonts-graceful-fallback', /\.catch[\s\S]{0,200}Roboto/.test(fonts) || /Sarabun fetch failed[\s\S]{0,400}Roboto/.test(fonts), 'pdfFonts falls back to Roboto if Sarabun fetch fails');
+check('fonts-status-flag', fonts.includes('__pdfFontStatus') && fonts.includes('getFontStatus'), 'pdfFonts exposes font status for QA diagnostics');
+
 // pdfImages.js — fetch contract
 check('images-public', /function fetchImagesAsDataUrls\(/.test(images), 'pdfImages exposes fetchImagesAsDataUrls');
 check('images-timeout', images.includes('AbortController') || images.includes('timeoutMs'), 'pdfImages uses fetch timeout');
@@ -31,11 +40,20 @@ check('images-concurrency', /_runWithConcurrency/.test(images), 'pdfImages caps 
 check('images-data-url', images.includes('readAsDataURL'), 'pdfImages converts blob → data URL');
 check('images-namespace', images.includes('root.PdfImages'), 'pdfImages attaches to window.PdfImages');
 
+// MIME normalisation — Firebase Storage may return application/octet-stream
+// or image/jpg (no 'e'); pdfmake only accepts image/jpeg or image/png.
+check('images-mime-normalise', /function _normaliseMime\(/.test(images) && /'image\/jpeg'/.test(images), 'pdfImages forces pdfmake-compatible MIME');
+check('images-fetch-log', images.includes('__pdfFetchLog'), 'pdfImages exposes per-image fetch log to window.__pdfFetchLog');
+check('images-cors-mode', /mode:\s*'cors'/.test(images), 'pdfImages uses cors mode explicitly');
+
 // pdfDocDef.js — pure builder
 check('docDef-public', /function buildDocDefinition\(/.test(docDef), 'pdfDocDef exposes buildDocDefinition');
 check('docDef-no-window', !/window\./.test(docDef), 'pdfDocDef has no window.* access (pure)');
 check('docDef-pending-placeholder', docDef.includes('upload\\npending') || docDef.includes('upload\npending'), 'pdfDocDef renders pending-photo placeholder');
 check('docDef-namespace', docDef.includes('root.PdfDocDef'), 'pdfDocDef attaches to window.PdfDocDef');
+check('docDef-sarabun-default', /DEFAULT_FONT\s*=\s*'Sarabun'/.test(docDef), 'pdfDocDef defaults to Sarabun font');
+check('docDef-default-style-uses-font', /defaultStyle:\s*\{\s*font:\s*fontFamily/.test(docDef), 'pdfDocDef defaultStyle uses configured font family');
+check('docDef-photo-grid-rows', /columns:\s*\[a,\s*b\]/.test(docDef), 'pdfDocDef wraps photos into 2-per-row grid to fit cell width');
 
 // pdfReport.js — orchestrator wiring
 check('report-public', /function generateInspectionPdfBlob\(/.test(report), 'pdfReport exposes generateInspectionPdfBlob');
