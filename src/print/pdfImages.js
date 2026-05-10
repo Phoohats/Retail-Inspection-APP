@@ -68,10 +68,15 @@
   // Layer 2 fallback: <img crossorigin="anonymous"> + canvas.toDataURL.
   // Different network code path in WebKit/WKWebView — sometimes works when
   // fetch() rejects with a generic "Load failed" because <img> requests
-  // don't trigger CORS preflight. Canvas readback still requires the
-  // response to carry Access-Control-Allow-Origin (otherwise canvas is
-  // tainted and toDataURL throws SecurityError); Firebase Storage CDN
-  // sets that header, so this should succeed where fetch fails.
+  // don't trigger CORS preflight.
+  //
+  // IMPORTANT — this layer cannot bypass missing CORS. Canvas readback
+  // requires the GET response to carry Access-Control-Allow-Origin for
+  // our origin. If the bucket has no CORS policy at all, BOTH layers
+  // will fail and the operator must run the gcloud CORS update command
+  // (see docs/STORAGE_CORS_SETUP.md). This layer's role is narrow:
+  // recover from "fetch() rejected but CORS is otherwise fine" cases
+  // common in third-party iOS in-app browsers (LINE, FB, IG).
   function _imageElementToDataUrl(url, timeoutMs) {
     return new Promise((resolve, reject) => {
       if (typeof Image === 'undefined' || typeof document === 'undefined') {

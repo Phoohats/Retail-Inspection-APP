@@ -467,15 +467,15 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260510-pdf3"></script>
-<script src="src/data/firestore.js?v=20260510-pdf3"></script>
-<script src="src/data/storage.js?v=20260510-pdf3"></script>
-<script src="src/data/checklist-template.js?v=20260510-pdf3"></script>
-<script src="src/print/pdfFonts.js?v=20260510-pdf3"></script>
-<script src="src/print/pdfImages.js?v=20260510-pdf3"></script>
-<script src="src/print/pdfDocDef.js?v=20260510-pdf3"></script>
-<script src="src/print/pdfReport.js?v=20260510-pdf3"></script>
-<script src="src/print/pdfShare.js?v=20260510-pdf3"></script>
+<script src="src/config/firebase.js?v=20260510-pdf4"></script>
+<script src="src/data/firestore.js?v=20260510-pdf4"></script>
+<script src="src/data/storage.js?v=20260510-pdf4"></script>
+<script src="src/data/checklist-template.js?v=20260510-pdf4"></script>
+<script src="src/print/pdfFonts.js?v=20260510-pdf4"></script>
+<script src="src/print/pdfImages.js?v=20260510-pdf4"></script>
+<script src="src/print/pdfDocDef.js?v=20260510-pdf4"></script>
+<script src="src/print/pdfReport.js?v=20260510-pdf4"></script>
+<script src="src/print/pdfShare.js?v=20260510-pdf4"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -2326,30 +2326,44 @@ async function printOrShare() {
 
   try {
     // PdfReport handles: lazy-load pdfmake → fetch images → build doc → blob.
-    var blob = await PdfReport.generateInspectionPdfBlob(inspection, currentUnit, {
+    // Outer race-with-timeout: even if generateInspectionPdfBlob's own
+    // internal renderTimeout fails to fire (e.g. a thrown sync error
+    // doesn't reject the promise the way we expect), this 60-second
+    // sentinel guarantees the finally block runs and the UI lock releases.
+    var pdfPromise = PdfReport.generateInspectionPdfBlob(inspection, currentUnit, {
       imageTimeoutMs: 8000,
       maxParallelImages: 4,
+      renderTimeoutMs: 45000,
       onProgress: function (ev) {
         if (ev.stage === 'fetch-images-done' && ev.total > 0) {
-          if (ev.failed > 0) {
-            // Surface first failure reason so user / DevTools knows why.
-            // Full log is on window.__pdfFetchLog. Source field tells us
-            // which layer succeeded (fetch / img-canvas) or where it died.
+          if (ev.fetched === 0) {
+            // ALL images failed — be explicit. PDF will contain
+            // placeholders only. This is almost always Storage CORS.
+            var firstFail0 = (ev.log || []).find(function (x) { return !x.ok; });
+            var why0 = firstFail0 ? (' [' + (firstFail0.error || ('HTTP ' + firstFail0.status)) + ']') : '';
+            showToast('ภาพในรายงาน ' + ev.total + ' ภาพโหลดไม่ได้' + why0 +
+                      ' — PDF จะใช้ "upload pending" แทน. ตรวจ CORS ของ Firebase Storage', 'error');
+          } else if (ev.failed > 0) {
             var firstFail = (ev.log || []).find(function (x) { return !x.ok; });
             var why = firstFail ? (' (' + (firstFail.error || ('HTTP ' + firstFail.status)) + ')') : '';
-            showToast('โหลดภาพ ' + ev.fetched + '/' + ev.total + ' — ' + ev.failed + ' ภาพล้มเหลว' + why, 'error');
+            showToast('โหลดภาพ ' + ev.fetched + '/' + ev.total +
+                      ' — ' + ev.failed + ' ภาพล้มเหลว' + why, 'error');
           } else {
-            // Success — but report which layer recovered each. If any went
-            // through the <img> fallback, show that so we know fetch() is
-            // broken on this device.
             var imgRecovered = (ev.log || []).filter(function (x) { return x.source === 'img-canvas'; }).length;
             var msg = 'โหลดภาพแล้ว ' + ev.fetched + '/' + ev.total + ' ภาพ';
             if (imgRecovered > 0) msg += ' (' + imgRecovered + ' ผ่าน img fallback)';
             showToast(msg, 'default');
           }
+        } else if (ev.stage === 'build-doc' && ev.fontFamily === 'Roboto') {
+          // Sarabun load failed → Thai will render as boxes. Tell user.
+          showToast('โหลดฟอนต์ Sarabun ไม่ได้ — PDF อาจแสดงภาษาไทยเป็น □□□', 'error');
         }
       }
     });
+    var outerTimeout = new Promise(function (_, reject) {
+      setTimeout(function () { reject(new Error('PDF generation timed out')); }, 60000);
+    });
+    var blob = await Promise.race([pdfPromise, outerTimeout]);
     var filename = PdfReport.suggestedPdfFilename(inspection, currentUnit);
 
     // PdfShare picks the best path: Web Share API with file (iOS 16+/Android),

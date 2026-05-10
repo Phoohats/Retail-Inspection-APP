@@ -1,0 +1,23 @@
+[
+  {
+    "origin": [
+      "https://retail-inspection-app-9783d.web.app",
+      "https://retail-inspection-app-9783d.firebaseapp.com",
+      "http://localhost:5000",
+      "http://localhost:8080"
+    ],
+    "method": ["GET", "HEAD"],
+    "maxAgeSeconds": 3600,
+    "responseHeader": [
+      "Content-Type",
+      "Content-Length",
+      "Content-Disposition",
+      "Cache-Control",
+      "ETag",
+      "Last-Modified",
+      "x-goog-meta-photoId",
+      "x-goog-meta-photoType",
+      "x-goog-meta-inspectionId"
+    ]
+  }
+]

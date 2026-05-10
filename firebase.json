@@ -15,7 +15,8 @@
       "Update Program.md",
       "firestore.rules",
       "firestore.indexes.json",
-      "storage.rules"
+      "storage.rules",
+      "storage.cors.json"
     ],
     "rewrites": [
       {

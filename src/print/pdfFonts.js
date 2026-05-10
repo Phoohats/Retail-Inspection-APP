@@ -31,10 +31,15 @@
 (function (root) {
   const PDFMAKE_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.10/pdfmake.min.js';
   const VFS_FONTS_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.10/vfs_fonts.min.js';
-  // Cadson Demak's official Sarabun repo on GitHub — the foundry that
-  // designed both Sarabun and TH Sarabun New. CORS-friendly via jsdelivr.
-  const SARABUN_REGULAR_TTF = 'https://cdn.jsdelivr.net/gh/cadsondemak/Sarabun@master/fonts/Sarabun/ttf/Sarabun-Regular.ttf';
-  const SARABUN_BOLD_TTF = 'https://cdn.jsdelivr.net/gh/cadsondemak/Sarabun@master/fonts/Sarabun/ttf/Sarabun-Bold.ttf';
+  // Same-origin TTFs (bundled in repo) — primary source so a jsdelivr
+  // outage or LINE WebView CDN block cannot leave us with no Thai font.
+  // CDN URLs kept as Layer 2 fallback in case the static asset routing
+  // ever breaks. Earlier path (`/fonts/Sarabun/ttf/`) was wrong — the
+  // actual cadsondemak repo lays out files directly under `/fonts/`.
+  const SARABUN_REGULAR_LOCAL = 'assets/fonts/Sarabun-Regular.ttf';
+  const SARABUN_BOLD_LOCAL    = 'assets/fonts/Sarabun-Bold.ttf';
+  const SARABUN_REGULAR_CDN   = 'https://cdn.jsdelivr.net/gh/cadsondemak/Sarabun@master/fonts/Sarabun-Regular.ttf';
+  const SARABUN_BOLD_CDN      = 'https://cdn.jsdelivr.net/gh/cadsondemak/Sarabun@master/fonts/Sarabun-Bold.ttf';
   const LOAD_TIMEOUT_MS = 20000;
   const FONT_FETCH_TIMEOUT_MS = 15000;
 
@@ -86,31 +91,61 @@
     }
   }
 
-  async function _registerSarabun(pdfMake) {
+  // Try same-origin bundled TTF first; fall back to jsdelivr CDN if the
+  // static asset isn't there (e.g. local dev without `assets/fonts/`).
+  async function _fetchSarabunPair() {
     try {
       const [reg, bold] = await Promise.all([
-        _fetchTtfAsBase64(SARABUN_REGULAR_TTF),
-        _fetchTtfAsBase64(SARABUN_BOLD_TTF)
+        _fetchTtfAsBase64(SARABUN_REGULAR_LOCAL),
+        _fetchTtfAsBase64(SARABUN_BOLD_LOCAL)
       ]);
+      console.info('[pdfFonts] Sarabun loaded from same-origin assets.');
+      return { reg, bold, source: 'local' };
+    } catch (e1) {
+      console.warn('[pdfFonts] same-origin Sarabun unavailable, trying CDN:', e1.message);
+      const [reg, bold] = await Promise.all([
+        _fetchTtfAsBase64(SARABUN_REGULAR_CDN),
+        _fetchTtfAsBase64(SARABUN_BOLD_CDN)
+      ]);
+      console.info('[pdfFonts] Sarabun loaded from jsdelivr CDN.');
+      return { reg, bold, source: 'cdn' };
+    }
+  }
+
+  async function _registerSarabun(pdfMake) {
+    try {
+      const { reg, bold, source } = await _fetchSarabunPair();
       pdfMake.vfs = pdfMake.vfs || {};
       pdfMake.vfs['Sarabun-Regular.ttf'] = reg;
       pdfMake.vfs['Sarabun-Bold.ttf'] = bold;
+      // Register BOTH Sarabun and Roboto — pdfDocDef may select either
+      // depending on font status, and Roboto is needed by vfs_fonts.js
+      // metadata anyway. Belt-and-suspenders: pdfmake throws if any
+      // referenced font name is missing from this map.
       pdfMake.fonts = {
         Sarabun: {
           normal: 'Sarabun-Regular.ttf',
           bold: 'Sarabun-Bold.ttf',
           italics: 'Sarabun-Regular.ttf',
           bolditalics: 'Sarabun-Bold.ttf'
+        },
+        Roboto: {
+          normal: 'Roboto-Regular.ttf',
+          bold: 'Roboto-Medium.ttf',
+          italics: 'Roboto-Italic.ttf',
+          bolditalics: 'Roboto-MediumItalic.ttf'
         }
       };
-      if (typeof window !== 'undefined') window.__pdfFontStatus = 'sarabun';
-      console.info('[pdfFonts] Sarabun registered (Thai ready).');
+      if (typeof window !== 'undefined') window.__pdfFontStatus = 'sarabun-' + source;
+      console.info('[pdfFonts] Sarabun + Roboto registered. Default = Sarabun.');
       return true;
     } catch (e) {
-      // Graceful fallback — keep Roboto so PDF still generates,
-      // but warn loudly because Thai will render as boxes.
-      console.warn('[pdfFonts] Sarabun fetch failed, falling back to Roboto. Thai glyphs may be missing:', e && e.message);
-      pdfMake.fonts = pdfMake.fonts || {
+      // Graceful fallback — register ONLY Roboto so pdfmake doesn't throw
+      // when a docDef references Sarabun. Caller must consult
+      // getFontStatus() === 'roboto-fallback' and pass fontFamily:'Roboto'
+      // to the doc-definition builder.
+      console.warn('[pdfFonts] Sarabun fetch failed (both local + CDN). Falling back to Roboto. Thai glyphs will be missing:', e && e.message);
+      pdfMake.fonts = {
         Roboto: {
           normal: 'Roboto-Regular.ttf',
           bold: 'Roboto-Medium.ttf',

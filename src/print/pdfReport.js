@@ -10,17 +10,21 @@
 //
 //  Public API:
 //    generateInspectionPdfBlob(inspection, unit, opts) -> Promise<Blob>
-//      • opts.imageTimeoutMs:   per-photo fetch timeout (default 8 s)
+//      • opts.imageTimeoutMs:    per-photo fetch timeout (default 8 s)
 //      • opts.maxParallelImages: cap concurrent fetches (default 4)
-//      • opts.onProgress:       callback({stage, ...}) for UI ticks
+//      • opts.renderTimeoutMs:   pdfmake getBlob hard cap (default 45 s)
+//      • opts.onProgress:        callback({stage, ...}) for UI ticks
 //
 //  Failure modes:
 //    • pdfmake load throws — let caller fall back to legacy print()
 //    • image fetch fails — placeholder rendered, PDF still generated
-//    • pdfmake getBlob throws — caller surfaces error
+//    • pdfmake getBlob throws sync OR never invokes callback — both
+//      paths reject within renderTimeoutMs so the UI lock can release
 // ============================================================
 
 (function (root) {
+
+  const DEFAULT_RENDER_TIMEOUT_MS = 45000;
 
   function _allCloudPhotoUrls(insp) {
     const urls = [];
@@ -51,12 +55,64 @@
     });
   }
 
+  // Picks a font family that pdfmake actually has registered. Without this,
+  // a docDef using `font: 'Sarabun'` after a Sarabun fetch failure throws
+  // "Font 'Sarabun' in style 'bold' is not defined" deep inside pdfmake —
+  // and the throw is async (in PDFKit's font-encoding path) which leaves
+  // the UI lock stuck on. Always derive the font name from the live status.
+  function _pickFontFamily() {
+    const status = (root.PdfFonts && root.PdfFonts.getFontStatus)
+      ? root.PdfFonts.getFontStatus()
+      : undefined;
+    if (typeof status === 'string' && status.indexOf('sarabun') === 0) return 'Sarabun';
+    return 'Roboto';
+  }
+
+  // Wraps pdfmake's getBlob in a promise + hard timeout. pdfmake on iOS
+  // occasionally never calls the callback when the doc-def references a
+  // missing font — without this guard the outer printOrShare() finally
+  // would never run.
+  function _renderToBlob(pdfMake, docDef, timeoutMs) {
+    return new Promise((resolve, reject) => {
+      let done = false;
+      const timer = setTimeout(() => {
+        if (done) return;
+        done = true;
+        reject(new Error('pdfmake getBlob timed out after ' + timeoutMs + ' ms'));
+      }, timeoutMs);
+      let pdfDocGen;
+      try {
+        pdfDocGen = pdfMake.createPdf(docDef);
+      } catch (e) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        return reject(e);
+      }
+      try {
+        pdfDocGen.getBlob((blob) => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          if (blob && blob.size > 0) resolve(blob);
+          else reject(new Error('pdfmake produced empty blob'));
+        });
+      } catch (e) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        reject(e);
+      }
+    });
+  }
+
   async function generateInspectionPdfBlob(inspection, unit, opts = {}) {
     if (!inspection) throw new Error('inspection is required');
     if (!root.PdfFonts || !root.PdfImages || !root.PdfDocDef) {
       throw new Error('print modules not loaded — check script tags order');
     }
     const onProgress = typeof opts.onProgress === 'function' ? opts.onProgress : () => {};
+    const renderTimeoutMs = opts.renderTimeoutMs || DEFAULT_RENDER_TIMEOUT_MS;
 
     onProgress({ stage: 'load-pdfmake' });
     const pdfMake = await root.PdfFonts.loadPdfMake();
@@ -69,32 +125,33 @@
     });
     _addLocalSignatures(inspection, imageMap);
 
+    // Snapshot the per-image log into a separate slot BEFORE diagnose() can
+    // overwrite the live one. UI/QA reads __lastPdfFetchLog for the most
+    // recent full PDF run regardless of subsequent single-image probes.
+    if (typeof window !== 'undefined' && window.__pdfFetchLog) {
+      window.__lastPdfFetchLog = window.__pdfFetchLog.slice();
+    }
+
     const fetched = Array.from(imageMap.values()).filter(Boolean).length;
     const failed = cloudUrls.length - fetched;
     onProgress({
       stage: 'fetch-images-done',
       fetched, failed, total: cloudUrls.length,
-      // Pass-through the per-image log for UI diagnostics (window.__pdfFetchLog)
-      log: (typeof window !== 'undefined') ? window.__pdfFetchLog : null
+      log: (typeof window !== 'undefined') ? window.__lastPdfFetchLog : null
     });
 
-    onProgress({ stage: 'build-doc' });
-    const docDef = root.PdfDocDef.buildDocDefinition(inspection, unit, imageMap, {});
+    // Resolve the actual registered font BEFORE building the doc-def.
+    // If Sarabun failed to load, we MUST switch to Roboto here or pdfmake
+    // will throw "Font 'Sarabun' in style 'bold' is not defined" deep in
+    // its font-encoding path.
+    const fontFamily = _pickFontFamily();
+    onProgress({ stage: 'build-doc', fontFamily: fontFamily });
+    const docDef = root.PdfDocDef.buildDocDefinition(inspection, unit, imageMap, { fontFamily });
 
     onProgress({ stage: 'render-pdf' });
-    const blob = await new Promise((resolve, reject) => {
-      try {
-        const pdfDocGen = pdfMake.createPdf(docDef);
-        pdfDocGen.getBlob((b) => {
-          if (b) resolve(b);
-          else reject(new Error('pdfmake produced empty blob'));
-        });
-      } catch (e) {
-        reject(e);
-      }
-    });
+    const blob = await _renderToBlob(pdfMake, docDef, renderTimeoutMs);
 
-    onProgress({ stage: 'done', sizeBytes: blob.size });
+    onProgress({ stage: 'done', sizeBytes: blob.size, fontFamily: fontFamily });
     return blob;
   }
 
@@ -106,31 +163,68 @@
     return 'inspection_' + unitNo + '_' + date + '.pdf';
   }
 
-  // Diagnostic helper exposed to window — call via DevTools Console OR
-  // bind to a UI button to debug "images failed to load" issues without
-  // leaving the in-app browser. Returns a human-readable summary.
+  // Diagnostic helper. Probes ONE photo URL through the full image-fetch
+  // pipeline and returns a multi-line summary. Writes its own log to
+  // window.__pdfDiagnoseLog instead of clobbering the main __pdfFetchLog
+  // (which is itself snapshotted to __lastPdfFetchLog above).
   async function diagnose(inspection) {
     if (!inspection) return 'no inspection in scope';
     if (!root.PdfImages) return 'PdfImages module not loaded';
     const urls = _allCloudPhotoUrls(inspection);
     if (!urls.length) return 'no cloud photo URLs found in this inspection';
     const sampleUrl = urls[0];
+    // Stash the current main log so the probe call can't lose it.
+    const beforeMain = (typeof window !== 'undefined') ? window.__pdfFetchLog : null;
     const map = await root.PdfImages.fetchImagesAsDataUrls([sampleUrl], { timeoutMs: 8000 });
-    const log = (typeof window !== 'undefined') ? (window.__pdfFetchLog || []) : [];
-    const entry = log[0] || {};
+    if (typeof window !== 'undefined') {
+      // Move the probe log into its own slot, then restore the main log.
+      window.__pdfDiagnoseLog = window.__pdfFetchLog ? window.__pdfFetchLog.slice() : [];
+      if (beforeMain) window.__pdfFetchLog = beforeMain;
+    }
+    const probeLog = (typeof window !== 'undefined') ? (window.__pdfDiagnoseLog || []) : [];
+    const lastFull = (typeof window !== 'undefined') ? (window.__lastPdfFetchLog || []) : [];
+    const entry = probeLog[0] || {};
     const result = map.get(sampleUrl);
+    const lastFullOk = lastFull.filter(x => x && x.ok).length;
+    const lastFullTotal = lastFull.length;
     return [
       'PDF DIAGNOSE',
       '─────────────────',
       'Total cloud URLs in inspection: ' + urls.length,
-      'Probe URL: ' + sampleUrl.slice(0, 96) + (sampleUrl.length > 96 ? '...' : ''),
-      'Fetch result: ' + (result ? 'OK (' + (result.length / 1024).toFixed(1) + ' KB dataUrl)' : 'FAILED'),
+      'Last full PDF run: ' + lastFullOk + '/' + lastFullTotal + ' images succeeded',
+      '',
+      'This probe (single image)',
+      'URL: ' + sampleUrl.slice(0, 96) + (sampleUrl.length > 96 ? '...' : ''),
+      'Result: ' + (result ? 'OK (' + (result.length / 1024).toFixed(1) + ' KB dataUrl)' : 'FAILED'),
       'Source: ' + (entry.source || 'n/a'),
       'HTTP: ' + (entry.status || 'n/a'),
       'Content-Type: ' + (entry.contentType || 'n/a'),
       'Error: ' + (entry.error || '(none)'),
-      'Font status: ' + (root.PdfFonts && root.PdfFonts.getFontStatus ? root.PdfFonts.getFontStatus() : 'unknown')
+      '',
+      'Font status: ' + (root.PdfFonts && root.PdfFonts.getFontStatus ? root.PdfFonts.getFontStatus() : 'unknown'),
+      '',
+      _suggestNextStep(entry)
     ].join('\n');
+  }
+
+  function _suggestNextStep(entry) {
+    if (!entry) return '';
+    const err = String(entry.error || '');
+    if (entry.ok) return 'PDF embed should work. If images still missing, check pdfmake font/render error.';
+    if (/Load failed|Failed to fetch/i.test(err) && /img:/i.test(err)) {
+      return 'Both fetch + <img> path failed. Firebase Storage CORS likely missing for this origin. ' +
+             'Operator must run: gcloud storage buckets update <bucket> --cors-file=storage.cors.json';
+    }
+    if (/HTTP 403/i.test(err)) {
+      return 'Storage rules denied read. Check storage.rules deployment.';
+    }
+    if (/HTTP 404/i.test(err)) {
+      return 'File missing or token revoked. Photo may have been deleted from bucket.';
+    }
+    if (/timeout/i.test(err)) {
+      return 'Network too slow. Try Wi-Fi or fewer photos.';
+    }
+    return 'Unknown failure mode. Check window.__lastPdfFetchLog for details.';
   }
 
   root.PdfReport = { generateInspectionPdfBlob, suggestedPdfFilename, diagnose };

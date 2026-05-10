@@ -54,8 +54,54 @@ check('images-img-canvas-toDataURL', /canvas\.toDataURL\('image\/jpeg'/.test(ima
 check('images-fallback-source-tag', images.includes("entry.source = 'img-canvas'") && images.includes("entry.source = 'fetch'"), 'fetch log records which layer succeeded (fetch | img-canvas)');
 
 // Diagnose helper — for users in LINE webview / iOS who can't open DevTools
-check('report-diagnose', /function diagnose\(inspection\)/.test(report) && /Probe URL/.test(report), 'pdfReport exposes diagnose(inspection) for in-app testing');
+check('report-diagnose', /function diagnose\(inspection\)/.test(report) && /This probe \(single image\)/.test(report), 'pdfReport exposes diagnose(inspection) for in-app testing');
 check('inspect-diagnose-button', inspect.includes('id="diagPrintBtn"') && inspect.includes('diagnosePrintIssues'), 'inspect.html has 🔍 ตรวจ Print button wired to diagnose helper');
+
+// ── Codex review fixes ──────────────────────────────────────────────────
+// Finding 1: pdfReport must pass actual registered font to docDef so a
+// Sarabun load failure doesn't make pdfmake throw on "Sarabun bold not defined"
+check('report-pickFontFamily', /function _pickFontFamily\(\)/.test(report) && /'Sarabun'/.test(report) && /'Roboto'/.test(report), 'pdfReport reads font status to pick actual registered font (Codex Finding 1)');
+check('report-passes-fontFamily', /buildDocDefinition\(inspection,\s*unit,\s*imageMap,\s*\{\s*fontFamily/.test(report), 'pdfReport passes fontFamily to buildDocDefinition');
+
+// Finding 1: render must have hard timeout so UI lock can release
+check('report-renderToBlob-timeout', /_renderToBlob[\s\S]{0,800}setTimeout[\s\S]{0,200}timeoutMs/.test(report), 'pdfReport wraps getBlob in a hard timeout (Codex Finding 1)');
+check('report-getBlob-checks-size', /blob\.size\s*>\s*0/.test(report), 'pdfReport rejects on empty blob');
+
+// inspect.html outer timeout race + correct button release
+check('inspect-outer-timeout', /Promise\.race\(\[pdfPromise,\s*outerTimeout\]\)/.test(inspect), 'printOrShare has outer timeout race (Codex Finding 1)');
+check('inspect-zero-images-explicit-msg', inspect.includes('PDF จะใช้ "upload pending" แทน') || inspect.includes('โหลดไม่ได้'), 'printOrShare reports honest 0/N image failure (Codex Finding 2)');
+check('inspect-roboto-fallback-warns', /fontFamily\s*===\s*'Roboto'/.test(inspect) && /Sarabun ไม่ได้/.test(inspect), 'printOrShare warns when Roboto fallback active');
+
+// Finding 2: storage.cors.json must exist + npm scripts wired
+const corsPath = path.join(__dirname, '..', 'storage.cors.json');
+const pkgPath  = path.join(__dirname, '..', 'package.json');
+check('cors-config-exists', fs.existsSync(corsPath), 'storage.cors.json exists at repo root (Codex Finding 2)');
+if (fs.existsSync(corsPath)) {
+  const cors = JSON.parse(fs.readFileSync(corsPath, 'utf8'));
+  check('cors-includes-web-app-origin', Array.isArray(cors) && cors[0] && Array.isArray(cors[0].origin) && cors[0].origin.includes('https://retail-inspection-app-9783d.web.app'), 'CORS allows live web.app origin');
+  check('cors-allows-get-head', Array.isArray(cors) && cors[0] && Array.isArray(cors[0].method) && cors[0].method.includes('GET'), 'CORS allows GET method');
+}
+const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+check('pkg-deploy-cors-script', pkg.scripts && pkg.scripts['deploy:cors'] && pkg.scripts['deploy:cors'].includes('storage.cors.json'), 'package.json has deploy:cors script wired');
+check('pkg-verify-cors-script', pkg.scripts && pkg.scripts['verify:cors'], 'package.json has verify:cors script');
+
+// Hosting must NOT bundle the cors config
+const fbjsonPath = path.join(__dirname, '..', 'firebase.json');
+const fbjson = JSON.parse(fs.readFileSync(fbjsonPath, 'utf8'));
+check('hosting-ignores-cors-json', fbjson.hosting && Array.isArray(fbjson.hosting.ignore) && fbjson.hosting.ignore.includes('storage.cors.json'), 'firebase.json hosting ignores storage.cors.json');
+
+// Finding 3: pdfReport snapshots full PDF log to __lastPdfFetchLog before
+// diagnose can clobber the live one
+check('report-snapshot-log', /window\.__lastPdfFetchLog\s*=\s*window\.__pdfFetchLog\.slice\(\)/.test(report), 'pdfReport snapshots full fetch log to __lastPdfFetchLog (Codex Finding 3)');
+check('report-diagnose-uses-separate-log', /window\.__pdfDiagnoseLog/.test(report), 'diagnose() writes to __pdfDiagnoseLog (does not clobber __pdfFetchLog)');
+check('report-diagnose-shows-both', /Last full PDF run/.test(report), 'diagnose() summary includes the previous full-run result');
+check('report-suggest-next-step', /_suggestNextStep/.test(report) && /STORAGE_CORS_SETUP/.test(report) === false && /storage\.cors\.json/.test(report), 'diagnose() includes a plain-language next-step hint');
+
+// Bundled Sarabun TTF for offline / CDN-block resilience
+const localTtf = path.join(__dirname, '..', 'assets', 'fonts', 'Sarabun-Regular.ttf');
+check('sarabun-bundled-locally', fs.existsSync(localTtf), 'assets/fonts/Sarabun-Regular.ttf bundled in repo');
+check('fonts-tries-local-first', /SARABUN_REGULAR_LOCAL\s*=\s*'assets\/fonts/.test(fonts) && /_fetchSarabunPair/.test(fonts), 'pdfFonts tries same-origin TTF first, falls back to CDN');
+check('fonts-registers-roboto-too', /pdfMake\.fonts\s*=\s*\{[\s\S]{0,400}Sarabun:[\s\S]{0,400}Roboto:/.test(fonts), 'pdfFonts registers BOTH Sarabun and Roboto on success so docDef can pick either');
 
 // pdfDocDef.js — pure builder
 check('docDef-public', /function buildDocDefinition\(/.test(docDef), 'pdfDocDef exposes buildDocDefinition');
