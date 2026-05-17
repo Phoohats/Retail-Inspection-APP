@@ -129,8 +129,19 @@ async function saveUnit(unit) {
   if (USE_FIREBASE && db) {
     try {
       const { id: _id, project, ...writeData } = data;
-      await db.collection(COLLECTIONS.UNITS).doc(id).set(writeData, { merge: true });
-      await _ensureProject(writeData.projectId, writeData.projectName);
+      // Same per-write 10 s cap as saveInspection — prevents Add Room
+      // button hanging at "กำลังบันทึก..." forever when Firestore is
+      // unresponsive (LINE WebView / restricted network).
+      await _queueWithTimeout(
+        db.collection(COLLECTIONS.UNITS).doc(id).set(writeData, { merge: true }),
+        10000,
+        'unit write'
+      );
+      await _queueWithTimeout(
+        _ensureProject(writeData.projectId, writeData.projectName),
+        8000,
+        'project ensure'
+      );
       return data;
     } catch (e) { console.warn('saveUnit:', e.message); }
   }
@@ -185,7 +196,13 @@ async function updateUnitStatus(unitId, status, extras = {}, opts = {}) {
   };
   if (USE_FIREBASE && db) {
     try {
-      await db.collection(COLLECTIONS.UNITS).doc(unitId).set(patch, { merge: true });
+      // 10 s inner cap so a hung Firestore .set() can't stall the
+      // submit/commit final transition forever (LINE WebView).
+      await _queueWithTimeout(
+        db.collection(COLLECTIONS.UNITS).doc(unitId).set(patch, { merge: true }),
+        10000,
+        'unit status write'
+      );
       return;
     } catch (e) {
       console.warn('updateUnitStatus:', e.message);
@@ -274,7 +291,18 @@ async function saveInspection(inspection, opts = {}) {
   if (!localOnly && USE_FIREBASE && db) {
     try {
       const { id: _id, ...writeData } = normalized;
-      await db.collection(COLLECTIONS.INSPECTIONS).doc(id).set(writeData, { merge: true });
+      // Hard 10 s cap on the actual .set() call. Firestore's offline-
+      // persistence layer is supposed to ack writes from IndexedDB
+      // within milliseconds, but in restrictive WebView hosts (iOS LINE,
+      // some embedded browsers) the SDK can hang the promise without
+      // ever rejecting. Without this inner timeout, the user-visible
+      // "Saving draft..." spinner sits forever and the outer 90 s
+      // withTimeout is the only escape — far too long for a per-tap UX.
+      await _queueWithTimeout(
+        db.collection(COLLECTIONS.INSPECTIONS).doc(id).set(writeData, { merge: true }),
+        10000,
+        'inspection write'
+      );
       if (typeof window !== 'undefined') window.__lastFirestoreError = null;
       return normalized;
     } catch (e) {
@@ -449,8 +477,14 @@ async function createDefectFromItem(inspection, item) {
   if (USE_FIREBASE && db) {
     // No silent localStorage fallback during submit — if Firebase rejects, we
     // throw so the caller can surface a real error and the user can retry.
+    // 10 s inner cap so a single stuck defect write can't lock the entire
+    // submit flow when the user has many failed items.
     const { id: _id, ...writeData } = data;
-    await db.collection(COLLECTIONS.DEFECTS).doc(id).set(writeData, { merge: true });
+    await _queueWithTimeout(
+      db.collection(COLLECTIONS.DEFECTS).doc(id).set(writeData, { merge: true }),
+      10000,
+      'defect write'
+    );
     return data;
   }
   // Firebase not configured — local-only mode is fine for dev.

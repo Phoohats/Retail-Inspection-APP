@@ -91,8 +91,13 @@
   .sticky-print-btn{min-width:44px}
   .print-lbl{display:none}
   #lightbox img{max-width:96vw;max-height:80vh}
-  /* Compact header — icon-only buttons on mobile */
+  /* Compact header — icon-only buttons on mobile.
+     EXCEPTION: .btn-lbl-always stays visible on every viewport so that
+     critical state-change buttons (Force Pass, Commit) keep their text
+     label even on small screens — users can't tell apart bare-icon
+     buttons at a glance. */
   .btn-lbl{display:none}
+  .btn-lbl-always{display:inline}
   .header-right{gap:4px;flex-wrap:wrap;justify-content:flex-end}
   .header-right .btn{min-width:36px;padding:6px 8px}
 }
@@ -203,12 +208,15 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
     </div>
   </div>
   <div class="header-right">
-    <button class="btn btn-white btn-sm" onclick="printOrShare()" title="Print / Save PDF">🖨️<span class="btn-lbl"> Print</span></button>
-    <button class="btn btn-white btn-sm" onclick="exportThisInspection()" title="Export Excel">📥<span class="btn-lbl"> Excel</span></button>
-    <button class="btn btn-white btn-sm" id="saveDraftBtn" onclick="saveDraft()">💾<span class="btn-lbl"> Save</span></button>
-    <button class="btn btn-success btn-sm" id="submitBtn" onclick="submitCurrentInspection()" disabled>✓<span class="btn-lbl"> Submit</span></button>
-    <button class="btn btn-warning btn-sm" id="forcePassBtn" onclick="openForcePass()" style="display:none">⚡<span class="btn-lbl"> Pass</span></button>
-    <button class="btn btn-primary btn-sm" id="signOffBtn" onclick="openSignOff()" style="display:none">🤝<span class="btn-lbl"> Commit</span></button>
+    <button class="btn btn-white btn-sm" onclick="printOrShare()" title="Print / Save PDF" aria-label="Print">🖨️<span class="btn-lbl"> Print</span></button>
+    <button class="btn btn-white btn-sm" onclick="exportThisInspection()" title="Export Excel" aria-label="Excel">📥<span class="btn-lbl"> Excel</span></button>
+    <button class="btn btn-white btn-sm" id="saveDraftBtn" onclick="saveDraft()" title="Save Draft" aria-label="Save">💾<span class="btn-lbl"> Save</span></button>
+    <button class="btn btn-success btn-sm" id="submitBtn" onclick="submitCurrentInspection()" title="Save & Submit" aria-label="Submit" disabled>✓<span class="btn-lbl"> Submit</span></button>
+    <!-- Force Pass = critical state-change action. Keep the label visible on
+         mobile too (override .btn-lbl{display:none}) so users don't confuse
+         the ⚡ glyph with the other icon-only buttons. -->
+    <button class="btn btn-warning btn-sm" id="forcePassBtn" onclick="openForcePass()" title="Force Pass (require reason)" aria-label="Force Pass" style="display:none">⚡<span class="btn-lbl-always"> Force Pass</span></button>
+    <button class="btn btn-primary btn-sm" id="signOffBtn" onclick="openSignOff()" title="Commit / Sign-off" aria-label="Commit" style="display:none">🤝<span class="btn-lbl-always"> Commit</span></button>
   </div>
 </header>
 
@@ -467,16 +475,16 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260517-3bug"></script>
-<script src="src/data/firestore.js?v=20260517-3bug"></script>
-<script src="src/data/storage.js?v=20260517-3bug"></script>
-<script src="src/data/checklist-template.js?v=20260517-3bug"></script>
-<script src="src/print/pdfFonts.js?v=20260517-3bug"></script>
-<script src="src/print/pdfImages.js?v=20260517-3bug"></script>
+<script src="src/config/firebase.js?v=20260517-hangfix"></script>
+<script src="src/data/firestore.js?v=20260517-hangfix"></script>
+<script src="src/data/storage.js?v=20260517-hangfix"></script>
+<script src="src/data/checklist-template.js?v=20260517-hangfix"></script>
+<script src="src/print/pdfFonts.js?v=20260517-hangfix"></script>
+<script src="src/print/pdfImages.js?v=20260517-hangfix"></script>
 <script src="src/print/signatureAdapter.js?v=20260517-signature-adapter"></script>
-<script src="src/print/pdfDocDef.js?v=20260517-3bug"></script>
-<script src="src/print/pdfReport.js?v=20260517-3bug"></script>
-<script src="src/print/pdfShare.js?v=20260517-3bug"></script>
+<script src="src/print/pdfDocDef.js?v=20260517-hangfix"></script>
+<script src="src/print/pdfReport.js?v=20260517-hangfix"></script>
+<script src="src/print/pdfShare.js?v=20260517-hangfix"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');

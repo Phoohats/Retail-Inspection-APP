@@ -129,6 +129,21 @@ check('submit-uses-strict-helper', /_strictSaveOrFallback\(inspection,\s*'save b
 check('commit-uses-strict-helper', /_strictSaveOrFallback\(inspection,\s*'save before commit'\)/.test(inspect), 'onCommitConfirm uses _strictSaveOrFallback');
 check('strict-fallback-ui-feedback', /Draft saved \(offline cache/.test(inspect), 'modal shows "offline cache" feedback when strict save fell back');
 
+// ── 2026-05-17 P1 — Firestore inner timeout on EVERY write site ─────────
+// Root cause that caused user's "save hangs forever in LINE WebView":
+// db.collection().doc().set() can hang indefinitely when the SDK's
+// offline-persistence can't sync. Every Firestore write must be wrapped
+// in a hard 10s cap so the catch fires and we fall back to localStorage.
+check('firestore-inspection-write-timeout', /inspection write/.test(firestore) && /_queueWithTimeout[\s\S]{0,300}INSPECTIONS\)\.doc\(id\)\.set/.test(firestore), 'saveInspection Firestore write has 10s inner timeout');
+check('firestore-unit-write-timeout', /unit write/.test(firestore) && /_queueWithTimeout[\s\S]{0,300}UNITS\)\.doc\(id\)\.set/.test(firestore), 'saveUnit Firestore write has 10s inner timeout');
+check('firestore-defect-write-timeout', /defect write/.test(firestore) && /_queueWithTimeout[\s\S]{0,300}DEFECTS\)\.doc\(id\)\.set/.test(firestore), 'createDefectFromItem Firestore write has 10s inner timeout');
+check('firestore-unit-status-timeout', /unit status write/.test(firestore) && /_queueWithTimeout[\s\S]{0,300}UNITS\)\.doc\(unitId\)\.set\(patch/.test(firestore), 'updateUnitStatus Firestore write has 10s inner timeout');
+
+// Bug 2: Force Pass + Commit buttons need persistent text label on mobile
+check('force-pass-btn-lbl-always', /id="forcePassBtn"[\s\S]{0,400}btn-lbl-always[\s\S]{0,40}Force Pass/.test(inspect), 'Force Pass button uses .btn-lbl-always so text stays visible on mobile');
+check('commit-btn-lbl-always', /id="signOffBtn"[\s\S]{0,400}btn-lbl-always[\s\S]{0,40}Commit/.test(inspect), 'Commit button uses .btn-lbl-always so text stays visible on mobile');
+check('btn-lbl-always-css', /\.btn-lbl-always\s*\{\s*display:\s*inline\s*\}/.test(inspect), '.btn-lbl-always CSS overrides the mobile hide rule');
+
 // ── Final-state recognition ─────────────────────────────────────────────
 // sign-off writes workflowStatus:'signed' + isFinal:true. Any UI affordance
 // that wants to hide write actions on a terminal inspection MUST treat
@@ -168,7 +183,7 @@ check('manualRetry-scoped-purge', /purgeStuckQueueEntries\(1,\s*\{[\s\S]{0,200}t
 check('manualRetry-shows-kept-count', inspect.includes('r.kept') && inspect.includes('เก็บ') && inspect.includes('ล้างคิว photo_retry แล้ว'), 'manual retry toast reports both purged and kept counts');
 
 // P2: updateUnitStatus must support strict mode and submit must use it
-check('updateUnitStatus-strict', /async function updateUnitStatus[\s\S]{0,1200}if\s*\(strict\)\s*throw/.test(firestore) && firestore.includes('opts.strict'), 'updateUnitStatus supports strict mode that rethrows on Firebase failure (P2)');
+check('updateUnitStatus-strict', /async function updateUnitStatus[\s\S]{0,2000}if\s*\(strict\)\s*throw/.test(firestore) && firestore.includes('opts.strict'), 'updateUnitStatus supports strict mode that rethrows on Firebase failure (P2)');
 check('submit-strict-unit-status', /submitInspection[\s\S]{0,3000}updateUnitStatus\([\s\S]{0,400}\{\s*strict:\s*true\s*\}\)/.test(firestore), 'submitInspection passes strict:true to updateUnitStatus (P2)');
 check('updateUnitStatus-firestore-error-tracked', /updateUnitStatus[\s\S]{0,500}__lastFirestoreError/.test(firestore), 'updateUnitStatus tracks lastFirestoreError on failure');
 
