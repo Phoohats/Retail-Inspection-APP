@@ -1391,3 +1391,56 @@ Known limitations:
 
 ### Deploy
 Firebase Hosting: https://retail-inspection-app-9783d.web.app
+
+## 2026-05-17 16:50 - Codex (Bug 1/2/3 debug, user-flow QA, deploy)
+
+Phase: Production stabilization - Add Room / Save & Submit / Signatures / Export
+
+Changed:
+- Fixed Add Room new-record flow so a newly saved room redirects to `inspect.html?roomId=<id>` and users can see the inspection page immediately after save.
+- Added shared `src/print/signatureAdapter.js` to read signatures from current nested `inspection.sign.*` schema plus legacy/top-level fallbacks.
+- Updated PDF generation to use the shared signature adapter and embed staff, owner, and witness signatures with stable 140x60 sizing.
+- Updated Excel export in `inspect.html` to include a Signatures section with signature names and image tags.
+- Updated Save Draft fallback logic: `_strictSaveOrFallback()` now falls back to `saveInspection(insp, { localOnly: true })` so a timed-out Firestore ACK does not trigger a second hanging cloud write.
+- Added/updated regression checks in:
+  - `tests/photo-queue-checks.js`
+  - `tests/pdf-report-checks.js`
+  - `tests/pdf-runtime-checks.js`
+- Updated `package.json` syntax check to include `src/print/signatureAdapter.js`.
+
+Tested:
+- `npm run check:syntax`: pass.
+- `node tests/photo-queue-checks.js`: 91/91 pass.
+- `node tests/bugfix4-checks.js`: 16/16 pass.
+- `npm run check`: pass.
+- Browser/CDP user-flow test on local server:
+  - Add room: pass; test unit `CODEX_TEST_20260517084723`.
+  - Checklist: 60/60 items completed.
+  - Add picture: pass; 1 photo added, pending upload 0.
+  - Save & Submit: pass; inspection moved to `submitted`.
+  - Staff/owner signature + Commit/Sign-off: pass; inspection moved to `signed`, `isFinal=true`.
+  - Reload signed inspection: pass; 2 signatures found via adapter.
+  - Export Excel: pass; downloaded `.xls`, contains Signatures section, staff/owner names, and `<img>` signature tags.
+  - PDF engine: pass; `PdfReport.generateInspectionPdfBlob()` produced application/pdf blob, 58,274 bytes, Sarabun local font active, 2 signatures included.
+  - PDF download fallback: pass when Web Share is disabled; downloaded `inspection_CODEX_TEST_20260517084723_2026-05-17.pdf`.
+- Git:
+  - Commit `9ec41d0 fix: stabilize inspection submit and signature exports`.
+  - Pushed `main` to GitHub.
+- Firebase:
+  - `npm run deploy:hosting`: pass.
+  - Live URL check: `https://retail-inspection-app-9783d.web.app/` returned HTTP 200.
+
+Remaining:
+- `.claude/skills/` remains untracked and was intentionally not staged/committed.
+- Storage CORS still needs production/dev verification if testing from non-configured local ports.
+- Consider adding `http://127.0.0.1:4175` and `http://localhost:4175` to `storage.cors.json` if future local PDF tests use the Python server port 4175 instead of Firebase emulator port 5000.
+
+Risks/Notes:
+- Chrome headless can report file Web Share support, call `navigator.share()`, and return `cancelled` automatically; this prevents fallback download in automated tests. Manual browser/mobile behavior may differ.
+- During local test from `127.0.0.1:4175`, PDF image fetches from Firebase Storage failed with CORS/fetch errors, so PDF used image-unavailable placeholders for cloud images/signatures in that path. The PDF blob still generated successfully and the download fallback worked.
+- Signature data is now read through the adapter; future schema changes should update `src/print/signatureAdapter.js` first instead of duplicating readers in PDF/Excel code.
+- `localOnly` fallback is for draft save recovery only. Final submit/sign-off still require server/Firebase success to be trusted.
+
+Next recommended step:
+- If PDF image/signature rendering must be validated locally, deploy/update Storage CORS for the local test origin or use the configured Firebase Hosting/live origin.
+- Have Claude or the next agent start by reading this entry, `src/print/signatureAdapter.js`, and the three updated tests before changing print/export/save flows.
