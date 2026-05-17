@@ -484,16 +484,16 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260517-readtimeout"></script>
-<script src="src/data/firestore.js?v=20260517-readtimeout"></script>
-<script src="src/data/storage.js?v=20260517-readtimeout"></script>
-<script src="src/data/checklist-template.js?v=20260517-readtimeout"></script>
-<script src="src/print/pdfFonts.js?v=20260517-readtimeout"></script>
-<script src="src/print/pdfImages.js?v=20260517-readtimeout"></script>
+<script src="src/config/firebase.js?v=20260518-strict-timeout"></script>
+<script src="src/data/firestore.js?v=20260518-strict-timeout"></script>
+<script src="src/data/storage.js?v=20260518-strict-timeout"></script>
+<script src="src/data/checklist-template.js?v=20260518-strict-timeout"></script>
+<script src="src/print/pdfFonts.js?v=20260518-strict-timeout"></script>
+<script src="src/print/pdfImages.js?v=20260518-strict-timeout"></script>
 <script src="src/print/signatureAdapter.js?v=20260517-signature-adapter"></script>
-<script src="src/print/pdfDocDef.js?v=20260517-readtimeout"></script>
-<script src="src/print/pdfReport.js?v=20260517-readtimeout"></script>
-<script src="src/print/pdfShare.js?v=20260517-readtimeout"></script>
+<script src="src/print/pdfDocDef.js?v=20260518-strict-timeout"></script>
+<script src="src/print/pdfReport.js?v=20260518-strict-timeout"></script>
+<script src="src/print/pdfShare.js?v=20260518-strict-timeout"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -1393,7 +1393,22 @@ function _submitDiagnostics() {
   }
   const lastFirestore = (typeof window !== 'undefined' && window.__lastFirestoreError) || null;
   if (lastFirestore && lastFirestore.code) {
-    notes.push('Last Firestore error: ' + lastFirestore.code);
+    // 2026-05-18: surface where/message/timeout duration so the user can tell
+    // a real Firestore rejection apart from our own intent-aware timeout.
+    let line = 'Last Firestore error: ' + lastFirestore.code;
+    if (lastFirestore.where) {
+      line += ' @ ' + lastFirestore.where;
+    }
+    if (lastFirestore.timeoutMs) {
+      line += ' (timeout ' + lastFirestore.timeoutMs + 'ms)';
+    }
+    if (lastFirestore.message) {
+      line += ' — ' + lastFirestore.message;
+    }
+    notes.push(line);
+    if (lastFirestore.code === 'firestore/timeout') {
+      notes.push('Tip: cloud is slow. If you are inside LINE, open this page in Safari/Chrome and retry.');
+    }
   }
   return notes;
 }

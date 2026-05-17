@@ -202,11 +202,18 @@ async function archiveUnit(unitId, reason = 'Archived from UI') {
 }
 
 async function updateUnitStatus(unitId, status, extras = {}, opts = {}) {
-  // opts.strict (default false) — when true, throw on Firebase write failure
-  // instead of silently writing only to localStorage. Submit/Commit paths use
-  // strict mode so a unit-status write failure cannot be reported as success
-  // while the cloud copy stays stale (dashboard then shows wrong status).
+  // opts.strict — when true, throw on Firebase write failure instead of
+  // silently writing only to localStorage. Submit/Commit paths use strict
+  // mode so a unit-status write failure cannot be reported as success.
+  // opts.timeoutMs — explicit override; otherwise strict gets 30 s,
+  // non-strict gets 10 s. updateUnitStatus is a small patch (no items
+  // array) so it doesn't need the full 60 s that the big inspection
+  // doc gets — but it still needs more than 10 s on a slow LINE
+  // WebView ACK to avoid spuriously failing the submit flow.
   const strict = Boolean(opts.strict);
+  const timeoutMs = Number(opts.timeoutMs) > 0
+    ? Number(opts.timeoutMs)
+    : (strict ? 30000 : 10000);
   const patch = {
     status,
     updatedBy: _currentUid(),
@@ -215,11 +222,9 @@ async function updateUnitStatus(unitId, status, extras = {}, opts = {}) {
   };
   if (USE_FIREBASE && db) {
     try {
-      // 10 s inner cap so a hung Firestore .set() can't stall the
-      // submit/commit final transition forever (LINE WebView).
       await _queueWithTimeout(
         db.collection(COLLECTIONS.UNITS).doc(unitId).set(patch, { merge: true }),
-        10000,
+        timeoutMs,
         'unit status write'
       );
       return;
@@ -230,6 +235,7 @@ async function updateUnitStatus(unitId, status, extras = {}, opts = {}) {
           code: e && e.code ? String(e.code) : 'firestore/unknown',
           message: e && e.message ? String(e.message) : '',
           where: 'updateUnitStatus',
+          timeoutMs: e && e.timeoutMs ? e.timeoutMs : null,
           at: _now()
         };
       }
@@ -301,8 +307,15 @@ async function saveInspection(inspection, opts = {}) {
   // instead of silently writing to localStorage. Submit/Commit paths use this
   // so a final state transition cannot be reported as success while the
   // server actually failed. Draft autosave keeps the offline-first behaviour.
+  // opts.timeoutMs — explicit per-call inner-timeout override. When absent,
+  // strict mode defaults to 60 s (cloud-authoritative final transitions
+  // legitimately need cloud ACK time on cellular/LINE WebView) and
+  // non-strict mode defaults to 10 s (drafts can fall back to local).
   const strict = Boolean(opts.strict);
   const localOnly = Boolean(opts.localOnly);
+  const timeoutMs = Number(opts.timeoutMs) > 0
+    ? Number(opts.timeoutMs)
+    : (strict ? 60000 : 10000);
   const normalized = _normalizeInspection(inspection);
   const id = normalized.id || createInspectionId();
   normalized.id = id;
@@ -314,16 +327,14 @@ async function saveInspection(inspection, opts = {}) {
   if (!localOnly && USE_FIREBASE && db) {
     try {
       const { id: _id, ...writeData } = normalized;
-      // Hard 10 s cap on the actual .set() call. Firestore's offline-
-      // persistence layer is supposed to ack writes from IndexedDB
-      // within milliseconds, but in restrictive WebView hosts (iOS LINE,
-      // some embedded browsers) the SDK can hang the promise without
-      // ever rejecting. Without this inner timeout, the user-visible
-      // "Saving draft..." spinner sits forever and the outer 90 s
-      // withTimeout is the only escape — far too long for a per-tap UX.
+      // Intent-aware inner timeout. The user-reported bug 2026-05-18 was
+      // that strict (Save & Submit) failed at 10 s even though the outer
+      // wrapper allows 90 s — Firestore ACK on iPhone LINE WebView can
+      // legitimately take 12–30 s. The 10 s default fits drafts, NOT
+      // cloud-authoritative finals. We now derive timeoutMs from opts.
       await _queueWithTimeout(
         db.collection(COLLECTIONS.INSPECTIONS).doc(id).set(writeData, { merge: true }),
-        10000,
+        timeoutMs,
         'inspection write'
       );
       if (typeof window !== 'undefined') window.__lastFirestoreError = null;
@@ -334,6 +345,8 @@ async function saveInspection(inspection, opts = {}) {
         window.__lastFirestoreError = {
           code: e && e.code ? String(e.code) : 'firestore/unknown',
           message: e && e.message ? String(e.message) : '',
+          where: 'saveInspection',
+          timeoutMs: e && e.timeoutMs ? e.timeoutMs : null,
           at: _now()
         };
       }
@@ -364,9 +377,16 @@ async function submitInspection(inspectionId) {
   const result = computeInspectionResult(inspection.items || []);
   if (!result.canSubmit) throw new Error(result.message);
 
+  // Final-submit timeout budget: defect writes are small (15 s each is
+  // plenty), the big inspection doc gets 60 s (strict default), and the
+  // unit-status patch gets 30 s. With N failed items the worst case is
+  // (N × 15) + 60 + 30 s — for the typical 0–3 fail items that's well
+  // within the outer CLOUD_SUBMIT_TIMEOUT_MS budget. Each nested write
+  // exposes a structured timeout error so the user-facing diagnostic
+  // can name the operation that stalled.
   const defectIdsByItem = {};
   for (const item of inspection.items.filter(i => i.result === 'fail')) {
-    const defect = await createDefectFromItem(inspection, item);
+    const defect = await createDefectFromItem(inspection, item, { timeoutMs: 15000 });
     defectIdsByItem[item.id] = defect.id;
   }
 
@@ -386,11 +406,13 @@ async function submitInspection(inspectionId) {
   // get masked as success by a localStorage fallback. Both inspection AND
   // unit writes need to succeed; otherwise the dashboard would show a stale
   // unit status while the inspection itself is marked submitted.
-  const saved = await saveInspection(inspection, { strict: true });
+  // 60 s inspection write + 30 s unit status write — gives LINE WebView
+  // breathing room without inheriting the draft-fast-fail 10 s default.
+  const saved = await saveInspection(inspection, { strict: true, timeoutMs: 60000 });
   await updateUnitStatus(saved.unitId, saved.overallResult, {
     currentRound: saved.round,
     latestInspectionId: saved.id
-  }, { strict: true });
+  }, { strict: true, timeoutMs: 30000 });
 
   return { success: true, inspectionId: saved.id, overallResult: saved.overallResult, defectCount: Object.keys(defectIdsByItem).length };
 }
@@ -477,11 +499,14 @@ function _deterministicDefectId(inspection, item) {
   return `defect_${inspId}_${itemId}_r${round}`;
 }
 
-async function createDefectFromItem(inspection, item) {
+async function createDefectFromItem(inspection, item, opts = {}) {
+  // opts.timeoutMs — inner cap for the .set() call. Default 15 s; submit
+  // flow passes this through from its own budget when the network is slow.
   // Prefer the existing linkedDefectId for backward compatibility with
   // inspections that already have a non-deterministic defect linked from
   // before this fix. Otherwise compute a deterministic id so retry after
   // partial submit failure cannot create duplicate defect docs.
+  const timeoutMs = Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : 15000;
   const id = item.linkedDefectId || _deterministicDefectId(inspection, item);
   const data = {
     id,
@@ -508,14 +533,25 @@ async function createDefectFromItem(inspection, item) {
   if (USE_FIREBASE && db) {
     // No silent localStorage fallback during submit — if Firebase rejects, we
     // throw so the caller can surface a real error and the user can retry.
-    // 10 s inner cap so a single stuck defect write can't lock the entire
-    // submit flow when the user has many failed items.
     const { id: _id, ...writeData } = data;
-    await _queueWithTimeout(
-      db.collection(COLLECTIONS.DEFECTS).doc(id).set(writeData, { merge: true }),
-      10000,
-      'defect write'
-    );
+    try {
+      await _queueWithTimeout(
+        db.collection(COLLECTIONS.DEFECTS).doc(id).set(writeData, { merge: true }),
+        timeoutMs,
+        'defect write'
+      );
+    } catch (e) {
+      if (typeof window !== 'undefined') {
+        window.__lastFirestoreError = {
+          code: e && e.code ? String(e.code) : 'firestore/unknown',
+          message: e && e.message ? String(e.message) : '',
+          where: 'createDefectFromItem',
+          timeoutMs: e && e.timeoutMs ? e.timeoutMs : null,
+          at: _now()
+        };
+      }
+      throw e;
+    }
     return data;
   }
   // Firebase not configured — local-only mode is fine for dev.
@@ -721,11 +757,23 @@ const QUEUE_KEY = 'inspect_pending_queue';
 
 // Per-step timeout for photo_retry. Mobile networks can hang a put() forever;
 // without these the manual "Retry sync" UI button would never reject.
+// Per-op timeout helper. Attaches a structured error so callers can
+// distinguish timeouts from real Firestore failures and surface the
+// operation label + duration in UI diagnostics. Without this, every
+// inner timeout looked like 'firestore/unknown' to the user.
 function _queueWithTimeout(promise, ms, label) {
   let timer;
   return Promise.race([
     Promise.resolve(promise).finally(() => clearTimeout(timer)),
-    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(label + ' timed out')), ms); })
+    new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        const err = new Error(label + ' timed out after ' + ms + 'ms');
+        err.code = 'firestore/timeout';
+        err.timeoutLabel = label;
+        err.timeoutMs = ms;
+        reject(err);
+      }, ms);
+    })
   ]);
 }
 

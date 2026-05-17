@@ -1,5 +1,105 @@
 # Retail Inspection App - Progress Log
 
+## 2026-05-18 - Intent-aware Firestore timeout policy (Save & Submit fix)
+
+**Reported by:** user (iPhone LINE in-app browser)
+
+**Symptom:** Tap Save & Submit → modal stuck on "Saving draft" → diagnostic shows
+`Last Firestore error: firestore/unknown` → `⚠️ บันทึกร่างออฟไลน์แล้ว — Submit ต้องการ cloud`
+→ `Error: ไม่สามารถ Submit ได้ขณะที่ cloud ไม่พร้อม` → button becomes Retry.
+
+**Root cause (Codex binary search):** timeout stacking mismatch. `inspect.html`
+sets `CLOUD_SAVE_TIMEOUT_MS = 90000` ms for the outer Save & Submit budget, but
+the inner `_queueWithTimeout(..., 10000, 'inspection write')` inside
+`saveInspection()` was hard-coded to 10 s for both draft and strict paths. On
+iPhone LINE WebView (WKWebView) a legitimate first-write Firestore ACK can take
+12–30 s after a cold reconnect because IndexedDB persistence flush + WebSocket
+handshake compete with the in-app browser's main thread budget. The inner 10 s
+fires before the outer 90 s, strict save rejects, and because the rejected
+error had no `e.code` field, the UI surfaced `firestore/unknown`.
+
+**Fix:** intent-aware timeout policy, threaded through `opts.timeoutMs`:
+
+| Call                     | Non-strict default | Strict default | Override   |
+|--------------------------|--------------------|----------------|------------|
+| `saveInspection`         | 10 s               | 60 s           | `opts.timeoutMs` |
+| `updateUnitStatus`       | 10 s               | 30 s           | `opts.timeoutMs` |
+| `createDefectFromItem`   | n/a                | n/a            | `opts.timeoutMs` (default 15 s) |
+
+`submitInspection` now explicitly passes `{ strict: true, timeoutMs: 60000 }`
+to `saveInspection`, `{ strict: true, timeoutMs: 30000 }` to
+`updateUnitStatus`, and `{ timeoutMs: 15000 }` to every
+`createDefectFromItem` call. Worst-case end-to-end strict submit budget for an
+N-fail inspection is `N × 15 + 60 + 30` seconds, all inside the outer 90 s
+modal timer when `N ≤ 0`. For larger N the modal timer will need to be lifted
+by the caller — out of scope for this fix.
+
+**Diagnostic improvements:**
+
+- `_queueWithTimeout` now attaches `err.code = 'firestore/timeout'`,
+  `err.timeoutLabel`, `err.timeoutMs`, and a descriptive
+  `"<label> timed out after <ms>ms"` message. Our self-timeouts can be told
+  apart from real `firestore/unavailable`, `firestore/permission-denied`, etc.
+- `__lastFirestoreError` now carries `{ code, message, where, timeoutMs }` in
+  all three call sites (`saveInspection`, `updateUnitStatus`,
+  `createDefectFromItem`).
+- `_submitDiagnostics()` in `inspect.html` surfaces `where`, `timeoutMs`, and
+  the structured message — e.g.
+  `Last Firestore error: firestore/timeout @ saveInspection (timeout 60000ms) — inspection write timed out after 60000ms`.
+  When the code is `firestore/timeout` it also nudges the user to retry in
+  Safari/Chrome.
+
+**Files changed:**
+
+- `src/data/firestore.js` — `_queueWithTimeout`, `saveInspection`,
+  `updateUnitStatus`, `createDefectFromItem`, `submitInspection`.
+- `inspect.html` — `_submitDiagnostics()` upgrade + cache-bump
+  `v=20260517-readtimeout` → `v=20260518-strict-timeout`.
+- `dashboard.html`, `defects.html`, `index.html`, `manager.html` — cache-bump.
+- `tests/photo-queue-checks.js` — 14 new regression checks proving the new
+  policy, plus 2 legacy regex updates to accept the
+  `{ strict: true, timeoutMs: N }` call shape.
+
+**Tests:**
+
+- `npm run check:syntax` — pass.
+- `node tests/photo-queue-checks.js` — 132/132 pass (was 117 pre-fix).
+- `node tests/add-room-regression.js` — pass.
+- `node tests/pdf-report-checks.js` + `pdf-runtime-checks.js` — pass.
+- `node tests/bugfix4-checks.js` — 16/16 pass.
+
+**Regression guards added:**
+
+- `queueWithTimeout-structured-error`
+- `saveInspection-strict-default-60s`
+- `updateUnitStatus-strict-default-30s`
+- `createDefectFromItem-opts-timeoutMs`
+- `createDefectFromItem-where-tag`
+- `submitInspection-passes-defect-timeout` / `-save-timeout` / `-unit-timeout`
+- `lastFirestoreError-where-saveInspection` / `-updateUnitStatus`
+- `lastFirestoreError-timeoutMs-passthrough`
+- `submitDiag-shows-where` / `-shows-timeoutMs` / `-timeout-tip`
+- `no-legacy-10s-inline-inspection-write` — fails if someone reverts to the
+  hard-coded 10 s inline inspection-write timeout.
+
+**Remaining risk for iPhone LINE browser:**
+
+- If the LINE WebView blocks IndexedDB persistence entirely (some LINE
+  versions have done this), Firestore's offline queue can't drain and even
+  60 s won't help — the user will still see `firestore/timeout`. The new
+  diagnostic surfaces this clearly and the toast directs them to open the
+  page in Safari/Chrome.
+- True network failures (>60 s ACK from Firestore) will now show
+  `firestore/timeout @ saveInspection (timeout 60000ms)` — an honest signal
+  that the cloud is slow, not a generic `firestore/unknown`.
+- The cloud-authoritative invariant for Submit is preserved: we do **not**
+  fake "Done" on timeout. The inspection stays in draft, the user retries.
+
+**Deploy:** `npx -y firebase-tools@latest deploy --only hosting` (cache key
+bumped so all clients re-fetch JS modules).
+
+---
+
 ## 2026-05-03 - Codex
 
 Phase: Phase 0 through Phase 4 MVP foundation

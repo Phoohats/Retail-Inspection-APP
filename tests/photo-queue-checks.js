@@ -107,7 +107,9 @@ check('queue-last-error-surface', firestore.includes('window.__lastQueueError'),
 
 // Submit safety — strict saveInspection on the final transition + no silent
 // localStorage fallback inside createDefectFromItem.
-check('save-strict-mode', firestore.includes('opts.strict') && firestore.includes('saveInspection(inspection, { strict: true })'), 'saveInspection has a strict mode used by submitInspection');
+// 2026-05-18: submitInspection now passes explicit timeoutMs alongside
+// strict:true, so we look for the strict flag (with optional timeoutMs).
+check('save-strict-mode', firestore.includes('opts.strict') && /saveInspection\(inspection,\s*\{\s*strict:\s*true(?:\s*,\s*timeoutMs:\s*\d+)?\s*\}\)/.test(firestore), 'saveInspection has a strict mode used by submitInspection');
 check('defect-no-silent-fallback', !/createDefectFromItem[\s\S]{0,500}catch\s*\(e\)\s*\{[\s\S]{0,200}_localGet\(LOCAL_KEYS\.DEFECTS\)/.test(firestore), 'createDefectFromItem no longer falls back to localStorage on Firebase failure');
 
 // Pending-photo pre-submit warning + retry-first affordance.
@@ -223,7 +225,7 @@ check('manualRetry-shows-kept-count', inspect.includes('r.kept') && inspect.incl
 
 // P2: updateUnitStatus must support strict mode and submit must use it
 check('updateUnitStatus-strict', /async function updateUnitStatus[\s\S]{0,2000}if\s*\(strict\)\s*throw/.test(firestore) && firestore.includes('opts.strict'), 'updateUnitStatus supports strict mode that rethrows on Firebase failure (P2)');
-check('submit-strict-unit-status', /submitInspection[\s\S]{0,3000}updateUnitStatus\([\s\S]{0,400}\{\s*strict:\s*true\s*\}\)/.test(firestore), 'submitInspection passes strict:true to updateUnitStatus (P2)');
+check('submit-strict-unit-status', /submitInspection[\s\S]{0,4000}updateUnitStatus\([\s\S]{0,400}\{\s*strict:\s*true(?:\s*,\s*timeoutMs:\s*\d+)?\s*\}\)/.test(firestore), 'submitInspection passes strict:true to updateUnitStatus (P2)');
 check('updateUnitStatus-firestore-error-tracked', /updateUnitStatus[\s\S]{0,500}__lastFirestoreError/.test(firestore), 'updateUnitStatus tracks lastFirestoreError on failure');
 
 // P2: Deterministic defect ID — retry idempotent
@@ -240,6 +242,86 @@ check('mobile-save-timeout-60s-min', /CLOUD_SAVE_TIMEOUT_MS\s*=\s*([6-9]\d|\d{3,
 check('submit-diagnostics-ui', inspect.includes('id="submitDiag"') && inspect.includes('_cloudWriteErrorMessage') && inspect.includes('_isLineInAppBrowser'), 'submit modal shows actionable diagnostics after save/submit errors');
 check('firestore-error-diagnostic', firestore.includes('window.__lastFirestoreError') && firestore.includes('firestore/unknown'), 'Firestore write errors are captured for UI diagnostics');
 check('legacy-dataurl-stripped', firestore.includes('hadLegacyDataUrl') && /dataUrl:\s*''/.test(firestore) && !firestore.includes('legacyDataUrl'), 'legacy base64 dataUrl is stripped from inspection documents');
+
+// ── 2026-05-18 Intent-aware timeout policy (Codex Save-&-Submit fix) ─────
+// Root cause: inner _queueWithTimeout was hard-coded to 10000 ms even in
+// strict (Save & Submit) mode. On iPhone LINE WebView a legitimate
+// Firestore ACK can take 12–30 s, so the inner 10 s timer would fire and
+// strict submit would surface as "firestore/unknown" — even though the
+// outer CLOUD_SAVE_TIMEOUT_MS was 90 s. Fix: pass opts.timeoutMs through,
+// default strict→60 s (saveInspection), strict→30 s (updateUnitStatus),
+// 15 s for defect writes. Diagnostic errors now carry code/where/timeoutMs.
+
+// 1) _queueWithTimeout must emit a structured timeout error (code +
+// timeoutLabel + timeoutMs) so the UI can tell our self-timeout apart
+// from a real Firestore rejection.
+check('queueWithTimeout-structured-error',
+  /_queueWithTimeout[\s\S]{0,500}err\.code\s*=\s*['"]firestore\/timeout['"]/.test(firestore)
+  && /err\.timeoutLabel\s*=\s*label/.test(firestore)
+  && /err\.timeoutMs\s*=\s*ms/.test(firestore),
+  '_queueWithTimeout attaches code=firestore/timeout, timeoutLabel, timeoutMs (2026-05-18)');
+
+// 2) saveInspection strict default must be at least 60 s now (was 10 s
+// inline; that killed Save & Submit on iPhone LINE).
+check('saveInspection-strict-default-60s',
+  /saveInspection[\s\S]{0,1500}timeoutMs\s*=\s*Number\(opts\.timeoutMs\)\s*>\s*0[\s\S]{0,200}\?\s*Number\(opts\.timeoutMs\)[\s\S]{0,200}:\s*\(strict\s*\?\s*60000\s*:\s*10000\)/.test(firestore),
+  'saveInspection strict default timeout is 60000 ms (non-strict 10000)');
+
+// 3) updateUnitStatus strict default must be at least 30 s.
+check('updateUnitStatus-strict-default-30s',
+  /updateUnitStatus[\s\S]{0,1500}timeoutMs\s*=\s*Number\(opts\.timeoutMs\)\s*>\s*0[\s\S]{0,200}\?\s*Number\(opts\.timeoutMs\)[\s\S]{0,200}:\s*\(strict\s*\?\s*30000\s*:\s*10000\)/.test(firestore),
+  'updateUnitStatus strict default timeout is 30000 ms (non-strict 10000)');
+
+// 4) createDefectFromItem must accept opts.timeoutMs (default 15 s) and
+// record __lastFirestoreError with where='createDefectFromItem'.
+check('createDefectFromItem-opts-timeoutMs',
+  /createDefectFromItem\([\s\S]{0,200}opts\s*=\s*\{\}\)[\s\S]{0,2000}timeoutMs\s*=\s*Number\(opts\.timeoutMs\)\s*>\s*0\s*\?\s*Number\(opts\.timeoutMs\)\s*:\s*15000/.test(firestore),
+  'createDefectFromItem accepts opts.timeoutMs (default 15000)');
+check('createDefectFromItem-where-tag',
+  /createDefectFromItem[\s\S]{0,3000}window\.__lastFirestoreError\s*=\s*\{[\s\S]{0,300}where:\s*['"]createDefectFromItem['"]/.test(firestore),
+  'createDefectFromItem tags __lastFirestoreError.where');
+
+// 5) submitInspection must thread the long strict budgets through every
+// nested write so the inner timeout matches the outer Save & Submit budget.
+check('submitInspection-passes-defect-timeout',
+  /submitInspection[\s\S]{0,3000}createDefectFromItem\(inspection,\s*item,\s*\{\s*timeoutMs:\s*15000\s*\}\)/.test(firestore),
+  'submitInspection passes timeoutMs:15000 to createDefectFromItem');
+check('submitInspection-passes-save-timeout',
+  /submitInspection[\s\S]{0,4000}saveInspection\(inspection,\s*\{\s*strict:\s*true,\s*timeoutMs:\s*60000\s*\}\)/.test(firestore),
+  'submitInspection passes strict:true + timeoutMs:60000 to saveInspection');
+check('submitInspection-passes-unit-timeout',
+  /submitInspection[\s\S]{0,4000}updateUnitStatus\([\s\S]{0,300}\{\s*strict:\s*true,\s*timeoutMs:\s*30000\s*\}\)/.test(firestore),
+  'submitInspection passes strict:true + timeoutMs:30000 to updateUnitStatus');
+
+// 6) __lastFirestoreError must include where + timeoutMs everywhere so
+// the diagnostic toast can tell the user which call timed out.
+check('lastFirestoreError-where-saveInspection',
+  /saveInspection[\s\S]{0,2500}window\.__lastFirestoreError\s*=\s*\{[\s\S]{0,400}where:\s*['"]saveInspection['"]/.test(firestore),
+  '__lastFirestoreError carries where=saveInspection on failure');
+check('lastFirestoreError-where-updateUnitStatus',
+  /updateUnitStatus[\s\S]{0,2500}window\.__lastFirestoreError\s*=\s*\{[\s\S]{0,400}where:\s*['"]updateUnitStatus['"]/.test(firestore),
+  '__lastFirestoreError carries where=updateUnitStatus on failure');
+check('lastFirestoreError-timeoutMs-passthrough',
+  /__lastFirestoreError\s*=\s*\{[\s\S]{0,400}timeoutMs:\s*e\s*&&\s*e\.timeoutMs/.test(firestore),
+  '__lastFirestoreError propagates the inner timeoutMs from the rejected error');
+
+// 7) Diagnostic UI must render where/code/timeoutMs (not just code).
+check('submitDiag-shows-where',
+  /_submitDiagnostics[\s\S]{0,2000}lastFirestore\.where/.test(inspect),
+  '_submitDiagnostics surfaces lastFirestore.where in the toast');
+check('submitDiag-shows-timeoutMs',
+  /_submitDiagnostics[\s\S]{0,2000}lastFirestore\.timeoutMs/.test(inspect),
+  '_submitDiagnostics surfaces lastFirestore.timeoutMs in the toast');
+check('submitDiag-timeout-tip',
+  /firestore\/timeout[\s\S]{0,300}Safari|Tip:\s*cloud\s*is\s*slow/.test(inspect),
+  '_submitDiagnostics adds a Safari/Chrome tip when code === firestore/timeout');
+
+// 8) Regression guard — strict path must NOT use the legacy hard-coded
+// 10 s inline timeout against the inspection write. (If someone reverts
+// to "10000, 'inspection write'" this test fails.)
+check('no-legacy-10s-inline-inspection-write',
+  !/_queueWithTimeout\([\s\S]{0,200}set\([\s\S]{0,200},\s*10000,\s*['"]inspection write['"]/.test(firestore),
+  'inspection-write no longer pinned to 10000 ms (must derive from opts)');
 
 let failed = 0;
 for (const result of results) {
