@@ -33,10 +33,14 @@ const DEFAULT_TEMPLATE_VERSION_ID = 'local-v1';
 async function getProjects() {
   if (USE_FIREBASE && db) {
     try {
-      const snap = await db.collection(COLLECTIONS.PROJECTS)
-        .where('isActive', '==', true)
-        .orderBy('name')
-        .get();
+      const snap = await _queueWithTimeout(
+        db.collection(COLLECTIONS.PROJECTS)
+          .where('isActive', '==', true)
+          .orderBy('name')
+          .get(),
+        8000,
+        'projects list read'
+      );
       return snap.docs.map(d => ({ id: d.id, ...d.data() }));
     } catch (e) { console.warn('getProjects:', e.message); }
   }
@@ -47,7 +51,11 @@ async function getProject(projectId) {
   if (!projectId) return null;
   if (USE_FIREBASE && db) {
     try {
-      const doc = await db.collection(COLLECTIONS.PROJECTS).doc(projectId).get();
+      const doc = await _queueWithTimeout(
+        db.collection(COLLECTIONS.PROJECTS).doc(projectId).get(),
+        6000,
+        'project read'
+      );
       return doc.exists ? { id: doc.id, ...doc.data() } : null;
     } catch (e) { console.warn('getProject:', e.message); }
   }
@@ -63,7 +71,14 @@ async function getUnits() {
     try {
       // Use simple .get() (no where+orderBy) to avoid composite-index requirement.
       // Filter and sort in JS — fine for typical retail unit counts (<500).
-      const snap = await db.collection(COLLECTIONS.UNITS).get();
+      // 8 s inner cap — same reason as the write timeouts; a hung Firestore
+      // .get() in LINE WebView used to leave the index page on "Loading..."
+      // forever.
+      const snap = await _queueWithTimeout(
+        db.collection(COLLECTIONS.UNITS).get(),
+        8000,
+        'units list read'
+      );
       const firestoreUnits = snap.docs
         .map(d => _normalizeUnit({ id: d.id, ...d.data() }))
         .filter(u => !u.isArchived)
@@ -104,7 +119,11 @@ async function getUnitById(unitId) {
   if (!unitId) return null;
   if (USE_FIREBASE && db) {
     try {
-      const doc = await db.collection(COLLECTIONS.UNITS).doc(unitId).get();
+      const doc = await _queueWithTimeout(
+        db.collection(COLLECTIONS.UNITS).doc(unitId).get(),
+        8000,
+        'unit read'
+      );
       return doc.exists ? _normalizeUnit({ id: doc.id, ...doc.data() }) : null;
     } catch (e) { console.warn('getUnitById:', e.message); }
   }
@@ -258,10 +277,14 @@ async function getInspection(unitId) {
 async function getInspectionHistory(unitId) {
   if (USE_FIREBASE && db) {
     try {
-      const snap = await db.collection(COLLECTIONS.INSPECTIONS)
-        .where('unitId', '==', unitId)
-        .orderBy('round', 'desc')
-        .get();
+      const snap = await _queueWithTimeout(
+        db.collection(COLLECTIONS.INSPECTIONS)
+          .where('unitId', '==', unitId)
+          .orderBy('round', 'desc')
+          .get(),
+        8000,
+        'inspection history read'
+      );
       return snap.docs.map(d => _normalizeInspection({ id: d.id, ...d.data() }));
     } catch (e) { console.warn('getInspectionHistory:', e.message); }
   }
@@ -376,7 +399,11 @@ async function getInspectionById(inspectionId) {
   if (!inspectionId) return null;
   if (USE_FIREBASE && db) {
     try {
-      const doc = await db.collection(COLLECTIONS.INSPECTIONS).doc(inspectionId).get();
+      const doc = await _queueWithTimeout(
+        db.collection(COLLECTIONS.INSPECTIONS).doc(inspectionId).get(),
+        8000,
+        'inspection read'
+      );
       return doc.exists ? _normalizeInspection({ id: doc.id, ...doc.data() }) : null;
     } catch (e) { console.warn('getInspectionById:', e.message); }
   }
@@ -387,7 +414,11 @@ async function getInspectionById(inspectionId) {
 async function getAllInspections() {
   if (USE_FIREBASE && db) {
     try {
-      const snap = await db.collection(COLLECTIONS.INSPECTIONS).orderBy('updatedAt', 'desc').get();
+      const snap = await _queueWithTimeout(
+        db.collection(COLLECTIONS.INSPECTIONS).orderBy('updatedAt', 'desc').get(),
+        10000,
+        'inspections list read'
+      );
       return snap.docs.map(d => _normalizeInspection({ id: d.id, ...d.data() }));
     } catch (e) { console.warn('getAllInspections:', e.message); }
   }

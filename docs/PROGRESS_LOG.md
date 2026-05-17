@@ -1444,3 +1444,56 @@ Risks/Notes:
 Next recommended step:
 - If PDF image/signature rendering must be validated locally, deploy/update Storage CORS for the local test origin or use the configured Firebase Hosting/live origin.
 - Have Claude or the next agent start by reading this entry, `src/print/signatureAdapter.js`, and the three updated tests before changing print/export/save flows.
+
+---
+
+## 2026-05-17 — Read-path timeout, local-first saveDraft, cloud-authoritative submit, Force Pass checkbox
+
+After Codex review of the 2026-05-17 hangfix deploy found 4 remaining issues, applied production-safe scoped fixes.
+
+### Root causes addressed
+
+1. **Read paths had no inner timeout** — `inspect.html init()` awaited `getRoomById`, `getInspectionById`, `getInspection` which each called `await db.collection().doc().get()` with no per-call cap. In LINE WebView the .get() promise never resolves → page sat on "Loading..." forever. Write paths were already fixed but read paths were the remaining hang surface.
+
+2. **saveDraft felt like a hang** — `_strictSaveOrFallback` always tried cloud first (10 s strict) before falling back to localStorage. User waited 10 s on bad network before seeing "✅ saved offline" — felt broken.
+
+3. **Submit/Commit could fake "Done"** — if strict save fell back to offline-only, the stepper still tried to proceed to the submit step. The final transition is supposed to be cloud-authoritative; lying with "✅ Done" while server never acked is a data-integrity risk.
+
+4. **Force Pass needed explicit confirmation** — the modal had reason + name fields but no confirmation checkbox. Easy to mis-tap and force-pass an entire inspection accidentally.
+
+### Files changed
+
+- `src/data/firestore.js` — wrapped 5 read sites in `_queueWithTimeout` (6–10 s caps):
+  `getProjects` · `getProject` · `getUnits` · `getUnitById` · `getInspectionById` · `getAllInspections` · `getInspectionHistory`.
+- `inspect.html`:
+  - Status-bar `#initProgress` span + `_setInitProgress()` helper. `init()` now shows "กำลังโหลดข้อมูลห้อง..." → "กำลังโหลดข้อมูลการตรวจ..." instead of a blank screen.
+  - `saveDraft()` rewritten **local-first**: `saveInspection({ localOnly: true })` resolves in <100 ms → user sees "💾 บันทึกในเครื่องแล้ว — กำลัง sync" and the button is freed; cloud sync fires-and-forgets in the background with its own 10 s cap.
+  - `_reapplyLivePhotoMap()` helper — same blob/localUrl restoration logic used by both the local-first save AND the background cloud sync, so previews don't flicker when the cloud save returns.
+  - `onSubmitConfirm` + `onCommitConfirm`: **abort if `_strictSaveOrFallback.strictOk === false`**. Stepper marks save step ⚠️ failed; clear Thai message: "ไม่สามารถ Submit ได้ขณะที่ cloud ไม่พร้อม ... กด Retry เมื่อสัญญาณกลับมา". No "Done" until cloud truly succeeded.
+  - Force Pass modal: added `#fpConfirmCheckbox` with text "ยืนยัน Force Pass และเข้าใจว่ารายการนี้จะถูกนับเป็น Pass". OK button starts disabled, enabled live by `_validateForcePass()` once name + reason ≥ 5 chars + checkbox all present. `confirmForcePass()` guards against bypass with `if (!checked) showToast(...)`.
+- `tests/photo-queue-checks.js` — +14 new checks for the 4 fixes; 3 stale checks retargeted (now 117 total).
+- `tests/bugfix4-checks.js` — B1-restore/B1-byPhotoId widened to scan whole file (helper extracted from saveDraft body).
+- Cache-bump `v=20260517-hangfix` → `v=20260517-readtimeout`.
+
+### Tests run
+
+| Suite | Result |
+|-------|--------|
+| `npm run check:syntax` | PASS |
+| `node tests/photo-queue-checks.js` | **117/117 PASS** (+14 new) |
+| `node tests/add-room-regression.js` | PASS |
+| `node tests/pdf-report-checks.js` | **99/99 PASS** |
+| `npm run check` (8 suites) | all PASS |
+| `node tests/pdf-runtime-checks.js` | 38/38 PASS |
+| `node tests/phase7-manager-checks.js` | 40/40 PASS |
+| `node tests/bugfix4-checks.js` | 16/16 PASS |
+| `node tests/code-quality-checks.js` | 19/19 PASS |
+| `npm run check:release` | PASS |
+
+### Remaining risks
+
+- Real-device QA not yet performed for any of these 4 fixes — recommend a manual run on iPhone Safari + iPhone LINE in-app browser before sign-off.
+- Background cloud sync in `saveDraft` swallows errors with a `console.warn`; user only sees "บันทึกในเครื่อง — จะ sync เมื่อระบบพร้อม" in the save-state span. If you want a more visible offline indicator, wire `window.__lastFirestoreError` into the status bar.
+- Submit-abort-on-offline-save can frustrate users in genuinely offline situations — they CAN save draft offline, but cannot Submit until network returns. This is intentional (cloud-authoritative final transition) but worth communicating in user training.
+- Read timeouts (6–10 s) plus localStorage fallback mean init() can take up to ~20 s on a cold cellular start before showing the checklist. Acceptable but worth watching.
+

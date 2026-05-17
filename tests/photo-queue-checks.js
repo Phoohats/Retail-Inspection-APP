@@ -31,8 +31,10 @@ check('queue-keeps-evidence', firestore.includes("op.type === 'photo_retry') rem
 // Save draft uses the same resilient helper as submit/commit now. A cloud
 // timeout must fall back to local cache instead of leaving the user stuck on
 // "save draft timed out".
-check('save-draft-uses-fallback-helper', /async function saveDraft\(\)[\s\S]{0,1200}_strictSaveOrFallback\(inspection,\s*'save draft'\)/.test(inspect), 'saveDraft uses resilient cloud/local fallback helper');
-check('save-draft-offline-feedback', /Draft saved offline/.test(inspect) && /Saved offline/.test(inspect), 'saveDraft shows offline-cache success instead of timeout failure');
+// 2026-05-17 Codex review: saveDraft is now LOCAL-FIRST (no waiting for
+// cloud) — checks reflect the new shape. Cloud sync runs in background.
+check('save-draft-local-first-helper', /async function saveDraft\(\)[\s\S]{0,2000}saveInspection\(inspection,\s*\{\s*localOnly:\s*true\s*\}\)/.test(inspect), 'saveDraft saves to localStorage first (no cloud wait)');
+check('save-draft-bg-sync-feedback', /บันทึกในเครื่อง — จะ sync เมื่อระบบพร้อม/.test(inspect), 'saveDraft shows clear background-sync status text');
 check('submit-timeout', /withTimeout\(submitInspection\(inspection\.id\),\s*CLOUD_SUBMIT_TIMEOUT_MS,\s*'submit'\)/.test(inspect), 'submit modal has a submit timeout');
 check('commit-refresh', inspect.includes("'submit before commit'") && inspect.includes('_openSignOffDialog();'), 'Commit from draft submits with id and refreshes before opening sign-off');
 check('commit-save-timeout', /_strictSaveOrFallback\(inspection,\s*'save before commit'\)/.test(inspect), 'commit modal wraps strict saveInspection in a cloud timeout (now via _strictSaveOrFallback helper)');
@@ -127,7 +129,11 @@ check('firestore-localonly-option', /const localOnly\s*=\s*Boolean\(opts\.localO
 check('strict-save-timeout-bumped', /CLOUD_SAVE_TIMEOUT_MS\s*=\s*90000/.test(inspect), 'CLOUD_SAVE_TIMEOUT_MS bumped to 90s for LINE WebView tolerance');
 check('submit-uses-strict-helper', /_strictSaveOrFallback\(inspection,\s*'save before submit'\)/.test(inspect), 'onSubmitConfirm uses _strictSaveOrFallback');
 check('commit-uses-strict-helper', /_strictSaveOrFallback\(inspection,\s*'save before commit'\)/.test(inspect), 'onCommitConfirm uses _strictSaveOrFallback');
-check('strict-fallback-ui-feedback', /Draft saved \(offline cache/.test(inspect), 'modal shows "offline cache" feedback when strict save fell back');
+// 2026-05-17 Codex review: submit/commit no longer proceed past save if
+// the strict save fell back to offline — they fail-fast with a clear
+// Thai message instead of faking "Done". The legacy "offline cache" UI
+// feedback is replaced by the abort branch checked below.
+check('strict-fallback-aborts-submit-commit', /ต้องการ cloud/.test(inspect) && /ระบบจะ sync อัตโนมัติเมื่อเชื่อมต่อกลับมา/.test(inspect), 'submit & commit abort with a clear Thai message when strict save fell offline');
 
 // ── 2026-05-17 P1 — Firestore inner timeout on EVERY write site ─────────
 // Root cause that caused user's "save hangs forever in LINE WebView":
@@ -143,6 +149,39 @@ check('firestore-unit-status-timeout', /unit status write/.test(firestore) && /_
 check('force-pass-btn-lbl-always', /id="forcePassBtn"[\s\S]{0,400}btn-lbl-always[\s\S]{0,40}Force Pass/.test(inspect), 'Force Pass button uses .btn-lbl-always so text stays visible on mobile');
 check('commit-btn-lbl-always', /id="signOffBtn"[\s\S]{0,400}btn-lbl-always[\s\S]{0,40}Commit/.test(inspect), 'Commit button uses .btn-lbl-always so text stays visible on mobile');
 check('btn-lbl-always-css', /\.btn-lbl-always\s*\{\s*display:\s*inline\s*\}/.test(inspect), '.btn-lbl-always CSS overrides the mobile hide rule');
+
+// ── 2026-05-17 Codex review followup ────────────────────────────────────
+// P1: Firestore READ paths must also have inner timeouts. Otherwise
+// inspect.html init() stays on "Loading..." forever when .get() hangs.
+check('firestore-units-read-timeout', /units list read/.test(firestore) && /_queueWithTimeout[\s\S]{0,200}UNITS\)\.get/.test(firestore), 'getUnits Firestore .get() has inner timeout');
+check('firestore-unit-by-id-read-timeout', /unit read/.test(firestore) && /_queueWithTimeout[\s\S]{0,200}UNITS\)\.doc\(unitId\)\.get/.test(firestore), 'getUnitById Firestore .get() has inner timeout');
+check('firestore-inspection-by-id-read-timeout', /inspection read/.test(firestore) && /_queueWithTimeout[\s\S]{0,200}INSPECTIONS\)\.doc\(inspectionId\)\.get/.test(firestore), 'getInspectionById Firestore .get() has inner timeout');
+check('firestore-inspections-list-read-timeout', /inspections list read/.test(firestore), 'getAllInspections Firestore .get() has inner timeout');
+check('firestore-inspection-history-read-timeout', /inspection history read/.test(firestore), 'getInspectionHistory Firestore .get() has inner timeout');
+check('firestore-projects-read-timeout', /projects list read/.test(firestore) && /project read/.test(firestore), 'getProjects + getProject Firestore .get() have inner timeouts');
+
+// P2: Save Draft must save local FIRST, then sync cloud in background,
+// so user sees feedback in <1 s instead of waiting 10 s for the cloud try.
+check('save-draft-local-first', /saveInspection\(inspection,\s*\{\s*localOnly:\s*true\s*\}\)/.test(inspect) && /async function saveDraft/.test(inspect), 'saveDraft does local-first save (no waiting for cloud)');
+check('save-draft-background-sync', /async function saveDraft[\s\S]{0,2000}saveInspection\(inspection\)\.then/.test(inspect), 'saveDraft kicks off cloud sync in background (fire-and-forget)');
+check('save-draft-immediate-feedback', /บันทึกในเครื่องแล้ว — กำลัง sync/.test(inspect), 'saveDraft shows immediate "saved locally / syncing" feedback');
+
+// P2: Submit/Commit must NOT proceed past the save step when cloud save
+// fell back to localStorage — final transition is cloud-authoritative.
+check('submit-blocks-on-offline-save', /save before submit[\s\S]{0,400}!_r1\.strictOk[\s\S]{0,400}Submit ต้องการ cloud/.test(inspect), 'Save & Submit aborts when strict save fell back to offline');
+check('commit-blocks-on-offline-save', /save before commit[\s\S]{0,400}!_rc1\.strictOk[\s\S]{0,400}Commit ต้องการ cloud/.test(inspect), 'Submit & Sign aborts when strict save fell back to offline');
+
+// P2: Force Pass confirmation checkbox + live validation
+check('force-pass-checkbox', /id="fpConfirmCheckbox"/.test(inspect) && /ยืนยัน Force Pass[\s\S]{0,40}เข้าใจ/.test(inspect), 'Force Pass modal has confirmation checkbox with explicit Thai text');
+check('force-pass-validate-fn', /function _validateForcePass\(\)/.test(inspect) && /reason\.length >= 5 && checked/.test(inspect), '_validateForcePass enables OK only when name + reason + checkbox all present');
+check('force-pass-confirm-checks-checkbox', /confirmForcePass[\s\S]{0,400}!checked[\s\S]{0,200}กรุณาติ๊ก checkbox/.test(inspect), 'confirmForcePass guards against checkbox unchecked');
+check('force-pass-default-disabled', /id="fpConfirmBtn"[\s\S]{0,300}disabled/.test(inspect), 'Force Pass OK button starts disabled (default state)');
+
+// Init progress indicator — kills the "stuck at Loading..." complaint
+check('init-progress-element', /id="initProgress"/.test(inspect), 'inspect.html has an initProgress span in the status bar');
+check('init-progress-helper', /function _setInitProgress\(text\)/.test(inspect), '_setInitProgress() helper exists');
+check('init-shows-loading-unit', /กำลังโหลดข้อมูลห้อง\.\.\./.test(inspect), 'init() shows "loading unit" progress text');
+check('init-shows-loading-inspection', /กำลังโหลดข้อมูลการตรวจ\.\.\./.test(inspect), 'init() shows "loading inspection" progress text');
 
 // ── Final-state recognition ─────────────────────────────────────────────
 // sign-off writes workflowStatus:'signed' + isFinal:true. Any UI affordance

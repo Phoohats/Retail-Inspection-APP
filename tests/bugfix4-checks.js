@@ -18,8 +18,11 @@ const sdEnd  = src.indexOf('\nasync function submitCurrentInspection()', sdIdx);
 const sdBlock = src.slice(sdIdx, sdEnd);
 
 check('B1-liveMap',    sdBlock.includes('_liveMap'),                       '_liveMap snapshot created before saveInspection',        '_liveMap missing — blob URLs not preserved');
-check('B1-restore',    sdBlock.includes('orig && !p.downloadUrl'),         'blob URLs restored after saveInspection if missing',     'restore condition not found');
-check('B1-byPhotoId',  sdBlock.includes('x.photoId === p.photoId'),        'photos matched by photoId (not fragile index)',           'photoId match missing — restoration unreliable');
+// 2026-05-17: photo-restore logic was extracted into _reapplyLivePhotoMap()
+// helper to avoid duplicating it between saveDraft and the new background
+// cloud-sync path. Look at the whole file, not just the saveDraft body.
+check('B1-restore',    src.includes('orig && !p.downloadUrl'),             'blob URLs restored after saveInspection if missing',     'restore condition not found');
+check('B1-byPhotoId',  src.includes('x.photoId === p.photoId'),            'photos matched by photoId (not fragile index)',           'photoId match missing — restoration unreliable');
 check('B1-innerHTML',  sdBlock.includes('btn.innerHTML'),                  'btn.innerHTML used (emoji preserved on reset)',           'btn.textContent used — emoji icon will be destroyed on save');
 check('B1-noTextCont', !sdBlock.includes("btn.textContent = 'Save Draft'"),'btn.textContent Save Draft not present',                 "btn.textContent 'Save Draft' still present — will destroy emoji");
 check('B1-finally',    sdBlock.includes('} finally {'),                    'finally block present in saveDraft',                     'no finally block — button may stay disabled on error');

@@ -223,6 +223,7 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
 <div class="status-bar" id="statusBar">
   <div class="status-dot" id="statusDot"></div>
   <span id="statusText">Loading...</span>
+  <span id="initProgress" style="margin-left:12px;font-size:11px;color:#1e3a8a;display:none"></span>
   <span style="margin-left:auto;font-size:10px;color:var(--text-muted)" id="saveState"></span>
   <span id="queueBadge" style="display:none;margin-left:8px;font-size:10px;font-weight:700;color:#ef4444">🔴 <span id="queueCount">0</span> unsynced</span>
   <button id="retrySyncBtn" type="button" onclick="manualRetrySync()" style="display:none;margin-left:8px;font-size:10px;font-weight:700;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;border-radius:4px;padding:2px 8px;cursor:pointer">🔄 Retry sync</button>
@@ -444,20 +445,28 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
       ข้อมูลนี้จะถูกบันทึกในรายงาน
     </p>
     <div class="form-group" style="margin-bottom:10px">
-      <label class="form-label">ผู้อนุมัติ / ชื่อผู้มีอำนาจ *</label>
-      <input class="form-input" id="fpBy" placeholder="ชื่อ-นามสกุล">
+      <label class="form-label" for="fpBy">ผู้อนุมัติ / ชื่อผู้มีอำนาจ *</label>
+      <input class="form-input" id="fpBy" placeholder="ชื่อ-นามสกุล" oninput="_validateForcePass()">
     </div>
     <div class="form-group" style="margin-bottom:10px">
-      <label class="form-label">เหตุผล / ข้อตกลง * (อย่างน้อย 5 ตัวอักษร)</label>
-      <textarea class="form-textarea" id="fpReason" rows="3"
+      <label class="form-label" for="fpReason">เหตุผล / ข้อตกลง * (อย่างน้อย 5 ตัวอักษร)</label>
+      <textarea class="form-textarea" id="fpReason" rows="3" oninput="_validateForcePass()"
         placeholder="เช่น: ผู้เช่ายืนยันรับห้องตามสภาพที่ตกลงกันแล้ว ลงวันที่ ..."></textarea>
     </div>
-    <div style="background:#fef3c7;border-radius:6px;padding:8px 10px;font-size:11px;color:#92400e;margin-bottom:14px">
+    <div style="background:#fef3c7;border-radius:6px;padding:8px 10px;font-size:11px;color:#92400e;margin-bottom:12px">
       ⚠️ การ Force Pass จะเปลี่ยนทุก item ที่เหลือให้เป็น Pass พร้อมบันทึกเหตุผล
     </div>
+    <!-- Confirmation checkbox required by spec — OK disabled until ticked.
+         Prevents accidental Force Pass when user mis-taps the modal button. -->
+    <div class="form-group" style="margin-bottom:14px;background:#fff7ed;border:1px solid #fb923c;border-radius:6px;padding:10px 12px">
+      <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;font-size:13px;color:#9a3412">
+        <input type="checkbox" id="fpConfirmCheckbox" onchange="_validateForcePass()" style="margin-top:3px;flex-shrink:0;width:18px;height:18px;cursor:pointer">
+        <span><b>ยืนยัน Force Pass</b> และเข้าใจว่ารายการนี้จะถูกนับเป็น Pass</span>
+      </label>
+    </div>
     <div style="display:flex;gap:10px;justify-content:flex-end">
-      <button class="btn btn-outline btn-sm" onclick="closeForcePass()">Cancel</button>
-      <button class="btn btn-sm" style="background:#b45309;color:#fff" onclick="confirmForcePass()">⚡ ยืนยัน Force Pass</button>
+      <button class="btn btn-outline btn-sm" onclick="closeForcePass()" aria-label="Cancel Force Pass">Cancel</button>
+      <button class="btn btn-sm" id="fpConfirmBtn" style="background:#b45309;color:#fff;opacity:.55;cursor:not-allowed" onclick="confirmForcePass()" disabled aria-label="Confirm Force Pass">⚡ ยืนยัน Force Pass</button>
     </div>
   </div>
 </div>
@@ -475,16 +484,16 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260517-hangfix"></script>
-<script src="src/data/firestore.js?v=20260517-hangfix"></script>
-<script src="src/data/storage.js?v=20260517-hangfix"></script>
-<script src="src/data/checklist-template.js?v=20260517-hangfix"></script>
-<script src="src/print/pdfFonts.js?v=20260517-hangfix"></script>
-<script src="src/print/pdfImages.js?v=20260517-hangfix"></script>
+<script src="src/config/firebase.js?v=20260517-readtimeout"></script>
+<script src="src/data/firestore.js?v=20260517-readtimeout"></script>
+<script src="src/data/storage.js?v=20260517-readtimeout"></script>
+<script src="src/data/checklist-template.js?v=20260517-readtimeout"></script>
+<script src="src/print/pdfFonts.js?v=20260517-readtimeout"></script>
+<script src="src/print/pdfImages.js?v=20260517-readtimeout"></script>
 <script src="src/print/signatureAdapter.js?v=20260517-signature-adapter"></script>
-<script src="src/print/pdfDocDef.js?v=20260517-hangfix"></script>
-<script src="src/print/pdfReport.js?v=20260517-hangfix"></script>
-<script src="src/print/pdfShare.js?v=20260517-hangfix"></script>
+<script src="src/print/pdfDocDef.js?v=20260517-readtimeout"></script>
+<script src="src/print/pdfReport.js?v=20260517-readtimeout"></script>
+<script src="src/print/pdfShare.js?v=20260517-readtimeout"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -578,14 +587,22 @@ async function init() {
   updateStatusBar();
   if (!UNIT_ID) return showToast('Missing unit id', 'error');
 
+  // Visible progress for cold opens — getRoomById has an 8 s inner cap
+  // now, but cellular cold-start can still feel like a hang without
+  // text feedback. Update once per step.
+  _setInitProgress('กำลังโหลดข้อมูลห้อง...');
   currentUnit = await getRoomById(UNIT_ID);
-  if (!currentUnit) return showToast('Unit not found', 'error');
+  if (!currentUnit) {
+    _setInitProgress('');
+    return showToast('Unit not found', 'error');
+  }
   renderUnitInfo();
 
   // FIX #7: Load inspection by inspectionId param first (for direct history links),
   // then fall back to latest draft for this unit.
   // Do NOT auto-create a new draft if there is a submitted/final inspection —
   // that would discard the completed work from dashboard view.
+  _setInitProgress('กำลังโหลดข้อมูลการตรวจ...');
   const inspId = params.get('inspectionId');
   if (inspId) {
     inspection = await getInspectionById(inspId);
@@ -605,11 +622,21 @@ async function init() {
     showToast(`Inspection ${inspection.workflowStatus} — เปิดดูประวัติ`, 'default');
   }
 
+  _setInitProgress(''); // clear the loading text — checklist about to render
   populateMeta();
   buildCategoryTabs();
   renderChecklist(activeCatId);
   updateProgress();
   await hydratePendingPhotoPreviews();
+}
+
+// Show a one-line progress message in the initial loading area.
+// Inserted between getRoomById and getInspection so the user has visible
+// feedback during the 0–16 s window before the checklist renders, instead
+// of staring at the static "Loading..." empty state.
+function _setInitProgress(text) {
+  const el = document.getElementById('initProgress');
+  if (el) { el.textContent = text || ''; el.style.display = text ? '' : 'none'; }
 }
 
 function makeDraftInspection() {
@@ -1049,6 +1076,24 @@ function autoSaveDraft() {
   }, 3000);
 }
 
+// Helper used by saveDraft: re-apply transient blob/localUrl previews that
+// _normalizePhoto strips for Firestore safety, so the thumbnail strip
+// keeps showing during a save.
+function _reapplyLivePhotoMap(insp, liveMap) {
+  (insp.items || []).forEach(function(item) {
+    var origList = liveMap[item.id] || [];
+    (item.photos || []).forEach(function(p) {
+      var orig = origList.find(function(x) { return x.photoId === p.photoId; });
+      if (orig && !p.downloadUrl && (orig.downloadUrl || orig.localUrl || orig.previewUrl)) {
+        p.downloadUrl = orig.downloadUrl || orig.localUrl || orig.previewUrl || '';
+        p.url         = p.downloadUrl;
+        p.localUrl    = orig.localUrl  || orig.downloadUrl || '';
+        p.previewUrl  = orig.previewUrl || '';
+      }
+    });
+  });
+}
+
 async function saveDraft() {
   // Cancel any pending autosave so two writes don't race.
   clearTimeout(saveTimer);
@@ -1061,9 +1106,7 @@ async function saveDraft() {
   const btn = document.getElementById('saveDraftBtn');
   btn.innerHTML = '💾<span class="btn-lbl"> Saving…</span>';
   document.getElementById('saveState').textContent = 'Saving...';
-  // Snapshot in-memory photo URLs (blob:/localUrl) before saveInspection()
-  // calls _normalizePhoto() which strips them for Firestore safety.
-  // After write completes we restore them so thumbnails keep showing.
+  // Snapshot in-memory photo URLs (blob:/localUrl) before save normalises them
   const _liveMap = {};
   (inspection.items || []).forEach(function(item) {
     if (Array.isArray(item.photos)) {
@@ -1071,28 +1114,38 @@ async function saveDraft() {
     }
   });
   try {
-    const _draftSave = await _strictSaveOrFallback(inspection, 'save draft');
-    inspection = _draftSave.inspection;
-    // Re-apply transient preview URLs for photos that have no cloud URL yet
-    (inspection.items || []).forEach(function(item) {
-      var origList = _liveMap[item.id] || [];
-      (item.photos || []).forEach(function(p) {
-        var orig = origList.find(function(x) { return x.photoId === p.photoId; });
-        if (orig && !p.downloadUrl && (orig.downloadUrl || orig.localUrl || orig.previewUrl)) {
-          p.downloadUrl = orig.downloadUrl || orig.localUrl || orig.previewUrl || '';
-          p.url         = p.downloadUrl;
-          p.localUrl    = orig.localUrl  || orig.downloadUrl || '';
-          p.previewUrl  = orig.previewUrl || '';
-        }
-      });
-    });
+    // ── Local-first save (instant, no network) ──────────────────────────
+    // Codex review 2026-05-17: 10 s wait on cloud-first save felt like a
+    // hang on mobile. Switch to local-first: persist to localStorage now,
+    // unlock the button immediately, then run cloud sync in the background.
+    inspection = await saveInspection(inspection, { localOnly: true });
+    _reapplyLivePhotoMap(inspection, _liveMap);
     await hydratePendingPhotoPreviews();
-    document.getElementById('saveState').textContent = (_draftSave.strictOk ? 'Saved ' : 'Saved offline ') + new Date().toLocaleTimeString();
-    showToast(_draftSave.strictOk ? 'Draft saved' : 'Draft saved offline — will sync later', 'success');
+    document.getElementById('saveState').textContent = 'Saved locally — syncing…';
+    showToast('💾 บันทึกในเครื่องแล้ว — กำลัง sync', 'success');
+    btn.innerHTML = '💾<span class="btn-lbl"> Save</span>';
+    clearOperationLock();
+    updateStickyPrimary();
+
+    // ── Background cloud sync (fire-and-forget) ─────────────────────────
+    // Don't await — let the user keep editing. saveInspection in non-strict
+    // mode has its own inner 10 s timeout + localStorage fallback baked in.
+    saveInspection(inspection).then(function(cloudSaved) {
+      // Update only if user hasn't started another save — guarded by lock.
+      if (!isLocked() && cloudSaved && cloudSaved.id === inspection.id) {
+        // Re-apply previews because cloud save normalised photos again.
+        _reapplyLivePhotoMap(cloudSaved, _liveMap);
+        inspection = cloudSaved;
+      }
+      document.getElementById('saveState').textContent = 'Saved ' + new Date().toLocaleTimeString();
+    }).catch(function(e) {
+      console.warn('saveDraft background cloud sync deferred:', e && e.message);
+      document.getElementById('saveState').textContent = 'บันทึกในเครื่อง — จะ sync เมื่อระบบพร้อม';
+    });
   } catch (e) {
+    // localStorage write itself failed (quota / disabled storage)
     document.getElementById('saveState').textContent = 'Save failed';
-    showToast('Save failed: ' + e.message, 'error');
-  } finally {
+    showToast('Save failed: ' + (e && e.message ? e.message : e), 'error');
     btn.innerHTML = '💾<span class="btn-lbl"> Save</span>';
     clearOperationLock();
     updateStickyPrimary();
@@ -1173,9 +1226,22 @@ async function onSubmitConfirm() {
     collectMeta();
     const _r1 = await _strictSaveOrFallback(inspection, 'save before submit');
     inspection = _r1.inspection;
-    _setStep('submitSteps', 'save', 'done',
-      _r1.strictOk ? '✅ Draft saved'
-                   : '⚠️ Draft saved (offline cache — will sync later)');
+    if (!_r1.strictOk) {
+      // Cloud save fell back to localStorage — DO NOT proceed with submit
+      // because Submit is a cloud-authoritative final transition. Telling
+      // the user "Done" while the server never acknowledged would be lying.
+      _setStep('submitSteps', 'save', 'fail',
+        '⚠️ บันทึกร่างออฟไลน์แล้ว — Submit ต้องการ cloud');
+      errBox.textContent = 'ไม่สามารถ Submit ได้ขณะที่ cloud ไม่พร้อม\n' +
+                           'ร่างถูกบันทึกในเครื่องแล้ว ระบบจะ sync อัตโนมัติเมื่อเชื่อมต่อกลับมา\n' +
+                           'กด Retry เมื่อสัญญาณกลับมาเพื่อ Submit อีกครั้ง';
+      errBox.style.display = '';
+      _showSubmitDiagnostics('submitDiag');
+      confirmBtn.disabled = false; cancelBtn.disabled = false;
+      confirmBtn.textContent = 'Retry';
+      return; // exit try block; finally cleans up the lock
+    }
+    _setStep('submitSteps', 'save', 'done', '✅ Draft saved');
 
     _setStep('submitSteps', 'submit', 'active', '⏳ Submitting inspection…');
     const res = await withTimeout(submitInspection(inspection.id), CLOUD_SUBMIT_TIMEOUT_MS, 'submit');
@@ -1606,18 +1672,40 @@ function openForcePass() {
   _forcePassTarget = 'all';
   document.getElementById('fpReason').value = '';
   document.getElementById('fpBy').value = inspection.inspectedBy || '';
+  const cb = document.getElementById('fpConfirmCheckbox');
+  if (cb) cb.checked = false;
   document.getElementById('forcePassOverlay').classList.add('active');
+  _validateForcePass();
 }
 
 function closeForcePass() {
   document.getElementById('forcePassOverlay').classList.remove('active');
 }
 
+// Enable Confirm only when ALL three gates pass:
+//   1. ผู้อนุมัติ name has content
+//   2. เหตุผล has at least 5 characters
+//   3. confirmation checkbox is ticked
+// Bound to oninput/onchange of each field so the button toggles live.
+function _validateForcePass() {
+  const reason  = (document.getElementById('fpReason').value || '').trim();
+  const byName  = (document.getElementById('fpBy').value || '').trim();
+  const checked = document.getElementById('fpConfirmCheckbox').checked;
+  const btn     = document.getElementById('fpConfirmBtn');
+  if (!btn) return;
+  const ok = byName.length > 0 && reason.length >= 5 && checked;
+  btn.disabled = !ok;
+  btn.style.opacity = ok ? '1' : '.55';
+  btn.style.cursor = ok ? 'pointer' : 'not-allowed';
+}
+
 function confirmForcePass() {
   const reason = document.getElementById('fpReason').value.trim();
   const byName = document.getElementById('fpBy').value.trim();
+  const checked = document.getElementById('fpConfirmCheckbox').checked;
   if (!reason || reason.length < 5) return showToast('กรุณาระบุเหตุผลอย่างน้อย 5 ตัวอักษร', 'error');
   if (!byName) return showToast('กรุณาระบุชื่อผู้อนุมัติ', 'error');
+  if (!checked) return showToast('กรุณาติ๊ก checkbox ยืนยัน Force Pass', 'error');
 
   // Mark all pending items as force-passed
   inspection.items.forEach(item => {
@@ -1720,9 +1808,21 @@ async function onCommitConfirm() {
     collectMeta();
     const _rc1 = await _strictSaveOrFallback(inspection, 'save before commit');
     inspection = _rc1.inspection;
-    _setStep('commitSteps', 'save', 'done',
-      _rc1.strictOk ? '✅ Draft saved'
-                    : '⚠️ Draft saved (offline cache — will sync later)');
+    if (!_rc1.strictOk) {
+      // Commit (sign-off) requires cloud-authoritative submit first.
+      // If even the draft save couldn't reach cloud, do NOT proceed.
+      _setStep('commitSteps', 'save', 'fail',
+        '⚠️ บันทึกร่างออฟไลน์แล้ว — Commit ต้องการ cloud');
+      errBox.textContent = 'ไม่สามารถ Submit & Sign ได้ขณะที่ cloud ไม่พร้อม\n' +
+                           'ร่างถูกบันทึกในเครื่องแล้ว ระบบจะ sync อัตโนมัติเมื่อเชื่อมต่อกลับมา\n' +
+                           'กด Retry เมื่อสัญญาณกลับมาเพื่อ Commit อีกครั้ง';
+      errBox.style.display = '';
+      _showSubmitDiagnostics('commitDiag');
+      confirmBtn.disabled = false; cancelBtn.disabled = false;
+      confirmBtn.textContent = 'Retry';
+      return;
+    }
+    _setStep('commitSteps', 'save', 'done', '✅ Draft saved');
 
     _setStep('commitSteps', 'submit', 'active', '⏳ Submitting inspection…');
     await withTimeout(submitInspection(inspection.id), CLOUD_SUBMIT_TIMEOUT_MS, 'submit before commit');
