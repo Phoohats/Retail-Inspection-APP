@@ -209,9 +209,9 @@
 </div>
 
 <!-- ── SCRIPTS ── -->
-<script src="src/config/firebase.js?v=20260510-pdf6"></script>
-<script src="src/data/firestore.js?v=20260510-pdf6"></script>
-<script src="src/data/checklist-template.js?v=20260510-pdf6"></script>
+<script src="src/config/firebase.js?v=20260517-3bug"></script>
+<script src="src/data/firestore.js?v=20260517-3bug"></script>
+<script src="src/data/checklist-template.js?v=20260517-3bug"></script>
 
 <script>
 // ── STATE ──────────────────────────────────────────────────
@@ -449,8 +449,9 @@ async function saveRoomForm() {
       type:        document.getElementById('fType').value,
       status:      editingRoomId ? (allRooms.find(r => r.id === editingRoomId)?.status || 'pending') : 'pending'
     };
+    const wasNewRoom = !editingRoomId;
     const saved = await window.RetailData.saveRoom(room);
-    if (!editingRoomId) {
+    if (wasNewRoom) {
       allRooms.unshift(saved);
     } else {
       const idx = allRooms.findIndex(r => r.id === editingRoomId);
@@ -460,7 +461,18 @@ async function saveRoomForm() {
     populateYearFilter();
     applyFilters();
     closeRoomModal();
-    showToast(editingRoomId ? '✅ แก้ไขข้อมูลห้องแล้ว' : '✅ เพิ่มห้องใหม่แล้ว');
+    if (wasNewRoom) {
+      // Auto-navigate to the new unit's inspection page so the user
+      // immediately sees the result of their action AND can start the
+      // checklist. Previous behaviour was just a toast — easy to miss,
+      // and required user to scroll the list to find the new card.
+      showToast('✅ เพิ่มห้องใหม่แล้ว — กำลังเปิดหน้าตรวจสอบ...');
+      setTimeout(() => {
+        window.location.href = 'inspect.html?roomId=' + encodeURIComponent(saved.id);
+      }, 600);
+    } else {
+      showToast('✅ แก้ไขข้อมูลห้องแล้ว');
+    }
   } catch (e) {
     showToast('❌ บันทึกไม่สำเร็จ: ' + e.message, 'error');
   } finally {

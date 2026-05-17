@@ -55,6 +55,16 @@ check('images-fallback-source-tag', images.includes("entry.source = 'img-canvas'
 
 // Diagnose helper — for users in LINE webview / iOS who can't open DevTools
 check('report-diagnose', /function diagnose\(inspection\)/.test(report) && /This probe \(single image\)/.test(report), 'pdfReport exposes diagnose(inspection) for in-app testing');
+
+// Bug 2 (Codex 2026-05-17) — PDF signature embed must use the real field
+// names written by the sign-off code, not the legacy guesses
+check('sig-uses-ownerSignatureUrl', report.includes('ownerSignatureUrl'), 'pdfReport collects ownerSignatureUrl (real schema)');
+check('sig-uses-staffSignatureUrl', report.includes('staffSignatureUrl'), 'pdfReport collects staffSignatureUrl (real schema)');
+check('sig-uses-dataUrl-fallback', report.includes('ownerSignatureDataUrl') && report.includes('staffSignatureDataUrl'), 'pdfReport falls back to *SignatureDataUrl when Storage upload failed');
+check('sig-thirdparty-collected', /thirdPartySignatures/.test(report) && /signatureUrl/.test(report), 'pdfReport collects third-party witness signatures');
+check('sig-docDef-uses-resolver', /_resolveSignature\(insp,\s*'(owner|staff)'\)/.test(docDef), 'pdfDocDef uses _resolveSignature() helper for both roles');
+check('sig-docDef-empty-state', /\(ยังไม่ลงนาม\)/.test(docDef), 'pdfDocDef shows "ยังไม่ลงนาม" placeholder when signature missing');
+check('sig-docDef-fit-box', /fit:\s*\[140,\s*60\]/.test(docDef), 'pdfDocDef sizes signature image inside 140x60 fit box');
 check('inspect-diagnose-button', inspect.includes('id="diagPrintBtn"') && inspect.includes('diagnosePrintIssues'), 'inspect.html has 🔍 ตรวจ Print button wired to diagnose helper');
 
 // ── Codex review fixes ──────────────────────────────────────────────────

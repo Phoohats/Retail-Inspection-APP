@@ -33,7 +33,7 @@ check('queue-keeps-evidence', firestore.includes("op.type === 'photo_retry') rem
 check('save-timeout', /withTimeout\(saveInspection\(inspection\),\s*1[2-9]000,\s*'save draft'\)/.test(inspect), 'saveDraft has a UI timeout (>=12 s)');
 check('submit-timeout', /withTimeout\(submitInspection\(inspection\.id\),\s*CLOUD_SUBMIT_TIMEOUT_MS,\s*'submit'\)/.test(inspect), 'submit modal has a submit timeout');
 check('commit-refresh', inspect.includes("'submit before commit'") && inspect.includes('_openSignOffDialog();'), 'Commit from draft submits with id and refreshes before opening sign-off');
-check('commit-save-timeout', /withTimeout\(saveInspection\(inspection,\s*\{\s*strict:\s*true\s*\}\),\s*CLOUD_SAVE_TIMEOUT_MS,\s*'save before commit'\)/.test(inspect), 'commit modal wraps strict saveInspection in a cloud timeout');
+check('commit-save-timeout', /_strictSaveOrFallback\(inspection,\s*'save before commit'\)/.test(inspect), 'commit modal wraps strict saveInspection in a cloud timeout (now via _strictSaveOrFallback helper)');
 check('commit-reload-timeout', /withTimeout\(getInspectionById\(inspection\.id\),\s*CLOUD_RELOAD_TIMEOUT_MS,\s*'reload inspection'\)/.test(inspect), 'commit modal reloads inspection with timeout before sign-off dialog');
 
 // Delete-pending photo must also remove the IndexedDB blob — otherwise stale
@@ -110,6 +110,21 @@ check('defect-no-silent-fallback', !/createDefectFromItem[\s\S]{0,500}catch\s*\(
 check('submit-pending-warn', inspect.includes('id="submitWarn"') && inspect.includes('id="submitWarnCount"') && inspect.includes('onSubmitRetrySync'), 'submit modal shows pending-photo warning + retry-first button');
 check('commit-pending-warn', inspect.includes('id="commitWarn"') && inspect.includes('onCommitRetrySync'), 'commit modal shows pending-photo warning + retry-first button');
 
+// ── Bug fix series 2026-05-17 ───────────────────────────────────────────
+// Bug 1: Add Room save should navigate to inspect.html for the new unit
+const indexHtml = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+check('addroom-navigates-to-inspect', /wasNewRoom[\s\S]{0,400}window\.location\.href\s*=\s*'inspect\.html\?roomId=/.test(indexHtml), 'saveRoomForm redirects to inspect.html?roomId=<id> after a NEW room is saved (Bug 1)');
+check('addroom-edit-still-toasts', /wasNewRoom[\s\S]{0,800}else\s*\{\s*showToast\('✅ แก้ไขข้อมูลห้องแล้ว'/.test(indexHtml), 'edit-room path keeps the original toast (no regression)');
+
+// Bug 3: save-before-submit/commit needs a non-strict fallback when LINE
+// WebView times out the offline-persistence flush
+check('strict-save-helper', /async function _strictSaveOrFallback\(/.test(inspect), '_strictSaveOrFallback helper exists for save-before-final-transition (Bug 3)');
+check('strict-save-fallback-path', /strictOk:\s*false/.test(inspect), 'helper exposes strictOk:false when falling back to non-strict save');
+check('strict-save-timeout-bumped', /CLOUD_SAVE_TIMEOUT_MS\s*=\s*90000/.test(inspect), 'CLOUD_SAVE_TIMEOUT_MS bumped to 90s for LINE WebView tolerance');
+check('submit-uses-strict-helper', /_strictSaveOrFallback\(inspection,\s*'save before submit'\)/.test(inspect), 'onSubmitConfirm uses _strictSaveOrFallback');
+check('commit-uses-strict-helper', /_strictSaveOrFallback\(inspection,\s*'save before commit'\)/.test(inspect), 'onCommitConfirm uses _strictSaveOrFallback');
+check('strict-fallback-ui-feedback', /Draft saved \(offline cache/.test(inspect), 'modal shows "offline cache" feedback when strict save fell back');
+
 // ── Final-state recognition ─────────────────────────────────────────────
 // sign-off writes workflowStatus:'signed' + isFinal:true. Any UI affordance
 // that wants to hide write actions on a terminal inspection MUST treat
@@ -159,8 +174,11 @@ check('createDefectFromItem-uses-deterministic', /createDefectFromItem[\s\S]{0,6
 
 // Save/Submit debug hardening: longer mobile-friendly cloud timeout, strict
 // pre-submit cloud save, visible diagnostics, and no legacy base64 persistence.
-check('submit-save-strict-timeout', /saveInspection\(inspection,\s*\{\s*strict:\s*true\s*\}\),\s*CLOUD_SAVE_TIMEOUT_MS,\s*'save before submit'/.test(inspect), 'Save & Submit uses strict cloud save with the longer mobile timeout');
-check('mobile-save-timeout-45s', inspect.includes('const CLOUD_SAVE_TIMEOUT_MS = 45000'), 'cloud save timeout is 45 s for mobile/WebView Firestore ACK delays');
+check('submit-save-strict-timeout', /_strictSaveOrFallback\(inspection,\s*'save before submit'\)/.test(inspect), 'Save & Submit uses strict cloud save via _strictSaveOrFallback');
+// 2026-05-17: bumped from 45 s → 90 s. LINE WebView's Firestore
+// offline-persistence flush has been observed to take 60+ s on a cold
+// reconnect. Lower bound is now 60 s (still > the typical 45 s ACK).
+check('mobile-save-timeout-60s-min', /CLOUD_SAVE_TIMEOUT_MS\s*=\s*([6-9]\d|\d{3,})000/.test(inspect), 'cloud save timeout is at least 60 s for mobile/WebView Firestore ACK delays');
 check('submit-diagnostics-ui', inspect.includes('id="submitDiag"') && inspect.includes('_cloudWriteErrorMessage') && inspect.includes('_isLineInAppBrowser'), 'submit modal shows actionable diagnostics after save/submit errors');
 check('firestore-error-diagnostic', firestore.includes('window.__lastFirestoreError') && firestore.includes('firestore/unknown'), 'Firestore write errors are captured for UI diagnostics');
 check('legacy-dataurl-stripped', firestore.includes('hadLegacyDataUrl') && /dataUrl:\s*''/.test(firestore) && !firestore.includes('legacyDataUrl'), 'legacy base64 dataUrl is stripped from inspection documents');

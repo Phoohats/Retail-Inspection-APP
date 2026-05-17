@@ -467,15 +467,15 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260510-pdf6"></script>
-<script src="src/data/firestore.js?v=20260510-pdf6"></script>
-<script src="src/data/storage.js?v=20260510-pdf6"></script>
-<script src="src/data/checklist-template.js?v=20260510-pdf6"></script>
-<script src="src/print/pdfFonts.js?v=20260510-pdf6"></script>
-<script src="src/print/pdfImages.js?v=20260510-pdf6"></script>
-<script src="src/print/pdfDocDef.js?v=20260510-pdf6"></script>
-<script src="src/print/pdfReport.js?v=20260510-pdf6"></script>
-<script src="src/print/pdfShare.js?v=20260510-pdf6"></script>
+<script src="src/config/firebase.js?v=20260517-3bug"></script>
+<script src="src/data/firestore.js?v=20260517-3bug"></script>
+<script src="src/data/storage.js?v=20260517-3bug"></script>
+<script src="src/data/checklist-template.js?v=20260517-3bug"></script>
+<script src="src/print/pdfFonts.js?v=20260517-3bug"></script>
+<script src="src/print/pdfImages.js?v=20260517-3bug"></script>
+<script src="src/print/pdfDocDef.js?v=20260517-3bug"></script>
+<script src="src/print/pdfReport.js?v=20260517-3bug"></script>
+<script src="src/print/pdfShare.js?v=20260517-3bug"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -492,10 +492,46 @@ let saveTimer = null;
 //   "Retry sync" press during an autosave sync doesn't run twice in parallel.
 let operationLock = null; // null | 'save' | 'submit' | 'commit' | 'signoff'
 let syncInFlight = false;
-const CLOUD_SAVE_TIMEOUT_MS = 45000;
-const CLOUD_SUBMIT_TIMEOUT_MS = 45000;
-const CLOUD_RELOAD_TIMEOUT_MS = 18000;
+// 90 s for save/submit — observed 45 s was too tight when running inside
+// LINE in-app WebView, where Firestore's offline-persistence queue + the
+// underlying network stack can take 60+ s to flush a write the first
+// time after coming back online. Reload is fast (read-only).
+const CLOUD_SAVE_TIMEOUT_MS = 90000;
+const CLOUD_SUBMIT_TIMEOUT_MS = 90000;
+const CLOUD_RELOAD_TIMEOUT_MS = 25000;
 const DOC_SIZE_WARN_BYTES = 700 * 1024;
+
+// Wraps the strict-save in commit/submit so a network/offline-persistence
+// timeout falls back to non-strict (which writes to localStorage and
+// queues the write — better than completely blocking the user).
+// Returns { inspection, strictOk: boolean, error?: string }.
+async function _strictSaveOrFallback(insp, label) {
+  try {
+    const saved = await withTimeout(
+      saveInspection(insp, { strict: true }),
+      CLOUD_SAVE_TIMEOUT_MS,
+      label
+    );
+    return { inspection: saved, strictOk: true };
+  } catch (e) {
+    console.warn('[_strictSaveOrFallback] strict save failed (' + label + '):', e && e.message);
+    // Non-strict fallback — Firestore SDK keeps the write in its retry
+    // queue and the offline-persistence cache. Submit can proceed using
+    // the inspection.id; Firestore will eventually sync.
+    try {
+      const fallback = await withTimeout(
+        saveInspection(insp),
+        CLOUD_SAVE_TIMEOUT_MS,
+        label + ' (fallback)'
+      );
+      return { inspection: fallback, strictOk: false, error: (e && e.message) || String(e) };
+    } catch (e2) {
+      // Both paths failed — surface the original error so user sees the
+      // most actionable message.
+      throw e;
+    }
+  }
+}
 
 function isLocked() { return operationLock !== null; }
 
@@ -1135,8 +1171,11 @@ async function onSubmitConfirm() {
     _setStep('submitSteps', 'save', 'active', '⏳ Saving draft…');
     clearTimeout(saveTimer);
     collectMeta();
-    inspection = await withTimeout(saveInspection(inspection, { strict: true }), CLOUD_SAVE_TIMEOUT_MS, 'save before submit');
-    _setStep('submitSteps', 'save', 'done', '✅ Draft saved');
+    const _r1 = await _strictSaveOrFallback(inspection, 'save before submit');
+    inspection = _r1.inspection;
+    _setStep('submitSteps', 'save', 'done',
+      _r1.strictOk ? '✅ Draft saved'
+                   : '⚠️ Draft saved (offline cache — will sync later)');
 
     _setStep('submitSteps', 'submit', 'active', '⏳ Submitting inspection…');
     const res = await withTimeout(submitInspection(inspection.id), CLOUD_SUBMIT_TIMEOUT_MS, 'submit');
@@ -1679,8 +1718,11 @@ async function onCommitConfirm() {
     _setStep('commitSteps', 'save', 'active', '⏳ Saving draft…');
     clearTimeout(saveTimer);
     collectMeta();
-    inspection = await withTimeout(saveInspection(inspection, { strict: true }), CLOUD_SAVE_TIMEOUT_MS, 'save before commit');
-    _setStep('commitSteps', 'save', 'done', '✅ Draft saved');
+    const _rc1 = await _strictSaveOrFallback(inspection, 'save before commit');
+    inspection = _rc1.inspection;
+    _setStep('commitSteps', 'save', 'done',
+      _rc1.strictOk ? '✅ Draft saved'
+                    : '⚠️ Draft saved (offline cache — will sync later)');
 
     _setStep('commitSteps', 'submit', 'active', '⏳ Submitting inspection…');
     await withTimeout(submitInspection(inspection.id), CLOUD_SUBMIT_TIMEOUT_MS, 'submit before commit');

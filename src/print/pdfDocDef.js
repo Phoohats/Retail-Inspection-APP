@@ -129,32 +129,51 @@
     return [{ text: _esc(catName), colSpan: 6, fillColor: '#dbeafe', bold: true, color: '#1e40af', margin: [4, 4, 4, 4], fontSize: 10 }, '', '', '', '', ''];
   }
 
+  // Resolve a signature reference (URL or data URL) to its embeddable
+  // form. The inspection stores signatures as either:
+  //   • <role>SignatureUrl  — uploaded Firebase Storage URL (preferred)
+  //   • <role>SignatureDataUrl — base64 dataUrl (fallback if Storage failed)
+  // We accept BOTH here so a sign-off that never made it to Storage still
+  // appears in the PDF.
+  function _resolveSignature(insp, role) {
+    if (!insp) return '';
+    // Current schema
+    const url = insp[role + 'SignatureUrl'] || '';
+    if (url) return url;
+    const data = insp[role + 'SignatureDataUrl'] || '';
+    if (data) return data;
+    // Legacy schemas (defensive)
+    if (insp.signatures && insp.signatures[role]) return insp.signatures[role];
+    if (insp[role + 'Signature']) return insp[role + 'Signature'];
+    return '';
+  }
+
+  function _signatureBlock(label, name, sigRef, imageMap) {
+    const cached = sigRef && imageMap && imageMap.get(sigRef);
+    // dataUrl signatures pass through the map unchanged (added by
+    // pdfReport._addLocalSignatures). Cloud signatures come back as the
+    // fetched base64 dataUrl. Either way, `cached` is what pdfmake renders.
+    const sigImg = cached
+      ? { image: cached, width: 140, height: 60, fit: [140, 60], alignment: 'left', margin: [0, 4, 0, 4] }
+      : { text: '(ยังไม่ลงนาม)', italics: true, color: '#9ca3af', fontSize: 9, margin: [0, 32, 0, 0] };
+    return {
+      width: '*',
+      stack: [
+        { text: label, bold: true, color: '#1e3a8a', fontSize: 10 },
+        sigImg,
+        { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 220, y2: 0, lineColor: '#555' }], margin: [0, 4, 0, 2] },
+        { text: _esc(name || '-'), fontSize: 10, color: '#555' }
+      ]
+    };
+  }
+
   function _signatureSection(insp, imageMap) {
-    const owner = (insp.signatures && insp.signatures.owner) || insp.ownerSignature || '';
-    const staff = (insp.signatures && insp.signatures.staff) || insp.staffSignature || '';
-    const sigImg = (sigUrl) => sigUrl && imageMap && imageMap.get(sigUrl)
-      ? { image: imageMap.get(sigUrl), width: 130, height: 60, fit: [130, 60] }
-      : { text: ' ', margin: [0, 32, 0, 0] };
+    const staffRef = _resolveSignature(insp, 'staff');
+    const ownerRef = _resolveSignature(insp, 'owner');
     return {
       columns: [
-        {
-          width: '*',
-          stack: [
-            { text: 'ผู้ส่งมอบ (Inspector)', bold: true, color: '#1e3a8a', fontSize: 10 },
-            sigImg(staff),
-            { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 220, y2: 0, lineColor: '#555' }], margin: [0, 8, 0, 2] },
-            { text: _esc(insp.inspectedBy || '-'), fontSize: 10, color: '#555' }
-          ]
-        },
-        {
-          width: '*',
-          stack: [
-            { text: 'ผู้รับมอบ (Owner)', bold: true, color: '#1e3a8a', fontSize: 10 },
-            sigImg(owner),
-            { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 220, y2: 0, lineColor: '#555' }], margin: [0, 8, 0, 2] },
-            { text: _esc(insp.ownerName || '-'), fontSize: 10, color: '#555' }
-          ]
-        }
+        _signatureBlock('ผู้ส่งมอบ (Inspector)', insp && insp.inspectedBy, staffRef, imageMap),
+        _signatureBlock('ผู้รับมอบ (Owner)',     insp && insp.ownerName,    ownerRef, imageMap)
       ],
       columnGap: 24,
       margin: [0, 20, 0, 0]

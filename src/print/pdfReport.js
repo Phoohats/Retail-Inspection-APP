@@ -35,22 +35,47 @@
         if (typeof u === 'string' && /^https?:\/\//i.test(u)) urls.push(u);
       });
     });
-    // Signatures (cloud-stored ones)
-    const sigOwner = (insp.signatures && insp.signatures.owner) || insp.ownerSignature || '';
-    const sigStaff = (insp.signatures && insp.signatures.staff) || insp.staffSignature || '';
-    [sigOwner, sigStaff].forEach(s => {
+    // Signatures (cloud-stored ones).
+    // Real field names from sign-off code: ownerSignatureUrl / staffSignatureUrl
+    // (also third-party signatures, when present). Older legacy code used
+    // shapes like insp.signatures.{owner,staff} or insp.ownerSignature —
+    // keep those as a fallback so we don't miss anything historical.
+    const sigUrls = _collectSignatureValues(insp);
+    sigUrls.forEach(s => {
       if (typeof s === 'string' && /^https?:\/\//i.test(s)) urls.push(s);
     });
     return urls;
   }
 
+  function _collectSignatureValues(insp) {
+    const out = [];
+    if (!insp) return out;
+    // Current sign-off shape (URL preferred, dataUrl fallback)
+    if (insp.ownerSignatureUrl)     out.push(insp.ownerSignatureUrl);
+    if (insp.ownerSignatureDataUrl) out.push(insp.ownerSignatureDataUrl);
+    if (insp.staffSignatureUrl)     out.push(insp.staffSignatureUrl);
+    if (insp.staffSignatureDataUrl) out.push(insp.staffSignatureDataUrl);
+    // Third-party witnesses (array)
+    if (Array.isArray(insp.thirdPartySignatures)) {
+      insp.thirdPartySignatures.forEach(tp => {
+        if (!tp) return;
+        if (tp.signatureUrl)     out.push(tp.signatureUrl);
+        if (tp.signatureDataUrl) out.push(tp.signatureDataUrl);
+      });
+    }
+    // Legacy shapes (defensive — older inspections may still have these)
+    if (insp.signatures && insp.signatures.owner) out.push(insp.signatures.owner);
+    if (insp.signatures && insp.signatures.staff) out.push(insp.signatures.staff);
+    if (insp.ownerSignature) out.push(insp.ownerSignature);
+    if (insp.staffSignature) out.push(insp.staffSignature);
+    return out;
+  }
+
   function _addLocalSignatures(insp, imageMap) {
-    // Signature data: URLs are sometimes saved as base64 dataUrl in the
-    // inspection (sigSignatureDataUrl). Pass them straight through so
-    // pdfDocDef can resolve them via imageMap.
-    const sigOwner = (insp.signatures && insp.signatures.owner) || insp.ownerSignature || '';
-    const sigStaff = (insp.signatures && insp.signatures.staff) || insp.staffSignature || '';
-    [sigOwner, sigStaff].forEach(s => {
+    // Some sign-offs are saved as base64 dataUrl rather than uploaded to
+    // Storage (e.g. when Storage upload failed). Pass those straight
+    // through so pdfDocDef can resolve them via imageMap.
+    _collectSignatureValues(insp).forEach(s => {
       if (typeof s === 'string' && s.startsWith('data:')) imageMap.set(s, s);
     });
   }
