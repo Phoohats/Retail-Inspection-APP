@@ -322,13 +322,25 @@
   background: var(--surface); border-top: 1px solid var(--border);
   z-index: 50; padding: 6px 0 calc(6px + env(safe-area-inset-bottom, 0px));
 }
-.bn-inner { display: flex; }
+/* 2026-05-18: explicit width + centering. Previously .bn-inner was just
+   `display: flex` with no width/justify-content, so on iOS LINE WebView
+   the 4 buttons collapsed against the left edge and were hard to tap.
+   max-width keeps them tight on tablet/desktop instead of stretching. */
+.bn-inner {
+  display: flex;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  justify-content: space-around;
+  align-items: stretch;
+}
 .bn-item {
-  flex: 1; display: flex; flex-direction: column; align-items: center;
+  flex: 1 1 0; display: flex; flex-direction: column; align-items: center;
   justify-content: center; padding: 4px 2px;
-  font-size: 9px; color: var(--text-muted); cursor: pointer;
-  gap: 1px; border: none; background: transparent;
-  font-family: inherit; min-height: 50px;
+  font-size: 10px; color: var(--text-muted); cursor: pointer;
+  gap: 2px; border: none; background: transparent;
+  font-family: inherit; min-height: 52px;
+  min-width: 0; /* allow flex children to shrink correctly inside fixed nav */
 }
 .bn-item.active { color: var(--blue); }
 .bn-item .icon  { font-size: 20px; line-height: 1; }

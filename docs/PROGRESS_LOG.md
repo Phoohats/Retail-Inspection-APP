@@ -1,5 +1,50 @@
 # Retail Inspection App - Progress Log
 
+## 2026-05-18 - Bottom-nav centering (mobile touch-target fix)
+
+**Reported by:** user (iPhone screenshot — 4 bottom-nav buttons clustered at
+the left edge, falling off-screen, hard to tap).
+
+**Root cause:** `.bn-inner` in `assets/css/components.css` was just
+`display: flex` with no `width` or `justify-content`. On iOS LINE WebView the
+row collapsed to content width and stuck to the left of the fixed-position
+`.bottom-nav`. The `flex: 1` on `.bn-item` only stretches children inside the
+flex container — if the container itself has no width, the children stay
+small too.
+
+**Fix (`assets/css/components.css`):**
+
+```css
+.bn-inner {
+  display: flex;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;            /* centers on tablet/desktop */
+  justify-content: space-around;
+}
+.bn-item {
+  flex: 1 1 0;
+  min-width: 0;              /* iOS Safari flex-shrink fix */
+  min-height: 52px;          /* >= 44px Apple HIG */
+  font-size: 10px;           /* was 9px — slightly more legible */
+  gap: 2px;
+}
+```
+
+**Files changed:**
+
+- `assets/css/components.css` — `.bn-inner` / `.bn-item` rules.
+- `dashboard.html`, `defects.html`, `index.html`, `inspect.html`,
+  `manager.html` — appended `?v=20260518-bottomnav` to the `components.css`
+  link so iPhone LINE picks up the new CSS without waiting for the 5-minute
+  Hosting cache to expire.
+
+**Tests:** photo-queue 132/132, add-room pass, bugfix4 16/16 — no regressions.
+
+**Deploy:** `npx -y firebase-tools@latest deploy --only hosting`.
+
+---
+
 ## 2026-05-18 - Intent-aware Firestore timeout policy (Save & Submit fix)
 
 **Reported by:** user (iPhone LINE in-app browser)
