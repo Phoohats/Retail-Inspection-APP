@@ -137,7 +137,17 @@
   // appears in the PDF.
   function _resolveSignature(insp, role) {
     if (!insp) return '';
-    // Current schema
+    if (root.InspectionSignatures && typeof root.InspectionSignatures.collect === 'function') {
+      const collected = root.InspectionSignatures.collect(insp);
+      return (collected[role] && collected[role].ref) || '';
+    }
+    const sign = insp.sign || {};
+    // Current schema: sign-off writes nested inspection.sign.*.
+    const nestedUrl = sign[role + 'SignatureUrl'] || '';
+    if (nestedUrl) return nestedUrl;
+    const nestedData = sign[role + 'SignatureDataUrl'] || '';
+    if (nestedData) return nestedData;
+    // Top-level schema
     const url = insp[role + 'SignatureUrl'] || '';
     if (url) return url;
     const data = insp[role + 'SignatureDataUrl'] || '';
@@ -168,16 +178,38 @@
   }
 
   function _signatureSection(insp, imageMap) {
-    const staffRef = _resolveSignature(insp, 'staff');
-    const ownerRef = _resolveSignature(insp, 'owner');
-    return {
+    const sigs = root.InspectionSignatures && typeof root.InspectionSignatures.collect === 'function'
+      ? root.InspectionSignatures.collect(insp)
+      : null;
+    const staffRef = sigs ? sigs.staff.ref : _resolveSignature(insp, 'staff');
+    const ownerRef = sigs ? sigs.owner.ref : _resolveSignature(insp, 'owner');
+    const stack = [{
       columns: [
-        _signatureBlock('ผู้ส่งมอบ (Inspector)', insp && insp.inspectedBy, staffRef, imageMap),
-        _signatureBlock('ผู้รับมอบ (Owner)',     insp && insp.ownerName,    ownerRef, imageMap)
+        _signatureBlock('ผู้ส่งมอบ (Inspector)', (sigs && sigs.staff.name) || (insp && insp.inspectedBy), staffRef, imageMap),
+        _signatureBlock('ผู้รับมอบ (Owner)',     (sigs && sigs.owner.name) || (insp && insp.ownerName),    ownerRef, imageMap)
       ],
       columnGap: 24,
       margin: [0, 20, 0, 0]
-    };
+    }];
+
+    const witnesses = sigs ? sigs.witnesses.filter(w => w.ref) : [];
+    if (witnesses.length) {
+      stack.push({ text: 'ผู้ตรวจสอบร่วม (Third Party)', bold: true, color: '#1e3a8a', fontSize: 10, margin: [0, 14, 0, 6] });
+      for (let i = 0; i < witnesses.length; i += 2) {
+        const left = witnesses[i];
+        const right = witnesses[i + 1];
+        stack.push({
+          columns: [
+            _signatureBlock(left.name || ('Witness ' + (i + 1)), left.name, left.ref, imageMap),
+            right ? _signatureBlock(right.name || ('Witness ' + (i + 2)), right.name, right.ref, imageMap) : { width: '*', text: '' }
+          ],
+          columnGap: 24,
+          margin: [0, 4, 0, 0]
+        });
+      }
+    }
+
+    return { stack };
   }
 
   function buildDocDefinition(inspection, unit, imageMap, opts = {}) {

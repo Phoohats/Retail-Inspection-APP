@@ -473,6 +473,7 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
 <script src="src/data/checklist-template.js?v=20260517-3bug"></script>
 <script src="src/print/pdfFonts.js?v=20260517-3bug"></script>
 <script src="src/print/pdfImages.js?v=20260517-3bug"></script>
+<script src="src/print/signatureAdapter.js?v=20260517-signature-adapter"></script>
 <script src="src/print/pdfDocDef.js?v=20260517-3bug"></script>
 <script src="src/print/pdfReport.js?v=20260517-3bug"></script>
 <script src="src/print/pdfShare.js?v=20260517-3bug"></script>
@@ -501,9 +502,8 @@ const CLOUD_SUBMIT_TIMEOUT_MS = 90000;
 const CLOUD_RELOAD_TIMEOUT_MS = 25000;
 const DOC_SIZE_WARN_BYTES = 700 * 1024;
 
-// Wraps the strict-save in commit/submit so a network/offline-persistence
-// timeout falls back to non-strict (which writes to localStorage and
-// queues the write — better than completely blocking the user).
+// Wraps cloud saves so a network/offline-persistence timeout falls back
+// to localStorage instead of blocking the user on "save draft timed out".
 // Returns { inspection, strictOk: boolean, error?: string }.
 async function _strictSaveOrFallback(insp, label) {
   try {
@@ -515,20 +515,11 @@ async function _strictSaveOrFallback(insp, label) {
     return { inspection: saved, strictOk: true };
   } catch (e) {
     console.warn('[_strictSaveOrFallback] strict save failed (' + label + '):', e && e.message);
-    // Non-strict fallback — Firestore SDK keeps the write in its retry
-    // queue and the offline-persistence cache. Submit can proceed using
-    // the inspection.id; Firestore will eventually sync.
     try {
-      const fallback = await withTimeout(
-        saveInspection(insp),
-        CLOUD_SAVE_TIMEOUT_MS,
-        label + ' (fallback)'
-      );
+      const fallback = await saveInspection(insp, { localOnly: true });
       return { inspection: fallback, strictOk: false, error: (e && e.message) || String(e) };
     } catch (e2) {
-      // Both paths failed — surface the original error so user sees the
-      // most actionable message.
-      throw e;
+      throw e2;
     }
   }
 }
@@ -1072,7 +1063,8 @@ async function saveDraft() {
     }
   });
   try {
-    inspection = await withTimeout(saveInspection(inspection), 12000, 'save draft');
+    const _draftSave = await _strictSaveOrFallback(inspection, 'save draft');
+    inspection = _draftSave.inspection;
     // Re-apply transient preview URLs for photos that have no cloud URL yet
     (inspection.items || []).forEach(function(item) {
       var origList = _liveMap[item.id] || [];
@@ -1087,8 +1079,8 @@ async function saveDraft() {
       });
     });
     await hydratePendingPhotoPreviews();
-    document.getElementById('saveState').textContent = 'Saved ' + new Date().toLocaleTimeString();
-    showToast('Draft saved', 'success');
+    document.getElementById('saveState').textContent = (_draftSave.strictOk ? 'Saved ' : 'Saved offline ') + new Date().toLocaleTimeString();
+    showToast(_draftSave.strictOk ? 'Draft saved' : 'Draft saved offline — will sync later', 'success');
   } catch (e) {
     document.getElementById('saveState').textContent = 'Save failed';
     showToast('Save failed: ' + e.message, 'error');
@@ -2191,6 +2183,37 @@ function exportThisInspection() {
   var resultLabel = { pass: 'ผ่าน', fail: 'ไม่ผ่าน', conditional_pass: 'ผ่านมีเงื่อนไข', na: 'N/A', pending: 'รอตรวจ' };
   var statusLabel  = { draft: 'ร่าง', submitted: 'ส่งตรวจแล้ว', final: 'เสร็จสิ้น' };
   var severityLabel = { critical: 'วิกฤต', major: 'สำคัญ', minor: 'เล็กน้อย' };
+  var signatures = (window.InspectionSignatures && typeof window.InspectionSignatures.collect === 'function')
+    ? window.InspectionSignatures.collect(insp)
+    : { staff: {}, owner: {}, witnesses: [] };
+  function excelSignatureCell(sig) {
+    var ref = sig && sig.ref ? String(sig.ref) : '';
+    if (!ref) return '';
+    var safe = escapeHtml(ref);
+    var img = '<img src="' + safe + '" style="max-width:180px;max-height:70px;object-fit:contain;display:block;margin-bottom:4px">';
+    return img + '<a href="' + safe + '">เปิดลายเซ็น</a>';
+  }
+  function excelSignatureRows() {
+    var sigRows = [];
+    var allSigs = [
+      { label: 'ผู้ส่งมอบ / Staff', data: signatures.staff || {} },
+      { label: 'ผู้รับมอบ / Owner', data: signatures.owner || {} }
+    ].concat((signatures.witnesses || []).map(function(w, idx) {
+      return { label: 'ผู้ตรวจสอบร่วม / Witness ' + (idx + 1), data: w || {} };
+    }));
+    allSigs.forEach(function(entry) {
+      var sig = entry.data || {};
+      sigRows.push(
+        '<tr>' +
+        '<td>' + escapeHtml(entry.label) + '</td>' +
+        '<td>' + escapeHtml(sig.name || '') + '</td>' +
+        '<td>' + escapeHtml(sig.signedAt || '') + '</td>' +
+        '<td>' + excelSignatureCell(sig) + '</td>' +
+        '</tr>'
+      );
+    });
+    return sigRows.join('');
+  }
   var rows = [];
   var no = 0;
   if (items.length === 0) {
@@ -2258,6 +2281,7 @@ function exportThisInspection() {
     '.result-conditional_pass{background:#fef9c3;color:#92400e;font-weight:700}' +
     '.result-na{color:#64748b;font-weight:700}' +
     '.result-pending{background:#fef3c7;color:#d97706;font-weight:700}' +
+    '.sig-title{font-size:14px;font-weight:800;color:#1e3a8a;margin:16px 0 6px}' +
     'a{color:#2563eb;text-decoration:underline}' +
     '</style></head><body>' +
     '<div class="title">รายงานการตรวจรับมอบห้อง — Anvinest Retail</div>' +
@@ -2270,7 +2294,11 @@ function exportThisInspection() {
     '<th>ผลรวม</th><th>สถานะ</th>' +
     '</tr></thead>' +
     '<tbody>' + rows.join('') + '</tbody>' +
-    '</table></body></html>';
+    '</table>' +
+    '<div class="sig-title">ลายเซ็น / Signatures</div>' +
+    '<table><thead><tr><th>บทบาท</th><th>ชื่อ</th><th>วันที่ลงนาม</th><th>ลายเซ็น</th></tr></thead>' +
+    '<tbody>' + excelSignatureRows() + '</tbody></table>' +
+    '</body></html>';
   var bom = '\uFEFF';
   var blob = new Blob([bom + html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
   var url = URL.createObjectURL(blob);

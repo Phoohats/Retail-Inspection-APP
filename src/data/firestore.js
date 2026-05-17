@@ -262,6 +262,7 @@ async function saveInspection(inspection, opts = {}) {
   // so a final state transition cannot be reported as success while the
   // server actually failed. Draft autosave keeps the offline-first behaviour.
   const strict = Boolean(opts.strict);
+  const localOnly = Boolean(opts.localOnly);
   const normalized = _normalizeInspection(inspection);
   const id = normalized.id || createInspectionId();
   normalized.id = id;
@@ -270,7 +271,7 @@ async function saveInspection(inspection, opts = {}) {
   normalized.createdAt = normalized.createdAt || _serverOrIso();
   normalized.createdBy = normalized.createdBy || _currentUid();
 
-  if (USE_FIREBASE && db) {
+  if (!localOnly && USE_FIREBASE && db) {
     try {
       const { id: _id, ...writeData } = normalized;
       await db.collection(COLLECTIONS.INSPECTIONS).doc(id).set(writeData, { merge: true });

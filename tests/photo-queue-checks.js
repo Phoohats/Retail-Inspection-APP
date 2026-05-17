@@ -28,9 +28,11 @@ check('queue-patch-inspection', firestore.includes('Pending photo placeholder no
 check('queue-no-silent-drop', firestore.includes('Unknown queue operation'), 'unknown queue operations no longer get silently processed');
 check('queue-keeps-evidence', firestore.includes("op.type === 'photo_retry') remaining.push(op)"), 'photo_retry evidence is not dropped after five retries');
 
-// Save draft uses 15 s — onSubmitConfirm uses the same path so any value
-// >=12 s is acceptable; we pin to >=12 s to catch a future regression.
-check('save-timeout', /withTimeout\(saveInspection\(inspection\),\s*1[2-9]000,\s*'save draft'\)/.test(inspect), 'saveDraft has a UI timeout (>=12 s)');
+// Save draft uses the same resilient helper as submit/commit now. A cloud
+// timeout must fall back to local cache instead of leaving the user stuck on
+// "save draft timed out".
+check('save-draft-uses-fallback-helper', /async function saveDraft\(\)[\s\S]{0,1200}_strictSaveOrFallback\(inspection,\s*'save draft'\)/.test(inspect), 'saveDraft uses resilient cloud/local fallback helper');
+check('save-draft-offline-feedback', /Draft saved offline/.test(inspect) && /Saved offline/.test(inspect), 'saveDraft shows offline-cache success instead of timeout failure');
 check('submit-timeout', /withTimeout\(submitInspection\(inspection\.id\),\s*CLOUD_SUBMIT_TIMEOUT_MS,\s*'submit'\)/.test(inspect), 'submit modal has a submit timeout');
 check('commit-refresh', inspect.includes("'submit before commit'") && inspect.includes('_openSignOffDialog();'), 'Commit from draft submits with id and refreshes before opening sign-off');
 check('commit-save-timeout', /_strictSaveOrFallback\(inspection,\s*'save before commit'\)/.test(inspect), 'commit modal wraps strict saveInspection in a cloud timeout (now via _strictSaveOrFallback helper)');
@@ -120,6 +122,8 @@ check('addroom-edit-still-toasts', /wasNewRoom[\s\S]{0,800}else\s*\{\s*showToast
 // WebView times out the offline-persistence flush
 check('strict-save-helper', /async function _strictSaveOrFallback\(/.test(inspect), '_strictSaveOrFallback helper exists for save-before-final-transition (Bug 3)');
 check('strict-save-fallback-path', /strictOk:\s*false/.test(inspect), 'helper exposes strictOk:false when falling back to non-strict save');
+check('strict-save-localonly-fallback', /saveInspection\(insp,\s*\{\s*localOnly:\s*true\s*\}\)/.test(inspect), 'helper falls back to localOnly save so Firestore pending writes cannot hang the UI twice');
+check('firestore-localonly-option', /const localOnly\s*=\s*Boolean\(opts\.localOnly\)/.test(firestore) && /if\s*\(!localOnly\s*&&\s*USE_FIREBASE\s*&&\s*db\)/.test(firestore), 'saveInspection supports localOnly option');
 check('strict-save-timeout-bumped', /CLOUD_SAVE_TIMEOUT_MS\s*=\s*90000/.test(inspect), 'CLOUD_SAVE_TIMEOUT_MS bumped to 90s for LINE WebView tolerance');
 check('submit-uses-strict-helper', /_strictSaveOrFallback\(inspection,\s*'save before submit'\)/.test(inspect), 'onSubmitConfirm uses _strictSaveOrFallback');
 check('commit-uses-strict-helper', /_strictSaveOrFallback\(inspection,\s*'save before commit'\)/.test(inspect), 'onCommitConfirm uses _strictSaveOrFallback');

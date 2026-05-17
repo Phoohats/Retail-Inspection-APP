@@ -10,6 +10,7 @@ const path = require('path');
 function read(p) { return fs.readFileSync(path.join(__dirname, '..', p), 'utf8'); }
 const fonts = read('src/print/pdfFonts.js');
 const images = read('src/print/pdfImages.js');
+const sigAdapter = read('src/print/signatureAdapter.js');
 const docDef = read('src/print/pdfDocDef.js');
 const report = read('src/print/pdfReport.js');
 const share = read('src/print/pdfShare.js');
@@ -58,14 +59,21 @@ check('report-diagnose', /function diagnose\(inspection\)/.test(report) && /This
 
 // Bug 2 (Codex 2026-05-17) — PDF signature embed must use the real field
 // names written by the sign-off code, not the legacy guesses
-check('sig-uses-ownerSignatureUrl', report.includes('ownerSignatureUrl'), 'pdfReport collects ownerSignatureUrl (real schema)');
-check('sig-uses-staffSignatureUrl', report.includes('staffSignatureUrl'), 'pdfReport collects staffSignatureUrl (real schema)');
+check('sig-adapter-public', sigAdapter.includes('root.InspectionSignatures') && sigAdapter.includes('function collect('), 'signatureAdapter exposes InspectionSignatures.collect');
+check('sig-adapter-current-schema', sigAdapter.includes("insp.sign") && sigAdapter.includes("sign[role + 'SignatureUrl']"), 'signatureAdapter reads nested inspection.sign.* schema');
+check('sig-adapter-witnesses', sigAdapter.includes('sign.witnesses') && sigAdapter.includes('thirdPartySignatures'), 'signatureAdapter reads current and legacy witness schemas');
+check('sig-uses-ownerSignatureUrl', report.includes('ownerSignatureUrl'), 'pdfReport keeps ownerSignatureUrl fallback');
+check('sig-uses-staffSignatureUrl', report.includes('staffSignatureUrl'), 'pdfReport keeps staffSignatureUrl fallback');
 check('sig-uses-dataUrl-fallback', report.includes('ownerSignatureDataUrl') && report.includes('staffSignatureDataUrl'), 'pdfReport falls back to *SignatureDataUrl when Storage upload failed');
-check('sig-thirdparty-collected', /thirdPartySignatures/.test(report) && /signatureUrl/.test(report), 'pdfReport collects third-party witness signatures');
+check('sig-report-uses-adapter', report.includes('InspectionSignatures.values'), 'pdfReport uses shared signature adapter');
+check('sig-thirdparty-collected', /thirdPartySignatures/.test(report) && /signatureUrl/.test(report), 'pdfReport fallback collects third-party witness signatures');
 check('sig-docDef-uses-resolver', /_resolveSignature\(insp,\s*'(owner|staff)'\)/.test(docDef), 'pdfDocDef uses _resolveSignature() helper for both roles');
+check('sig-docDef-uses-adapter', docDef.includes('InspectionSignatures.collect'), 'pdfDocDef uses shared signature adapter');
 check('sig-docDef-empty-state', /\(ยังไม่ลงนาม\)/.test(docDef), 'pdfDocDef shows "ยังไม่ลงนาม" placeholder when signature missing');
 check('sig-docDef-fit-box', /fit:\s*\[140,\s*60\]/.test(docDef), 'pdfDocDef sizes signature image inside 140x60 fit box');
 check('inspect-diagnose-button', inspect.includes('id="diagPrintBtn"') && inspect.includes('diagnosePrintIssues'), 'inspect.html has 🔍 ตรวจ Print button wired to diagnose helper');
+check('inspect-loads-signature-adapter', inspect.includes('src/print/signatureAdapter.js'), 'inspect.html loads signatureAdapter before PDF modules');
+check('inspect-excel-signature-section', /function excelSignatureRows\(\)/.test(inspect) && /ลายเซ็น \/ Signatures/.test(inspect), 'Excel export includes signature section');
 
 // ── Codex review fixes ──────────────────────────────────────────────────
 // Finding 1: pdfReport must pass actual registered font to docDef so a
@@ -160,6 +168,7 @@ check('share-namespace', share.includes('root.PdfShare'), 'pdfShare attaches to 
 // inspect.html wiring
 check('inspect-script-fonts', inspect.includes('src/print/pdfFonts.js'), 'inspect.html loads pdfFonts');
 check('inspect-script-images', inspect.includes('src/print/pdfImages.js'), 'inspect.html loads pdfImages');
+check('inspect-script-signatures', inspect.includes('src/print/signatureAdapter.js'), 'inspect.html loads signatureAdapter');
 check('inspect-script-docDef', inspect.includes('src/print/pdfDocDef.js'), 'inspect.html loads pdfDocDef');
 check('inspect-script-report', inspect.includes('src/print/pdfReport.js'), 'inspect.html loads pdfReport');
 check('inspect-script-share', inspect.includes('src/print/pdfShare.js'), 'inspect.html loads pdfShare');

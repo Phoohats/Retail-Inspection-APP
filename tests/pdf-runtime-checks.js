@@ -30,6 +30,7 @@ function check(id, ok, msg) { results.push({ id, ok: !!ok, msg }); }
 const modules = [
   'src/print/pdfFonts.js',
   'src/print/pdfImages.js',
+  'src/print/signatureAdapter.js',
   'src/print/pdfDocDef.js',
   'src/print/pdfReport.js',
   'src/print/pdfShare.js'
@@ -49,6 +50,8 @@ const apis = {
   'PdfFonts.loadPdfMake':                    fakeWindow.PdfFonts && typeof fakeWindow.PdfFonts.loadPdfMake === 'function',
   'PdfFonts.getFontStatus':                  fakeWindow.PdfFonts && typeof fakeWindow.PdfFonts.getFontStatus === 'function',
   'PdfImages.fetchImagesAsDataUrls':         fakeWindow.PdfImages && typeof fakeWindow.PdfImages.fetchImagesAsDataUrls === 'function',
+  'InspectionSignatures.collect':            fakeWindow.InspectionSignatures && typeof fakeWindow.InspectionSignatures.collect === 'function',
+  'InspectionSignatures.values':             fakeWindow.InspectionSignatures && typeof fakeWindow.InspectionSignatures.values === 'function',
   'PdfDocDef.buildDocDefinition':            fakeWindow.PdfDocDef && typeof fakeWindow.PdfDocDef.buildDocDefinition === 'function',
   'PdfReport.generateInspectionPdfBlob':     fakeWindow.PdfReport && typeof fakeWindow.PdfReport.generateInspectionPdfBlob === 'function',
   'PdfReport.suggestedPdfFilename':          fakeWindow.PdfReport && typeof fakeWindow.PdfReport.suggestedPdfFilename === 'function',
@@ -57,6 +60,26 @@ const apis = {
 };
 for (const k of Object.keys(apis)) {
   check('api-' + k.replace(/[^a-zA-Z]+/g, '-').toLowerCase(), apis[k], k + ' exists on window');
+}
+
+// Signature adapter must bridge the real persisted nested schema and older
+// top-level shapes so Print/PDF and Excel can share one source of truth.
+if (fakeWindow.InspectionSignatures && fakeWindow.InspectionSignatures.collect) {
+  const nested = fakeWindow.InspectionSignatures.collect({
+    inspectedBy: 'Fallback Staff',
+    ownerName: 'Fallback Owner',
+    sign: {
+      staffName: 'Nested Staff',
+      staffSignatureUrl: 'https://sig/staff.png',
+      ownerName: 'Nested Owner',
+      ownerSignatureUrl: 'data:image/png;base64,OWNER',
+      witnesses: [{ name: 'Witness A', signatureUrl: 'https://sig/w1.png' }]
+    }
+  });
+  check('sig-adapter-nested-staff', nested.staff.ref === 'https://sig/staff.png' && nested.staff.name === 'Nested Staff', 'adapter reads nested staff signature');
+  check('sig-adapter-nested-owner', nested.owner.ref === 'data:image/png;base64,OWNER' && nested.owner.name === 'Nested Owner', 'adapter reads nested owner signature');
+  check('sig-adapter-nested-witness', nested.witnesses.length === 1 && nested.witnesses[0].ref === 'https://sig/w1.png', 'adapter reads nested witness signatures');
+  check('sig-adapter-values', nested.values.length === 3, 'adapter returns all signature refs for PDF image fetch');
 }
 
 // buildDocDefinition must honour opts.fontFamily — guards against the
@@ -74,6 +97,33 @@ if (fakeWindow.PdfDocDef && fakeWindow.PdfDocDef.buildDocDefinition) {
   check('font-explicit-sarabun', dSarabun.defaultStyle && dSarabun.defaultStyle.font === 'Sarabun', 'fontFamily=Sarabun honored');
   check('font-explicit-roboto', dRoboto.defaultStyle && dRoboto.defaultStyle.font === 'Roboto', 'fontFamily=Roboto honored (Codex Finding 1)');
 }
+
+if (fakeWindow.PdfDocDef && fakeWindow.PdfDocDef.buildDocDefinition) {
+  const inspNestedSign = {
+    id: 'signed',
+    items: [],
+    inspectedBy: 'Fallback Staff',
+    ownerName: 'Fallback Owner',
+    sign: {
+      staffName: 'Nested Staff',
+      staffSignatureUrl: 'https://sig/staff.png',
+      ownerName: 'Nested Owner',
+      ownerSignatureUrl: 'https://sig/owner.png',
+      witnesses: [{ name: 'Witness A', signatureUrl: 'https://sig/w1.png' }]
+    }
+  };
+  const map = new Map([
+    ['https://sig/staff.png', 'data:image/png;base64,STAFF'],
+    ['https://sig/owner.png', 'data:image/png;base64,OWNER'],
+    ['https://sig/w1.png', 'data:image/png;base64,WITNESS']
+  ]);
+  const doc = fakeWindow.PdfDocDef.buildDocDefinition(inspNestedSign, { unitNumber: '1' }, map, {});
+  const docStr = JSON.stringify(doc);
+  check('docdef-embeds-nested-staff-signature', docStr.includes('data:image/png;base64,STAFF'), 'docDef embeds nested staff signature');
+  check('docdef-embeds-nested-owner-signature', docStr.includes('data:image/png;base64,OWNER'), 'docDef embeds nested owner signature');
+  check('docdef-embeds-nested-witness-signature', docStr.includes('data:image/png;base64,WITNESS'), 'docDef embeds nested witness signature');
+}
+
 
 // Status helpers exist
 if (fakeWindow.PdfFonts && fakeWindow.PdfFonts.getFontStatus) {

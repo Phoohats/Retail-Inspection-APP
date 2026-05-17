@@ -35,11 +35,6 @@
         if (typeof u === 'string' && /^https?:\/\//i.test(u)) urls.push(u);
       });
     });
-    // Signatures (cloud-stored ones).
-    // Real field names from sign-off code: ownerSignatureUrl / staffSignatureUrl
-    // (also third-party signatures, when present). Older legacy code used
-    // shapes like insp.signatures.{owner,staff} or insp.ownerSignature —
-    // keep those as a fallback so we don't miss anything historical.
     const sigUrls = _collectSignatureValues(insp);
     sigUrls.forEach(s => {
       if (typeof s === 'string' && /^https?:\/\//i.test(s)) urls.push(s);
@@ -48,9 +43,24 @@
   }
 
   function _collectSignatureValues(insp) {
+    if (root.InspectionSignatures && typeof root.InspectionSignatures.values === 'function') {
+      return root.InspectionSignatures.values(insp);
+    }
     const out = [];
     if (!insp) return out;
-    // Current sign-off shape (URL preferred, dataUrl fallback)
+    const sign = insp.sign || {};
+    // Current sign-off shape (nested under sign), plus top-level fallbacks.
+    if (sign.ownerSignatureUrl)     out.push(sign.ownerSignatureUrl);
+    if (sign.ownerSignatureDataUrl) out.push(sign.ownerSignatureDataUrl);
+    if (sign.staffSignatureUrl)     out.push(sign.staffSignatureUrl);
+    if (sign.staffSignatureDataUrl) out.push(sign.staffSignatureDataUrl);
+    if (Array.isArray(sign.witnesses)) {
+      sign.witnesses.forEach(tp => {
+        if (!tp) return;
+        if (tp.signatureUrl)     out.push(tp.signatureUrl);
+        if (tp.signatureDataUrl) out.push(tp.signatureDataUrl);
+      });
+    }
     if (insp.ownerSignatureUrl)     out.push(insp.ownerSignatureUrl);
     if (insp.ownerSignatureDataUrl) out.push(insp.ownerSignatureDataUrl);
     if (insp.staffSignatureUrl)     out.push(insp.staffSignatureUrl);
