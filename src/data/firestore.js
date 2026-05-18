@@ -422,14 +422,34 @@ function _pruneStaleDraftQueue(inspectionId, savedRevision) {
   }
 }
 
-async function submitInspection(inspectionId) {
+// submitInspection(inspectionId, opts?)
+//
+// opts.inspectionOverride — pass the *current in-memory inspection* (already
+// collectMeta'd by the UI) so we skip the round-trip getInspectionById read
+// AND avoid the previous "save-before-submit + save-inside-submit" double
+// write. With a 12 s artificial Firestore delay this collapses the visible
+// wait from ~38 s to ~24-27 s for an all-pass inspection.
+//
+// 2026-05-18: when caller provides inspectionOverride.id === inspectionId we
+// trust the UI's snapshot completely. Strict invariants (canSubmit guards
+// against non-draft / final / etc.) still apply.
+async function submitInspection(inspectionId, opts) {
+  opts = opts || {};
   if (USE_FIREBASE && USE_CALLABLE_FUNCTIONS && typeof firebase !== 'undefined' && firebase.functions) {
     const fn = firebase.functions().httpsCallable('cloudFn_submitInspection');
     const result = await fn({ inspectionId });
     return result.data || result;
   }
 
-  const inspection = await getInspectionById(inspectionId);
+  let inspection = null;
+  if (opts.inspectionOverride && opts.inspectionOverride.id === inspectionId) {
+    // Single-authoritative-save path: use the UI's in-memory copy. This is
+    // the same snapshot the user just authored, so we don't re-read.
+    inspection = opts.inspectionOverride;
+  } else {
+    // Backwards-compat: legacy callers (no override) still read first.
+    inspection = await getInspectionById(inspectionId);
+  }
   if (!inspection) throw new Error('Inspection not found');
   if (inspection.isFinal) throw new Error('Inspection is locked');
   if (inspection.workflowStatus && inspection.workflowStatus !== 'draft') {

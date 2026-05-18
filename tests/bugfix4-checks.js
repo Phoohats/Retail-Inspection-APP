@@ -41,7 +41,10 @@ check('B3a-reenable',   siBlock.includes('clearOperationLock()'),               
 check('B3a-noDup',      (siBlock.match(/clearOperationLock\(\)/g) || []).length === 1,    'clearOperationLock() appears exactly once (in finally)', 'duplicate clearOperationLock() — catch still has manual re-enable');
 
 // ─── B3b: openSignOff passes inspection.id ─────────────────────────────────
-check('B3b-inspId',  src.includes('submitInspection(inspection.id)') || src.includes("submitInspection(inspection.id), 15000, 'submit before commit'"),    'submitInspection called with inspection.id',   'submitInspection() called without id — Commit always fails in draft');
+// 2026-05-18: submitInspection now accepts an opts arg too, so accept both
+// the legacy `submitInspection(inspection.id)` shape and the new
+// `submitInspection(inspection.id, { inspectionOverride: inspection })`.
+check('B3b-inspId',  src.includes('submitInspection(inspection.id)') || /submitInspection\(inspection\.id,\s*\{\s*inspectionOverride:\s*inspection\s*\}\)/.test(src),    'submitInspection called with inspection.id',   'submitInspection() called without id — Commit always fails in draft');
 check('B3b-noBlank', !src.includes('submitInspection && submitInspection().then'), 'no bare submitInspection() without id',    'bare submitInspection() still present');
 
 // ─── B4: legacy print fallback retains iOS-sync vs desktop-async split ────

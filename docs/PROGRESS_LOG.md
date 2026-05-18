@@ -1,5 +1,112 @@
 # Retail Inspection App - Progress Log
 
+## 2026-05-18 - Single authoritative cloud save for Submit & Sign / Save & Submit
+
+**Reported by:** user — Save & Commit not deadlocked anymore (after commit
+`1ffbf58`) but the modal still spends the first ~38 s sitting on "Saving
+draft…" with a 12 s artificial Firestore delay. Codex traced it to a
+duplicate authoritative save.
+
+**Root cause:** the commit/submit modal handlers did:
+
+1. `_strictSaveOrFallback(inspection, 'save before commit')` — strict
+   `saveInspection({ strict:true, timeoutMs:90000 })` write of the inspection
+   doc. Budget up to 90 s on its own.
+2. `submitInspection(inspection.id)` — which internally re-read the doc with
+   `getInspectionById` (8 s) and then did ANOTHER strict
+   `saveInspection({ strict:true, timeoutMs:75000 })` of the same doc plus
+   `updateUnitStatus({ strict:true, timeoutMs:25000 })`.
+
+Worst-case outer-budget stack: 90 + 8 + 75 + 25 ≈ **198 s** for a draft
+Submit & Sign — and the stepper sat on "Saving draft…" the entire 90 s of
+step (1) before step (2) even started. On a 12 s artificial Firestore delay,
+observed end-to-end was 38.9 s; on real iPhone LINE WebView with cold
+reconnect it was felt as "stuck".
+
+**Architectural fix:** `submitInspection` is now the single authoritative
+cloud transition. The pre-save was redundant — the strict save inside
+`submitInspection` writes the exact same inspection doc.
+
+`src/data/firestore.js`:
+
+```js
+async function submitInspection(inspectionId, opts = {}) {
+  // ...
+  let inspection;
+  if (opts.inspectionOverride && opts.inspectionOverride.id === inspectionId) {
+    inspection = opts.inspectionOverride;        // use UI's in-memory snapshot
+  } else {
+    inspection = await getInspectionById(inspectionId);  // legacy callers
+  }
+  // ... canSubmit guards ...
+  // parallel defect writes (idempotent, 20s each)
+  // strict saveInspection({timeoutMs:75000})  ← SINGLE authoritative write
+  // strict updateUnitStatus({timeoutMs:25000})
+}
+```
+
+`inspect.html` — `onSubmitConfirm` and `onCommitConfirm`:
+
+- Removed the `_strictSaveOrFallback(...)` pre-save call entirely.
+- Stepper step 1 renamed `Saving draft…` → `Preparing…` so the user sees
+  movement within milliseconds (it's just `collectMeta()`).
+- Calls `submitInspection(inspection.id, { inspectionOverride: inspection })`
+  so the strict save inside `submitInspection` is the single cloud write.
+
+**Cloud-authoritative invariant preserved:** the strict save inside
+`submitInspection` still uses `{ strict: true, timeoutMs: 75000 }`. On cloud
+failure it rethrows → the catch block in `onSubmitConfirm`/`onCommitConfirm`
+runs `_cloudWriteErrorMessage(e, 'Submit'|'Commit')` and flips the button to
+"Retry". The inspection stays in draft. No fake "Done" path exists for
+offline submit.
+
+**Local "Save Draft" button unchanged** — still local-first via
+`saveInspection({ localOnly: true })` with background cloud sync, because
+that is NOT a final-state transition.
+
+**Expected timing improvement (12 s artificial delay, all-pass inspection):**
+
+| Operation              | Before (3 writes)        | After (1 write)         |
+|------------------------|--------------------------|-------------------------|
+| Pre-save               | up to 90 s (12 s real)   | removed                 |
+| getInspectionById      | 8 s                      | 0 (in-memory)           |
+| Inspection write       | 75 s (12 s real)         | 75 s (12 s real)        |
+| Unit status            | 25 s (12 s real)         | 25 s (12 s real)        |
+| Refresh read           | 8 s                      | 8 s                     |
+| **Observed (12 s)**    | **38.9 s**               | **~24–27 s expected**   |
+
+**Files changed:**
+
+- `src/data/firestore.js` — `submitInspection(id, opts)` accepts
+  `inspectionOverride`.
+- `inspect.html` — `onSubmitConfirm` + `onCommitConfirm` (drop pre-save +
+  pass override + rename stepper step 1).
+- `tests/photo-queue-checks.js` — stale checks rewritten for new flow;
+  10 new regression guards (`submit-no-pre-save`, `commit-no-pre-save`,
+  `submit-passes-override`, `commit-passes-override-flow`,
+  `submitInspection-supports-override`, `submitInspection-skips-reread`,
+  `submitInspection-still-strict`, `submit-stepper-prepares`,
+  `commit-stepper-prepares`, `commit-passes-override`).
+- `tests/bugfix4-checks.js` — `B3b-inspId` accepts new
+  `(id, {override})` call shape.
+- `dashboard.html`, `defects.html`, `index.html`, `inspect.html`,
+  `manager.html` — cache-bump `v=20260518-strict-timeout` →
+  `v=20260518-single-save`.
+
+**Tests:** check:syntax pass · photo-queue **137/137** · reliability-fixes
+20/20 · add-room pass · bugfix4 16/16 · release-readiness pass · full npm
+check (38 runtime + all static) pass.
+
+**Backwards compatibility:** `submitInspection(id)` (no opts) still works for
+legacy callers (Cloud Functions path, queue replay, etc.) — they fall back to
+the original `getInspectionById` read. Only the UI modal handlers use the new
+override path.
+
+**Deploy:** `npx -y firebase-tools@latest deploy --only hosting` with cache
+key `v=20260518-single-save`.
+
+---
+
 ## 2026-05-18 - Reliability follow-up patch (P1 data-loss + P2 sentinel)
 
 **Reported by:** code review of the earlier 5-finding patch — 3 additional risks found.

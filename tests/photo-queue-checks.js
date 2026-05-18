@@ -35,9 +35,12 @@ check('queue-keeps-evidence', firestore.includes("op.type === 'photo_retry') rem
 // cloud) — checks reflect the new shape. Cloud sync runs in background.
 check('save-draft-local-first-helper', /async function saveDraft\(\)[\s\S]{0,2000}saveInspection\(inspection,\s*\{\s*localOnly:\s*true\s*\}\)/.test(inspect), 'saveDraft saves to localStorage first (no cloud wait)');
 check('save-draft-bg-sync-feedback', /บันทึกในเครื่อง — จะ sync เมื่อระบบพร้อม/.test(inspect), 'saveDraft shows clear background-sync status text');
-check('submit-timeout', /withTimeout\(submitInspection\(inspection\.id\),\s*CLOUD_SUBMIT_TIMEOUT_MS,\s*'submit'\)/.test(inspect), 'submit modal has a submit timeout');
+// 2026-05-18: submit/commit now pass {inspectionOverride: inspection} so
+// submitInspection performs the single authoritative cloud write — no more
+// pre-save + submit-save duplication.
+check('submit-timeout', /withTimeout\([\s\S]{0,400}submitInspection\(inspection\.id,\s*\{\s*inspectionOverride:\s*inspection\s*\}\)[\s\S]{0,300}CLOUD_SUBMIT_TIMEOUT_MS,\s*'submit'\s*\)/.test(inspect), 'submit modal calls submitInspection with inspectionOverride');
 check('commit-refresh', inspect.includes("'submit before commit'") && inspect.includes('_openSignOffDialog();'), 'Commit from draft submits with id and refreshes before opening sign-off');
-check('commit-save-timeout', /_strictSaveOrFallback\(inspection,\s*'save before commit'\)/.test(inspect), 'commit modal wraps strict saveInspection in a cloud timeout (now via _strictSaveOrFallback helper)');
+check('commit-passes-override', /submitInspection\(inspection\.id,\s*\{\s*inspectionOverride:\s*inspection\s*\}\)[\s\S]{0,200}'submit before commit'/.test(inspect), 'commit modal passes inspectionOverride to submitInspection (single authoritative save)');
 check('commit-reload-timeout', /withTimeout\(getInspectionById\(inspection\.id\),\s*CLOUD_RELOAD_TIMEOUT_MS,\s*'reload inspection'\)/.test(inspect), 'commit modal reloads inspection with timeout before sign-off dialog');
 
 // Delete-pending photo must also remove the IndexedDB blob — otherwise stale
@@ -122,20 +125,38 @@ const indexHtml = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf
 check('addroom-navigates-to-inspect', /wasNewRoom[\s\S]{0,400}window\.location\.href\s*=\s*'inspect\.html\?roomId=/.test(indexHtml), 'saveRoomForm redirects to inspect.html?roomId=<id> after a NEW room is saved (Bug 1)');
 check('addroom-edit-still-toasts', /wasNewRoom[\s\S]{0,800}else\s*\{\s*showToast\('✅ แก้ไขข้อมูลห้องแล้ว'/.test(indexHtml), 'edit-room path keeps the original toast (no regression)');
 
-// Bug 3: save-before-submit/commit needs a non-strict fallback when LINE
-// WebView times out the offline-persistence flush
-check('strict-save-helper', /async function _strictSaveOrFallback\(/.test(inspect), '_strictSaveOrFallback helper exists for save-before-final-transition (Bug 3)');
-check('strict-save-fallback-path', /strictOk:\s*false/.test(inspect), 'helper exposes strictOk:false when falling back to non-strict save');
-check('strict-save-localonly-fallback', /saveInspection\(insp,\s*\{\s*localOnly:\s*true\s*\}\)/.test(inspect), 'helper falls back to localOnly save so Firestore pending writes cannot hang the UI twice');
+// Bug 3 (2026-05-17): save-before-submit/commit needed a non-strict fallback.
+// 2026-05-18 update: the pre-save was removed entirely (it duplicated the
+// strict write that submitInspection already performs). The _strictSaveOrFallback
+// helper is retained for potential future use but is no longer wired into
+// the Submit/Commit flows — submitInspection({inspectionOverride}) is now
+// the single authoritative save.
+check('strict-save-helper-defined', /async function _strictSaveOrFallback\(/.test(inspect), '_strictSaveOrFallback helper definition kept (no longer auto-wired into Submit/Commit)');
 check('firestore-localonly-option', /const localOnly\s*=\s*Boolean\(opts\.localOnly\)/.test(firestore) && /if\s*\(!localOnly\s*&&\s*USE_FIREBASE\s*&&\s*db\)/.test(firestore), 'saveInspection supports localOnly option');
-check('strict-save-timeout-bumped', /CLOUD_SAVE_TIMEOUT_MS\s*=\s*90000/.test(inspect), 'CLOUD_SAVE_TIMEOUT_MS bumped to 90s for LINE WebView tolerance');
-check('submit-uses-strict-helper', /_strictSaveOrFallback\(inspection,\s*'save before submit'\)/.test(inspect), 'onSubmitConfirm uses _strictSaveOrFallback');
-check('commit-uses-strict-helper', /_strictSaveOrFallback\(inspection,\s*'save before commit'\)/.test(inspect), 'onCommitConfirm uses _strictSaveOrFallback');
+check('strict-save-timeout-bumped', /CLOUD_SAVE_TIMEOUT_MS\s*=\s*90000/.test(inspect), 'CLOUD_SAVE_TIMEOUT_MS still defined at 90s for legacy callers');
+// New shape: onSubmitConfirm / onCommitConfirm must NOT call _strictSaveOrFallback.
+// They must pass the in-memory inspection as inspectionOverride so the strict
+// save inside submitInspection IS the single cloud-authoritative transition.
+check('submit-no-pre-save', !/onSubmitConfirm[\s\S]{0,4000}_strictSaveOrFallback/.test(inspect), 'onSubmitConfirm no longer pre-saves before submit (single authoritative write)');
+check('commit-no-pre-save', !/onCommitConfirm[\s\S]{0,4000}_strictSaveOrFallback/.test(inspect), 'onCommitConfirm no longer pre-saves before submit (single authoritative write)');
+check('submit-passes-override', /onSubmitConfirm[\s\S]{0,4000}submitInspection\(inspection\.id,\s*\{\s*inspectionOverride:\s*inspection\s*\}\)/.test(inspect), 'onSubmitConfirm passes inspectionOverride');
+check('commit-passes-override-flow', /onCommitConfirm[\s\S]{0,4000}submitInspection\(inspection\.id,\s*\{\s*inspectionOverride:\s*inspection\s*\}\)/.test(inspect), 'onCommitConfirm passes inspectionOverride');
+check('submitInspection-supports-override', /async function submitInspection\(inspectionId,\s*opts\)[\s\S]{0,2000}opts\.inspectionOverride[\s\S]{0,400}opts\.inspectionOverride\.id\s*===\s*inspectionId/.test(firestore), 'submitInspection accepts opts.inspectionOverride and uses it when id matches');
+check('submitInspection-skips-reread', /opts\.inspectionOverride\s*&&\s*opts\.inspectionOverride\.id\s*===\s*inspectionId[\s\S]{0,400}inspection\s*=\s*opts\.inspectionOverride/.test(firestore), 'submitInspection skips getInspectionById when inspectionOverride is provided');
+check('submitInspection-still-strict', /opts\.inspectionOverride[\s\S]{0,4000}saveInspection\(inspection,\s*\{\s*strict:\s*true,\s*timeoutMs:\s*75000\s*\}\)/.test(firestore), 'submitInspection internal save remains strict — cloud-authoritative invariant preserved');
+check('submit-stepper-prepares', /_setStep\('submitSteps',\s*'save',\s*'active',\s*'⏳\s*Preparing/.test(inspect), 'submit stepper step 1 renamed to Preparing… (instant, no 90s pre-save wait)');
+check('commit-stepper-prepares', /_setStep\('commitSteps',\s*'save',\s*'active',\s*'⏳\s*Preparing/.test(inspect), 'commit stepper step 1 renamed to Preparing… (instant, no 90s pre-save wait)');
 // 2026-05-17 Codex review: submit/commit no longer proceed past save if
 // the strict save fell back to offline — they fail-fast with a clear
 // Thai message instead of faking "Done". The legacy "offline cache" UI
 // feedback is replaced by the abort branch checked below.
-check('strict-fallback-aborts-submit-commit', /ต้องการ cloud/.test(inspect) && /ระบบจะ sync อัตโนมัติเมื่อเชื่อมต่อกลับมา/.test(inspect), 'submit & commit abort with a clear Thai message when strict save fell offline');
+// 2026-05-18: the dedicated "ต้องการ cloud" pre-save abort branch is gone
+// because the pre-save itself is gone. The cloud-authoritative invariant now
+// comes from submitInspection's strict internal save rethrowing on cloud
+// failure → outer catch block in onSubmitConfirm/onCommitConfirm shows the
+// error via _cloudWriteErrorMessage and flips the button to "Retry". Assert
+// that catch path still exists and propagates the error to the user.
+check('strict-fallback-aborts-submit-commit', /onSubmitConfirm[\s\S]{0,4000}catch\s*\(e\)[\s\S]{0,800}_cloudWriteErrorMessage/.test(inspect) && /onCommitConfirm[\s\S]{0,4000}catch\s*\(e\)[\s\S]{0,800}_cloudWriteErrorMessage/.test(inspect), 'submit & commit catch cloud failure and show _cloudWriteErrorMessage — no fake Done');
 
 // ── 2026-05-17 P1 — Firestore inner timeout on EVERY write site ─────────
 // Root cause that caused user's "save hangs forever in LINE WebView":
@@ -165,13 +186,18 @@ check('firestore-projects-read-timeout', /projects list read/.test(firestore) &&
 // P2: Save Draft must save local FIRST, then sync cloud in background,
 // so user sees feedback in <1 s instead of waiting 10 s for the cloud try.
 check('save-draft-local-first', /saveInspection\(inspection,\s*\{\s*localOnly:\s*true\s*\}\)/.test(inspect) && /async function saveDraft/.test(inspect), 'saveDraft does local-first save (no waiting for cloud)');
-check('save-draft-background-sync', /async function saveDraft[\s\S]{0,2000}saveInspection\(inspection\)\.then/.test(inspect), 'saveDraft kicks off cloud sync in background (fire-and-forget)');
+check('save-draft-background-sync', /async function saveDraft[\s\S]{0,4000}saveInspection\(inspection\)\.then/.test(inspect), 'saveDraft kicks off cloud sync in background (fire-and-forget)');
 check('save-draft-immediate-feedback', /บันทึกในเครื่องแล้ว — กำลัง sync/.test(inspect), 'saveDraft shows immediate "saved locally / syncing" feedback');
 
 // P2: Submit/Commit must NOT proceed past the save step when cloud save
 // fell back to localStorage — final transition is cloud-authoritative.
-check('submit-blocks-on-offline-save', /save before submit[\s\S]{0,400}!_r1\.strictOk[\s\S]{0,400}Submit ต้องการ cloud/.test(inspect), 'Save & Submit aborts when strict save fell back to offline');
-check('commit-blocks-on-offline-save', /save before commit[\s\S]{0,400}!_rc1\.strictOk[\s\S]{0,400}Commit ต้องการ cloud/.test(inspect), 'Submit & Sign aborts when strict save fell back to offline');
+// 2026-05-18: the "block on offline save" invariant moved from the pre-save
+// step (now removed) into submitInspection's strict internal save. If the
+// strict save inside submitInspection fails, it rethrows — the catch block
+// in onSubmitConfirm/onCommitConfirm shows the error and the inspection
+// stays in draft. Cloud-authoritative final transition is preserved.
+check('submit-blocks-on-offline-save', /saveInspection\(inspection,\s*\{\s*strict:\s*true,\s*timeoutMs:\s*75000\s*\}\)/.test(firestore), 'submitInspection internal save is strict — failure rethrows, no fake Done');
+check('commit-blocks-on-offline-save', /updateUnitStatus\([\s\S]{0,300}\{\s*strict:\s*true,\s*timeoutMs:\s*25000\s*\}\)/.test(firestore), 'submitInspection unit-status write is strict — failure rethrows, no fake Done');
 
 // P2: Force Pass confirmation checkbox + live validation
 check('force-pass-checkbox', /id="fpConfirmCheckbox"/.test(inspect) && /ยืนยัน Force Pass[\s\S]{0,40}เข้าใจ/.test(inspect), 'Force Pass modal has confirmation checkbox with explicit Thai text');
@@ -234,7 +260,9 @@ check('createDefectFromItem-uses-deterministic', /createDefectFromItem[\s\S]{0,6
 
 // Save/Submit debug hardening: longer mobile-friendly cloud timeout, strict
 // pre-submit cloud save, visible diagnostics, and no legacy base64 persistence.
-check('submit-save-strict-timeout', /_strictSaveOrFallback\(inspection,\s*'save before submit'\)/.test(inspect), 'Save & Submit uses strict cloud save via _strictSaveOrFallback');
+// 2026-05-18: the strict cloud save for Save & Submit is now performed
+// inside submitInspection (via {inspectionOverride}). No pre-save wrapper.
+check('submit-save-strict-timeout', /onSubmitConfirm[\s\S]{0,4000}submitInspection\(inspection\.id,\s*\{\s*inspectionOverride:\s*inspection\s*\}\)/.test(inspect), 'Save & Submit performs single authoritative cloud save via submitInspection(inspectionOverride)');
 // 2026-05-17: bumped from 45 s → 90 s. LINE WebView's Firestore
 // offline-persistence flush has been observed to take 60+ s on a cold
 // reconnect. Lower bound is now 60 s (still > the typical 45 s ACK).
@@ -283,15 +311,19 @@ check('createDefectFromItem-where-tag',
 
 // 5) submitInspection must thread the long strict budgets through every
 // nested write so the inner timeout matches the outer Save & Submit budget.
+// Values bumped 2026-05-18 (commit 1ffbf58): defect 20s, inspection 75s,
+// unit-status 25s — derived from CLOUD_SUBMIT_TIMEOUT_MS=120000 outer budget
+// with parallel defect writes. submitInspection itself is the single
+// authoritative cloud save (no pre-save wrapper).
 check('submitInspection-passes-defect-timeout',
-  /submitInspection[\s\S]{0,3000}createDefectFromItem\(inspection,\s*item,\s*\{\s*timeoutMs:\s*15000\s*\}\)/.test(firestore),
-  'submitInspection passes timeoutMs:15000 to createDefectFromItem');
+  /submitInspection[\s\S]{0,4000}createDefectFromItem\(inspection,\s*item,\s*\{\s*timeoutMs:\s*20000\s*\}\)/.test(firestore),
+  'submitInspection passes timeoutMs:20000 to createDefectFromItem (parallel writes)');
 check('submitInspection-passes-save-timeout',
-  /submitInspection[\s\S]{0,4000}saveInspection\(inspection,\s*\{\s*strict:\s*true,\s*timeoutMs:\s*60000\s*\}\)/.test(firestore),
-  'submitInspection passes strict:true + timeoutMs:60000 to saveInspection');
+  /submitInspection[\s\S]{0,5000}saveInspection\(inspection,\s*\{\s*strict:\s*true,\s*timeoutMs:\s*75000\s*\}\)/.test(firestore),
+  'submitInspection passes strict:true + timeoutMs:75000 to saveInspection (single authoritative write)');
 check('submitInspection-passes-unit-timeout',
-  /submitInspection[\s\S]{0,4000}updateUnitStatus\([\s\S]{0,300}\{\s*strict:\s*true,\s*timeoutMs:\s*30000\s*\}\)/.test(firestore),
-  'submitInspection passes strict:true + timeoutMs:30000 to updateUnitStatus');
+  /submitInspection[\s\S]{0,5000}updateUnitStatus\([\s\S]{0,300}\{\s*strict:\s*true,\s*timeoutMs:\s*25000\s*\}\)/.test(firestore),
+  'submitInspection passes strict:true + timeoutMs:25000 to updateUnitStatus');
 
 // 6) __lastFirestoreError must include where + timeoutMs everywhere so
 // the diagnostic toast can tell the user which call timed out.
