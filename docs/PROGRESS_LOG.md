@@ -1,5 +1,71 @@
 # Retail Inspection App - Progress Log
 
+## 2026-05-19 - Middle flow: Review & Sign, Back to Edit, signer organizations
+
+**Request:** simplify the user-facing Save/Submit/Commit flow, add a controlled
+Back to Edit path after Submit/Sign, preserve signatures when stepping back,
+and include signer names + organizations for staff/owner/third-party witnesses
+in PDF/Excel.
+
+**UX decision implemented (middle path):**
+
+- Kept `Save Draft` as local-first draft persistence. It no longer implies
+  cloud finalization.
+- Changed the main draft action from separate `Submit`/`Commit` mental model
+  to `Review & Sign`. The draft action opens the existing pre-submit stepper,
+  runs the single authoritative submit, then opens the sign-off panel.
+- `Sign` button appears only when the inspection is already submitted and not
+  final. Draft users do not see a separate Commit button.
+- Added `Back to Edit` button for submitted/signed inspections.
+
+**Back to Edit control:**
+
+- Added `unlockOverlay` in `inspect.html`.
+- Requires user, password, and reason (>=10 chars).
+- Current internal test credential: user `Phoohats`, password hash only is
+  stored in frontend (`SHA-256("Phoohats:hatsPh00")`), not the plaintext.
+  This is acceptable for internal shared-link testing only; production should
+  move this authority to Firebase Auth / Cloud Function.
+- Calls `unlockInspection(inspection.id, reason + approvedBy=user)`.
+
+**Signature preservation and signer metadata:**
+
+- `unlockInspection` now reads the current inspection and appends the existing
+  `sign` object into `signHistory[]` before returning workflow to `draft`.
+  Existing `sign` remains on the document so previous signatures can still be
+  displayed while editing.
+- Sign-off form now collects:
+  - staff name + organization
+  - owner name + organization
+  - witness name + organization + signature
+- `signOffInspection` persists `sign.staffOrganization`,
+  `sign.ownerOrganization`, and `sign.witnesses[]`.
+- `functions/index.js` callable sign-off path was updated for the same fields
+  for future Cloud Functions mode.
+- `signatureAdapter.js` now returns `organization` for staff, owner, and
+  witnesses.
+- `pdfDocDef.js` uses a compact 120x50 signature image fit and prints
+  organization under the signer name.
+- Excel export adds a signer organization column.
+
+**Files touched:**
+
+- `inspect.html`
+- `src/data/firestore.js`
+- `src/print/signatureAdapter.js`
+- `src/print/pdfDocDef.js`
+- `functions/index.js`
+- `tests/photo-queue-checks.js`
+- `tests/pdf-report-checks.js`
+
+**Known architectural caveat:** the internal unlock password is still a
+frontend guard. It prevents casual operator mistakes but is not strong
+security for public production. Next hardening step should be a callable
+`cloudFn_unlockInspection` gated by Firebase Auth role, with audit log written
+server-side.
+
+---
+
 ## 2026-05-18 - Single authoritative cloud save for Submit & Sign / Save & Submit
 
 **Reported by:** user — Save & Commit not deadlocked anymore (after commit

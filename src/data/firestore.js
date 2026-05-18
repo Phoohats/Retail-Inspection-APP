@@ -692,16 +692,26 @@ async function signOffInspection(inspectionId, signData) {
   const patch = {
     sign: {
       staffName: signData.staffName || _currentUid(),
+      staffOrganization: signData.staffOrganization || '',
       staffId: _currentUid(),
       staffSignedAt: _serverOrIso(),
       staffSignaturePath: signData.staffSignaturePath || '',
       staffSignatureUrl: signData.staffSignatureUrl || '',
       ownerName: signData.ownerName || '',
+      ownerOrganization: signData.ownerOrganization || '',
       ownerSignedAt: _serverOrIso(),
       ownerAcceptedResult: signData.ownerAcceptedResult,
       ownerAcceptedDefectIds: signData.ownerAcceptedDefectIds || [],
       ownerSignaturePath: signData.ownerSignaturePath || '',
       ownerSignatureUrl: signData.ownerSignatureUrl || '',
+      witnesses: Array.isArray(signData.witnesses) ? signData.witnesses.map(w => ({
+        name: w.name || '',
+        organization: w.organization || '',
+        signedAt: _now(),
+        signaturePath: w.signaturePath || '',
+        signatureUrl: w.signatureUrl || '',
+        signatureDataUrl: w.signatureDataUrl || ''
+      })) : [],
       signedDeviceInfo: signData.signedDeviceInfo || {},
       signedIpHash: ''
     },
@@ -712,7 +722,7 @@ async function signOffInspection(inspectionId, signData) {
     updatedBy: _currentUid(),
     updatedAt: _serverOrIso()
   };
-  return saveInspection({ ...inspection, ...patch });
+  return saveInspection({ ...inspection, ...patch }, { strict: true, timeoutMs: 30000 });
 }
 
 // ------------------------------------------------------------
@@ -779,6 +789,15 @@ async function overrideInspectionResult(inspectionId, newResult, reason) {
 
 async function unlockInspection(inspectionId, reason) {
   if (!reason || reason.trim().length < 10) throw new Error('reason ต้องมีอย่างน้อย 10 ตัวอักษร');
+  const current = await getInspectionById(inspectionId);
+  const previousSign = current && current.sign ? {
+    ...current.sign,
+    preservedAt: _now(),
+    preserveReason: reason.trim()
+  } : null;
+  const signHistory = previousSign
+    ? [ ...(Array.isArray(current.signHistory) ? current.signHistory : []), previousSign ].slice(-10)
+    : (current && Array.isArray(current.signHistory) ? current.signHistory : []);
 
   const patch = {
     workflowStatus: 'draft',
@@ -788,6 +807,8 @@ async function unlockInspection(inspectionId, reason) {
     unlockReason: reason.trim(),
     unlockedBy: _currentUid(),
     unlockedAt: _serverOrIso(),
+    signHistory,
+    signPreserved: Boolean(previousSign),
     updatedBy: _currentUid(),
     updatedAt: _serverOrIso()
   };
@@ -1241,6 +1262,8 @@ function _normalizeInspection(insp) {
     signedByOwner: Boolean(insp.signedByOwner),
     signedByStaff: Boolean(insp.signedByStaff),
     sign: insp.sign || {},
+    signHistory: Array.isArray(insp.signHistory) ? insp.signHistory : [],
+    signPreserved: Boolean(insp.signPreserved),
     items,
     submittedBy: insp.submittedBy || '',
     submittedAt: insp.submittedAt || null,

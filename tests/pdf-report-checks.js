@@ -62,6 +62,7 @@ check('report-diagnose', /function diagnose\(inspection\)/.test(report) && /This
 check('sig-adapter-public', sigAdapter.includes('root.InspectionSignatures') && sigAdapter.includes('function collect('), 'signatureAdapter exposes InspectionSignatures.collect');
 check('sig-adapter-current-schema', sigAdapter.includes("insp.sign") && sigAdapter.includes("sign[role + 'SignatureUrl']"), 'signatureAdapter reads nested inspection.sign.* schema');
 check('sig-adapter-witnesses', sigAdapter.includes('sign.witnesses') && sigAdapter.includes('thirdPartySignatures'), 'signatureAdapter reads current and legacy witness schemas');
+check('sig-adapter-organizations', sigAdapter.includes("role + 'Organization'") && sigAdapter.includes('w && w.organization'), 'signatureAdapter reads signer organization/company fields');
 check('sig-uses-ownerSignatureUrl', report.includes('ownerSignatureUrl'), 'pdfReport keeps ownerSignatureUrl fallback');
 check('sig-uses-staffSignatureUrl', report.includes('staffSignatureUrl'), 'pdfReport keeps staffSignatureUrl fallback');
 check('sig-uses-dataUrl-fallback', report.includes('ownerSignatureDataUrl') && report.includes('staffSignatureDataUrl'), 'pdfReport falls back to *SignatureDataUrl when Storage upload failed');
@@ -70,10 +71,12 @@ check('sig-thirdparty-collected', /thirdPartySignatures/.test(report) && /signat
 check('sig-docDef-uses-resolver', /_resolveSignature\(insp,\s*'(owner|staff)'\)/.test(docDef), 'pdfDocDef uses _resolveSignature() helper for both roles');
 check('sig-docDef-uses-adapter', docDef.includes('InspectionSignatures.collect'), 'pdfDocDef uses shared signature adapter');
 check('sig-docDef-empty-state', /\(ยังไม่ลงนาม\)/.test(docDef), 'pdfDocDef shows "ยังไม่ลงนาม" placeholder when signature missing');
-check('sig-docDef-fit-box', /fit:\s*\[140,\s*60\]/.test(docDef), 'pdfDocDef sizes signature image inside 140x60 fit box');
+check('sig-docDef-fit-box', /fit:\s*\[120,\s*50\]/.test(docDef), 'pdfDocDef sizes signature image inside compact 120x50 fit box');
+check('sig-docDef-organization-line', docDef.includes('organization') && /fontSize:\s*8/.test(docDef), 'pdfDocDef prints signer organization under the name');
 check('inspect-diagnose-button', inspect.includes('id="diagPrintBtn"') && inspect.includes('diagnosePrintIssues'), 'inspect.html has 🔍 ตรวจ Print button wired to diagnose helper');
 check('inspect-loads-signature-adapter', inspect.includes('src/print/signatureAdapter.js'), 'inspect.html loads signatureAdapter before PDF modules');
 check('inspect-excel-signature-section', /function excelSignatureRows\(\)/.test(inspect) && /ลายเซ็น \/ Signatures/.test(inspect), 'Excel export includes signature section');
+check('inspect-excel-signature-org-column', /<th>หน่วยงาน<\/th>/.test(inspect) && /sig\.organization/.test(inspect), 'Excel export includes signer organization column');
 
 // ── Codex review fixes ──────────────────────────────────────────────────
 // Finding 1: pdfReport must pass actual registered font to docDef so a

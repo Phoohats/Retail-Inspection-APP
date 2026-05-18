@@ -130,12 +130,17 @@ exports.cloudFn_signOffInspection = onCall(async (request) => {
   const { uid } = assertRole(request, ["admin", "manager"]);
   const {
     inspectionId,
+    staffName = "",
+    staffOrganization = "",
     staffSignaturePath = "",
     staffSignatureUrl = "",
+    ownerName: ownerNameInput = "",
+    ownerOrganization = "",
     ownerSignaturePath = "",
     ownerSignatureUrl = "",
     ownerAcceptedResult,
     ownerAcceptedDefectIds = [],
+    witnesses = [],
     signedDeviceInfo = {}
   } = request.data || {};
   if (!inspectionId) throw new HttpsError("invalid-argument", "inspectionId is required.");
@@ -154,23 +159,33 @@ exports.cloudFn_signOffInspection = onCall(async (request) => {
 
     const ownerRef = db.collection("units").doc(inspection.unitId).collection("pii").doc("owner");
     const ownerSnap = await tx.get(ownerRef);
-    const ownerName = ownerSnap.exists ? (ownerSnap.data().ownerName || "") : "";
+    const ownerName = ownerNameInput || (ownerSnap.exists ? (ownerSnap.data().ownerName || "") : "");
     const ip = request.rawRequest && request.rawRequest.ip ? request.rawRequest.ip : "";
     const signedIpHash = crypto.createHash("sha256").update(ip).digest("hex");
 
     tx.update(inspRef, {
       sign: {
-        staffName: actorName(request, uid),
+        staffName: staffName || actorName(request, uid),
+        staffOrganization,
         staffId: uid,
         staffSignedAt: FieldValue.serverTimestamp(),
         staffSignaturePath,
         staffSignatureUrl,
         ownerName,
+        ownerOrganization,
         ownerSignedAt: FieldValue.serverTimestamp(),
         ownerAcceptedResult,
         ownerAcceptedDefectIds,
         ownerSignaturePath,
         ownerSignatureUrl,
+        witnesses: Array.isArray(witnesses) ? witnesses.map((w) => ({
+          name: w.name || "",
+          organization: w.organization || "",
+          signedAt: new Date().toISOString(),
+          signaturePath: w.signaturePath || "",
+          signatureUrl: w.signatureUrl || "",
+          signatureDataUrl: w.signatureDataUrl || ""
+        })) : [],
         signedDeviceInfo,
         signedIpHash
       },

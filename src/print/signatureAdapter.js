@@ -34,6 +34,12 @@
         role === 'staff' ? (insp && insp.inspectedBy) : '',
         role === 'owner' ? (insp && insp.ownerName) : ''
       ]),
+      organization: _firstString([
+        sign[role + 'Organization'],
+        sign[role + 'Org'],
+        insp && insp[role + 'Organization'],
+        insp && insp[role + 'Org']
+      ]),
       ref,
       url: ref,
       path: _firstString([
@@ -64,6 +70,7 @@
         role: 'witness',
         index,
         name: _firstString([w && w.name, 'Witness ' + (index + 1)]),
+        organization: _firstString([w && w.organization, w && w.org, w && w.company]),
         ref,
         url: ref,
         path: _firstString([w && w.signaturePath, w && w.path]),

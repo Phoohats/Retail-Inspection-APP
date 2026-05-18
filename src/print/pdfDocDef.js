@@ -158,13 +158,13 @@
     return '';
   }
 
-  function _signatureBlock(label, name, sigRef, imageMap) {
+  function _signatureBlock(label, name, organization, sigRef, imageMap) {
     const cached = sigRef && imageMap && imageMap.get(sigRef);
     // dataUrl signatures pass through the map unchanged (added by
     // pdfReport._addLocalSignatures). Cloud signatures come back as the
     // fetched base64 dataUrl. Either way, `cached` is what pdfmake renders.
     const sigImg = cached
-      ? { image: cached, width: 140, height: 60, fit: [140, 60], alignment: 'left', margin: [0, 4, 0, 4] }
+      ? { image: cached, width: 120, height: 50, fit: [120, 50], alignment: 'left', margin: [0, 4, 0, 4] }
       : { text: '(ยังไม่ลงนาม)', italics: true, color: '#9ca3af', fontSize: 9, margin: [0, 32, 0, 0] };
     return {
       width: '*',
@@ -172,7 +172,8 @@
         { text: label, bold: true, color: '#1e3a8a', fontSize: 10 },
         sigImg,
         { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 220, y2: 0, lineColor: '#555' }], margin: [0, 4, 0, 2] },
-        { text: _esc(name || '-'), fontSize: 10, color: '#555' }
+        { text: _esc(name || '-'), fontSize: 10, color: '#555' },
+        organization ? { text: _esc(organization), fontSize: 8, color: '#64748b' } : { text: '', fontSize: 1 }
       ]
     };
   }
@@ -185,8 +186,8 @@
     const ownerRef = sigs ? sigs.owner.ref : _resolveSignature(insp, 'owner');
     const stack = [{
       columns: [
-        _signatureBlock('ผู้ส่งมอบ (Inspector)', (sigs && sigs.staff.name) || (insp && insp.inspectedBy), staffRef, imageMap),
-        _signatureBlock('ผู้รับมอบ (Owner)',     (sigs && sigs.owner.name) || (insp && insp.ownerName),    ownerRef, imageMap)
+        _signatureBlock('ผู้ส่งมอบ (Inspector)', (sigs && sigs.staff.name) || (insp && insp.inspectedBy), (sigs && sigs.staff.organization) || '', staffRef, imageMap),
+        _signatureBlock('ผู้รับมอบ (Owner)',     (sigs && sigs.owner.name) || (insp && insp.ownerName),    (sigs && sigs.owner.organization) || '', ownerRef, imageMap)
       ],
       columnGap: 24,
       margin: [0, 20, 0, 0]
@@ -200,8 +201,8 @@
         const right = witnesses[i + 1];
         stack.push({
           columns: [
-            _signatureBlock(left.name || ('Witness ' + (i + 1)), left.name, left.ref, imageMap),
-            right ? _signatureBlock(right.name || ('Witness ' + (i + 2)), right.name, right.ref, imageMap) : { width: '*', text: '' }
+            _signatureBlock(left.name || ('Witness ' + (i + 1)), left.name, left.organization || '', left.ref, imageMap),
+            right ? _signatureBlock(right.name || ('Witness ' + (i + 2)), right.name, right.organization || '', right.ref, imageMap) : { width: '*', text: '' }
           ],
           columnGap: 24,
           margin: [0, 4, 0, 0]

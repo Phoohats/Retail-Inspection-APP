@@ -168,9 +168,9 @@ check('firestore-unit-write-timeout', /unit write/.test(firestore) && /_queueWit
 check('firestore-defect-write-timeout', /defect write/.test(firestore) && /_queueWithTimeout[\s\S]{0,300}DEFECTS\)\.doc\(id\)\.set/.test(firestore), 'createDefectFromItem Firestore write has 10s inner timeout');
 check('firestore-unit-status-timeout', /unit status write/.test(firestore) && /_queueWithTimeout[\s\S]{0,300}UNITS\)\.doc\(unitId\)\.set\(patch/.test(firestore), 'updateUnitStatus Firestore write has 10s inner timeout');
 
-// Bug 2: Force Pass + Commit buttons need persistent text label on mobile
+// Bug 2: Force Pass + state-change buttons need persistent text label on mobile
 check('force-pass-btn-lbl-always', /id="forcePassBtn"[\s\S]{0,400}btn-lbl-always[\s\S]{0,40}Force Pass/.test(inspect), 'Force Pass button uses .btn-lbl-always so text stays visible on mobile');
-check('commit-btn-lbl-always', /id="signOffBtn"[\s\S]{0,400}btn-lbl-always[\s\S]{0,40}Commit/.test(inspect), 'Commit button uses .btn-lbl-always so text stays visible on mobile');
+check('sign-btn-lbl-always', /id="signOffBtn"[\s\S]{0,400}btn-lbl-always[\s\S]{0,40}Sign/.test(inspect), 'Sign button uses .btn-lbl-always so text stays visible on mobile');
 check('btn-lbl-always-css', /\.btn-lbl-always\s*\{\s*display:\s*inline\s*\}/.test(inspect), '.btn-lbl-always CSS overrides the mobile hide rule');
 
 // ── 2026-05-17 Codex review followup ────────────────────────────────────
@@ -220,7 +220,10 @@ check('final-state-helper-signed', /_isInspectionFinal[\s\S]{0,300}'signed'/.tes
 check('final-state-helper-isFinal', /_isInspectionFinal[\s\S]{0,300}isFinal === true/.test(inspect), '_isInspectionFinal trusts isFinal flag');
 check('signoff-uses-final-helper', /function openSignOff\(\)[\s\S]{0,800}_isInspectionFinal\(inspection\)/.test(inspect), 'openSignOff() rejects via _isInspectionFinal (no longer === final only)');
 check('submit-rejects-final', /submitCurrentInspection[\s\S]{0,500}_isInspectionFinal\(inspection\)/.test(inspect), 'submitCurrentInspection rejects when inspection is already final');
-check('progress-hides-signoff-when-final', /signOffBtn[\s\S]{0,200}!isFinal/.test(inspect), 'updateProgress hides signOff button when isFinal');
+check('progress-signoff-submitted-only', /signOffBtn[\s\S]{0,240}isSubmitted/.test(inspect), 'updateProgress shows Sign only after submit and hides it in final/draft states');
+check('unlock-edit-flow-present', /id="unlockOverlay"/.test(inspect) && /UNLOCK_EDIT_HASH/.test(inspect) && /confirmUnlockEdit/.test(inspect), 'Back to Edit modal requires credentials and reason');
+check('unlock-preserves-sign-history', /signHistory/.test(firestore) && /previousSign/.test(firestore) && /preservedAt/.test(firestore), 'unlockInspection preserves previous signatures in signHistory');
+check('review-sign-primary-flow', /id="submitBtn"[\s\S]{0,220}openSignOff\(\)[\s\S]{0,120}Review &amp; Sign/.test(inspect), 'draft primary action is Review & Sign, not a separate Submit-only step');
 check('sticky-uses-final-helper', /updateStickyPrimary[\s\S]{0,500}_isInspectionFinal\(inspection\)/.test(inspect), 'updateStickyPrimary uses _isInspectionFinal — final/signed shows Print');
 
 // Stuck-queue cleanup — orphaned photo_retry must not retry forever.

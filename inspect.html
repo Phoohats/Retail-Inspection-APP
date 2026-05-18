@@ -210,13 +210,14 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
   <div class="header-right">
     <button class="btn btn-white btn-sm" onclick="printOrShare()" title="Print / Save PDF" aria-label="Print">🖨️<span class="btn-lbl"> Print</span></button>
     <button class="btn btn-white btn-sm" onclick="exportThisInspection()" title="Export Excel" aria-label="Excel">📥<span class="btn-lbl"> Excel</span></button>
-    <button class="btn btn-white btn-sm" id="saveDraftBtn" onclick="saveDraft()" title="Save Draft" aria-label="Save">💾<span class="btn-lbl"> Save</span></button>
-    <button class="btn btn-success btn-sm" id="submitBtn" onclick="submitCurrentInspection()" title="Save & Submit" aria-label="Submit" disabled>✓<span class="btn-lbl"> Submit</span></button>
+    <button class="btn btn-white btn-sm" id="saveDraftBtn" onclick="saveDraft()" title="Save Draft" aria-label="Save">💾<span class="btn-lbl"> Draft</span></button>
+    <button class="btn btn-success btn-sm" id="submitBtn" onclick="openSignOff()" title="Review & Sign" aria-label="Review and Sign" disabled>✓<span class="btn-lbl-always"> Review &amp; Sign</span></button>
     <!-- Force Pass = critical state-change action. Keep the label visible on
          mobile too (override .btn-lbl{display:none}) so users don't confuse
          the ⚡ glyph with the other icon-only buttons. -->
     <button class="btn btn-warning btn-sm" id="forcePassBtn" onclick="openForcePass()" title="Force Pass (require reason)" aria-label="Force Pass" style="display:none">⚡<span class="btn-lbl-always"> Force Pass</span></button>
-    <button class="btn btn-primary btn-sm" id="signOffBtn" onclick="openSignOff()" title="Commit / Sign-off" aria-label="Commit" style="display:none">🤝<span class="btn-lbl-always"> Commit</span></button>
+    <button class="btn btn-primary btn-sm" id="signOffBtn" onclick="openSignOff()" title="Sign submitted inspection" aria-label="Sign" style="display:none">🤝<span class="btn-lbl-always"> Sign</span></button>
+    <button class="btn btn-outline btn-sm" id="unlockEditBtn" onclick="openUnlockEdit()" title="Back to edit" aria-label="Back to edit" style="display:none">↩<span class="btn-lbl-always"> Edit</span></button>
   </div>
 </header>
 
@@ -319,6 +320,7 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
     <div class="sig-card" style="margin-bottom:14px">
       <label class="form-label" style="font-size:12px;font-weight:700;color:#1e3a8a">👷 ผู้ส่งมอบ / พนักงาน *</label>
       <input class="form-input" id="soStaffName" placeholder="ชื่อ-นามสกุล ผู้ส่งมอบ / ผู้ตรวจ" style="margin-bottom:8px">
+      <input class="form-input" id="soStaffOrg" placeholder="หน่วยงาน / บริษัท ผู้ส่งมอบ" style="margin-bottom:8px">
       <button class="btn btn-outline" style="width:100%;justify-content:center" onclick="openSigPad('staff')">✏️ แตะเพื่อเซ็นชื่อผู้ส่งมอบ</button>
       <div id="staffSigPreviewWrap" class="sig-preview-wrap">
         <img id="staffSigPreview" src="" alt="ลายเซ็นผู้ส่งมอบ">
@@ -331,6 +333,7 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
     <div class="sig-card" style="margin-bottom:14px">
       <label class="form-label" style="font-size:12px;font-weight:700;color:#1e3a8a">🏠 ผู้รับมอบ / เจ้าของ *</label>
       <input class="form-input" id="soOwnerName" placeholder="ชื่อ-นามสกุล ผู้รับมอบ" style="margin-bottom:8px">
+      <input class="form-input" id="soOwnerOrg" placeholder="หน่วยงาน / บริษัท ผู้รับมอบ" style="margin-bottom:8px">
       <div style="margin-bottom:8px">
         <label class="form-label" style="font-size:11px">ผลที่ยอมรับ *</label>
         <select class="form-select" id="soAcceptedResult">
@@ -412,10 +415,10 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
 <!-- Commit / Sign-off pre-submit Modal (replaces native confirm) -->
 <div class="confirm-overlay" id="commitOverlay">
   <div class="confirm-box" style="max-width:480px;text-align:left">
-    <h3 style="margin-bottom:4px">🤝 Submit before Commit?</h3>
+    <h3 style="margin-bottom:4px">🤝 Review & Sign?</h3>
     <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px">
-      การตรวจยังเป็น draft — ต้อง Submit ก่อนจึงลงนามได้<br>
-      ระบบจะ Save → Submit → เปิดหน้าลงนามให้
+      ระบบจะตรวจข้อมูล ส่งขึ้น cloud แล้วเปิดหน้าลงนามให้ต่อทันที<br>
+      ถ้า cloud ช้า ให้ Retry หรือเปิดใน Safari/Chrome แทน LINE
     </p>
     <div id="commitWarn" style="display:none;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;border-radius:6px;padding:10px;margin-bottom:14px;font-size:12.5px">
       <b>⚠️ มีภาพที่ยังอัปโหลดไม่เสร็จ <span id="commitWarnCount">0</span> ภาพ</b>
@@ -431,7 +434,34 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
     <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
       <button class="btn btn-ghost" id="commitRetryBtn" onclick="onCommitRetrySync()" style="display:none">🔄 Retry sync first</button>
       <button class="btn btn-ghost" id="commitCancelBtn" onclick="closeCommitOverlay()">Cancel</button>
-      <button class="btn btn-primary" id="commitConfirmBtn" onclick="onCommitConfirm()">✓ Submit &amp; Sign</button>
+      <button class="btn btn-primary" id="commitConfirmBtn" onclick="onCommitConfirm()">✓ Continue to Sign</button>
+    </div>
+  </div>
+</div>
+
+<!-- Back to Edit / Unlock Modal -->
+<div class="confirm-overlay" id="unlockOverlay">
+  <div class="confirm-box" style="max-width:460px;text-align:left">
+    <h3 style="margin-bottom:4px">↩ Back to Edit?</h3>
+    <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px">
+      ใช้เมื่อต้องแก้รายงานหลัง Submit หรือหลังลงนามแล้ว ระบบจะเก็บลายเซ็นเดิมไว้ในประวัติ
+    </p>
+    <div class="form-group" style="margin-bottom:10px">
+      <label class="form-label" for="unlockUser">User *</label>
+      <input class="form-input" id="unlockUser" autocomplete="username" placeholder="User">
+    </div>
+    <div class="form-group" style="margin-bottom:10px">
+      <label class="form-label" for="unlockPassword">Password *</label>
+      <input class="form-input" id="unlockPassword" type="password" autocomplete="current-password" placeholder="Password">
+    </div>
+    <div class="form-group" style="margin-bottom:10px">
+      <label class="form-label" for="unlockReason">Reason * (อย่างน้อย 10 ตัวอักษร)</label>
+      <textarea class="form-textarea" id="unlockReason" rows="3" placeholder="เช่น แก้ไขชื่อผู้รับมอบ / เพิ่มข้อมูลหน่วยงาน / แก้รายละเอียดรายงาน"></textarea>
+    </div>
+    <div id="unlockError" style="display:none;background:#fee2e2;color:#991b1b;border:1px solid #ef4444;border-radius:6px;padding:10px;margin-bottom:14px;font-size:12.5px;white-space:pre-line"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+      <button class="btn btn-ghost" id="unlockCancelBtn" onclick="closeUnlockEdit()">Cancel</button>
+      <button class="btn btn-warning" id="unlockConfirmBtn" onclick="confirmUnlockEdit()">↩ Back to Edit</button>
     </div>
   </div>
 </div>
@@ -484,16 +514,16 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260518-single-save"></script>
-<script src="src/data/firestore.js?v=20260518-single-save"></script>
-<script src="src/data/storage.js?v=20260518-single-save"></script>
-<script src="src/data/checklist-template.js?v=20260518-single-save"></script>
-<script src="src/print/pdfFonts.js?v=20260518-single-save"></script>
-<script src="src/print/pdfImages.js?v=20260518-single-save"></script>
-<script src="src/print/signatureAdapter.js?v=20260517-signature-adapter"></script>
-<script src="src/print/pdfDocDef.js?v=20260518-single-save"></script>
-<script src="src/print/pdfReport.js?v=20260518-single-save"></script>
-<script src="src/print/pdfShare.js?v=20260518-single-save"></script>
+<script src="src/config/firebase.js?v=20260519-flow-signatures"></script>
+<script src="src/data/firestore.js?v=20260519-flow-signatures"></script>
+<script src="src/data/storage.js?v=20260519-flow-signatures"></script>
+<script src="src/data/checklist-template.js?v=20260519-flow-signatures"></script>
+<script src="src/print/pdfFonts.js?v=20260519-flow-signatures"></script>
+<script src="src/print/pdfImages.js?v=20260519-flow-signatures"></script>
+<script src="src/print/signatureAdapter.js?v=20260519-flow-signatures"></script>
+<script src="src/print/pdfDocDef.js?v=20260519-flow-signatures"></script>
+<script src="src/print/pdfReport.js?v=20260519-flow-signatures"></script>
+<script src="src/print/pdfShare.js?v=20260519-flow-signatures"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -573,7 +603,7 @@ function clearOperationLock() {
 }
 
 function applyLockToButtons(locked) {
-  const ids = ['saveDraftBtn', 'submitBtn', 'signOffBtn', 'stickyPrimaryBtn', 'forcePassBtn'];
+  const ids = ['saveDraftBtn', 'submitBtn', 'signOffBtn', 'unlockEditBtn', 'stickyPrimaryBtn', 'forcePassBtn'];
   ids.forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -1042,9 +1072,11 @@ function updateProgress() {
   document.getElementById('submitBtn').disabled = !allDone || !isDraft;
   document.getElementById('submitBtn').style.display    = isDraft ? '' : 'none';
   document.getElementById('saveDraftBtn').style.display = isDraft ? '' : 'none';
-  // Sign-off button is only meaningful between submit and final. Hide once
-  // workflowStatus is 'signed' / 'final' or isFinal is true (terminal state).
-  document.getElementById('signOffBtn').style.display   = (!isFinal) ? '' : 'none';
+  // Sign button is only meaningful after a cloud submit and before final.
+  // Draft users should see one primary path: Review & Sign.
+  document.getElementById('signOffBtn').style.display   = isSubmitted ? '' : 'none';
+  const unlockBtn = document.getElementById('unlockEditBtn');
+  if (unlockBtn) unlockBtn.style.display = (isSubmitted || isFinal) ? '' : 'none';
   // Force Pass button: only in draft mode when there are still pending/fail items
   const hasIssues = isDraft && (!allDone || inspection.items.some(i => (i.result||'pending') === 'fail'));
   const fpBtn = document.getElementById('forcePassBtn');
@@ -1068,9 +1100,9 @@ function updateStickyPrimary() {
     // or isFinal:true with any workflowStatus value.
     label = '🖨️ Print / PDF'; handler = 'print';
   } else if (status === 'submitted') {
-    label = '🤝 Commit / Sign-off'; handler = 'commit';
+    label = '🤝 Sign'; handler = 'commit';
   } else if (allDone) {
-    label = '📤 Save & Submit'; handler = 'submit';
+    label = '🤝 Review & Sign'; handler = 'commit';
   } else {
     label = '💾 Save'; handler = 'save';
   }
@@ -1087,6 +1119,72 @@ function onStickyPrimary() {
   if (action === 'commit') return openSignOff();
   if (action === 'submit') return submitCurrentInspection();
   return saveDraft();
+}
+
+const UNLOCK_EDIT_USER = 'Phoohats';
+const UNLOCK_EDIT_HASH = 'dc8d97a23c9a4749a7dcb1fe8a602c626f88f490056546016394895be4bddd70';
+
+function openUnlockEdit() {
+  if (!inspection || inspection.workflowStatus === 'draft') return;
+  document.getElementById('unlockUser').value = '';
+  document.getElementById('unlockPassword').value = '';
+  document.getElementById('unlockReason').value = '';
+  document.getElementById('unlockError').style.display = 'none';
+  document.getElementById('unlockOverlay').classList.add('active');
+}
+
+function closeUnlockEdit() {
+  document.getElementById('unlockOverlay').classList.remove('active');
+}
+
+async function _sha256Hex(text) {
+  if (!window.crypto || !window.crypto.subtle) throw new Error('secure hash is not available in this browser');
+  const data = new TextEncoder().encode(text);
+  const buf = await window.crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function confirmUnlockEdit() {
+  if (!inspection || isLocked()) return;
+  const user = document.getElementById('unlockUser').value.trim();
+  const pass = document.getElementById('unlockPassword').value;
+  const reason = document.getElementById('unlockReason').value.trim();
+  const errBox = document.getElementById('unlockError');
+  const btn = document.getElementById('unlockConfirmBtn');
+  const cancelBtn = document.getElementById('unlockCancelBtn');
+  errBox.style.display = 'none';
+  if (user !== UNLOCK_EDIT_USER || !pass) {
+    errBox.textContent = 'User หรือ Password ไม่ถูกต้อง';
+    errBox.style.display = '';
+    return;
+  }
+  if (reason.length < 10) {
+    errBox.textContent = 'กรุณาระบุเหตุผลอย่างน้อย 10 ตัวอักษร';
+    errBox.style.display = '';
+    return;
+  }
+  setOperationLock('unlock');
+  btn.disabled = true; cancelBtn.disabled = true; btn.textContent = 'Unlocking...';
+  try {
+    const hash = await _sha256Hex(user + ':' + pass);
+    if (hash !== UNLOCK_EDIT_HASH) throw new Error('User หรือ Password ไม่ถูกต้อง');
+    await unlockInspection(inspection.id, reason + ' | approvedBy=' + user);
+    const refreshed = await getInspectionById(inspection.id);
+    if (refreshed) inspection = refreshed;
+    populateMeta();
+    buildCategoryTabs();
+    renderChecklist(activeCatId);
+    updateProgress();
+    closeUnlockEdit();
+    showToast('Back to Edit แล้ว — เก็บลายเซ็นเดิมไว้ในประวัติ', 'success');
+  } catch (e) {
+    errBox.textContent = 'Back to Edit failed: ' + (e && e.message ? e.message : e);
+    errBox.style.display = '';
+  } finally {
+    btn.disabled = false; cancelBtn.disabled = false; btn.textContent = '↩ Back to Edit';
+    clearOperationLock();
+    updateStickyPrimary();
+  }
 }
 
 function autoSaveDraft() {
@@ -1153,7 +1251,7 @@ async function saveDraft() {
     await hydratePendingPhotoPreviews();
     document.getElementById('saveState').textContent = 'Saved locally — syncing…';
     showToast('💾 บันทึกในเครื่องแล้ว — กำลัง sync', 'success');
-    btn.innerHTML = '💾<span class="btn-lbl"> Save</span>';
+    btn.innerHTML = '💾<span class="btn-lbl"> Draft</span>';
     clearOperationLock();
     updateStickyPrimary();
 
@@ -1190,7 +1288,7 @@ async function saveDraft() {
     // localStorage write itself failed (quota / disabled storage)
     document.getElementById('saveState').textContent = 'Save failed';
     showToast('Save failed: ' + (e && e.message ? e.message : e), 'error');
-    btn.innerHTML = '💾<span class="btn-lbl"> Save</span>';
+    btn.innerHTML = '💾<span class="btn-lbl"> Draft</span>';
     clearOperationLock();
     updateStickyPrimary();
   }
@@ -1820,7 +1918,7 @@ function openSignOff() {
     document.getElementById('commitError').style.display = 'none';
     _showSubmitDiagnostics('commitDiag');
     document.getElementById('commitConfirmBtn').disabled = false;
-    document.getElementById('commitConfirmBtn').textContent = '✓ Submit & Sign';
+    document.getElementById('commitConfirmBtn').textContent = '✓ Continue to Sign';
     document.getElementById('commitCancelBtn').disabled = false;
     const pending = _countPendingPhotos();
     document.getElementById('commitWarn').style.display = pending > 0 ? '' : 'none';
@@ -1905,8 +2003,11 @@ async function onCommitConfirm() {
 }
 
 function _openSignOffDialog() {
-  document.getElementById('soStaffName').value = inspection.inspectedBy || '';
-  document.getElementById('soOwnerName').value = inspection.ownerName || '';
+  const sign = inspection.sign || {};
+  document.getElementById('soStaffName').value = sign.staffName || inspection.inspectedBy || '';
+  document.getElementById('soStaffOrg').value = sign.staffOrganization || inspection.staffOrganization || '';
+  document.getElementById('soOwnerName').value = sign.ownerName || inspection.ownerName || '';
+  document.getElementById('soOwnerOrg').value = sign.ownerOrganization || inspection.ownerOrganization || '';
   document.getElementById('soAcceptedResult').value = inspection.overallResult !== 'pending' ? inspection.overallResult : '';
   clearSignatureAndPreview('all');
   resetWitnesses();
@@ -1928,7 +2029,7 @@ function closeSigPad() {
 // ── Third-party witness management ───────────────────────────
 function addWitness() {
   var idx = thirdPartySigs.length;
-  thirdPartySigs.push({ name: '', dataUrl: '', blob: null });
+  thirdPartySigs.push({ name: '', organization: '', dataUrl: '', blob: null });
   var c = document.getElementById('witnessListContainer');
   if (!c) return;
   var card = document.createElement('div');
@@ -1939,6 +2040,7 @@ function addWitness() {
   card.innerHTML = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">' +
     '<input class="form-input" id="witness-name-' + idx + '" placeholder="ชื่อ-นามสกุล ผู้ตรวจสอบร่วม ' + (idx+1) + '" style="flex:1">' +
     '<button class="btn btn-ghost btn-sm" data-widx="' + idx + '" onclick="removeWitness(+this.dataset.widx)" title="ลบ">✕</button></div>' +
+    '<input class="form-input" id="witness-org-' + idx + '" placeholder="หน่วยงาน / บริษัท ผู้ตรวจสอบร่วม ' + (idx+1) + '" style="margin-bottom:8px">' +
     '<button class="btn btn-outline" style="width:100%;justify-content:center" data-widx="' + idx + '" onclick="openSigPadWitness(+this.dataset.widx)">✏️ เซ็นชื่อผู้ตรวจสอบร่วม ' + (idx+1) + '</button>' +
     '<div id="witness-preview-wrap-' + idx + '" class="sig-preview-wrap" style="display:none">' +
     '<img id="witness-preview-' + idx + '" src="" alt="ลายเซ็น">' +
@@ -1946,6 +2048,8 @@ function addWitness() {
     '<span id="witness-status-' + idx + '" class="sig-status"></span>';
   // sync name on input
   card.querySelector('input').addEventListener('input', function() { thirdPartySigs[idx].name = this.value; });
+  var orgInput = document.getElementById('witness-org-' + idx);
+  if (orgInput) orgInput.addEventListener('input', function() { thirdPartySigs[idx].organization = this.value; });
   c.appendChild(card);
 }
 
@@ -2220,7 +2324,9 @@ async function uploadSignatureSafe(blob, dataUrl, signatureRole) {
 
 async function confirmSignOff() {
   const staffName = document.getElementById('soStaffName').value.trim();
+  const staffOrganization = document.getElementById('soStaffOrg').value.trim();
   const ownerName = document.getElementById('soOwnerName').value.trim();
+  const ownerOrganization = document.getElementById('soOwnerOrg').value.trim();
   const acceptedResult = document.getElementById('soAcceptedResult').value;
   if (!staffName) return showToast('กรุณากรอกชื่อผู้ส่งมอบ', 'error');
   if (!ownerName) return showToast('กรุณากรอกชื่อผู้รับมอบ', 'error');
@@ -2251,17 +2357,22 @@ async function confirmSignOff() {
       var _tw = thirdPartySigs[_wi];
       if (!_tw || !_tw.blob) continue;
       var _wnEl = document.getElementById('witness-name-' + _wi);
+      var _woEl = document.getElementById('witness-org-' + _wi);
       var _wName = (_wnEl ? _wnEl.value.trim() : null) || _tw.name || ('Witness ' + (_wi + 1));
+      var _wOrg = (_woEl ? _woEl.value.trim() : null) || _tw.organization || '';
       var _wSig = await uploadSignatureSafe(_tw.blob, _tw.dataUrl, 'witness' + _wi);
       witnessResults.push({
         name: _wName,
+        organization: _wOrg,
         signatureUrl: _wSig.downloadUrl || _wSig.url || _tw.dataUrl,
         signaturePath: _wSig.storagePath || ''
       });
     }
     const signData = {
       staffName,
+      staffOrganization,
       ownerName,
+      ownerOrganization,
       ownerAcceptedResult: acceptedResult,
       ownerAcceptedDefectIds: [],
       witnesses: witnessResults,
@@ -2284,6 +2395,9 @@ async function confirmSignOff() {
       await withTimeout(signOffInspection(inspection.id, signData), 15000, 'sign-off');
     }
 
+    const refreshed = await getInspectionById(inspection.id);
+    if (refreshed) inspection = refreshed;
+    updateProgress();
     closeSignOff();
     showToast('ลงนามรับมอบเรียบร้อย — เอกสารถูกล็อก', 'success');
     setTimeout(() => location.href = 'index.html', 1400);
@@ -2365,6 +2479,7 @@ function exportThisInspection() {
         '<tr>' +
         '<td>' + escapeHtml(entry.label) + '</td>' +
         '<td>' + escapeHtml(sig.name || '') + '</td>' +
+        '<td>' + escapeHtml(sig.organization || '') + '</td>' +
         '<td>' + escapeHtml(sig.signedAt || '') + '</td>' +
         '<td>' + excelSignatureCell(sig) + '</td>' +
         '</tr>'
@@ -2454,7 +2569,7 @@ function exportThisInspection() {
     '<tbody>' + rows.join('') + '</tbody>' +
     '</table>' +
     '<div class="sig-title">ลายเซ็น / Signatures</div>' +
-    '<table><thead><tr><th>บทบาท</th><th>ชื่อ</th><th>วันที่ลงนาม</th><th>ลายเซ็น</th></tr></thead>' +
+    '<table><thead><tr><th>บทบาท</th><th>ชื่อ</th><th>หน่วยงาน</th><th>วันที่ลงนาม</th><th>ลายเซ็น</th></tr></thead>' +
     '<tbody>' + excelSignatureRows() + '</tbody></table>' +
     '</body></html>';
   var bom = '\uFEFF';
@@ -2903,6 +3018,7 @@ function buildPrintDoc() {
         <div class="pd-sign-image">${staffSig}</div>
         <div class="pd-sign-line"></div>
         <div class="pd-sign-name">Name: ${escapeHtml(sign.staffName || insp.inspectedBy || '')}</div>
+        <div class="pd-sign-name">Org: ${escapeHtml(sign.staffOrganization || '')}</div>
         <div class="pd-sign-name">Date: ${escapeHtml(printDateValue(sign.staffSignedAt || sign.ownerSignedAt) || '')}</div>
       </div>
       <div class="pd-sign-box">
@@ -2910,11 +3026,12 @@ function buildPrintDoc() {
         <div class="pd-sign-image">${ownerSig}</div>
         <div class="pd-sign-line"></div>
         <div class="pd-sign-name">Name: ${escapeHtml(sign.ownerName || insp.ownerName || '')}</div>
+        <div class="pd-sign-name">Org: ${escapeHtml(sign.ownerOrganization || '')}</div>
         <div class="pd-sign-name">Accepted Result: ${resultPrintLabel(sign.ownerAcceptedResult || insp.overallResult)}</div>
       </div>
     </div>
 
-    ${sign.witnesses && sign.witnesses.length ? '<div class="pd-section-title">🔍 ผู้ตรวจสอบร่วม (Third Party)</div><div class="pd-sign-section">' + sign.witnesses.map(function(w){ return '<div class="pd-sign-box"><div class="pd-sign-title">' + escapeHtml(w.name||'Witness') + '</div><div class="pd-sign-image">' + (w.signatureUrl ? '<img src="'+escapeHtml(w.signatureUrl)+'" alt="ลายเซ็น">' : '') + '</div><div class="pd-sign-line"></div><div class="pd-sign-name">' + escapeHtml(w.name||'') + '</div></div>'; }).join('') + '</div>' : ''}
+    ${sign.witnesses && sign.witnesses.length ? '<div class="pd-section-title">🔍 ผู้ตรวจสอบร่วม (Third Party)</div><div class="pd-sign-section">' + sign.witnesses.map(function(w){ return '<div class="pd-sign-box"><div class="pd-sign-title">' + escapeHtml(w.name||'Witness') + '</div><div class="pd-sign-image">' + (w.signatureUrl ? '<img src="'+escapeHtml(w.signatureUrl)+'" alt="ลายเซ็น">' : '') + '</div><div class="pd-sign-line"></div><div class="pd-sign-name">' + escapeHtml(w.name||'') + '</div><div style="font-size:10px;color:#64748b">' + escapeHtml(w.organization||'') + '</div></div>'; }).join('') + '</div>' : ''}
     <div class="pd-qr-row">${_buildQr(insp)}</div>
     <div class="pd-footer">สร้างด้วย Retail Inspection APP | อ้างอิง: ${escapeHtml(insp.id || '-')} | ลงนาม: ${escapeHtml(printDateValue(sign.ownerSignedAt || sign.staffSignedAt) || '')}</div>`;
 
@@ -2948,4 +3065,3 @@ function escapeHtml(value) {
 </script>
 </body>
 </html>
-
