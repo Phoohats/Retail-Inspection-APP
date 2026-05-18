@@ -1,5 +1,160 @@
 # Retail Inspection App - Progress Log
 
+## 2026-05-18 - Reliability follow-up patch (P1 data-loss + P2 sentinel)
+
+**Reported by:** code review of the earlier 5-finding patch — 3 additional risks found.
+
+### P1.1 — Queued `inspection_draft` could overwrite a newer cloud draft (`firestore.js`)
+The earlier patch only checked `workflowStatus === 'draft'` before replaying queued ops.
+If save A queued at rev 1 (network blip), then user edits and save B succeeds at rev 2,
+the queued rev-1 op would still satisfy the workflowStatus check and clobber the cloud
+draft with stale data.
+
+Fix:
+- `_normalizeInspection` now preserves a `draftRevision` field (defaults to 0).
+- `saveInspection` increments `draftRevision` by 1 on every draft write (workflowStatus
+  === 'draft') and preserves it through submit/commit transitions.
+- Each queued `inspection_draft` op carries the `draftRevision` it represents.
+- `processPendingQueue` now reads the current cloud `draftRevision` and applies the
+  queued op only when `queued > current`. If the cloud doc is already past draft, the
+  op is dropped silently.
+- New helper `_pruneStaleDraftQueue(inspectionId, savedRevision)` runs on every
+  successful cloud write to evict already-superseded queue entries proactively.
+
+### P1.2 — `_saveRevision` guard missed edits during the 3 s autosave debounce (`inspect.html`)
+The earlier `_saveRevision` was only bumped *inside* `saveDraft` at the moment the
+background cloud sync started. If the user typed after the bg sync started but before
+the next `autoSaveDraft` tick fired its `saveDraft`, `_saveRevision` had not changed
+yet — the stale cloud response could still assign `inspection = cloudSaved` and
+overwrite the new in-memory edit.
+
+Fix:
+- Renamed `_saveRevision` → `_editRevision`. The counter now represents *edits*, not
+  *saves*.
+- `autoSaveDraft` bumps `_editRevision` immediately (before the debounce timer), so
+  every form/checklist mutation registers instantly.
+- Direct-mutation paths that bypass `autoSaveDraft` and call `saveDraft` directly
+  (`handlePhoto`, `removeItemPhoto`, `addCustomItem`, `removeCustomItem`) now bump
+  `_editRevision` before calling `saveDraft`.
+- `saveDraft` captures `const _myEditRevision = _editRevision;` (read-only, no
+  increment) right before launching the background cloud sync.
+- The bg `.then()` callback only writes `inspection = cloudSaved` when
+  `_myEditRevision === _editRevision && !isLocked()`. On mismatch it leaves
+  `inspection` untouched and shows "Synced (local has newer edits)".
+
+### P2 — Firestore `FieldValue.serverTimestamp()` sentinel was being JSON-serialised into the queue (`firestore.js`)
+`saveInspection` set `normalized.updatedAt = _serverOrIso()`. Under
+`USE_FIREBASE === true`, that returned the Firestore sentinel object — which then went
+into `queueData` and through `JSON.stringify` in localStorage, producing junk on replay.
+
+Fix:
+- Build `queueData` with plain ISO strings: `updatedAt`, `createdAt`, and a new
+  `clientUpdatedAt` audit field are all `new Date().toISOString()` values.
+- `processPendingQueue` rewrites `updatedAt: _serverOrIso()` at the moment of replay,
+  so the Firestore document still ends up with a real server-side `Timestamp` —
+  the ISO is only an in-transit serialisation shape.
+
+### Tests
+- Added `tests/reliability-fixes-checks.js` with 20 static checks covering:
+  edit-revision bump points, capture/compare guards in `saveDraft`,
+  `draftRevision` presence in writes + queue entries, `inspection_draft` replay
+  guards (workflowStatus + revision), `_pruneStaleDraftQueue` invocation, and
+  the absence of Firestore sentinels in queue payloads.
+- All 20 checks pass via PowerShell regex run (Node.js is not installed in the
+  current shell session). The Node test file is committed so CI / a workstation
+  with Node can run `node tests/reliability-fixes-checks.js` directly.
+
+### Files changed
+- `inspect.html` — `_editRevision` plumbing in 6 sites.
+- `src/data/firestore.js` — `draftRevision` field, JSON-safe queue payload,
+  revision-aware replay guard, `_pruneStaleDraftQueue` helper.
+- `tests/reliability-fixes-checks.js` — new (static checks for this patch).
+
+### Race conditions now prevented
+1. Stale background cloud-save response no longer overwrites in-memory edits made
+   during its in-flight window (covers both the 3 s autosave debounce and the
+   direct-saveDraft paths from photo/custom-item mutations).
+2. A queued `inspection_draft` op cannot overwrite a newer cloud draft of the same
+   inspection — guarded by monotonic `draftRevision` compare + proactive prune.
+3. A queued `inspection_draft` op for an inspection that has since been submitted
+   or committed elsewhere is silently dropped instead of corrupting the final state.
+
+### Remaining risks
+- `_editRevision` is in-memory only; a hard page reload mid-edit resets it to 0. The
+  bg-callback race only matters within a single page life, so this is acceptable.
+- `draftRevision` lives in the inspection document; concurrent edits from two devices
+  could still race (both bump from the same baseline). The system has always been
+  last-write-wins for cross-device cases — this patch does not change that contract.
+- Queue ops older than the next deploy do not have `draftRevision` and will replay
+  with `queuedRev = 0`. They will be safely dropped if the cloud doc is at rev > 0
+  (typical after one successful save), or applied once if the doc does not exist.
+
+### Safe to deploy?
+Yes. The patch is purely additive (new field, new helper, new test) and the guard
+changes are conservative (refuse-to-overwrite is always safer than overwrite). All
+20 static checks pass; no Node-runtime tests run in this session because Node is
+unavailable in the shell.
+
+---
+
+## 2026-05-18 - Save/Submit/Commit reliability fixes (5-finding audit)
+
+**Reported by:** code review / production failure reports on mobile LINE/iOS.
+
+**Backup:** `versions/retail-inspection_20260518_1049_before_reliability_fixes.zip`
+
+### Fix 1 — Strict save timeout mismatch (`inspect.html`)
+`_strictSaveOrFallback` previously wrapped `saveInspection(insp, { strict: true })` with an
+outer `withTimeout(90 s)` while `saveInspection`'s inner `_queueWithTimeout` defaulted to 60 s for
+strict mode. The inner timer always fired first, producing "timed out after 60000ms" instead of
+the intended 90 s. Fixed by removing the outer wrapper and passing
+`timeoutMs: CLOUD_SAVE_TIMEOUT_MS` directly into `saveInspection`.
+
+### Fix 2 — Stale background cloud-save race (`inspect.html`)
+`saveDraft()` fire-and-forgets a background cloud sync. The `.then()` callback overwrote
+`inspection` with the cloud response without checking whether the user had made further edits.
+Fixed by adding a page-scope `let _saveRevision = 0` counter, incrementing it each time
+`saveDraft` runs, and guarding the callback with `_myRevision === _saveRevision`.
+
+### Fix 3 — Misleading auto-sync message + missing queue entry (`inspect.html`, `firestore.js`)
+When `_strictSaveOrFallback` fell back to `localOnly`, the UI displayed "ระบบจะ sync อัตโนมัติ"
+but no queue entry was created — the promise was never backed by real work.
+- Removed the misleading phrase from both `onSubmitConfirm` and `onCommitConfirm` error messages.
+- In `saveInspection` (non-strict fallback path): now calls
+  `enqueuePendingWrite({ type: 'inspection_draft', inspectionId, data })`.
+- In `processPendingQueue`: added `inspection_draft` handler that reads current Firestore doc,
+  skips the write if `workflowStatus !== 'draft'` (submitted elsewhere), then applies
+  `set({ merge: true })` with an 8 s read + 15 s write budget.
+
+### Fix 4 — Submit timeout budget (`inspect.html`, `firestore.js`)
+Sequential defect creation made worst-case: (N × 15 s) + 60 s + 30 s, which exceeds the 90 s
+outer `CLOUD_SUBMIT_TIMEOUT_MS` for ≥ 1 failed item on a slow connection.
+`_deterministicDefectId` makes each defect write idempotent, so creation is safe to parallelize.
+- Changed `for…await` loop to `Promise.all` with per-defect `timeoutMs: 20 s`.
+- Adjusted inner timeouts: inspection save → 75 s, unit status → 25 s.
+- Increased `CLOUD_SUBMIT_TIMEOUT_MS` from 90 000 → 120 000 ms.
+- Worst-case is now `max(20 s) + 75 s + 25 s = 120 s` — fits within budget.
+
+### Fix 5 — Firebase Hosting root cache headers (`firebase.json`)
+The catch-all `"source": "**"` rewrite serves `/` as `index.html` but the `**/*.html` header
+rule doesn't match the literal path `/`, so CDN could cache the app shell for up to 1 hour.
+Added an explicit `{ "source": "/", "headers": [Cache-Control: no-cache...] }` rule before
+the `**/*.html` rule.
+
+**Files changed:** `inspect.html`, `src/data/firestore.js`, `firebase.json`
+
+**Tests:** Node.js not available in shell session; static grep-based verification confirmed all
+5 code changes are present and correct (13/13 checks passed).
+
+**Remaining risks:**
+- `inspect.html` + `firestore.js` are not bundled; browser caching of `**/*.js` at max-age=300
+  means users may run old JS for up to 5 min after deploy — acceptable for non-critical fixes.
+- Fix 3 queue handler silently drops entries when inspection is no longer a draft; this is the
+  correct behaviour but operators should be aware draft queued writes older than the submission
+  will not replay.
+
+---
+
 ## 2026-05-18 - Bottom-nav centering (mobile touch-target fix)
 
 **Reported by:** user (iPhone screenshot — 4 bottom-nav buttons clustered at

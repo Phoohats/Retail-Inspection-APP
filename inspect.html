@@ -499,6 +499,12 @@ const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
 let currentUnit = null;
 let inspection = null;
+// Fix 2 (revised 2026-05-18): monotonic edit-revision counter — bumped on every
+// local mutation BEFORE the autosave debounce, so a stale background cloud
+// response cannot overwrite edits made during the debounce window. saveDraft
+// captures the value at the moment the cloud sync starts; the .then() callback
+// must see the same value to safely apply cloudSaved back to `inspection`.
+let _editRevision = 0;
 let activeCatId = CHECKLIST_TEMPLATE[0].id;
 let saveTimer = null;
 
@@ -515,25 +521,38 @@ let syncInFlight = false;
 // underlying network stack can take 60+ s to flush a write the first
 // time after coming back online. Reload is fast (read-only).
 const CLOUD_SAVE_TIMEOUT_MS = 90000;
-const CLOUD_SUBMIT_TIMEOUT_MS = 90000;
+const CLOUD_SUBMIT_TIMEOUT_MS = 120000;  // Fix 4: increased from 90 s — parallelize defects + save(75s) + unit(25s) = ~115s worst-case
 const CLOUD_RELOAD_TIMEOUT_MS = 25000;
 const DOC_SIZE_WARN_BYTES = 700 * 1024;
 
 // Wraps cloud saves so a network/offline-persistence timeout falls back
 // to localStorage instead of blocking the user on "save draft timed out".
 // Returns { inspection, strictOk: boolean, error?: string }.
+//
+// Fix 2026-05-18: pass timeoutMs: CLOUD_SAVE_TIMEOUT_MS directly into
+// saveInspection so the inner _queueWithTimeout runs at the intended 90 s
+// instead of the 60 s strict-mode default.  The previous code wrapped
+// saveInspection with an outer withTimeout(90s) but the inner
+// _queueWithTimeout(60s) always fired first, reporting the wrong timeout
+// value in the user-facing diagnostic and in window.__lastFirestoreError.
+// Using a single inner timeout also gives us the structured
+// { code: 'firestore/timeout', timeoutLabel, timeoutMs } error object that
+// _cloudWriteErrorMessage needs to name the stalled operation correctly.
 async function _strictSaveOrFallback(insp, label) {
   try {
-    const saved = await withTimeout(
-      saveInspection(insp, { strict: true }),
-      CLOUD_SAVE_TIMEOUT_MS,
-      label
-    );
+    const saved = await saveInspection(insp, {
+      strict: true,
+      timeoutMs: CLOUD_SAVE_TIMEOUT_MS
+    });
     return { inspection: saved, strictOk: true };
   } catch (e) {
     console.warn('[_strictSaveOrFallback] strict save failed (' + label + '):', e && e.message);
     try {
       const fallback = await saveInspection(insp, { localOnly: true });
+      // Honest message: localOnly save does NOT auto-sync unless an inspection_draft
+      // queue entry was added by saveInspection's Firebase-failed non-strict path.
+      // _strictSaveOrFallback uses localOnly: true directly, so there is no queue
+      // entry here.  Tell the user to retry manually.
       return { inspection: fallback, strictOk: false, error: (e && e.message) || String(e) };
     } catch (e2) {
       throw e2;
@@ -971,6 +990,11 @@ async function handlePhoto(itemId, input) {
   }
 
   if (added) {
+    // Fix 2 (revised): handlePhoto mutates inspection.items[].photos directly
+    // and calls saveDraft without going through autoSaveDraft. Bump the edit
+    // revision here so a concurrent in-flight bg cloud sync from an earlier
+    // saveDraft cannot overwrite the freshly-added photos.
+    _editRevision++;
     document.getElementById(`photos-${itemId}`).innerHTML = renderPhotoGrid(item);
     await saveDraft();
     if (pending > 0) {
@@ -1066,6 +1090,12 @@ function onStickyPrimary() {
 }
 
 function autoSaveDraft() {
+  // Fix 2 (revised): bump edit-revision IMMEDIATELY, not in the debounce
+  // timeout. The 3 s window between this call and the actual saveDraft tick
+  // is exactly where stale-bg-callback overwrite races used to slip in. By
+  // moving the bump here, any in-flight saveDraft started 3 s ago will see
+  // _myEditRevision !== _editRevision and refuse to overwrite the newer edit.
+  _editRevision++;
   clearTimeout(saveTimer);
   document.getElementById('saveState').textContent = 'Unsaved changes';
   saveTimer = setTimeout(() => {
@@ -1130,14 +1160,28 @@ async function saveDraft() {
     // ── Background cloud sync (fire-and-forget) ─────────────────────────
     // Don't await — let the user keep editing. saveInspection in non-strict
     // mode has its own inner 10 s timeout + localStorage fallback baked in.
+    // Fix 2 (revised 2026-05-18): capture _editRevision (NOT a save-side
+    // counter). Any user mutation between now and the cloud response will
+    // increment _editRevision via autoSaveDraft (or the direct mutation
+    // paths in handlePhoto / addCustomItem / removeCustomItem /
+    // removeItemPhoto, which also bump it). If the captured value no longer
+    // matches, the cloud snapshot is stale w.r.t. local memory and must NOT
+    // overwrite `inspection`.
+    const _myEditRevision = _editRevision;
     saveInspection(inspection).then(function(cloudSaved) {
-      // Update only if user hasn't started another save — guarded by lock.
-      if (!isLocked() && cloudSaved && cloudSaved.id === inspection.id) {
+      // Update only if user hasn't started another op AND no edit landed
+      // during the cloud roundtrip AND the cloud doc id still matches.
+      if (!isLocked() && _myEditRevision === _editRevision &&
+          cloudSaved && cloudSaved.id === inspection.id) {
         // Re-apply previews because cloud save normalised photos again.
         _reapplyLivePhotoMap(cloudSaved, _liveMap);
         inspection = cloudSaved;
+        document.getElementById('saveState').textContent = 'Saved ' + new Date().toLocaleTimeString();
+      } else {
+        // Stale or superseded — do NOT clobber in-memory edits. Just note
+        // the cloud sync landed; the next autosave will carry forward.
+        document.getElementById('saveState').textContent = 'Synced (local has newer edits)';
       }
-      document.getElementById('saveState').textContent = 'Saved ' + new Date().toLocaleTimeString();
     }).catch(function(e) {
       console.warn('saveDraft background cloud sync deferred:', e && e.message);
       document.getElementById('saveState').textContent = 'บันทึกในเครื่อง — จะ sync เมื่อระบบพร้อม';
@@ -1233,7 +1277,7 @@ async function onSubmitConfirm() {
       _setStep('submitSteps', 'save', 'fail',
         '⚠️ บันทึกร่างออฟไลน์แล้ว — Submit ต้องการ cloud');
       errBox.textContent = 'ไม่สามารถ Submit ได้ขณะที่ cloud ไม่พร้อม\n' +
-                           'ร่างถูกบันทึกในเครื่องแล้ว ระบบจะ sync อัตโนมัติเมื่อเชื่อมต่อกลับมา\n' +
+                           'ร่างถูกบันทึกในเครื่องแล้ว\n' +
                            'กด Retry เมื่อสัญญาณกลับมาเพื่อ Submit อีกครั้ง';
       errBox.style.display = '';
       _showSubmitDiagnostics('submitDiag');
@@ -1636,6 +1680,7 @@ async function removeItemPhoto(itemId, photoIndex) {
   }
   const box = document.getElementById(`photos-${itemId}`);
   if (box) box.innerHTML = renderPhotoGrid(item);
+  _editRevision++;  // Fix 2 (revised): direct mutation path — guard bg cloud overwrite.
   await saveDraft();
   showToast('Photo deleted', 'success');
 }
@@ -1665,6 +1710,7 @@ async function addCustomItem() {
   renderChecklist('__custom__');
   buildCategoryTabs();
   updateProgress();
+  _editRevision++;  // Fix 2 (revised): direct mutation path — guard bg cloud overwrite.
   await saveDraft();
   showToast(`เพิ่มหัวข้อ Custom แล้ว (รวม ${inspection.items.filter(i => i.isCustom).length} รายการ)`, 'success');
 }
@@ -1677,6 +1723,7 @@ async function removeCustomItem(itemId) {
   renderChecklist(activeCatId);
   buildCategoryTabs();
   updateProgress();
+  _editRevision++;  // Fix 2 (revised): direct mutation path — guard bg cloud overwrite.
   await saveDraft();
   showToast(`ลบหัวข้อ Custom แล้ว (เหลือ ${inspection.items.filter(i => i.isCustom).length} รายการ)`, 'success');
 }
@@ -1829,7 +1876,7 @@ async function onCommitConfirm() {
       _setStep('commitSteps', 'save', 'fail',
         '⚠️ บันทึกร่างออฟไลน์แล้ว — Commit ต้องการ cloud');
       errBox.textContent = 'ไม่สามารถ Submit & Sign ได้ขณะที่ cloud ไม่พร้อม\n' +
-                           'ร่างถูกบันทึกในเครื่องแล้ว ระบบจะ sync อัตโนมัติเมื่อเชื่อมต่อกลับมา\n' +
+                           'ร่างถูกบันทึกในเครื่องแล้ว\n' +
                            'กด Retry เมื่อสัญญาณกลับมาเพื่อ Commit อีกครั้ง';
       errBox.style.display = '';
       _showSubmitDiagnostics('commitDiag');

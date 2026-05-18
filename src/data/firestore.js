@@ -319,14 +319,27 @@ async function saveInspection(inspection, opts = {}) {
   const normalized = _normalizeInspection(inspection);
   const id = normalized.id || createInspectionId();
   normalized.id = id;
+  // Fix A (2026-05-18): bump monotonic draftRevision on every draft write.
+  // This is the only thing processPendingQueue uses to decide whether a
+  // queued op is stale w.r.t. the current cloud doc. Bump for drafts only —
+  // submitted/committed transitions preserve the last known revision so the
+  // cleanup logic in _pruneStaleDraftQueue still drains older queue entries.
+  if (normalized.workflowStatus === 'draft') {
+    normalized.draftRevision = Number(inspection.draftRevision || normalized.draftRevision || 0) + 1;
+  } else {
+    normalized.draftRevision = Number(inspection.draftRevision || normalized.draftRevision || 0);
+  }
   normalized.updatedBy = _currentUid();
   normalized.updatedAt = _serverOrIso();
   normalized.createdAt = normalized.createdAt || _serverOrIso();
   normalized.createdBy = normalized.createdBy || _currentUid();
+  // ISO mirror for JSON-safe queue serialisation (P2 fix).
+  const _clientUpdatedAt = _now();
 
   if (!localOnly && USE_FIREBASE && db) {
     try {
       const { id: _id, ...writeData } = normalized;
+      writeData.clientUpdatedAt = _clientUpdatedAt;
       // Intent-aware inner timeout. The user-reported bug 2026-05-18 was
       // that strict (Save & Submit) failed at 10 s even though the outer
       // wrapper allows 90 s — Firestore ACK on iPhone LINE WebView can
@@ -338,6 +351,10 @@ async function saveInspection(inspection, opts = {}) {
         'inspection write'
       );
       if (typeof window !== 'undefined') window.__lastFirestoreError = null;
+      // Fix A: successful cloud write supersedes any queued inspection_draft
+      // ops for this inspection whose draftRevision is <= the saved revision.
+      // Pruning here keeps the queue from replaying obsolete data later.
+      _pruneStaleDraftQueue(id, normalized.draftRevision);
       return normalized;
     } catch (e) {
       console.warn('saveInspection:', e.message);
@@ -351,6 +368,29 @@ async function saveInspection(inspection, opts = {}) {
         };
       }
       if (strict) throw e;
+      // Fix 3: non-strict fallback — enqueue for later cloud sync so the
+      // "ระบบจะ sync อัตโนมัติ" promise in the UI is backed by a real queue
+      // entry. processPendingQueue will replay this when connectivity returns.
+      // P2 fix: scrub Firestore FieldValue.serverTimestamp() sentinels — they
+      // don't survive JSON.stringify in localStorage. Store ISO strings here
+      // and let processPendingQueue rewrite updatedAt = _serverOrIso() at
+      // replay time so the server still gets a real server timestamp.
+      const { id: _eid, ...rawQueueData } = normalized;
+      const queueData = {
+        ...rawQueueData,
+        createdAt: typeof rawQueueData.createdAt === 'string'
+          ? rawQueueData.createdAt
+          : _clientUpdatedAt,
+        updatedAt: _clientUpdatedAt,
+        clientUpdatedAt: _clientUpdatedAt
+      };
+      enqueuePendingWrite({
+        type: 'inspection_draft',
+        inspectionId: id,
+        draftRevision: normalized.draftRevision,
+        clientUpdatedAt: _clientUpdatedAt,
+        data: queueData
+      });
     }
   }
 
@@ -358,6 +398,28 @@ async function saveInspection(inspection, opts = {}) {
   all[id] = { ...normalized, updatedAt: _now(), createdAt: _toIso(normalized.createdAt) };
   _localSet(LOCAL_KEYS.INSPECTIONS, all);
   return all[id];
+}
+
+// Fix A (2026-05-18): remove queued inspection_draft ops whose revision is
+// already covered by a later successful cloud write. Called from
+// saveInspection's cloud-success path. Safe to call when QUEUE_KEY has no
+// matching entries (no-op).
+function _pruneStaleDraftQueue(inspectionId, savedRevision) {
+  try {
+    const queue = _localGet(QUEUE_KEY) || [];
+    if (!queue.length) return;
+    const savedRev = Number(savedRevision || 0);
+    const next = queue.filter(function(op) {
+      if (!op || op.type !== 'inspection_draft') return true;
+      if (op.inspectionId !== inspectionId) return true;
+      return Number(op.draftRevision || 0) > savedRev;
+    });
+    if (next.length !== queue.length) {
+      _localSet(QUEUE_KEY, next);
+    }
+  } catch (e) {
+    console.warn('_pruneStaleDraftQueue:', e && e.message);
+  }
 }
 
 async function submitInspection(inspectionId) {
@@ -377,17 +439,20 @@ async function submitInspection(inspectionId) {
   const result = computeInspectionResult(inspection.items || []);
   if (!result.canSubmit) throw new Error(result.message);
 
-  // Final-submit timeout budget: defect writes are small (15 s each is
-  // plenty), the big inspection doc gets 60 s (strict default), and the
-  // unit-status patch gets 30 s. With N failed items the worst case is
-  // (N × 15) + 60 + 30 s — for the typical 0–3 fail items that's well
-  // within the outer CLOUD_SUBMIT_TIMEOUT_MS budget. Each nested write
-  // exposes a structured timeout error so the user-facing diagnostic
-  // can name the operation that stalled.
+  // Fix 4: parallelise defect writes — _deterministicDefectId makes each
+  // write idempotent (defect_{inspId}_{itemId}_r{round}), so concurrent
+  // set({ merge: true }) calls are safe. Worst-case budget is now:
+  //   max(20 s per defect) + 75 s inspection + 25 s unit = ~120 s
+  // which fits inside the new CLOUD_SUBMIT_TIMEOUT_MS = 120 000 ms.
+  const failedItems = inspection.items.filter(i => i.result === 'fail');
   const defectIdsByItem = {};
-  for (const item of inspection.items.filter(i => i.result === 'fail')) {
-    const defect = await createDefectFromItem(inspection, item, { timeoutMs: 15000 });
-    defectIdsByItem[item.id] = defect.id;
+  if (failedItems.length > 0) {
+    const defects = await Promise.all(
+      failedItems.map(item => createDefectFromItem(inspection, item, { timeoutMs: 20000 }))
+    );
+    defects.forEach(function(defect, idx) {
+      defectIdsByItem[failedItems[idx].id] = defect.id;
+    });
   }
 
   inspection.items = inspection.items.map(item => ({
@@ -406,13 +471,13 @@ async function submitInspection(inspectionId) {
   // get masked as success by a localStorage fallback. Both inspection AND
   // unit writes need to succeed; otherwise the dashboard would show a stale
   // unit status while the inspection itself is marked submitted.
-  // 60 s inspection write + 30 s unit status write — gives LINE WebView
-  // breathing room without inheriting the draft-fast-fail 10 s default.
-  const saved = await saveInspection(inspection, { strict: true, timeoutMs: 60000 });
+  // 75 s inspection write + 25 s unit status write — adjusted to leave full
+  // headroom after parallel defect writes within the 120 s outer budget.
+  const saved = await saveInspection(inspection, { strict: true, timeoutMs: 75000 });
   await updateUnitStatus(saved.unitId, saved.overallResult, {
     currentRound: saved.round,
     latestInspectionId: saved.id
-  }, { strict: true, timeoutMs: 30000 });
+  }, { strict: true, timeoutMs: 25000 });
 
   return { success: true, inspectionId: saved.id, overallResult: saved.overallResult, defectCount: Object.keys(defectIdsByItem).length };
 }
@@ -867,6 +932,52 @@ async function processPendingQueue() {
         if (typeof removePendingPhotoBlob === 'function') {
           await removePendingPhotoBlob(op.photoId);
         }
+      } else if (op.type === 'inspection_draft') {
+        // Fix 3 (revised 2026-05-18): replay a draft write with stale-revision
+        // protection.
+        //   1. If cloud doc does not exist → write queued data.
+        //   2. If cloud doc workflowStatus is not 'draft' → drop op (server
+        //      already supersedes; never clobber a submitted/committed doc).
+        //   3. If cloud doc is a draft → compare draftRevision. Apply only
+        //      when queued > current. Otherwise drop as stale.
+        // P2 fix: replace queued plain-ISO timestamps with a fresh
+        // _serverOrIso() at the moment of replay so the document still ends
+        // up with a real Firestore Timestamp, not the stringified ISO that
+        // had to be stored in localStorage to survive JSON.stringify.
+        const currentDoc = await _queueWithTimeout(
+          db.collection(COLLECTIONS.INSPECTIONS).doc(op.inspectionId).get(),
+          8000,
+          'inspection_draft check'
+        );
+        const queuedRev = Number(op.draftRevision || 0);
+        let shouldApply = false;
+        if (!currentDoc.exists) {
+          shouldApply = true;
+        } else {
+          const cur = currentDoc.data() || {};
+          const curStatus = cur.workflowStatus || 'draft';
+          const curRev = Number(cur.draftRevision || 0);
+          if (curStatus !== 'draft') {
+            shouldApply = false;  // server is past draft — drop silently.
+          } else if (queuedRev > curRev) {
+            shouldApply = true;
+          } else {
+            shouldApply = false;  // stale — drop.
+          }
+        }
+        if (shouldApply) {
+          const writeNow = Object.assign({}, op.data, {
+            // Fresh server-side timestamp at replay (not the stringified ISO
+            // we had to serialise to localStorage).
+            updatedAt: _serverOrIso(),
+            updatedBy: _currentUid()
+          });
+          await _queueWithTimeout(
+            db.collection(COLLECTIONS.INSPECTIONS).doc(op.inspectionId).set(writeNow, { merge: true }),
+            15000,
+            'inspection_draft sync'
+          );
+        }
       } else {
         throw new Error(`Unknown queue operation: ${op.type || 'unknown'}`);
       }
@@ -1101,6 +1212,10 @@ function _normalizeInspection(insp) {
     minorFailCount: Number(insp.minorFailCount || 0),
     electricStart: insp.electricStart || '',
     waterStart: insp.waterStart || '',
+    // Fix A (2026-05-18): monotonic client-side revision so processPendingQueue
+    // can detect a stale queued draft and refuse to overwrite a newer cloud
+    // draft. Preserved through reads via _normalizeInspection.
+    draftRevision: Number(insp.draftRevision || 0),
     notes: insp.notes || '',
     ownerName: insp.ownerName || '',
     signedByOwner: Boolean(insp.signedByOwner),
