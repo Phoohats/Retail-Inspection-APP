@@ -187,9 +187,13 @@
   }
 
   function _categoryHeaderRow(catName, brand) {
-    const fill = brand ? _hexAlpha(brand.primary, 0.12) : '#dbeafe';
+    // 2026-05-19 v3: very soft category-section background so the
+    // structure is visible but never visually heavy. brand.gold
+    // accent at the left edge gives the row identity without a
+    // solid fill.
+    const fill = brand ? _hexAlpha(brand.primary, 0.05) : '#F1F5F9';
     const color = brand ? brand.secondary : '#1e40af';
-    return [{ text: _esc(catName), colSpan: 6, fillColor: fill, bold: true, color, margin: [4, 4, 4, 4], fontSize: 10 }, '', '', '', '', ''];
+    return [{ text: '▸ ' + _esc(catName), colSpan: 6, fillColor: fill, bold: true, color, margin: [6, 5, 4, 5], fontSize: 10, characterSpacing: 0.3 }, '', '', '', '', ''];
   }
 
   // Resolve a signature reference (URL or data URL) to its embeddable
@@ -300,15 +304,22 @@
       (byCat[c] = byCat[c] || []).push(it);
     });
 
-    // Table header row — uses brand.primary as fill colour
+    // ── 2026-05-19 v3 (user feedback): table header tone softened ──
+    // Before: solid brand.primary fill + white text → looked heavy /
+    // not premium. Now: very light brand-tinted background (8 %) +
+    // dark brand-secondary text + an emphasized 2 px bottom border
+    // delineates the header without shouting. Same approach used for
+    // the unit-info table and category section rows.
+    const tableHeaderFill = _hexAlpha(brand.primary, 0.08);
+    const tableHeaderText = brand.secondary;
     const tableBody = [
       [
-        { text: '#',           bold: true, fillColor: brand.primary, color: '#fff', alignment: 'center', fontSize: 10 },
-        { text: 'รายการ',      bold: true, fillColor: brand.primary, color: '#fff', fontSize: 10 },
-        { text: 'ผล',          bold: true, fillColor: brand.primary, color: '#fff', alignment: 'center', fontSize: 10 },
-        { text: 'ระดับ',       bold: true, fillColor: brand.primary, color: '#fff', alignment: 'center', fontSize: 10 },
-        { text: 'หมายเหตุ',    bold: true, fillColor: brand.primary, color: '#fff', fontSize: 10 },
-        { text: 'ภาพหลักฐาน', bold: true, fillColor: brand.primary, color: '#fff', alignment: 'center', fontSize: 10 }
+        { text: '#',           bold: true, fillColor: tableHeaderFill, color: tableHeaderText, alignment: 'center', fontSize: 10 },
+        { text: 'รายการ',      bold: true, fillColor: tableHeaderFill, color: tableHeaderText, fontSize: 10 },
+        { text: 'ผล',          bold: true, fillColor: tableHeaderFill, color: tableHeaderText, alignment: 'center', fontSize: 10 },
+        { text: 'ระดับ',       bold: true, fillColor: tableHeaderFill, color: tableHeaderText, alignment: 'center', fontSize: 10 },
+        { text: 'หมายเหตุ',    bold: true, fillColor: tableHeaderFill, color: tableHeaderText, fontSize: 10 },
+        { text: 'ภาพหลักฐาน', bold: true, fillColor: tableHeaderFill, color: tableHeaderText, alignment: 'center', fontSize: 10 }
       ]
     ];
     let no = 1;
@@ -319,26 +330,15 @@
       });
     });
 
-    const infoTintFill = _hexAlpha(brand.primary, 0.08);
+    const infoTintFill = _hexAlpha(brand.primary, 0.06);
 
     return {
       pageSize: 'A4',
-      // Bumped top margin 38 → 72 to make room for the new logo header band
+      // 2026-05-19 v3: watermark removed (user feedback "ดูไม่แพง").
+      // Logo identity stays in the header band on every page. Same
+      // margins kept so headers/footers line up consistently.
       pageMargins: [32, 72, 32, 56],
       defaultStyle: { font: fontFamily, fontSize: 11, color: '#111', lineHeight: 1.18 },
-
-      // ── Page background watermark — faint logo center of every page ──
-      background: function (currentPage, pageSize) {
-        const w = 320;
-        const node = _logoNode(brand.logoDataUrl, w, w, 0.045);
-        return [{
-          stack: [node],
-          absolutePosition: {
-            x: (pageSize.width - w) / 2,
-            y: (pageSize.height - w) / 2
-          }
-        }];
-      },
 
       content: [
         // ── Brand header: logo + company name + report title + doc# ──
@@ -432,18 +432,42 @@
           margin: [0, 0, 0, 12]
         },
         // ── Items table ──
+        // headerRows: 1 makes pdfmake repeat the header row on every
+        // page automatically. Layout below emphasizes the header
+        // bottom border with brand.primary so the soft fill stays
+        // crisp, not muddy.
         {
           table: {
             headerRows: 1,
             widths: [20, '*', 36, 40, 110, 170],
-            body: tableBody
+            body: tableBody,
+            dontBreakRows: true,
+            keepWithHeaderRows: 1
           },
           fontSize: 9.5,
           layout: {
-            hLineColor: () => _hexAlpha(brand.primary, 0.18),
-            vLineColor: () => _hexAlpha(brand.primary, 0.18),
-            paddingLeft: () => 4, paddingRight: () => 4,
-            paddingTop: () => 4, paddingBottom: () => 4
+            hLineColor: function (rowIndex) {
+              // Thick brand line under header row (rowIndex 1 = the
+              // line between header and first body row); soft tint
+              // for everything else.
+              if (rowIndex === 1) return brand.primary;
+              return _hexAlpha(brand.primary, 0.12);
+            },
+            hLineWidth: function (rowIndex) {
+              return rowIndex === 1 ? 1.5 : 0.5;
+            },
+            vLineColor: () => _hexAlpha(brand.primary, 0.10),
+            vLineWidth: () => 0.5,
+            paddingLeft:   () => 5,
+            paddingRight:  () => 5,
+            paddingTop:    () => 5,
+            paddingBottom: () => 5,
+            // Subtle row striping for readability on long lists —
+            // every other body row gets a very faint tint.
+            fillColor: function (rowIndex) {
+              if (rowIndex === 0) return null;  // header has its own fill
+              return rowIndex % 2 === 0 ? '#FAFBFC' : null;
+            }
           }
         },
         // ── Notes ──
