@@ -7,7 +7,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/base.css">
 <link rel="stylesheet" href="assets/css/components.css?v=20260518-bottomnav">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260519-anvinest-r3">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260519-anvinest-r4">
 
 <!-- Firebase SDKs -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -217,8 +217,8 @@
         </div>
 
         <p class="anv-note">
-          <b>Round 3 (ปัจจุบัน):</b> บันทึกใน <code>localStorage</code> ของเครื่องนี้.
-          <b>Round 4:</b> จะย้ายไป Firestore <code>/config/branding</code> ทุกเครื่อง sync อัตโนมัติ.
+          <b id="anvSyncStatus">🔄 ตรวจการเชื่อมต่อ...</b>
+          <span id="anvSyncDesc">บันทึกจะ sync ไป Firestore <code>/config/branding</code> และทุกเครื่อง / ทุก tab จะอัปเดตอัตโนมัติ.</span>
         </p>
       </div>
 
@@ -351,7 +351,7 @@
 <script src="src/data/firestore-defects.js?v=20260519-anvinest-r1"></script>
 <script src="src/data/firestore-inspections.js?v=20260519-anvinest-r1"></script>
 <script src="src/data/firestore-finals.js?v=20260519-anvinest-r1"></script>
-<script src="assets/js/anvinest-branding.js?v=20260519-anvinest-r3"></script>
+<script src="assets/js/anvinest-branding.js?v=20260519-anvinest-r4"></script>
 
 <script>
 let allInspections = [];
@@ -716,28 +716,72 @@ function showToast(msg, type = 'default') {
     renderPreview();
   });
 
-  // ── Save (writes to localStorage + broadcasts to all pages) ──
+  // ── Save (writes to localStorage + Firestore, broadcasts to all pages/devices) ──
   $('anvSaveBtn').addEventListener('click', function () {
+    const btn = $('anvSaveBtn');
+    btn.disabled = true;
+    btn.textContent = '⏳ กำลังบันทึก...';
     const saved = AnvBranding.write(draft);
     if (saved) {
       draft = saved;
       AnvBranding.apply(saved);
       meta.lastSaved.textContent = 'บันทึกล่าสุด: ' + new Date(saved.updatedAt).toLocaleString('th-TH');
-      showToast('✅ บันทึก branding แล้ว — ทุกหน้าจะอัปเดตทันที', 'success');
+      const cloudMsg = AnvBranding.isCloudReady()
+        ? '✅ บันทึกแล้ว — sync ไปทุกเครื่องผ่าน Firestore'
+        : '✅ บันทึกในเครื่องแล้ว (offline) — จะ sync เมื่อเชื่อม cloud';
+      showToast(cloudMsg, 'success');
     } else {
       showToast('บันทึกล้มเหลว', 'error');
     }
+    setTimeout(function () {
+      btn.disabled = false;
+      btn.innerHTML = '💾 บันทึก &amp; ใช้ทันที';
+    }, 600);
   });
 
-  // ── Reset to Anvinest defaults ──
+  // ── Reset to Anvinest defaults (clears local + cloud) ──
   $('anvResetBtn').addEventListener('click', function () {
-    if (!confirm('คืนค่า Anvinest เริ่มต้นทั้งหมด (จะลบ logo ที่อัปโหลดและสีที่ปรับ)?')) return;
+    if (!confirm('คืนค่า Anvinest เริ่มต้นทั้งหมด (จะลบ logo + สีที่ปรับ ทั้งบนเครื่องนี้และ cloud)?')) return;
     draft = AnvBranding.reset();
     syncFormFromDraft();
     renderPreview();
     AnvBranding.apply(draft);
     if (meta.lastSaved) meta.lastSaved.textContent = 'คืนค่าเริ่มต้นแล้ว';
-    showToast('↺ คืนค่า Anvinest เริ่มต้นแล้ว', 'success');
+    showToast('↺ คืนค่า Anvinest เริ่มต้นแล้ว — sync ไปทุกเครื่อง', 'success');
+  });
+
+  // ── Sync status indicator (Round 4) ──
+  const statusEl = $('anvSyncStatus');
+  function refreshSyncStatus() {
+    if (!statusEl) return;
+    if (AnvBranding.isCloudReady()) {
+      statusEl.textContent = '☁️ Cloud sync active';
+      statusEl.style.color = 'var(--anv-brand)';
+    } else {
+      statusEl.textContent = '⚠️ Offline — บันทึกในเครื่องเท่านั้น';
+      statusEl.style.color = '#B76E00';
+    }
+  }
+  refreshSyncStatus();
+  // Re-check every few seconds in case Firebase finishes initialising
+  // after this script runs (cold-load race)
+  let _syncCheckCount = 0;
+  const _syncCheckId = setInterval(function () {
+    refreshSyncStatus();
+    if (AnvBranding.isCloudReady() || ++_syncCheckCount > 10) clearInterval(_syncCheckId);
+  }, 1000);
+
+  // Re-sync form when another device pushes a change via onSnapshot
+  window.addEventListener('anv:branding-changed', function (e) {
+    const cloud = e.detail;
+    if (!cloud) return;
+    // Only update form if this user isn't actively editing (heuristic:
+    // updatedAt differs from current draft)
+    if (cloud.updatedAt !== draft.updatedAt) {
+      draft = cloud;
+      syncFormFromDraft();
+      renderPreview();
+    }
   });
 
   // Initial render

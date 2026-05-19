@@ -1,5 +1,96 @@
 # Retail Inspection App - Progress Log
 
+## 2026-05-19 - Anvinest brand · Round 4 · Firestore real-time branding sync
+
+**Scope:** swap branding persistence from `localStorage` (Round 3) to
+Firestore `/config/branding` so any change made by any admin on any
+device propagates to every other open tab + device within seconds via
+`onSnapshot`. localStorage stays as the offline cache + instant-paint
+layer so there's no flash of unbranded content on slow connections.
+
+**Architecture:**
+
+```
+Read path on every page boot:
+  1. Apply local cache instantly (instant paint, no network wait)
+  2. Set up Firestore /config/branding onSnapshot listener
+  3. First snapshot overrides local cache + re-applies if cloud has
+     a newer value
+  4. Further snapshots (from other admins / tabs) auto-apply
+
+Write path (from Brand Settings UI):
+  1. Optimistic local cache write (instant feedback to the editor)
+  2. Async firestore.set(merged, { merge: true })
+  3. onSnapshot fires on every device (including the editor's own)
+     and re-applies with serverTimestamp resolved
+
+Reset path:
+  1. localStorage.removeItem(STORAGE_KEY)
+  2. firestore.doc.delete()  → snapshot listener removes from cloud-
+     synced devices automatically
+```
+
+**`assets/js/anvinest-branding.js` updates (~70 new lines):**
+
+- New `_getDb()` helper — returns `firebase.firestore()` if Firebase
+  is initialised, else `null` (graceful degradation for environments
+  without Firebase set up yet).
+- New `_setupFirestoreSync()` — subscribes to
+  `db.collection('config').doc('branding').onSnapshot(...)`. Cancels
+  any previous listener to prevent leaks. Updates local cache,
+  applies branding to current DOM, and dispatches the
+  `anv:branding-changed` custom event so the settings UI can
+  re-sync its form.
+- `writeBranding()` — local first (instant), then async cloud push
+  with merge. Failures are logged to `window.__lastBrandingError`
+  for diagnostics but never break the UI.
+- `resetBranding()` — clears localStorage AND deletes the cloud doc.
+- New `AnvBranding.isCloudReady()` public API for settings UI to
+  show a sync indicator.
+
+**`manager.html` updates:**
+
+- Brand Settings card footer hint now shows live cloud-sync status
+  (`☁️ Cloud sync active` / `⚠️ Offline — บันทึกในเครื่องเท่านั้น`).
+  Auto-refreshes every 1s for up to 10s after page load to handle
+  the Firebase init race.
+- Save toast wording adapts: "sync ไปทุกเครื่องผ่าน Firestore" when
+  online, "บันทึกในเครื่องแล้ว (offline) — จะ sync เมื่อเชื่อม cloud"
+  when offline.
+- Save button shows ⏳ briefly during write so the editor knows the
+  write was accepted (it's optimistic — the cloud round-trip happens
+  asynchronously).
+- Form auto-resyncs when another device pushes a change via
+  `onSnapshot` (heuristic: ignore if `updatedAt` matches local draft
+  to avoid clobbering active editing).
+
+**Firestore rules:**
+
+`/config/{docId}` rule already exists (read by `isSignedIn`, write by
+`isAdmin`). In Public Link Mode `isAdmin()` returns true for all
+clients, so writes work for testing. Once real auth is wired up, only
+admins can change branding — which matches the multi-tenant model
+where each customer Firebase project has its own admin.
+
+**Multi-tenant story (post-Round 4):**
+
+- One Firebase project = one tenant (one company's branding).
+- Sales team can spin up a new Firebase project, deploy this same
+  codebase, and the new tenant's admin sets their branding in
+  `manager.html → 🎨 Brand Settings`. No code change needed.
+- `/config/branding` doc is the only source of truth — every device
+  for that tenant syncs to it in real time.
+
+**Tests:** check:syntax PASS · photo-queue 146/146 · pdf-report 102/102
+· pdf-runtime 38/38 · user-walkthrough 29/29 · concurrent 6/6 · new
+Round-4 smoke contract 12/12.
+
+**Deploy:** Firebase Hosting · cache key `v=20260519-anvinest-r4`.
+Firestore rules not redeployed (no change — existing
+`/config/{docId}` rule covers `/config/branding`).
+
+---
+
 ## 2026-05-19 - Anvinest brand · Round 3 · Brand Settings UI + live preview
 
 **Scope:** add a self-service Brand Settings panel to `manager.html` so
