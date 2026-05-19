@@ -7,7 +7,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/base.css">
 <link rel="stylesheet" href="assets/css/components.css?v=20260518-bottomnav">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260519-anvinest-r5">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260519-ux-polish">
 
 <!-- Firebase SDKs -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -264,13 +264,13 @@
 </nav>
 
 <!-- SCRIPTS -->
-<script src="src/config/firebase.js?v=20260519-anvinest-r1"></script>
-<script src="src/data/firestore.js?v=20260519-anvinest-r1"></script>
-<script src="src/data/firestore-units.js?v=20260519-anvinest-r1"></script>
-<script src="src/data/firestore-defects.js?v=20260519-anvinest-r1"></script>
-<script src="src/data/firestore-inspections.js?v=20260519-anvinest-r1"></script>
-<script src="src/data/firestore-finals.js?v=20260519-anvinest-r1"></script>
-<script src="src/data/checklist-template.js?v=20260519-anvinest-r1"></script>
+<script src="src/config/firebase.js?v=20260519-ux-polish"></script>
+<script src="src/data/firestore.js?v=20260519-ux-polish"></script>
+<script src="src/data/firestore-units.js?v=20260519-ux-polish"></script>
+<script src="src/data/firestore-defects.js?v=20260519-ux-polish"></script>
+<script src="src/data/firestore-inspections.js?v=20260519-ux-polish"></script>
+<script src="src/data/firestore-finals.js?v=20260519-ux-polish"></script>
+<script src="src/data/checklist-template.js?v=20260519-ux-polish"></script>
 
 <script>
 let allRooms = [];
@@ -445,9 +445,24 @@ function renderProjectTable() {
 }
 
 // ── RECENT LIST ────────────────────────────────────────────
+// 2026-05-19 bugfix: updatedAt can be a Firestore Timestamp object
+// (.toDate available) or a sentinel object ({seconds}) before server
+// resolution — not always a string. Coerce defensively so .localeCompare
+// never throws "is not a function".
+function _sortKey(v) {
+  if (!v) return '';
+  if (typeof v === 'string') return v;
+  if (typeof v.toDate === 'function') {
+    try { return v.toDate().toISOString(); } catch (_) { return ''; }
+  }
+  if (v.seconds != null) {
+    try { return new Date(v.seconds * 1000).toISOString(); } catch (_) { return ''; }
+  }
+  return String(v);
+}
 function renderRecentList() {
   const recent = [..._fInspections]
-    .sort((a,b) => (b.updatedAt||'').localeCompare(a.updatedAt||''))
+    .sort((a,b) => _sortKey(b.updatedAt).localeCompare(_sortKey(a.updatedAt)))
     .slice(0, 10);
 
   if (!recent.length) {
@@ -691,7 +706,7 @@ function showToast(msg, type = 'default') {
 }
 </script>
 
-<script src="assets/js/anvinest-branding.js?v=20260519-anvinest-r5"></script>
-<script src="assets/js/anvinest-nav.js?v=20260519-anvinest-r2"></script>
+<script src="assets/js/anvinest-branding.js?v=20260519-ux-polish"></script>
+<script src="assets/js/anvinest-nav.js?v=20260519-ux-polish"></script>
 </body>
 </html>

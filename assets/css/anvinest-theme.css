@@ -395,6 +395,271 @@ body {
   border-color: var(--anv-line) !important;
 }
 
+/* ── Manager KPI grid — 5 cols incl. Brand shortcut (2026-05-19) ── */
+.manager-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr) !important;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+@media (max-width: 980px) {
+  .manager-kpi-grid { grid-template-columns: repeat(3, 1fr) !important; }
+}
+@media (max-width: 640px) {
+  .manager-kpi-grid { grid-template-columns: repeat(2, 1fr) !important; }
+}
+.kpi-card-brand {
+  position: relative;
+  border-top: 3px solid var(--anv-gold, #B88A44) !important;
+  background: linear-gradient(180deg, var(--anv-brand-tint, #F0F7F5) 0%, #fff 60%) !important;
+  display: block;
+  padding: 14px 12px !important;
+  transition: transform .12s, box-shadow .12s;
+}
+.kpi-card-brand:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(15, 78, 73, .12);
+}
+.kpi-card-brand .kpi-label { color: var(--anv-brand-2, #0F4E49) !important; font-weight: 700; }
+.kpi-card-brand .kpi-icon  { color: var(--anv-gold, #B88A44) !important; opacity: 0.35 !important; font-size: 32px !important; }
+
+/* ── Checklist toolbar — search + filter chips (2026-05-19) ─
+   Sits above the checklist content. Sticky on scroll so user
+   doesn't lose filter context when reviewing long lists. */
+.checklist-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--anv-page, #F6F8F7);
+  padding: 10px 14px 8px;
+  margin: 0 -14px 8px;
+  border-bottom: 1px solid var(--anv-line);
+}
+.checklist-search-wrap {
+  position: relative;
+  margin-bottom: 8px;
+}
+.checklist-search-icon {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  font-size: 14px;
+  opacity: 0.55;
+  pointer-events: none;
+}
+.checklist-search-input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 38px 8px 36px;
+  border: 1.5px solid var(--anv-line);
+  border-radius: 8px;
+  background: #fff;
+  font-family: inherit;
+  font-size: 14px;
+}
+.checklist-search-input:focus {
+  outline: none;
+  border-color: var(--anv-brand, #176A61);
+  box-shadow: 0 0 0 3px rgba(23,106,97,.12);
+}
+.checklist-search-clear {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  background: var(--anv-line);
+  border: 0;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+  color: var(--anv-ink);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.checklist-search-clear:hover { background: var(--anv-muted); color: #fff; }
+
+.checklist-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+.checklist-chips::-webkit-scrollbar { display: none; }
+.checklist-chip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border: 1.5px solid var(--anv-line);
+  background: #fff;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--anv-muted);
+  cursor: pointer;
+  min-height: 32px;
+  white-space: nowrap;
+  transition: all .12s;
+}
+.checklist-chip:hover {
+  border-color: var(--anv-brand);
+  color: var(--anv-brand);
+}
+.checklist-chip.active {
+  background: var(--anv-brand);
+  color: #fff;
+  border-color: var(--anv-brand);
+}
+.checklist-chip.pending.active { background: #F0BE3A; border-color: #F0BE3A; color: #4a3508; }
+.checklist-chip.fail.active    { background: #B42318; border-color: #B42318; }
+.checklist-chip.pass.active    { background: #15803D; border-color: #15803D; }
+.checklist-chip .chip-count {
+  background: rgba(0,0,0,.10);
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  min-width: 18px;
+  text-align: center;
+}
+.checklist-chip.active .chip-count {
+  background: rgba(255,255,255,.22);
+  color: #fff;
+}
+
+.checklist-filter-note {
+  padding: 8px 14px;
+  font-size: 12px;
+  color: var(--anv-muted);
+  background: var(--anv-brand-tint);
+  border-bottom: 1px solid var(--anv-line);
+}
+
+/* ── KPI trend indicator (2026-05-19) ───────────────────────
+   Tiny "+3 จากเมื่อวาน" below each KPI value. Color shifts based
+   on polarity: positive metric going up = green, negative metric
+   going up = red, neutral (total) = grey. */
+.kpi-trend {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.kpi-trend.muted { color: var(--anv-muted); }
+.kpi-trend.up    { color: #15803d; }
+.kpi-trend.down  { color: #b91c1c; }
+
+/* ── Header touch targets (2026-05-19) ──────────────────────
+   Apple HIG asks for 44 × 44 px minimum tap area. Existing
+   .btn-sm shrinks to 40 px on mobile (≤480 px) — bump back to
+   44 px specifically for header-right buttons. */
+@media (max-width: 480px) {
+  .header-right .btn,
+  .header-right .btn-sm {
+    min-height: 44px !important;
+    padding: 6px 10px !important;
+  }
+}
+
+/* ── Header overflow menu (2026-05-19) ──────────────────────
+   Hosts secondary actions (Print, Excel, Force Pass, Back-to-Edit)
+   that used to crowd the inspect.html header. Triggered by a ⋯
+   button; menu shows below it with native click-to-dismiss.   */
+.header-overflow {
+  position: relative;
+  display: inline-block;
+}
+.header-overflow-trigger {
+  min-width: 40px;
+  min-height: 40px !important;
+  padding: 0 !important;
+  font-size: 18px !important;
+  font-weight: 700;
+  line-height: 1;
+}
+.header-overflow-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  background: #fff;
+  border: 1px solid var(--anv-line);
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(15,78,73,.18);
+  min-width: 200px;
+  padding: 6px;
+  z-index: 50;
+  display: grid;
+  gap: 2px;
+}
+.header-overflow-menu[hidden] { display: none; }
+.header-overflow-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--anv-ink);
+  text-align: left;
+  border-radius: 6px;
+  cursor: pointer;
+  min-height: 44px;
+  width: 100%;
+}
+.header-overflow-menu button:hover,
+.header-overflow-menu button:focus {
+  background: var(--anv-brand-tint);
+  color: var(--anv-brand-2);
+  outline: none;
+}
+.header-overflow-menu button:first-child { font-size: 18px; line-height: 1; }
+.header-overflow-menu button span { flex: 1; font-size: 14px; }
+
+/* ── Undo toast (2026-05-19) ────────────────────────────────
+   Appears for 6 seconds after a destructive action. Looks like
+   a normal toast but with an explicit "↶ Undo" button on the right. */
+#toast.undo-toast {
+  background: #0F172A !important;
+  color: #fff !important;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px !important;
+  max-width: 92vw;
+}
+#toast.undo-toast .undo-msg {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+#toast.undo-toast .undo-btn {
+  flex-shrink: 0;
+  background: var(--anv-gold, #B88A44);
+  color: #fff;
+  border: 0;
+  border-radius: 6px;
+  padding: 8px 14px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: filter .12s;
+  min-height: 36px;
+}
+#toast.undo-toast .undo-btn:hover { filter: brightness(1.1); }
+#toast.undo-toast .undo-btn:focus { outline: 2px solid rgba(255,255,255,.5); outline-offset: 1px; }
+
 /* ── Status bar (Firebase connection indicator) ────────────── */
 .status-bar.connected {
   background: var(--anv-brand-soft) !important;

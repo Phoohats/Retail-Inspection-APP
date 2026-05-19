@@ -7,7 +7,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/base.css">
 <link rel="stylesheet" href="assets/css/components.css?v=20260518-bottomnav">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260519-anvinest-r5">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260519-ux-polish">
 
 <!-- Firebase SDKs -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -83,8 +83,8 @@
 
 <div class="main">
 
-  <!-- KPI ROW -->
-  <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px" id="kpiGrid">
+  <!-- KPI ROW (Round 5: 5-col grid with Brand Settings shortcut) -->
+  <div class="kpi-grid manager-kpi-grid" id="kpiGrid">
     <div class="kpi-card blue">
       <div class="kpi-label">รอ Sign-off</div>
       <div class="kpi-value" id="kpiSubmitted">—</div>
@@ -105,6 +105,12 @@
       <div class="kpi-value" id="kpiAudit">—</div>
       <div class="kpi-icon">📝</div>
     </div>
+    <!-- 2026-05-19: Brand Settings shortcut — solves discoverability -->
+    <a href="#brand-settings" class="kpi-card kpi-card-brand" style="text-decoration:none;color:inherit;cursor:pointer" title="ตั้งค่าตราบริษัท">
+      <div class="kpi-label">ตราบริษัท</div>
+      <div class="kpi-value" style="font-size:18px;line-height:1.25;margin-top:6px" id="kpiBrandName">Anvinest</div>
+      <div class="kpi-icon">🎨</div>
+    </a>
   </div>
 
   <!-- SUBMITTED INSPECTIONS -->
@@ -345,13 +351,13 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="src/config/firebase.js?v=20260519-anvinest-r1"></script>
-<script src="src/data/firestore.js?v=20260519-anvinest-r1"></script>
-<script src="src/data/firestore-units.js?v=20260519-anvinest-r1"></script>
-<script src="src/data/firestore-defects.js?v=20260519-anvinest-r1"></script>
-<script src="src/data/firestore-inspections.js?v=20260519-anvinest-r1"></script>
-<script src="src/data/firestore-finals.js?v=20260519-anvinest-r1"></script>
-<script src="assets/js/anvinest-branding.js?v=20260519-anvinest-r5"></script>
+<script src="src/config/firebase.js?v=20260519-ux-polish"></script>
+<script src="src/data/firestore.js?v=20260519-ux-polish"></script>
+<script src="src/data/firestore-units.js?v=20260519-ux-polish"></script>
+<script src="src/data/firestore-defects.js?v=20260519-ux-polish"></script>
+<script src="src/data/firestore-inspections.js?v=20260519-ux-polish"></script>
+<script src="src/data/firestore-finals.js?v=20260519-ux-polish"></script>
+<script src="assets/js/anvinest-branding.js?v=20260519-ux-polish"></script>
 
 <script>
 let allInspections = [];
@@ -645,6 +651,9 @@ function showToast(msg, type = 'default') {
     if (meta.lastSaved && draft.updatedAt) {
       meta.lastSaved.textContent = 'บันทึกล่าสุด: ' + new Date(draft.updatedAt).toLocaleString('th-TH');
     }
+    // 2026-05-19: also reflect brand name in the new KPI shortcut card
+    const kpiBrand = document.getElementById('kpiBrandName');
+    if (kpiBrand) kpiBrand.textContent = draft.companyNameEn || 'Anvinest';
   }
 
   function renderPreview() {
@@ -789,6 +798,6 @@ function showToast(msg, type = 'default') {
   renderPreview();
 })();
 </script>
-<script src="assets/js/anvinest-nav.js?v=20260519-anvinest-r2"></script>
+<script src="assets/js/anvinest-nav.js?v=20260519-ux-polish"></script>
 </body>
 </html>

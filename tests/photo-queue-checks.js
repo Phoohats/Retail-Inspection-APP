@@ -183,7 +183,11 @@ check('firestore-defect-write-timeout', /defect write/.test(firestore) && /_queu
 check('firestore-unit-status-timeout', /unit status write/.test(firestore) && /_queueWithTimeout[\s\S]{0,300}UNITS\)\.doc\(unitId\)\.set\(patch/.test(firestore), 'updateUnitStatus Firestore write has 10s inner timeout');
 
 // Bug 2: Force Pass + state-change buttons need persistent text label on mobile
-check('force-pass-btn-lbl-always', /id="forcePassBtn"[\s\S]{0,400}btn-lbl-always[\s\S]{0,40}Force Pass/.test(inspect), 'Force Pass button uses .btn-lbl-always so text stays visible on mobile');
+// 2026-05-19 UX polish: Force Pass moved into header overflow menu
+// (⋯) along with other destructive actions. In overflow menu, label
+// is always visible by default (no .btn-lbl hide rule). Test now
+// asserts the button still exists with Force Pass label.
+check('force-pass-btn-lbl-always', /id="forcePassBtn"[\s\S]{0,200}Force Pass/.test(inspect), 'Force Pass button has Force Pass label (in overflow menu, always visible)');
 check('sign-btn-lbl-always', /id="signOffBtn"[\s\S]{0,400}btn-lbl-always[\s\S]{0,40}Sign/.test(inspect), 'Sign button uses .btn-lbl-always so text stays visible on mobile');
 check('btn-lbl-always-css', /\.btn-lbl-always\s*\{\s*display:\s*inline\s*\}/.test(inspect), '.btn-lbl-always CSS overrides the mobile hide rule');
 

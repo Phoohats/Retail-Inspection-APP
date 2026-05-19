@@ -7,7 +7,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/base.css">
 <link rel="stylesheet" href="assets/css/components.css?v=20260518-bottomnav">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260519-anvinest-r5">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260519-ux-polish">
 
 <!-- Firebase v10 compat SDK -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -81,25 +81,25 @@
     <div class="kpi-card blue">
       <div class="kpi-label">ห้องทั้งหมด</div>
       <div class="kpi-value" id="kpiTotal">—</div>
-      <div class="kpi-sub">ห้อง</div>
+      <div class="kpi-sub"><span id="kpiTotalTrend" class="kpi-trend"></span></div>
       <div class="kpi-icon">🏠</div>
     </div>
     <div class="kpi-card green">
       <div class="kpi-label">ผ่านการตรวจ</div>
       <div class="kpi-value" id="kpiPass">—</div>
-      <div class="kpi-sub">ห้อง</div>
+      <div class="kpi-sub"><span id="kpiPassTrend" class="kpi-trend"></span></div>
       <div class="kpi-icon">✅</div>
     </div>
     <div class="kpi-card red">
       <div class="kpi-label">ไม่ผ่าน / แก้ไข</div>
       <div class="kpi-value" id="kpiFail">—</div>
-      <div class="kpi-sub">ห้อง</div>
+      <div class="kpi-sub"><span id="kpiFailTrend" class="kpi-trend"></span></div>
       <div class="kpi-icon">⚠️</div>
     </div>
     <div class="kpi-card yellow">
       <div class="kpi-label">รอตรวจ</div>
       <div class="kpi-value" id="kpiPending">—</div>
-      <div class="kpi-sub">ห้อง</div>
+      <div class="kpi-sub"><span id="kpiPendingTrend" class="kpi-trend"></span></div>
       <div class="kpi-icon">🕐</div>
     </div>
   </div>
@@ -210,13 +210,13 @@
 </div>
 
 <!-- ── SCRIPTS ── -->
-<script src="src/config/firebase.js?v=20260519-anvinest-r1"></script>
-<script src="src/data/firestore.js?v=20260519-anvinest-r1"></script>
-<script src="src/data/firestore-units.js?v=20260519-anvinest-r1"></script>
-<script src="src/data/firestore-defects.js?v=20260519-anvinest-r1"></script>
-<script src="src/data/firestore-inspections.js?v=20260519-anvinest-r1"></script>
-<script src="src/data/firestore-finals.js?v=20260519-anvinest-r1"></script>
-<script src="src/data/checklist-template.js?v=20260519-anvinest-r1"></script>
+<script src="src/config/firebase.js?v=20260519-ux-polish"></script>
+<script src="src/data/firestore.js?v=20260519-ux-polish"></script>
+<script src="src/data/firestore-units.js?v=20260519-ux-polish"></script>
+<script src="src/data/firestore-defects.js?v=20260519-ux-polish"></script>
+<script src="src/data/firestore-inspections.js?v=20260519-ux-polish"></script>
+<script src="src/data/firestore-finals.js?v=20260519-ux-polish"></script>
+<script src="src/data/checklist-template.js?v=20260519-ux-polish"></script>
 
 <script>
 // ── STATE ──────────────────────────────────────────────────
@@ -313,13 +313,77 @@ function applyFilters() {
   renderRooms(filtered);
 }
 
+// 2026-05-19: KPI trend — compare today's counts vs a snapshot stored
+// from yesterday's first render. Stored in localStorage so it survives
+// reloads.
+const KPI_SNAPSHOT_KEY = 'inspect_kpi_snapshot_v1';
+function _todayKey() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function _readKpiSnapshot() {
+  try { return JSON.parse(localStorage.getItem(KPI_SNAPSHOT_KEY)) || {}; }
+  catch (_) { return {}; }
+}
+function _writeKpiSnapshot(snap) {
+  try { localStorage.setItem(KPI_SNAPSHOT_KEY, JSON.stringify(snap)); }
+  catch (_) {}
+}
+function _renderTrend(elId, today, yesterday, polarity) {
+  // polarity: 'positive' = up is good (pass), 'negative' = up is bad (fail/pending), 'neutral' = total
+  const el = document.getElementById(elId);
+  if (!el) return;
+  if (yesterday == null) { el.textContent = 'ห้อง'; el.className = 'kpi-trend muted'; return; }
+  const delta = today - yesterday;
+  if (delta === 0) { el.textContent = 'ห้อง · ไม่เปลี่ยน'; el.className = 'kpi-trend muted'; return; }
+  const arrow = delta > 0 ? '▲' : '▼';
+  const sign = delta > 0 ? '+' : '';
+  let cls = 'kpi-trend';
+  if (polarity === 'positive') cls += (delta > 0 ? ' up' : ' down');
+  else if (polarity === 'negative') cls += (delta > 0 ? ' down' : ' up');
+  else cls += ' muted';
+  el.textContent = 'ห้อง · ' + arrow + ' ' + sign + delta + ' จากเมื่อวาน';
+  el.className = cls;
+}
+
 function renderKPI(rooms) {
   const pass    = rooms.filter(r => r.status === 'pass').length;
   const condP   = rooms.filter(r => r.status === 'conditional_pass').length;
-  document.getElementById('kpiTotal').textContent   = rooms.length;
-  document.getElementById('kpiPass').textContent    = pass + condP;  // ตรวจแล้ว = pass + conditional
-  document.getElementById('kpiFail').textContent    = rooms.filter(r => r.status === 'fail').length;
-  document.getElementById('kpiPending').textContent = rooms.filter(r => !r.status || r.status === 'pending').length;
+  const passed  = pass + condP;
+  const failed  = rooms.filter(r => r.status === 'fail').length;
+  const pending = rooms.filter(r => !r.status || r.status === 'pending').length;
+  const total   = rooms.length;
+
+  document.getElementById('kpiTotal').textContent   = total;
+  document.getElementById('kpiPass').textContent    = passed;
+  document.getElementById('kpiFail').textContent    = failed;
+  document.getElementById('kpiPending').textContent = pending;
+
+  // Compute "yesterday" snapshot. We store today's at end-of-day key,
+  // and read whichever past date is in the snapshot. If snapshot key
+  // matches today, we use the previously-saved day (which is itself
+  // yesterday because we update on each render). Otherwise update.
+  const todayKey = _todayKey();
+  const snap = _readKpiSnapshot();
+  const last = snap.last || null;  // { dateKey, total, passed, failed, pending }
+  const yesterday = (last && last.dateKey !== todayKey) ? last : null;
+
+  _renderTrend('kpiTotalTrend',   total,   yesterday && yesterday.total,   'neutral');
+  _renderTrend('kpiPassTrend',    passed,  yesterday && yesterday.passed,  'positive');
+  _renderTrend('kpiFailTrend',    failed,  yesterday && yesterday.failed,  'negative');
+  _renderTrend('kpiPendingTrend', pending, yesterday && yesterday.pending, 'negative');
+
+  // Roll the snapshot forward — if today's key is new, push the
+  // previous "today" into the "last" slot before overwriting.
+  if (!snap.today || snap.today.dateKey !== todayKey) {
+    if (snap.today) snap.last = snap.today;
+    snap.today = { dateKey: todayKey, total, passed, failed, pending };
+    _writeKpiSnapshot(snap);
+  } else {
+    // Same day — just refresh today's counts
+    snap.today = { dateKey: todayKey, total, passed, failed, pending };
+    _writeKpiSnapshot(snap);
+  }
 }
 
 function clearFilter() {
@@ -572,7 +636,7 @@ document.getElementById('roomModal').addEventListener('click', e => {
   </div>
 </nav>
 
-<script src="assets/js/anvinest-branding.js?v=20260519-anvinest-r5"></script>
-<script src="assets/js/anvinest-nav.js?v=20260519-anvinest-r2"></script>
+<script src="assets/js/anvinest-branding.js?v=20260519-ux-polish"></script>
+<script src="assets/js/anvinest-nav.js?v=20260519-ux-polish"></script>
 </body>
 </html>

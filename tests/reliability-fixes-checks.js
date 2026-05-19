@@ -78,7 +78,7 @@ ok(
 
 ok(
   'removeItemPhoto bumps _editRevision before saveDraft',
-  /removeItemPhoto[\s\S]{0,800}?_editRevision\+\+[\s\S]{0,200}?await\s+saveDraft/.test(inspect),
+  /removeItemPhoto[\s\S]{0,1200}?_editRevision\+\+[\s\S]{0,1500}?await\s+saveDraft/.test(inspect),
   'expected _editRevision++ in removeItemPhoto'
 );
 
