@@ -32,7 +32,11 @@ function ok(name, condition, detail) {
 }
 
 const inspect = read('inspect.html');
-const firestore = read('src/data/firestore.js');
+// 2026-05-19 Phase 2: firestore.js was split into 5 modules. Concatenate
+// for static checks so existing regexes keep working.
+const firestore = ['firestore.js','firestore-units.js','firestore-defects.js','firestore-inspections.js','firestore-finals.js']
+  .map(f => read('src/data/' + f))
+  .join('\n\n/* === module boundary === */\n\n');
 
 // ─── inspect.html ────────────────────────────────────────────────────────────
 

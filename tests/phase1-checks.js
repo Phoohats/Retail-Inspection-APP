@@ -110,7 +110,10 @@ const functionsIndex = read('functions/index.js');
 ].forEach((name) => assert(`functions exports ${name}`, functionsIndex.includes(`exports.${name}`), `${name} missing`));
 assert('functions use Firestore transactions', functionsIndex.includes('runTransaction'), 'runTransaction missing');
 
-const dataLayer = read('src/data/firestore.js');
+// 2026-05-19 Phase 2 split: concatenate all 5 firestore modules
+const dataLayer = ['firestore.js','firestore-units.js','firestore-defects.js','firestore-inspections.js','firestore-finals.js']
+  .map(f => read('src/data/' + f))
+  .join('\n\n');
 assert('data layer uses units collection', dataLayer.includes("UNITS: 'units'"), 'units collection constant missing');
 assert('data layer embeds items and creates defects', dataLayer.includes('linkedDefectId') && dataLayer.includes('DEFECTS'), 'defect linkage missing');
 assert('data layer exposes compatibility aliases', dataLayer.includes('const getRooms = getUnits'), 'legacy alias missing');

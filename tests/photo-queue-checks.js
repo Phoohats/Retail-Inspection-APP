@@ -4,7 +4,13 @@ const fs = require('fs');
 const path = require('path');
 
 const inspect = fs.readFileSync(path.join(__dirname, '..', 'inspect.html'), 'utf8');
-const firestore = fs.readFileSync(path.join(__dirname, '..', 'src', 'data', 'firestore.js'), 'utf8');
+// 2026-05-19 Phase 2 split: firestore.js was broken into 5 modules.
+// Tests concatenate them as one corpus so existing static regex
+// checks keep working without per-test path changes.
+const _fs = ['firestore.js','firestore-units.js','firestore-defects.js','firestore-inspections.js','firestore-finals.js']
+  .map(f => fs.readFileSync(path.join(__dirname, '..', 'src', 'data', f), 'utf8'))
+  .join('\n\n/* === module boundary === */\n\n');
+const firestore = _fs;
 const storage = fs.readFileSync(path.join(__dirname, '..', 'src', 'data', 'storage.js'), 'utf8');
 
 const results = [];

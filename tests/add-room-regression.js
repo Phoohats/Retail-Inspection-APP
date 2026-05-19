@@ -3,7 +3,10 @@ const path = require('path');
 
 const root = path.resolve(__dirname, '..');
 const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-const dataLayer = fs.readFileSync(path.join(root, 'src/data/firestore.js'), 'utf8');
+// 2026-05-19 Phase 2 split: concatenate all 5 firestore modules
+const dataLayer = ['firestore.js','firestore-units.js','firestore-defects.js','firestore-inspections.js','firestore-finals.js']
+  .map(f => fs.readFileSync(path.join(root, 'src/data/' + f), 'utf8'))
+  .join('\n\n');
 const failures = [];
 
 function assert(name, condition, detail) {

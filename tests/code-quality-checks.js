@@ -17,7 +17,10 @@ function check(label, condition, detail) {
 const inspect   = fs.readFileSync(path.join(root, 'inspect.html'),   'utf8');
 const index     = fs.readFileSync(path.join(root, 'index.html'),     'utf8');
 const dashboard = fs.readFileSync(path.join(root, 'dashboard.html'), 'utf8');
-const firestore = fs.readFileSync(path.join(root, 'src/data/firestore.js'), 'utf8');
+// 2026-05-19 Phase 2 split: concatenate all 5 firestore modules
+const firestore = ['firestore.js','firestore-units.js','firestore-defects.js','firestore-inspections.js','firestore-finals.js']
+  .map(f => fs.readFileSync(path.join(root, 'src/data/' + f), 'utf8'))
+  .join('\n\n');
 
 // ── Helper: count function declarations ────────────────────────
 function countFn(src, name) {

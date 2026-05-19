@@ -1,5 +1,83 @@
 # Retail Inspection App - Progress Log
 
+## 2026-05-19 - Phase 2 split: firestore.js → 5 modules + sig-pad v2 + edit-lock UI
+
+**User requests:**
+
+1. Sig pad: too tall. The whole-screen canvas felt huge — make the
+   drawing zone a clearly-bounded rectangle in the upper half only
+   (matching the red rectangle the user circled in the screenshot).
+2. Block Note + Photo edits after Submit & Sign (already blocked at JS
+   level, but the textarea/photo button were visually tappable).
+3. Phase 2: split `src/data/firestore.js` (1549 lines) so future
+   Cloud Function migration only touches a small module.
+
+**Sig pad v2 (`inspect.html`):**
+
+- Canvas now lives inside `#sigPadDrawWrap` — a fixed-size box with a
+  red 2 px border (`min(45%, 300px)` tall, min 200 px). User can see
+  exactly where to sign.
+- Everything below the wrap (`#sigPadReleaseStrip` flex:1) is
+  `touch-action: pinch-zoom` so the user can always pinch-out from the
+  large empty space if the page was zoomed.
+- `initSigPad()` now measures `#sigPadDrawWrap.getBoundingClientRect()`
+  not the parent — dpr scaling is correct for the smaller draw box.
+
+**Edit-lock UI (`inspect.html`):**
+
+- `renderItem()` adds `disabled` attribute to status buttons, severity
+  select, note textarea, and the hidden file inputs when
+  `_isInspectionEditable()` is false. New CSS rule `.item-locked`
+  greys the row and shows `cursor: not-allowed`.
+- `renderPhotoGrid()` hides the photo-remove (✕) overlay and the
+  Add Photo button entirely when locked. Thumbnails remain visible
+  for read-only viewing.
+- Existing JS-level guards (setResult / setNote / handlePhoto /
+  removeItemPhoto / addCustomItem / removeCustomItem) are now
+  defense-in-depth — the UI itself prevents reaching them.
+
+**Phase 2 split (`src/data/`):**
+
+| File | Lines | Owns |
+|---|---|---|
+| `firestore.js` | 628 | constants, projects, config, audit log, queue, normalizers, utilities, `_queueWithTimeout` |
+| `firestore-units.js` | 213 | `getUnits` / `saveUnit` / `archiveUnit` / `updateUnitStatus` / `watchUnits` |
+| `firestore-defects.js` | 117 | `_deterministicDefectId` / `createDefectFromItem` / `getDefects` / `updateDefectStatus` |
+| `firestore-inspections.js` | 227 | `createInspectionId` / `getInspection*` / `saveInspection` / `computeInspectionResult` |
+| `firestore-finals.js` | 405 | `submitInspection` / `signOffInspection` / `overrideInspectionResult` / `unlockInspection` + the unified `window.RetailData` export block |
+| **Total** | **1590** | (+41 lines net vs pre-split: 5 file headers + exports moved + comments) |
+
+Load order is enforced in all 5 HTML pages:
+`firestore.js → units → defects → inspections → finals`.
+The unified `Object.assign(window, ...)` + `window.RetailData = Object.freeze(...)` lives at the end of `firestore-finals.js` because by that point every function is defined.
+
+**Test infrastructure adapted:**
+
+- `tests/photo-queue-checks.js`, `tests/reliability-fixes-checks.js`,
+  `tests/phase1-checks.js`, `tests/phase7-manager-checks.js`,
+  `tests/add-room-regression.js`, `tests/code-quality-checks.js`,
+  `tests/smoke/user-walkthrough.js` — all changed to concatenate the
+  5 firestore modules as a single corpus for static regex checks.
+- `tests/phase4-local-workflow.js` (vm-sandbox runtime) — now loads
+  all 5 modules in dependency order.
+
+**Cloud Function migration unblock:**
+
+Going forward, the entire callable-functions migration is scoped to
+`firestore-finals.js` (405 lines) — `submitInspection`,
+`signOffInspection`, `unlockInspection`, `overrideInspectionResult`.
+Agents can read it cold in one pass without burning the context
+window on `getUnits`, `saveInspection` draft logic, photo queue, etc.
+
+**Tests:** check:syntax pass · photo-queue **146/146** · reliability
+20/20 · bugfix4 16/16 · pdf-report 102/102 · pdf-runtime 38/38 ·
+phase1 / phase4 / phase7 / mobile-ui / add-room — all pass ·
+user-walkthrough **29/29** · concurrent 6/6 (3 clean / 3 known-risk).
+
+**Deploy:** cache key `v=20260519-phase2-split` on all 5 HTML pages.
+
+---
+
 ## 2026-05-19 - Sign-pad release-strip, edit-lock, concurrency hardening
 
 **User-reported bugs addressed:**

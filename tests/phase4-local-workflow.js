@@ -36,9 +36,18 @@ function loadDataLayer() {
     clearTimeout
   };
   vm.createContext(context);
-  vm.runInContext(fs.readFileSync(path.join(root, 'src/data/firestore.js'), 'utf8'), context, {
-    filename: 'src/data/firestore.js'
-  });
+  // 2026-05-19 Phase 2: load all 5 firestore modules in the correct
+  // dependency order — firestore.js defines globals (constants,
+  // helpers, normalizers, _queueWithTimeout, etc.), then units, then
+  // defects, then inspections, then finals.
+  ['firestore.js','firestore-units.js','firestore-defects.js','firestore-inspections.js','firestore-finals.js']
+    .forEach(function(modFile) {
+      vm.runInContext(
+        fs.readFileSync(path.join(root, 'src/data', modFile), 'utf8'),
+        context,
+        { filename: 'src/data/' + modFile }
+      );
+    });
   return context.window;
 }
 

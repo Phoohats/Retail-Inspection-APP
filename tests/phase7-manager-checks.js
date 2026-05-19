@@ -13,7 +13,10 @@ function check(label, condition) {
 
 // ── Load files ────────────────────────────────────────────────
 const managerHtml  = fs.readFileSync(path.join(__dirname, '../manager.html'), 'utf8');
-const firestoreJs  = fs.readFileSync(path.join(__dirname, '../src/data/firestore.js'), 'utf8');
+// 2026-05-19 Phase 2 split — read all 5 modules as one corpus.
+const firestoreJs = ['firestore.js','firestore-units.js','firestore-defects.js','firestore-inspections.js','firestore-finals.js']
+  .map(f => fs.readFileSync(path.join(__dirname, '../src/data/' + f), 'utf8'))
+  .join('\n\n');
 const inspectHtml  = fs.readFileSync(path.join(__dirname, '../inspect.html'), 'utf8');
 const defectsHtml  = fs.readFileSync(path.join(__dirname, '../defects.html'), 'utf8');
 

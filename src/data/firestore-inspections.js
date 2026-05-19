@@ -1,0 +1,227 @@
+// ============================================================
+//  Inspections — createInspectionId / saveInspection / getInspection* / computeInspectionResult
+//  Extracted from src/data/firestore.js on 2026-05-19 as part of
+//  Phase 2 module split. All globals (constants, helpers, normalizers,
+//  COLLECTIONS, LOCAL_KEYS, db, _queueWithTimeout, _now, _uid,
+//  _localGet/_localSet, _currentUid, _serverOrIso, _appendAuditLog,
+//  _normalizeInspection/_normalizeUnit, USE_FIREBASE, etc.) are
+//  defined in firestore.js — load AFTER firestore.js.
+// ============================================================
+
+// Inspections
+// ------------------------------------------------------------
+
+function createInspectionId() {
+  if (USE_FIREBASE && db) return db.collection(COLLECTIONS.INSPECTIONS).doc().id;
+  return _uid('insp');
+}
+
+async function getInspection(unitId) {
+  const history = await getInspectionHistory(unitId);
+  return history[0] || null;
+}
+
+async function getInspectionHistory(unitId) {
+  if (USE_FIREBASE && db) {
+    try {
+      const snap = await _queueWithTimeout(
+        db.collection(COLLECTIONS.INSPECTIONS)
+          .where('unitId', '==', unitId)
+          .orderBy('round', 'desc')
+          .get(),
+        8000,
+        'inspection history read'
+      );
+      return snap.docs.map(d => _normalizeInspection({ id: d.id, ...d.data() }));
+    } catch (e) { console.warn('getInspectionHistory:', e.message); }
+  }
+
+  const all = _localGet(LOCAL_KEYS.INSPECTIONS) || {};
+  const legacy = _localGet(LOCAL_KEYS.LEGACY_INSPECTIONS) || {};
+  const rows = Object.values(all).filter(i => i.unitId === unitId || i.roomId === unitId);
+  if (!rows.length && legacy[unitId]) rows.push(_migrateLegacyInspection(legacy[unitId], unitId));
+  return rows.map(_normalizeInspection).sort((a, b) => (b.round || 0) - (a.round || 0));
+}
+
+async function saveInspection(inspection, opts = {}) {
+  // opts.strict (default false) — when true, throw on Firebase write failure
+  // instead of silently writing to localStorage. Submit/Commit paths use this
+  // so a final state transition cannot be reported as success while the
+  // server actually failed. Draft autosave keeps the offline-first behaviour.
+  // opts.timeoutMs — explicit per-call inner-timeout override. When absent,
+  // strict mode defaults to 60 s (cloud-authoritative final transitions
+  // legitimately need cloud ACK time on cellular/LINE WebView) and
+  // non-strict mode defaults to 10 s (drafts can fall back to local).
+  const strict = Boolean(opts.strict);
+  const localOnly = Boolean(opts.localOnly);
+  const timeoutMs = Number(opts.timeoutMs) > 0
+    ? Number(opts.timeoutMs)
+    : (strict ? 60000 : 10000);
+  const normalized = _normalizeInspection(inspection);
+  const id = normalized.id || createInspectionId();
+  normalized.id = id;
+  // Fix A (2026-05-18): bump monotonic draftRevision on every draft write.
+  // This is the only thing processPendingQueue uses to decide whether a
+  // queued op is stale w.r.t. the current cloud doc. Bump for drafts only —
+  // submitted/committed transitions preserve the last known revision so the
+  // cleanup logic in _pruneStaleDraftQueue still drains older queue entries.
+  if (normalized.workflowStatus === 'draft') {
+    normalized.draftRevision = Number(inspection.draftRevision || normalized.draftRevision || 0) + 1;
+  } else {
+    normalized.draftRevision = Number(inspection.draftRevision || normalized.draftRevision || 0);
+  }
+  normalized.updatedBy = _currentUid();
+  normalized.updatedAt = _serverOrIso();
+  normalized.createdAt = normalized.createdAt || _serverOrIso();
+  normalized.createdBy = normalized.createdBy || _currentUid();
+  // ISO mirror for JSON-safe queue serialisation (P2 fix).
+  const _clientUpdatedAt = _now();
+
+  if (!localOnly && USE_FIREBASE && db) {
+    try {
+      const { id: _id, ...writeData } = normalized;
+      writeData.clientUpdatedAt = _clientUpdatedAt;
+      // Intent-aware inner timeout. The user-reported bug 2026-05-18 was
+      // that strict (Save & Submit) failed at 10 s even though the outer
+      // wrapper allows 90 s — Firestore ACK on iPhone LINE WebView can
+      // legitimately take 12–30 s. The 10 s default fits drafts, NOT
+      // cloud-authoritative finals. We now derive timeoutMs from opts.
+      await _queueWithTimeout(
+        db.collection(COLLECTIONS.INSPECTIONS).doc(id).set(writeData, { merge: true }),
+        timeoutMs,
+        'inspection write'
+      );
+      if (typeof window !== 'undefined') window.__lastFirestoreError = null;
+      // Fix A: successful cloud write supersedes any queued inspection_draft
+      // ops for this inspection whose draftRevision is <= the saved revision.
+      // Pruning here keeps the queue from replaying obsolete data later.
+      _pruneStaleDraftQueue(id, normalized.draftRevision);
+      return normalized;
+    } catch (e) {
+      console.warn('saveInspection:', e.message);
+      if (typeof window !== 'undefined') {
+        window.__lastFirestoreError = {
+          code: e && e.code ? String(e.code) : 'firestore/unknown',
+          message: e && e.message ? String(e.message) : '',
+          where: 'saveInspection',
+          timeoutMs: e && e.timeoutMs ? e.timeoutMs : null,
+          at: _now()
+        };
+      }
+      if (strict) throw e;
+      // Fix 3: non-strict fallback — enqueue for later cloud sync so the
+      // "ระบบจะ sync อัตโนมัติ" promise in the UI is backed by a real queue
+      // entry. processPendingQueue will replay this when connectivity returns.
+      // P2 fix: scrub Firestore FieldValue.serverTimestamp() sentinels — they
+      // don't survive JSON.stringify in localStorage. Store ISO strings here
+      // and let processPendingQueue rewrite updatedAt = _serverOrIso() at
+      // replay time so the server still gets a real server timestamp.
+      const { id: _eid, ...rawQueueData } = normalized;
+      const queueData = {
+        ...rawQueueData,
+        createdAt: typeof rawQueueData.createdAt === 'string'
+          ? rawQueueData.createdAt
+          : _clientUpdatedAt,
+        updatedAt: _clientUpdatedAt,
+        clientUpdatedAt: _clientUpdatedAt
+      };
+      enqueuePendingWrite({
+        type: 'inspection_draft',
+        inspectionId: id,
+        draftRevision: normalized.draftRevision,
+        clientUpdatedAt: _clientUpdatedAt,
+        data: queueData
+      });
+    }
+  }
+
+  const all = _localGet(LOCAL_KEYS.INSPECTIONS) || {};
+  all[id] = { ...normalized, updatedAt: _now(), createdAt: _toIso(normalized.createdAt) };
+  _localSet(LOCAL_KEYS.INSPECTIONS, all);
+  return all[id];
+}
+
+// Fix A (2026-05-18): remove queued inspection_draft ops whose revision is
+// already covered by a later successful cloud write. Called from
+// saveInspection's cloud-success path. Safe to call when QUEUE_KEY has no
+// matching entries (no-op).
+function _pruneStaleDraftQueue(inspectionId, savedRevision) {
+  try {
+    const queue = _localGet(QUEUE_KEY) || [];
+    if (!queue.length) return;
+    const savedRev = Number(savedRevision || 0);
+    const next = queue.filter(function(op) {
+      if (!op || op.type !== 'inspection_draft') return true;
+      if (op.inspectionId !== inspectionId) return true;
+      return Number(op.draftRevision || 0) > savedRev;
+    });
+    if (next.length !== queue.length) {
+      _localSet(QUEUE_KEY, next);
+    }
+  } catch (e) {
+    console.warn('_pruneStaleDraftQueue:', e && e.message);
+  }
+}
+
+async function getInspectionById(inspectionId) {
+  if (!inspectionId) return null;
+  if (USE_FIREBASE && db) {
+    try {
+      const doc = await _queueWithTimeout(
+        db.collection(COLLECTIONS.INSPECTIONS).doc(inspectionId).get(),
+        8000,
+        'inspection read'
+      );
+      return doc.exists ? _normalizeInspection({ id: doc.id, ...doc.data() }) : null;
+    } catch (e) { console.warn('getInspectionById:', e.message); }
+  }
+  const all = _localGet(LOCAL_KEYS.INSPECTIONS) || {};
+  return all[inspectionId] ? _normalizeInspection(all[inspectionId]) : null;
+}
+
+async function getAllInspections() {
+  if (USE_FIREBASE && db) {
+    try {
+      const snap = await _queueWithTimeout(
+        db.collection(COLLECTIONS.INSPECTIONS).orderBy('updatedAt', 'desc').get(),
+        10000,
+        'inspections list read'
+      );
+      return snap.docs.map(d => _normalizeInspection({ id: d.id, ...d.data() }));
+    } catch (e) { console.warn('getAllInspections:', e.message); }
+  }
+  const all = _localGet(LOCAL_KEYS.INSPECTIONS) || {};
+  const legacy = _localGet(LOCAL_KEYS.LEGACY_INSPECTIONS) || {};
+  return Object.values({ ...legacy, ...all }).map(_normalizeInspection);
+}
+
+function computeInspectionResult(items) {
+  if (!items || !items.length) {
+    return { canSubmit: false, message: 'No checklist items found' };
+  }
+  const pending = items.filter(i => (i.result || i.status) === 'pending');
+  if (pending.length) {
+    return { canSubmit: false, message: 'Please complete every checklist item before submitting' };
+  }
+  const failItems = items.filter(i => (i.result || i.status) === 'fail');
+  const missingSeverity = failItems.find(i => !i.severity);
+  if (missingSeverity) {
+    return { canSubmit: false, message: 'Failed items require severity' };
+  }
+
+  const counts = {
+    totalItems: items.length,
+    passCount: items.filter(i => (i.result || i.status) === 'pass').length,
+    failCount: failItems.length,
+    naCount: items.filter(i => (i.result || i.status) === 'na').length,
+    criticalFailCount: failItems.filter(i => i.severity === 'critical').length,
+    majorFailCount: failItems.filter(i => i.severity === 'major').length,
+    minorFailCount: failItems.filter(i => i.severity === 'minor').length
+  };
+  const overallResult = counts.criticalFailCount || counts.majorFailCount
+    ? 'fail'
+    : counts.minorFailCount
+      ? 'conditional_pass'
+      : 'pass';
+  return { canSubmit: true, overallResult, counts };
+}

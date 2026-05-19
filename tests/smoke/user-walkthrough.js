@@ -4,7 +4,10 @@
 
 const fs = require('fs');
 const inspect = fs.readFileSync('inspect.html', 'utf8');
-const firestore = fs.readFileSync('src/data/firestore.js', 'utf8');
+// 2026-05-19 Phase 2: read all 5 firestore modules as one corpus
+const firestore = ['firestore.js','firestore-units.js','firestore-defects.js','firestore-inspections.js','firestore-finals.js']
+  .map(f => fs.readFileSync('src/data/' + f, 'utf8'))
+  .join('\n\n/* === module boundary === */\n\n');
 const firebaseConfig = fs.readFileSync('src/config/firebase.js', 'utf8');
 
 const tests = [];
@@ -97,9 +100,10 @@ t('R1.sigpad-release-strip-exists',
   /id="sigPadReleaseStrip"/.test(inspect) && /#sigPadReleaseStrip\s*\{[^}]*touch-action:\s*pinch-zoom/.test(inspect),
   '#sigPadReleaseStrip provides a 56 px non-draw zone that accepts pinch-zoom');
 
-t('R1.canvas-not-full-body',
-  /#sigPadCanvas\s*\{[^}]*bottom:\s*56px/.test(inspect),
-  'canvas is bounded above the release strip (bottom:56px), not full-body');
+t('R1.canvas-inside-bounded-drawWrap',
+  /id="sigPadDrawWrap"/.test(inspect) &&
+  /#sigPadDrawWrap\s*\{[^}]*height:\s*min\(45%,\s*300px\)/.test(inspect),
+  'canvas lives inside #sigPadDrawWrap (height capped at 300px / 45% of body) — upper half only, leaving lower half for pinch-zoom');
 
 // Defense in depth: item edits refused when not editable
 t('R2.isInspectionEditable-helper',
