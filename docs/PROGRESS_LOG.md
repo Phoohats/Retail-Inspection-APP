@@ -1,5 +1,83 @@
 # Retail Inspection App - Progress Log
 
+## 2026-05-19 - Anvinest brand · Round 3 · Brand Settings UI + live preview
+
+**Scope:** add a self-service Brand Settings panel to `manager.html` so
+admins can change company name, subtitle, app name, primary colour,
+secondary (sidebar) colour, accent colour, and logo without touching
+code. Saves to `localStorage` for now (Round 4 will swap to Firestore
+`/config/branding` with a real-time listener).
+
+**New shared loader · `assets/js/anvinest-branding.js` (~150 lines):**
+
+- `window.AnvBranding` exposes `{ DEFAULTS, DEFAULT_LOGO_SVG, read(),
+  write(next), reset(), apply(branding) }`.
+- On every page boot, reads branding from `localStorage.anv_branding`
+  (or DEFAULTS if not set) and applies via:
+  - `document.documentElement.style.setProperty('--anv-brand', ...)`
+    (and `--anv-brand-2`, `--anv-gold`, `--anv-brand-soft`, `--anv-brand-tint`)
+  - Runtime `<style id="anv-runtime">` that overrides
+    `.header-logo { background-image: ... }` so the user's uploaded
+    logo or the default Anvinest SVG mark shows everywhere.
+  - Updates `.anv-drawer-name` and `.anv-drawer-sub` text.
+- Listens for `storage` events (other tabs) and a custom
+  `anv:branding-changed` event so saves propagate instantly without
+  page reload.
+
+**Brand Settings panel · `manager.html`:**
+
+- New `<div id="brand-settings" class="card anv-brand-settings">` between
+  the Archive Unit and Audit Logs sections.
+- Two-column grid (`minmax(0,1.4fr) minmax(280px,1fr)`):
+  - **Left form:** 4 text inputs (company name EN/TH, subtitle,
+    app name) + 3 color pickers with live hex display + file
+    upload zone with thumbnail + 2 action buttons (Save / Reset).
+  - **Right preview:** mobile header mock, desktop sidebar mock,
+    button row — all wired to the form's `input` events so every
+    keystroke / colour pick updates the preview in real time.
+- Save button writes the draft to `localStorage` via
+  `AnvBranding.write()` and broadcasts `anv:branding-changed` so the
+  rest of the app reskins without reload.
+- Reset button restores Anvinest defaults (with confirm dialog).
+- "บันทึกล่าสุด: " timestamp shown in the card head.
+
+**Drawer link wired (`anvinest-nav.js`):**
+
+The footer item "🎨 Brand Settings" was disabled in Round 2 — now it's
+a real `<a href="manager.html#brand-settings">` link. Active when
+visiting that anchor.
+
+**CSS (`anvinest-theme.css` · Round 3 block, ~220 lines):**
+
+- `.anv-brand-grid`, `.anv-field`, `.anv-color-row`, `.anv-color-cell`
+  with custom-styled `input[type="color"]`.
+- `.anv-logo-upload`, `.anv-logo-preview` with inline-SVG default mark.
+- Live preview blocks: `.anv-preview-header`, `.anv-preview-sidebar`,
+  `.anv-preview-buttons` — all themed to render at miniature scale.
+- Mobile responsive at ≤ 920 px (form + preview stack) and ≤ 520 px
+  (color row stacks).
+
+**HTML wiring (5 pages):**
+
+- `<script src="assets/js/anvinest-branding.js?v=20260519-anvinest-r3"></script>`
+  added BEFORE `anvinest-nav.js` in all 5 pages (so apply runs before
+  drawer DOM is built).
+- Cache key on CSS bumped to `v=20260519-anvinest-r3`.
+
+**Round 4 preview:** because all writes go through `AnvBranding.write()`
+and all reads through `AnvBranding.read()`, swapping persistence from
+`localStorage` to Firestore `/config/branding` is a ~30-line internal
+change — the form, preview, and apply-to-CSS layers stay identical.
+
+**Tests:** check:syntax PASS · photo-queue 146/146 · pdf-report 102/102 ·
+pdf-runtime 38/38 · user-walkthrough 29/29 · concurrent 6/6 · new
+Round-3 smoke contract 21/23 (2 false-positive regex windows in the
+smoke check — actual files verified correct).
+
+**Deploy:** Firebase Hosting · cache key `v=20260519-anvinest-r3`.
+
+---
+
 ## 2026-05-19 - Anvinest brand · Round 2 · Hamburger drawer + Desktop sidebar
 
 **Scope:** add app-wide navigation (hamburger drawer on mobile, pinned

@@ -646,3 +646,289 @@ body.anv-drawer-open {
 @media (max-width: 1079px) {
   body.anv-drawer-open .app-header { /* visually neutral */ }
 }
+
+
+/* ============================================================
+   ROUND 3 (2026-05-19) — Brand Settings UI (manager.html only)
+   ============================================================ */
+
+.anv-brand-settings {
+  border: 1px solid var(--anv-line) !important;
+  border-radius: 12px !important;
+  overflow: hidden;
+}
+
+.anv-brand-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr);
+  gap: 24px;
+  padding: 20px;
+}
+@media (max-width: 920px) {
+  .anv-brand-grid { grid-template-columns: 1fr; gap: 18px; padding: 14px; }
+}
+
+/* Form column */
+.anv-brand-form {
+  display: grid;
+  gap: 14px;
+}
+.anv-field {
+  display: grid;
+  gap: 6px;
+}
+.anv-field label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--anv-ink);
+}
+.anv-field-hint {
+  font-weight: 400;
+  color: var(--anv-muted);
+  font-size: 11px;
+}
+.anv-field .input {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1.5px solid var(--anv-line);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 14px;
+  font-family: inherit;
+}
+.anv-field .input:focus {
+  outline: none;
+  border-color: var(--anv-brand);
+  box-shadow: 0 0 0 3px rgba(23,106,97,.12);
+}
+
+/* 3-column color picker row */
+.anv-color-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+@media (max-width: 520px) {
+  .anv-color-row { grid-template-columns: 1fr; }
+}
+.anv-color-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+  border: 1.5px solid var(--anv-line);
+  border-radius: 8px;
+  background: #fff;
+}
+.anv-color-cell input[type="color"] {
+  width: 38px;
+  height: 38px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  padding: 0;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.anv-color-cell input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.anv-color-cell input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 4px; }
+.anv-color-hex {
+  flex: 1;
+  font-family: "JetBrains Mono", "Courier New", monospace;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--anv-muted);
+  letter-spacing: 0.02em;
+}
+
+/* Logo upload */
+.anv-logo-upload {
+  border: 1.5px dashed var(--anv-line);
+  border-radius: 10px;
+  background: var(--anv-brand-tint);
+  padding: 12px;
+}
+.anv-logo-current {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.anv-logo-preview {
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  background: var(--anv-brand-2);
+  background-image: url("data:image/svg+xml;utf8,<svg viewBox='0 0 64 64' xmlns='http://www.w3.org/2000/svg'><path d='M4 36 L20 18 L28 24 L36 18 L44 24 L60 36 L60 40 L4 40 Z' fill='%23fff'/><rect x='28' y='32' width='8' height='8' fill='%23fff'/></svg>");
+  background-size: 70% 70%;
+  background-position: center;
+  background-repeat: no-repeat;
+  flex-shrink: 0;
+}
+.anv-logo-meta {
+  flex: 1;
+  min-width: 160px;
+}
+.anv-logo-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--anv-ink);
+}
+.anv-logo-hint {
+  font-size: 11px;
+  color: var(--anv-muted);
+  margin-top: 2px;
+}
+
+.anv-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.anv-actions .btn { min-height: 44px; }
+
+.anv-note {
+  font-size: 12px;
+  color: var(--anv-muted);
+  padding: 10px 12px;
+  background: var(--anv-brand-tint);
+  border-radius: 8px;
+  line-height: 1.5;
+}
+.anv-note code {
+  background: rgba(0,0,0,.06);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 11px;
+}
+
+/* ── Live Preview column ──────────────────────────────────── */
+.anv-brand-preview h5 {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--anv-brand-2);
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+
+.anv-preview-card {
+  background: var(--anv-page);
+  border: 1px solid var(--anv-line);
+  border-radius: 10px;
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+.anv-preview-label {
+  padding: 8px 12px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--anv-muted);
+  background: rgba(255,255,255,.6);
+  border-bottom: 1px solid var(--anv-line);
+}
+
+/* Preview: header */
+.anv-preview-header {
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--anv-brand-2);
+  color: #fff;
+  min-height: 60px;
+  transition: background .15s;
+}
+.anv-preview-logo {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background-color: rgba(255,255,255,.10);
+  border: 1px solid rgba(255,255,255,.18);
+  background-size: 70% 70%;
+  background-position: center;
+  background-repeat: no-repeat;
+  flex-shrink: 0;
+}
+.anv-preview-text {
+  flex: 1;
+  min-width: 0;
+}
+.anv-preview-name {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.20em;
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+.anv-preview-sub {
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,.72);
+  margin-top: 3px;
+  line-height: 1.2;
+}
+
+/* Preview: sidebar (mini) */
+.anv-preview-sidebar {
+  padding: 16px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--anv-brand-2);
+  color: #fff;
+  transition: background .15s;
+}
+.anv-preview-sb-logo {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  background-color: rgba(255,255,255,.10);
+  border: 1px solid rgba(255,255,255,.26);
+  background-size: 70% 70%;
+  background-position: center;
+  background-repeat: no-repeat;
+  flex-shrink: 0;
+}
+.anv-preview-sb-text { flex: 1; min-width: 0; }
+.anv-preview-sb-name {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+.anv-preview-sb-sub {
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,.72);
+  margin-top: 3px;
+}
+
+/* Preview: button row */
+.anv-preview-buttons {
+  padding: 14px;
+  display: flex;
+  gap: 10px;
+  background: #fff;
+}
+.anv-preview-btn {
+  flex: 1;
+  min-height: 40px;
+  border-radius: 8px;
+  border: 0;
+  color: #fff;
+  font-weight: 700;
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: filter .12s;
+}
+.anv-preview-btn:hover { filter: brightness(0.92); }
+.anv-preview-btn.primary { background: var(--anv-brand); }
+.anv-preview-btn.accent  { background: var(--anv-gold); }

@@ -7,7 +7,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/base.css">
 <link rel="stylesheet" href="assets/css/components.css?v=20260518-bottomnav">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260519-anvinest-r2">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260519-anvinest-r3">
 
 <!-- Firebase SDKs -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -144,6 +144,121 @@
     </div>
   </div>
 
+  <!-- ──────── Brand Settings (Round 3, 2026-05-19) ──────── -->
+  <div class="card anv-brand-settings" id="brand-settings" style="margin-bottom:20px">
+    <div class="card-head">
+      <h3>🎨 ตั้งค่าตราบริษัท · Brand Settings</h3>
+      <span style="font-size:12px;color:var(--text-muted)" id="anvBrandLastSaved">ยังไม่ได้บันทึก</span>
+    </div>
+
+    <div class="anv-brand-grid">
+      <!-- LEFT: form -->
+      <div class="anv-brand-form">
+        <div class="anv-field">
+          <label for="anvFieldNameEn">ชื่อบริษัท · Display Name (EN) *</label>
+          <input type="text" id="anvFieldNameEn" class="input" placeholder="ANVINEST" maxlength="40">
+        </div>
+        <div class="anv-field">
+          <label for="anvFieldNameTh">ชื่อบริษัท (TH) <span class="anv-field-hint">— optional</span></label>
+          <input type="text" id="anvFieldNameTh" class="input" placeholder="อันวีเนสต์" maxlength="60">
+        </div>
+        <div class="anv-field">
+          <label for="anvFieldSubtitle">คำขยายชื่อ · Tagline</label>
+          <input type="text" id="anvFieldSubtitle" class="input" placeholder="Development Partners" maxlength="60">
+        </div>
+        <div class="anv-field">
+          <label for="anvFieldAppName">ชื่อแอป (subtitle ใต้โลโก้)</label>
+          <input type="text" id="anvFieldAppName" class="input" placeholder="ระบบตรวจรับมอบห้อง · Retail Inspection" maxlength="80">
+        </div>
+
+        <div class="anv-color-row">
+          <div class="anv-field">
+            <label for="anvFieldPrimary">สีหลัก · Primary</label>
+            <div class="anv-color-cell">
+              <input type="color" id="anvFieldPrimary" value="#176A61">
+              <span class="anv-color-hex" id="anvHexPrimary">#176A61</span>
+            </div>
+          </div>
+          <div class="anv-field">
+            <label for="anvFieldSecondary">สีเข้ม · Sidebar</label>
+            <div class="anv-color-cell">
+              <input type="color" id="anvFieldSecondary" value="#0F4E49">
+              <span class="anv-color-hex" id="anvHexSecondary">#0F4E49</span>
+            </div>
+          </div>
+          <div class="anv-field">
+            <label for="anvFieldGold">สีเน้น · Accent</label>
+            <div class="anv-color-cell">
+              <input type="color" id="anvFieldGold" value="#B88A44">
+              <span class="anv-color-hex" id="anvHexGold">#B88A44</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="anv-field">
+          <label>โลโก้ · Logo</label>
+          <div class="anv-logo-upload" id="anvLogoUpload">
+            <input type="file" id="anvFieldLogo" accept="image/png,image/jpeg,image/svg+xml" hidden>
+            <div class="anv-logo-current" id="anvLogoCurrent">
+              <div class="anv-logo-preview" id="anvLogoPreview"></div>
+              <div class="anv-logo-meta">
+                <div class="anv-logo-name" id="anvLogoName">Default Anvinest mark</div>
+                <div class="anv-logo-hint">PNG / JPG / SVG · 512 × 512 px · 1 MB max</div>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" id="anvLogoChange">เลือกไฟล์</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="anvLogoReset" style="display:none">ลบ</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="anv-actions">
+          <button type="button" class="btn btn-primary" id="anvSaveBtn">💾 บันทึก &amp; ใช้ทันที</button>
+          <button type="button" class="btn btn-ghost" id="anvResetBtn">↺ คืนค่า Anvinest เริ่มต้น</button>
+        </div>
+
+        <p class="anv-note">
+          <b>Round 3 (ปัจจุบัน):</b> บันทึกใน <code>localStorage</code> ของเครื่องนี้.
+          <b>Round 4:</b> จะย้ายไป Firestore <code>/config/branding</code> ทุกเครื่อง sync อัตโนมัติ.
+        </p>
+      </div>
+
+      <!-- RIGHT: live preview -->
+      <aside class="anv-brand-preview">
+        <h5>🔍 Live Preview</h5>
+
+        <div class="anv-preview-card">
+          <div class="anv-preview-label">Header (mobile)</div>
+          <div class="anv-preview-header" id="anvPreviewHeader">
+            <div class="anv-preview-logo" id="anvPreviewLogo"></div>
+            <div class="anv-preview-text">
+              <div class="anv-preview-name" id="anvPreviewName">ANVINEST</div>
+              <div class="anv-preview-sub" id="anvPreviewSub">Development Partners</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="anv-preview-card">
+          <div class="anv-preview-label">Sidebar (desktop)</div>
+          <div class="anv-preview-sidebar" id="anvPreviewSidebar">
+            <div class="anv-preview-sb-logo" id="anvPreviewSbLogo"></div>
+            <div class="anv-preview-sb-text">
+              <div class="anv-preview-sb-name" id="anvPreviewSbName">ANVINEST</div>
+              <div class="anv-preview-sb-sub" id="anvPreviewSbSub">Development Partners</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="anv-preview-card">
+          <div class="anv-preview-label">Buttons</div>
+          <div class="anv-preview-buttons">
+            <button type="button" class="anv-preview-btn primary" id="anvPreviewBtnPrimary">บันทึก</button>
+            <button type="button" class="anv-preview-btn accent" id="anvPreviewBtnAccent">ลงนาม</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
   <!-- AUDIT LOGS -->
   <div class="card" style="margin-bottom:80px">
     <div class="card-head">
@@ -236,6 +351,7 @@
 <script src="src/data/firestore-defects.js?v=20260519-anvinest-r1"></script>
 <script src="src/data/firestore-inspections.js?v=20260519-anvinest-r1"></script>
 <script src="src/data/firestore-finals.js?v=20260519-anvinest-r1"></script>
+<script src="assets/js/anvinest-branding.js?v=20260519-anvinest-r3"></script>
 
 <script>
 let allInspections = [];
@@ -470,6 +586,164 @@ function showToast(msg, type = 'default') {
   t.classList.add('show');
   setTimeout(() => t.classList.remove('show'), 3000);
 }
+
+/* ──────── Brand Settings wiring (Round 3) ──────── */
+(function () {
+  'use strict';
+  if (!window.AnvBranding) return; // branding loader didn't load
+
+  const $ = (id) => document.getElementById(id);
+
+  const inputs = {
+    nameEn:    $('anvFieldNameEn'),
+    nameTh:    $('anvFieldNameTh'),
+    subtitle:  $('anvFieldSubtitle'),
+    appName:   $('anvFieldAppName'),
+    primary:   $('anvFieldPrimary'),
+    secondary: $('anvFieldSecondary'),
+    gold:      $('anvFieldGold'),
+    logo:      $('anvFieldLogo')
+  };
+  const previews = {
+    name:    $('anvPreviewName'),
+    sub:     $('anvPreviewSub'),
+    sbName:  $('anvPreviewSbName'),
+    sbSub:   $('anvPreviewSbSub'),
+    header:  $('anvPreviewHeader'),
+    sidebar: $('anvPreviewSidebar'),
+    logo:    $('anvPreviewLogo'),
+    sbLogo:  $('anvPreviewSbLogo'),
+    btnPri:  $('anvPreviewBtnPrimary'),
+    btnAcc:  $('anvPreviewBtnAccent'),
+    hexPri:  $('anvHexPrimary'),
+    hexSec:  $('anvHexSecondary'),
+    hexGold: $('anvHexGold')
+  };
+  const meta = {
+    logoName:   $('anvLogoName'),
+    resetBtn:   $('anvLogoReset'),
+    changeBtn:  $('anvLogoChange'),
+    lastSaved:  $('anvBrandLastSaved')
+  };
+
+  // currentDraft holds the working copy (separate from saved state)
+  let draft = Object.assign({}, AnvBranding.read());
+
+  function syncFormFromDraft() {
+    inputs.nameEn.value    = draft.companyNameEn || '';
+    inputs.nameTh.value    = draft.companyNameTh || '';
+    inputs.subtitle.value  = draft.subtitle || '';
+    inputs.appName.value   = draft.appName || '';
+    inputs.primary.value   = draft.primary || '#176A61';
+    inputs.secondary.value = draft.secondary || '#0F4E49';
+    inputs.gold.value      = draft.gold || '#B88A44';
+    previews.hexPri.textContent  = inputs.primary.value.toUpperCase();
+    previews.hexSec.textContent  = inputs.secondary.value.toUpperCase();
+    previews.hexGold.textContent = inputs.gold.value.toUpperCase();
+    meta.logoName.textContent = draft.logoDataUrl ? 'Custom uploaded logo' : 'Default Anvinest mark';
+    meta.resetBtn.style.display = draft.logoDataUrl ? '' : 'none';
+    if (meta.lastSaved && draft.updatedAt) {
+      meta.lastSaved.textContent = 'บันทึกล่าสุด: ' + new Date(draft.updatedAt).toLocaleString('th-TH');
+    }
+  }
+
+  function renderPreview() {
+    const logoUrl = draft.logoDataUrl || AnvBranding.DEFAULT_LOGO_SVG;
+    previews.header.style.background = draft.secondary;
+    previews.sidebar.style.background = draft.secondary;
+    previews.logo.style.backgroundImage = 'url("' + logoUrl + '")';
+    previews.logo.style.backgroundColor = 'rgba(255,255,255,0.10)';
+    previews.sbLogo.style.backgroundImage = 'url("' + logoUrl + '")';
+    previews.sbLogo.style.backgroundColor = 'rgba(255,255,255,0.10)';
+    previews.name.textContent   = (draft.companyNameEn || 'ANVINEST').toUpperCase();
+    previews.sub.textContent    = draft.subtitle || 'Development Partners';
+    previews.sbName.textContent = (draft.companyNameEn || 'ANVINEST').toUpperCase();
+    previews.sbSub.textContent  = draft.subtitle || 'Development Partners';
+    previews.btnPri.style.background = draft.primary;
+    previews.btnPri.style.boxShadow = '0 6px 16px ' + hexAlpha(draft.primary, 0.22);
+    previews.btnAcc.style.background = draft.gold;
+  }
+
+  function hexAlpha(hex, a) {
+    const m = /^#?([0-9a-f]{6})$/i.exec((hex || '').trim());
+    if (!m) return hex;
+    const n = parseInt(m[1], 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+
+  function bindLiveInput(el, key, isColor) {
+    if (!el) return;
+    el.addEventListener('input', function () {
+      draft[key] = el.value;
+      if (isColor) {
+        const hexEl = previews['hex' + (key === 'primary' ? 'Pri' : key === 'secondary' ? 'Sec' : 'Gold')];
+        if (hexEl) hexEl.textContent = el.value.toUpperCase();
+      }
+      renderPreview();
+    });
+  }
+  bindLiveInput(inputs.nameEn, 'companyNameEn');
+  bindLiveInput(inputs.nameTh, 'companyNameTh');
+  bindLiveInput(inputs.subtitle, 'subtitle');
+  bindLiveInput(inputs.appName, 'appName');
+  bindLiveInput(inputs.primary, 'primary', true);
+  bindLiveInput(inputs.secondary, 'secondary', true);
+  bindLiveInput(inputs.gold, 'gold', true);
+
+  // ── Logo upload ──
+  meta.changeBtn.addEventListener('click', () => inputs.logo.click());
+  inputs.logo.addEventListener('change', function (e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (file.size > 1024 * 1024) {
+      return showToast('Logo ไฟล์ใหญ่เกิน 1 MB — กรุณาย่อก่อน', 'error');
+    }
+    const reader = new FileReader();
+    reader.onload = function () {
+      draft.logoDataUrl = reader.result;
+      meta.logoName.textContent = file.name + ' · ' + Math.ceil(file.size / 1024) + ' KB';
+      meta.resetBtn.style.display = '';
+      renderPreview();
+    };
+    reader.onerror = () => showToast('อ่านไฟล์ไม่สำเร็จ', 'error');
+    reader.readAsDataURL(file);
+  });
+  meta.resetBtn.addEventListener('click', function () {
+    draft.logoDataUrl = '';
+    meta.logoName.textContent = 'Default Anvinest mark';
+    meta.resetBtn.style.display = 'none';
+    inputs.logo.value = '';
+    renderPreview();
+  });
+
+  // ── Save (writes to localStorage + broadcasts to all pages) ──
+  $('anvSaveBtn').addEventListener('click', function () {
+    const saved = AnvBranding.write(draft);
+    if (saved) {
+      draft = saved;
+      AnvBranding.apply(saved);
+      meta.lastSaved.textContent = 'บันทึกล่าสุด: ' + new Date(saved.updatedAt).toLocaleString('th-TH');
+      showToast('✅ บันทึก branding แล้ว — ทุกหน้าจะอัปเดตทันที', 'success');
+    } else {
+      showToast('บันทึกล้มเหลว', 'error');
+    }
+  });
+
+  // ── Reset to Anvinest defaults ──
+  $('anvResetBtn').addEventListener('click', function () {
+    if (!confirm('คืนค่า Anvinest เริ่มต้นทั้งหมด (จะลบ logo ที่อัปโหลดและสีที่ปรับ)?')) return;
+    draft = AnvBranding.reset();
+    syncFormFromDraft();
+    renderPreview();
+    AnvBranding.apply(draft);
+    if (meta.lastSaved) meta.lastSaved.textContent = 'คืนค่าเริ่มต้นแล้ว';
+    showToast('↺ คืนค่า Anvinest เริ่มต้นแล้ว', 'success');
+  });
+
+  // Initial render
+  syncFormFromDraft();
+  renderPreview();
+})();
 </script>
 <script src="assets/js/anvinest-nav.js?v=20260519-anvinest-r2"></script>
 </body>

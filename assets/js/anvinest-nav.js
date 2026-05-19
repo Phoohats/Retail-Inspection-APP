@@ -35,8 +35,9 @@
 
   // Bottom secondary items (appears at the foot of the drawer)
   const NAV_FOOTER = [
-    // Round 3 will replace this href with the real Brand Settings page
-    { icon: '🎨', label: 'Brand Settings', sub: 'เร็ว ๆ นี้ (Round 3)', disabled: true }
+    // Round 3 (2026-05-19): wired to manager.html#brand-settings anchor
+    { href: 'manager.html#brand-settings', icon: '🎨', label: 'Brand Settings',
+      sub: 'ตั้งค่าตราบริษัท', active: /manager\.html#brand-settings/i }
   ];
 
   function buildDrawer() {
@@ -56,9 +57,14 @@
     }).join('');
 
     const footerHTML = NAV_FOOTER.map(function (item) {
-      const cls = 'anv-nav-item' + (item.disabled ? ' disabled' : '');
+      const active = item.active && isActive(item.active);
+      const cls = 'anv-nav-item'
+        + (item.disabled ? ' disabled' : '')
+        + (active ? ' active' : '');
+      const hrefAttr = item.href ? ' href="' + item.href + '"' : '';
+      const ariaAttr = item.disabled ? ' aria-disabled="true"' : '';
       return ''
-        + '<a class="' + cls + '"' + (item.disabled ? ' aria-disabled="true"' : '') + '>'
+        + '<a class="' + cls + '"' + hrefAttr + ariaAttr + '>'
         +   '<span class="anv-nav-icon" aria-hidden="true">' + item.icon + '</span>'
         +   '<span class="anv-nav-text">'
         +     '<span class="anv-nav-label">' + item.label + '</span>'
