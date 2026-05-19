@@ -147,9 +147,37 @@ body {
 
 /* ── KPI cards — teal accent ──────────────────────────────── */
 .kpi-card {
-  border-top-color: var(--anv-brand) !important;
   border-radius: 8px !important;
 }
+
+/* 2026-05-19 (user feedback) — "รอตรวจ" (pending) card was using
+   --yellow #ca8a04 which reads brown and blends with the gold accent.
+   New: warm marigold border + soft cream background + bolder icon
+   so the pending column visually pops without disturbing layout. */
+.kpi-card.yellow {
+  background: linear-gradient(180deg, #FFFBEA 0%, #fff 65%) !important;
+}
+.kpi-card.yellow::before {
+  background: #F0BE3A !important;
+  height: 4px !important;
+}
+.kpi-card.yellow .kpi-label {
+  color: #8B6914 !important;
+}
+.kpi-card.yellow .kpi-value {
+  color: #6F510C !important;
+}
+.kpi-card.yellow .kpi-icon {
+  color: #F0BE3A !important;
+  opacity: 0.30 !important;
+  font-size: 32px !important;
+}
+
+/* Keep the other KPI tints consistent with the new palette */
+.kpi-card.green::before  { background: #16A34A !important; }
+.kpi-card.red::before    { background: #B42318 !important; }
+.kpi-card.blue::before   { background: var(--anv-brand) !important; }
+.kpi-card.gray::before   { background: var(--anv-muted) !important; }
 
 /* ── Primary buttons ────────────────────────────────────────── */
 .btn-primary {
@@ -272,8 +300,9 @@ body {
 }
 .status-pill.fail::before { content: "✕"; }
 .status-pill.pending {
-  background: var(--anv-brand-tint);
-  color: var(--anv-brand-2);
+  background: #FFFBEA;
+  color: #8B6914;
+  border: 1px solid #F0BE3A;
 }
 .status-pill.pending::before { content: "⏳"; }
 .status-pill.signed {
@@ -339,7 +368,7 @@ body {
 /* ── Badge restyle (legacy badge → status pill look) ────────── */
 .badge.badge-pass        { background: #DCFCE7 !important; color: #166534 !important; }
 .badge.badge-fail        { background: #FEE4E2 !important; color: #991B1B !important; }
-.badge.badge-pending     { background: var(--anv-brand-tint) !important; color: var(--anv-brand-2) !important; }
+.badge.badge-pending     { background: #FFFBEA !important; color: #8B6914 !important; border: 1px solid #F0BE3A !important; }
 .badge.badge-final,
 .badge.badge-signed      { background: var(--anv-brand) !important; color: #fff !important; }
 
