@@ -1,5 +1,99 @@
 # Retail Inspection App - Progress Log
 
+## 2026-05-19 - Anvinest brand · Round 5 · PDF + Excel + legacy print rebrand
+
+**Scope:** every printable / exportable artefact now reads its colours,
+logo, and company name from `AnvBranding.read()` (which itself is fed
+by Firestore `/config/branding` via Round-4 sync). White-label is
+complete — a customer who deploys this codebase to their own Firebase
+project and sets their branding in Manager → Brand Settings gets:
+
+- their **logo** in the PDF header (top-left) + as a faint **center
+  watermark** on every page (~4 % opacity)
+- their **brand colours** in the PDF table header, category rows,
+  unit-info tints, signature labels, divider, and footer
+- their **company name + subtitle** in the report title bar +
+  per-page footer
+- the same brand applied to the **Excel export** header, table
+  `<th>`, title, divider, sign-off table
+- the same brand applied to the **legacy `window.print()` HTML**
+  fallback used when pdfmake fails on old browsers
+
+**`src/print/pdfDocDef.js` (~140 new lines):**
+
+- New `_brand()` reads from `root.AnvBranding.read()` with fallback to
+  Anvinest defaults so PDFs still render before settings are loaded.
+- New `_logoNode(logoDataUrl, w, h, opacity)` — emits a pdfmake
+  `{ svg:... }` node when the logo is an SVG data URL (most cases
+  including the default Anvinest arch mark) or `{ image:... }` for
+  raster PNG / JPG uploads. Optional opacity for watermark use.
+- New `DEFAULT_LOGO_SVG_RAW` constant — used when no custom logo
+  uploaded.
+- New `_hexAlpha(hex, a)` helper for derived tints in PDF (header
+  fills, section borders).
+- Header rebuilt as 3-column: **logo tile (60×60)** | **brand
+  wordmark + subtitle + report title** | **doc# + date** (right).
+  Wordmark uses brand primary, characterSpacing 2.5, uppercase —
+  matches the Anvinest tone.
+- New **brand-coloured divider** row using a `canvas` element
+  (3 segments: primary 380px + gold 100px + secondary 50px) — gives
+  the report an executive "seal" feel.
+- **Page background watermark** via `background: function(...)` that
+  emits a 320 px logo centred on every page at 4.5 % opacity. Works
+  on every page automatically.
+- Table header `fillColor` swapped from `#1e3a8a` (navy) to brand
+  primary.
+- Category header rows use `_hexAlpha(primary, 0.12)` tint + brand
+  secondary text colour.
+- Unit info table tints use `_hexAlpha(primary, 0.08)` + brand
+  secondary labels.
+- Signature labels (ผู้ส่งมอบ / ผู้รับมอบ / ผู้ตรวจสอบร่วม) use brand
+  secondary.
+- Footer rebuilt: 2-column with company name + subtitle on the
+  left, page count on the right (was a single centred text).
+- `pageMargins` top bumped 38 → 72 pt to make room for the new
+  logo header band; bottom bumped 42 → 56 pt for the new footer.
+
+**`inspect.html` Excel export:**
+
+- New `excelBrand` resolved from `AnvBranding.read()`.
+- `<th>` background uses brand primary instead of hard-coded navy.
+- `.title` uses brand primary + letter-spacing 3 px.
+- New `.subtitle` row (uppercase, 1.2 px spacing).
+- `.report-title` separated as its own row, brand secondary colour.
+- `.meta` divider line uses brand primary.
+- Sign-off table title uses brand secondary.
+- Anchor link colour uses brand primary.
+
+**`inspect.html` legacy print HTML (`buildPrintDoc`):**
+
+- Pulls `brand` from `AnvBranding.read()` at function entry.
+- Header `border-bottom` uses brand primary instead of fixed style.
+- `.pd-company` text colour + letter-spacing matches Anvinest tone.
+- `.pd-subtitle` shows `brand.subtitle + ' — Retail Unit Handover…'`.
+
+**Tests:** check:syntax PASS · photo-queue 146/146 · pdf-report 102/102
+· pdf-runtime 38/38 · user-walkthrough 29/29 · concurrent 6/6 · new
+R5 smoke contract 16/16 · vm-sandbox runtime build test 9/9 (built a
+real docDef with `#FF0000` brand colors and confirmed they appear in
+the output JSON in the right places).
+
+**Deploy:** Firebase Hosting · cache key `v=20260519-anvinest-r5`.
+
+**White-label rollout summary (Rounds 1-5):**
+
+1. Round 1: visual rebrand overlay (colors, header, sigpad, bottom-nav)
+2. Round 2: hamburger drawer + desktop sidebar
+3. Round 3: Brand Settings UI in manager.html
+4. Round 4: Firestore `/config/branding` real-time sync
+5. Round 5: **PDF + Excel + legacy print rebrand** ← here
+
+Customer onboarding flow now: deploy codebase to new Firebase project
+→ open `manager.html#brand-settings` → set company name + colors +
+upload logo → save → every screen + every printed report is branded.
+
+---
+
 ## 2026-05-19 - Anvinest brand · Round 4 · Firestore real-time branding sync
 
 **Scope:** swap branding persistence from `localStorage` (Round 3) to

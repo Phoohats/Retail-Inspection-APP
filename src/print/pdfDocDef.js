@@ -23,6 +23,67 @@
 
   const DEFAULT_FONT = 'Sarabun';
 
+  // ── 2026-05-19 Round 5: branding tokens ───────────────────────
+  // Read the current branding (from root.AnvBranding, populated
+  // from Firestore /config/branding via the loader). Fall back to
+  // Anvinest defaults so the PDF renders even if branding hasn't
+  // loaded yet (e.g. first-time use, offline cold-start).
+  // (root === globalThis in the module-load IIFE, so this works in
+  //  the browser and in any vm-sandbox test fixture.)
+  function _brand() {
+    const b = (root.AnvBranding && root.AnvBranding.read())
+      || {};
+    return {
+      primary:       b.primary   || '#176A61',
+      secondary:     b.secondary || '#0F4E49',
+      gold:          b.gold      || '#B88A44',
+      tint:          _hexAlpha(b.primary || '#176A61', 0.08),
+      soft:          _hexAlpha(b.primary || '#176A61', 0.14),
+      companyNameEn: b.companyNameEn || 'ANVINEST',
+      subtitle:      b.subtitle || 'Development Partners',
+      logoDataUrl:   b.logoDataUrl || '',
+      appName:       b.appName || 'Retail Inspection'
+    };
+  }
+
+  // Hex + alpha → rgba (used for header fill tints in PDF)
+  function _hexAlpha(hex, a) {
+    const m = /^#?([0-9a-f]{6})$/i.exec((hex || '').trim());
+    if (!m) return hex;
+    const n = parseInt(m[1], 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+
+  // Default Anvinest logo as inline SVG markup (used when no custom
+  // upload). We feed pdfmake's `svg:` property which renders SVG
+  // natively; raster (PNG/JPG) uploads go through `image:` instead.
+  const DEFAULT_LOGO_SVG_RAW =
+    '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">'
+    + '<rect width="64" height="64" rx="8" fill="#0F4E49"/>'
+    + '<path d="M4 36 L20 18 L28 24 L36 18 L44 24 L60 36 L60 40 L4 40 Z" fill="#fff"/>'
+    + '<rect x="28" y="32" width="8" height="8" fill="#fff"/>'
+    + '</svg>';
+
+  // Render a logo node for pdfmake. Uses `svg:` for SVG data URLs
+  // (works native), `image:` for raster data URLs.
+  function _logoNode(logoDataUrl, width, height, opacityOverride) {
+    const w = width || 56, h = height || 56;
+    if (!logoDataUrl) {
+      const node = { svg: DEFAULT_LOGO_SVG_RAW, width: w, height: h, fit: [w, h] };
+      if (opacityOverride != null) node.opacity = opacityOverride;
+      return node;
+    }
+    if (logoDataUrl.indexOf('data:image/svg+xml') === 0) {
+      const raw = decodeURIComponent(logoDataUrl.split(',')[1] || '');
+      const node = { svg: raw || DEFAULT_LOGO_SVG_RAW, width: w, height: h, fit: [w, h] };
+      if (opacityOverride != null) node.opacity = opacityOverride;
+      return node;
+    }
+    const node = { image: logoDataUrl, width: w, height: h, fit: [w, h] };
+    if (opacityOverride != null) node.opacity = opacityOverride;
+    return node;
+  }
+
   function _esc(s) { return (s == null ? '' : String(s)); }
 
   function _resultLabel(r) {
@@ -125,8 +186,10 @@
     ];
   }
 
-  function _categoryHeaderRow(catName) {
-    return [{ text: _esc(catName), colSpan: 6, fillColor: '#dbeafe', bold: true, color: '#1e40af', margin: [4, 4, 4, 4], fontSize: 10 }, '', '', '', '', ''];
+  function _categoryHeaderRow(catName, brand) {
+    const fill = brand ? _hexAlpha(brand.primary, 0.12) : '#dbeafe';
+    const color = brand ? brand.secondary : '#1e40af';
+    return [{ text: _esc(catName), colSpan: 6, fillColor: fill, bold: true, color, margin: [4, 4, 4, 4], fontSize: 10 }, '', '', '', '', ''];
   }
 
   // Resolve a signature reference (URL or data URL) to its embeddable
@@ -158,7 +221,7 @@
     return '';
   }
 
-  function _signatureBlock(label, name, organization, sigRef, imageMap) {
+  function _signatureBlock(label, name, organization, sigRef, imageMap, brand) {
     const cached = sigRef && imageMap && imageMap.get(sigRef);
     // dataUrl signatures pass through the map unchanged (added by
     // pdfReport._addLocalSignatures). Cloud signatures come back as the
@@ -166,28 +229,30 @@
     const sigImg = cached
       ? { image: cached, width: 120, height: 50, fit: [120, 50], alignment: 'left', margin: [0, 4, 0, 4] }
       : { text: '(ยังไม่ลงนาม)', italics: true, color: '#9ca3af', fontSize: 9, margin: [0, 32, 0, 0] };
+    const labelColor = (brand && brand.secondary) || '#1e3a8a';
     return {
       width: '*',
       stack: [
-        { text: label, bold: true, color: '#1e3a8a', fontSize: 10 },
+        { text: label, bold: true, color: labelColor, fontSize: 10 },
         sigImg,
         { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 220, y2: 0, lineColor: '#555' }], margin: [0, 4, 0, 2] },
-        { text: _esc(name || '-'), fontSize: 10, color: '#555' },
+        { text: _esc(name || '-'), fontSize: 10, color: '#333' },
         organization ? { text: _esc(organization), fontSize: 8, color: '#64748b' } : { text: '', fontSize: 1 }
       ]
     };
   }
 
-  function _signatureSection(insp, imageMap) {
+  function _signatureSection(insp, imageMap, brand) {
     const sigs = root.InspectionSignatures && typeof root.InspectionSignatures.collect === 'function'
       ? root.InspectionSignatures.collect(insp)
       : null;
     const staffRef = sigs ? sigs.staff.ref : _resolveSignature(insp, 'staff');
     const ownerRef = sigs ? sigs.owner.ref : _resolveSignature(insp, 'owner');
+    const labelColor = (brand && brand.secondary) || '#1e3a8a';
     const stack = [{
       columns: [
-        _signatureBlock('ผู้ส่งมอบ (Inspector)', (sigs && sigs.staff.name) || (insp && insp.inspectedBy), (sigs && sigs.staff.organization) || '', staffRef, imageMap),
-        _signatureBlock('ผู้รับมอบ (Owner)',     (sigs && sigs.owner.name) || (insp && insp.ownerName),    (sigs && sigs.owner.organization) || '', ownerRef, imageMap)
+        _signatureBlock('ผู้ส่งมอบ (Inspector)', (sigs && sigs.staff.name) || (insp && insp.inspectedBy), (sigs && sigs.staff.organization) || '', staffRef, imageMap, brand),
+        _signatureBlock('ผู้รับมอบ (Owner)',     (sigs && sigs.owner.name) || (insp && insp.ownerName),    (sigs && sigs.owner.organization) || '', ownerRef, imageMap, brand)
       ],
       columnGap: 24,
       margin: [0, 20, 0, 0]
@@ -195,14 +260,14 @@
 
     const witnesses = sigs ? sigs.witnesses.filter(w => w.ref) : [];
     if (witnesses.length) {
-      stack.push({ text: 'ผู้ตรวจสอบร่วม (Third Party)', bold: true, color: '#1e3a8a', fontSize: 10, margin: [0, 14, 0, 6] });
+      stack.push({ text: 'ผู้ตรวจสอบร่วม (Third Party)', bold: true, color: labelColor, fontSize: 10, margin: [0, 14, 0, 6] });
       for (let i = 0; i < witnesses.length; i += 2) {
         const left = witnesses[i];
         const right = witnesses[i + 1];
         stack.push({
           columns: [
-            _signatureBlock(left.name || ('Witness ' + (i + 1)), left.name, left.organization || '', left.ref, imageMap),
-            right ? _signatureBlock(right.name || ('Witness ' + (i + 2)), right.name, right.organization || '', right.ref, imageMap) : { width: '*', text: '' }
+            _signatureBlock(left.name || ('Witness ' + (i + 1)), left.name, left.organization || '', left.ref, imageMap, brand),
+            right ? _signatureBlock(right.name || ('Witness ' + (i + 2)), right.name, right.organization || '', right.ref, imageMap, brand) : { width: '*', text: '' }
           ],
           columnGap: 24,
           margin: [0, 4, 0, 0]
@@ -225,6 +290,9 @@
     const na = items.filter(i => (i.result || i.status) === 'na').length;
     const pending = items.filter(i => !i.result || (i.result || i.status) === 'pending').length;
 
+    // ── Round 5: pull branding tokens ─────────────────────────
+    const brand = _brand();
+
     // Group items by category so the table reads naturally with section headers
     const byCat = {};
     items.forEach(it => {
@@ -232,72 +300,109 @@
       (byCat[c] = byCat[c] || []).push(it);
     });
 
+    // Table header row — uses brand.primary as fill colour
     const tableBody = [
       [
-        { text: '#', bold: true, fillColor: '#1e3a8a', color: '#fff', alignment: 'center', fontSize: 10 },
-        { text: 'รายการ', bold: true, fillColor: '#1e3a8a', color: '#fff', fontSize: 10 },
-        { text: 'ผล', bold: true, fillColor: '#1e3a8a', color: '#fff', alignment: 'center', fontSize: 10 },
-        { text: 'ระดับ', bold: true, fillColor: '#1e3a8a', color: '#fff', alignment: 'center', fontSize: 10 },
-        { text: 'หมายเหตุ', bold: true, fillColor: '#1e3a8a', color: '#fff', fontSize: 10 },
-        { text: 'ภาพหลักฐาน', bold: true, fillColor: '#1e3a8a', color: '#fff', alignment: 'center', fontSize: 10 }
+        { text: '#',           bold: true, fillColor: brand.primary, color: '#fff', alignment: 'center', fontSize: 10 },
+        { text: 'รายการ',      bold: true, fillColor: brand.primary, color: '#fff', fontSize: 10 },
+        { text: 'ผล',          bold: true, fillColor: brand.primary, color: '#fff', alignment: 'center', fontSize: 10 },
+        { text: 'ระดับ',       bold: true, fillColor: brand.primary, color: '#fff', alignment: 'center', fontSize: 10 },
+        { text: 'หมายเหตุ',    bold: true, fillColor: brand.primary, color: '#fff', fontSize: 10 },
+        { text: 'ภาพหลักฐาน', bold: true, fillColor: brand.primary, color: '#fff', alignment: 'center', fontSize: 10 }
       ]
     ];
     let no = 1;
     Object.keys(byCat).forEach(catName => {
-      tableBody.push(_categoryHeaderRow(catName));
+      tableBody.push(_categoryHeaderRow(catName, brand));
       byCat[catName].forEach(item => {
         tableBody.push(_itemRow(no++, item, imageMap));
       });
     });
 
+    const infoTintFill = _hexAlpha(brand.primary, 0.08);
+
     return {
       pageSize: 'A4',
-      pageMargins: [28, 38, 28, 42],
-      defaultStyle: { font: fontFamily, fontSize: 11, color: '#111', lineHeight: 1.15 },
+      // Bumped top margin 38 → 72 to make room for the new logo header band
+      pageMargins: [32, 72, 32, 56],
+      defaultStyle: { font: fontFamily, fontSize: 11, color: '#111', lineHeight: 1.18 },
+
+      // ── Page background watermark — faint logo center of every page ──
+      background: function (currentPage, pageSize) {
+        const w = 320;
+        const node = _logoNode(brand.logoDataUrl, w, w, 0.045);
+        return [{
+          stack: [node],
+          absolutePosition: {
+            x: (pageSize.width - w) / 2,
+            y: (pageSize.height - w) / 2
+          }
+        }];
+      },
+
       content: [
-        // Header
+        // ── Brand header: logo + company name + report title + doc# ──
         {
           columns: [
+            // Logo tile (60×60)
+            {
+              width: 64,
+              stack: [_logoNode(brand.logoDataUrl, 60, 60)]
+            },
+            // Brand wordmark + report title
             {
               width: '*',
+              margin: [12, 2, 0, 0],
               stack: [
-                { text: 'Anvinest Retail', bold: true, fontSize: 16, color: '#1e3a8a' },
-                { text: 'รายงานการตรวจรับมอบห้อง — Inspection Report', fontSize: 10, color: '#555', margin: [0, 2, 0, 0] }
+                { text: brand.companyNameEn.toUpperCase(), bold: true, fontSize: 16, color: brand.primary, characterSpacing: 2.5 },
+                { text: brand.subtitle, fontSize: 8, color: '#888', characterSpacing: 1.2, margin: [0, 2, 0, 0] },
+                { text: 'รายงานการตรวจรับมอบห้อง · Inspection Report', fontSize: 10, color: '#555', margin: [0, 8, 0, 0] }
               ]
             },
+            // Doc number block
             {
               width: 'auto',
               alignment: 'right',
               stack: [
-                { text: 'หมายเลขเอกสาร', fontSize: 9, color: '#999' },
-                { text: _esc(insp.id || '-'), bold: true, fontSize: 11, color: '#1e3a8a' },
-                { text: 'พิมพ์เมื่อ ' + todayText, fontSize: 9, color: '#999', margin: [0, 4, 0, 0] }
+                { text: 'หมายเลขเอกสาร', fontSize: 8, color: '#999', characterSpacing: 0.4 },
+                { text: _esc(insp.id || '-'), bold: true, fontSize: 11, color: brand.primary, margin: [0, 1, 0, 0] },
+                { text: 'พิมพ์เมื่อ', fontSize: 8, color: '#999', margin: [0, 6, 0, 0] },
+                { text: todayText, fontSize: 9, color: '#555' }
               ]
             }
           ],
+          margin: [0, 0, 0, 10]
+        },
+        // Brand-coloured divider — visual seal between header and content
+        {
+          canvas: [
+            { type: 'rect', x: 0,   y: 0, w: 380, h: 3, color: brand.primary },
+            { type: 'rect', x: 380, y: 0, w: 100, h: 3, color: brand.gold },
+            { type: 'rect', x: 480, y: 0, w: 50,  h: 3, color: brand.secondary }
+          ],
           margin: [0, 0, 0, 14]
         },
-        // Unit info
+        // ── Unit info ──
         {
           table: {
             widths: ['22%', '28%', '22%', '28%'],
             body: [
               [
-                { text: 'หน่วย / Unit', fillColor: '#f0f4ff', bold: true },
+                { text: 'หน่วย / Unit', fillColor: infoTintFill, bold: true, color: brand.secondary },
                 { text: _esc(u.unitNumber || u.unitName || '-') },
-                { text: 'โครงการ', fillColor: '#f0f4ff', bold: true },
+                { text: 'โครงการ', fillColor: infoTintFill, bold: true, color: brand.secondary },
                 { text: _esc(u.projectName || u.projectId || '-') }
               ],
               [
-                { text: 'ผู้ตรวจ', fillColor: '#f0f4ff', bold: true },
+                { text: 'ผู้ตรวจ', fillColor: infoTintFill, bold: true, color: brand.secondary },
                 { text: _esc(insp.inspectedBy || '-') },
-                { text: 'วันที่ตรวจ', fillColor: '#f0f4ff', bold: true },
+                { text: 'วันที่ตรวจ', fillColor: infoTintFill, bold: true, color: brand.secondary },
                 { text: _esc(insp.inspectedAt || '-') }
               ],
               [
-                { text: 'ขั้นตอน', fillColor: '#f0f4ff', bold: true },
+                { text: 'ขั้นตอน', fillColor: infoTintFill, bold: true, color: brand.secondary },
                 { text: _stageLabel(insp.handoverStage) },
-                { text: 'ผลรวม', fillColor: '#f0f4ff', bold: true },
+                { text: 'ผลรวม', fillColor: infoTintFill, bold: true, color: brand.secondary },
                 {
                   text: _resultLabel(insp.overallResult || 'pending'),
                   color: _resultColor(insp.overallResult || 'pending'),
@@ -307,15 +412,26 @@
             ]
           },
           fontSize: 10,
-          margin: [0, 0, 0, 10]
+          layout: {
+            hLineColor: () => _hexAlpha(brand.primary, 0.18),
+            vLineColor: () => _hexAlpha(brand.primary, 0.18),
+            paddingLeft: () => 6, paddingRight: () => 6,
+            paddingTop: () => 5, paddingBottom: () => 5
+          },
+          margin: [0, 0, 0, 12]
         },
-        // Summary line
+        // ── Summary line ──
         {
-          text: 'รวม ' + items.length + ' รายการ  ·  ' +
-                'Pass ' + pass + '  ·  Fail ' + fail + '  ·  N/A ' + na + '  ·  Pending ' + pending,
-          fontSize: 10, color: '#555', margin: [0, 0, 0, 10]
+          columns: [
+            { text: 'รวม ' + items.length + ' รายการ', fontSize: 10, color: brand.secondary, bold: true },
+            { text: 'Pass ' + pass, fontSize: 10, color: '#15803d', bold: true, alignment: 'center' },
+            { text: 'Fail ' + fail, fontSize: 10, color: '#dc2626', bold: true, alignment: 'center' },
+            { text: 'N/A ' + na,    fontSize: 10, color: '#64748b', bold: true, alignment: 'center' },
+            { text: 'Pending ' + pending, fontSize: 10, color: '#d97706', bold: true, alignment: 'right' }
+          ],
+          margin: [0, 0, 0, 12]
         },
-        // Items table
+        // ── Items table ──
         {
           table: {
             headerRows: 1,
@@ -324,21 +440,34 @@
           },
           fontSize: 9.5,
           layout: {
-            hLineColor: () => '#cbd5e1',
-            vLineColor: () => '#cbd5e1',
+            hLineColor: () => _hexAlpha(brand.primary, 0.18),
+            vLineColor: () => _hexAlpha(brand.primary, 0.18),
             paddingLeft: () => 4, paddingRight: () => 4,
             paddingTop: () => 4, paddingBottom: () => 4
           }
         },
-        // Notes
-        insp.notes ? { text: 'หมายเหตุ: ' + _esc(insp.notes), fontSize: 10, margin: [0, 10, 0, 0] } : null,
-        // Signatures
-        _signatureSection(insp, imageMap)
+        // ── Notes ──
+        insp.notes ? { text: 'หมายเหตุ: ' + _esc(insp.notes), fontSize: 10, margin: [0, 10, 0, 0], color: '#333' } : null,
+        // ── Signatures ──
+        _signatureSection(insp, imageMap, brand)
       ].filter(Boolean),
+
+      // ── Footer ── (brand-aware)
       footer: function (currentPage, pageCount) {
         return {
-          text: 'หน้า ' + currentPage + ' / ' + pageCount + '   ·   Anvinest Retail Inspection',
-          alignment: 'center', fontSize: 8, color: '#999', margin: [0, 14, 0, 0]
+          margin: [32, 14, 32, 0],
+          columns: [
+            {
+              width: '*',
+              text: brand.companyNameEn + '  ·  ' + brand.subtitle,
+              fontSize: 8, color: '#999', characterSpacing: 0.6
+            },
+            {
+              width: 'auto',
+              text: 'หน้า ' + currentPage + ' / ' + pageCount,
+              fontSize: 8, color: '#999', alignment: 'right'
+            }
+          ]
         };
       }
     };
