@@ -23,6 +23,36 @@
 
   const DEFAULT_FONT = 'Sarabun';
 
+  // ── 2026-05-19 v4 — Corporate green palette (per user spec) ──
+  // pdfmake does NOT support rgba() in fillColor — it falls back to
+  // black/orange. All table fills below MUST be opaque hex. Tones
+  // are derived from the Anvinest brand (#176A61) but kept readable
+  // on white paper for executive PDF + Excel exports.
+  const PAL = Object.freeze({
+    // Top info "label" cells (Unit / Project / Inspector / Date / ...)
+    topInfoFill:   '#EAF4F2',
+    topInfoText:   '#0F5B55',
+    topInfoBorder: '#B7D8D2',
+    // Main items-table header row
+    headerFill:    '#DDEDEA',
+    headerText:    '#0B4F4A',
+    headerBorder:  '#0F5B55',
+    // Category section row (▸ structure / ▸ bedroom etc.)
+    sectionFill:   '#E6F1EF',
+    sectionText:   '#0F5B55',
+    sectionBorder: '#B7D8D2',
+    // Normal body cells
+    bodyFill:      '#FFFFFF',
+    bodyAltFill:   '#FAFBFC',
+    bodyText:      '#111827',
+    innerBorder:   '#C9DDDA',
+    // Status pills (background fill + text)
+    passFill:      '#E8F5E9', passText:      '#1E7D34',
+    failFill:      '#FDECEC', failText:      '#C62828',
+    naFill:        '#F1F3F4', naText:        '#5F6368',
+    pendingFill:   '#FFF4E0', pendingText:   '#C06A00'
+  });
+
   // ── 2026-05-19 Round 5: branding tokens ───────────────────────
   // Read the current branding (from root.AnvBranding, populated
   // from Firestore /config/branding via the loader). Fall back to
@@ -94,10 +124,16 @@
   }
 
   function _resultColor(r) {
-    return r === 'pass' ? '#15803d'
-      : r === 'fail' ? '#dc2626'
-      : r === 'na' ? '#64748b'
-      : '#d97706';
+    return r === 'pass' ? PAL.passText
+      : r === 'fail' ? PAL.failText
+      : r === 'na' ? PAL.naText
+      : PAL.pendingText;
+  }
+  function _resultFill(r) {
+    return r === 'pass' ? PAL.passFill
+      : r === 'fail' ? PAL.failFill
+      : r === 'na' ? PAL.naFill
+      : PAL.pendingFill;
   }
 
   function _stageLabel(s) {
@@ -177,23 +213,29 @@
   function _itemRow(no, item, imageMap) {
     const r = item.result || item.status || 'pending';
     return [
-      { text: String(no), alignment: 'center' },
-      { text: _esc(item.name) },
-      { text: _resultLabel(r), color: _resultColor(r), bold: true, alignment: 'center' },
-      { text: _esc(item.severity || (r === 'fail' ? 'minor' : '-')), alignment: 'center', fontSize: 9 },
-      { text: _esc(item.note), fontSize: 9 },
+      { text: String(no), alignment: 'center', color: PAL.bodyText },
+      { text: _esc(item.name), color: PAL.bodyText },
+      // 2026-05-19 v4: result cell gets a pill-style fill matching status
+      { text: _resultLabel(r), color: _resultColor(r), fillColor: _resultFill(r), bold: true, alignment: 'center' },
+      { text: _esc(item.severity || (r === 'fail' ? 'minor' : '-')), alignment: 'center', fontSize: 9, color: PAL.naText },
+      { text: _esc(item.note), fontSize: 9, color: PAL.bodyText },
       _photoRow(item, imageMap)
     ];
   }
 
   function _categoryHeaderRow(catName, brand) {
-    // 2026-05-19 v3: very soft category-section background so the
-    // structure is visible but never visually heavy. brand.gold
-    // accent at the left edge gives the row identity without a
-    // solid fill.
-    const fill = brand ? _hexAlpha(brand.primary, 0.05) : '#F1F5F9';
-    const color = brand ? brand.secondary : '#1e40af';
-    return [{ text: '▸ ' + _esc(catName), colSpan: 6, fillColor: fill, bold: true, color, margin: [6, 5, 4, 5], fontSize: 10, characterSpacing: 0.3 }, '', '', '', '', ''];
+    // 2026-05-19 v4: opaque palette fill (pdfmake doesn't support
+    // rgba — using hex from PAL.section* set).
+    return [{
+      text: '▸ ' + _esc(catName),
+      colSpan: 6,
+      fillColor: PAL.sectionFill,
+      bold: true,
+      color: PAL.sectionText,
+      margin: [8, 6, 4, 6],
+      fontSize: 10,
+      characterSpacing: 0.3
+    }, '', '', '', '', ''];
   }
 
   // Resolve a signature reference (URL or data URL) to its embeddable
@@ -304,22 +346,17 @@
       (byCat[c] = byCat[c] || []).push(it);
     });
 
-    // ── 2026-05-19 v3 (user feedback): table header tone softened ──
-    // Before: solid brand.primary fill + white text → looked heavy /
-    // not premium. Now: very light brand-tinted background (8 %) +
-    // dark brand-secondary text + an emphasized 2 px bottom border
-    // delineates the header without shouting. Same approach used for
-    // the unit-info table and category section rows.
-    const tableHeaderFill = _hexAlpha(brand.primary, 0.08);
-    const tableHeaderText = brand.secondary;
+    // ── 2026-05-19 v4 (user feedback): corporate green palette ──
+    // pdfmake renders rgba() as black/orange — all fills are now
+    // explicit hex per user-supplied palette.
     const tableBody = [
       [
-        { text: '#',           bold: true, fillColor: tableHeaderFill, color: tableHeaderText, alignment: 'center', fontSize: 10 },
-        { text: 'รายการ',      bold: true, fillColor: tableHeaderFill, color: tableHeaderText, fontSize: 10 },
-        { text: 'ผล',          bold: true, fillColor: tableHeaderFill, color: tableHeaderText, alignment: 'center', fontSize: 10 },
-        { text: 'ระดับ',       bold: true, fillColor: tableHeaderFill, color: tableHeaderText, alignment: 'center', fontSize: 10 },
-        { text: 'หมายเหตุ',    bold: true, fillColor: tableHeaderFill, color: tableHeaderText, fontSize: 10 },
-        { text: 'ภาพหลักฐาน', bold: true, fillColor: tableHeaderFill, color: tableHeaderText, alignment: 'center', fontSize: 10 }
+        { text: '#',           bold: true, fillColor: PAL.headerFill, color: PAL.headerText, alignment: 'center', fontSize: 10 },
+        { text: 'รายการ',      bold: true, fillColor: PAL.headerFill, color: PAL.headerText, fontSize: 10 },
+        { text: 'ผล',          bold: true, fillColor: PAL.headerFill, color: PAL.headerText, alignment: 'center', fontSize: 10 },
+        { text: 'ระดับ',       bold: true, fillColor: PAL.headerFill, color: PAL.headerText, alignment: 'center', fontSize: 10 },
+        { text: 'หมายเหตุ',    bold: true, fillColor: PAL.headerFill, color: PAL.headerText, fontSize: 10 },
+        { text: 'ภาพหลักฐาน', bold: true, fillColor: PAL.headerFill, color: PAL.headerText, alignment: 'center', fontSize: 10 }
       ]
     ];
     let no = 1;
@@ -329,8 +366,6 @@
         tableBody.push(_itemRow(no++, item, imageMap));
       });
     });
-
-    const infoTintFill = _hexAlpha(brand.primary, 0.06);
 
     return {
       pageSize: 'A4',
@@ -382,30 +417,31 @@
           ],
           margin: [0, 0, 0, 14]
         },
-        // ── Unit info ──
+        // ── Unit info (top-info palette) ──
         {
           table: {
             widths: ['22%', '28%', '22%', '28%'],
             body: [
               [
-                { text: 'หน่วย / Unit', fillColor: infoTintFill, bold: true, color: brand.secondary },
-                { text: _esc(u.unitNumber || u.unitName || '-') },
-                { text: 'โครงการ', fillColor: infoTintFill, bold: true, color: brand.secondary },
-                { text: _esc(u.projectName || u.projectId || '-') }
+                { text: 'หน่วย / Unit', fillColor: PAL.topInfoFill, bold: true, color: PAL.topInfoText },
+                { text: _esc(u.unitNumber || u.unitName || '-'), color: PAL.bodyText },
+                { text: 'โครงการ', fillColor: PAL.topInfoFill, bold: true, color: PAL.topInfoText },
+                { text: _esc(u.projectName || u.projectId || '-'), color: PAL.bodyText }
               ],
               [
-                { text: 'ผู้ตรวจ', fillColor: infoTintFill, bold: true, color: brand.secondary },
-                { text: _esc(insp.inspectedBy || '-') },
-                { text: 'วันที่ตรวจ', fillColor: infoTintFill, bold: true, color: brand.secondary },
-                { text: _esc(insp.inspectedAt || '-') }
+                { text: 'ผู้ตรวจ', fillColor: PAL.topInfoFill, bold: true, color: PAL.topInfoText },
+                { text: _esc(insp.inspectedBy || '-'), color: PAL.bodyText },
+                { text: 'วันที่ตรวจ', fillColor: PAL.topInfoFill, bold: true, color: PAL.topInfoText },
+                { text: _esc(insp.inspectedAt || '-'), color: PAL.bodyText }
               ],
               [
-                { text: 'ขั้นตอน', fillColor: infoTintFill, bold: true, color: brand.secondary },
-                { text: _stageLabel(insp.handoverStage) },
-                { text: 'ผลรวม', fillColor: infoTintFill, bold: true, color: brand.secondary },
+                { text: 'ขั้นตอน', fillColor: PAL.topInfoFill, bold: true, color: PAL.topInfoText },
+                { text: _stageLabel(insp.handoverStage), color: PAL.bodyText },
+                { text: 'ผลรวม', fillColor: PAL.topInfoFill, bold: true, color: PAL.topInfoText },
                 {
                   text: _resultLabel(insp.overallResult || 'pending'),
                   color: _resultColor(insp.overallResult || 'pending'),
+                  fillColor: _resultFill(insp.overallResult || 'pending'),
                   bold: true
                 }
               ]
@@ -413,10 +449,12 @@
           },
           fontSize: 10,
           layout: {
-            hLineColor: () => _hexAlpha(brand.primary, 0.18),
-            vLineColor: () => _hexAlpha(brand.primary, 0.18),
-            paddingLeft: () => 6, paddingRight: () => 6,
-            paddingTop: () => 5, paddingBottom: () => 5
+            hLineColor: () => PAL.topInfoBorder,
+            vLineColor: () => PAL.topInfoBorder,
+            hLineWidth:  () => 0.5,
+            vLineWidth:  () => 0.5,
+            paddingLeft: () => 7, paddingRight: () => 7,
+            paddingTop:  () => 6, paddingBottom: () => 6
           },
           margin: [0, 0, 0, 12]
         },
@@ -432,10 +470,9 @@
           margin: [0, 0, 0, 12]
         },
         // ── Items table ──
-        // headerRows: 1 makes pdfmake repeat the header row on every
-        // page automatically. Layout below emphasizes the header
-        // bottom border with brand.primary so the soft fill stays
-        // crisp, not muddy.
+        // headerRows: 1 + keepWithHeaderRows + dontBreakRows make
+        // pdfmake repeat the header row on every page and keep
+        // single rows from splitting across page breaks.
         {
           table: {
             headerRows: 1,
@@ -446,27 +483,27 @@
           },
           fontSize: 9.5,
           layout: {
+            // Thick crisp brand line right under the header; soft
+            // green-grey for everything else inside the table.
             hLineColor: function (rowIndex) {
-              // Thick brand line under header row (rowIndex 1 = the
-              // line between header and first body row); soft tint
-              // for everything else.
-              if (rowIndex === 1) return brand.primary;
-              return _hexAlpha(brand.primary, 0.12);
+              return rowIndex === 1 ? PAL.headerBorder : PAL.innerBorder;
             },
             hLineWidth: function (rowIndex) {
               return rowIndex === 1 ? 1.5 : 0.5;
             },
-            vLineColor: () => _hexAlpha(brand.primary, 0.10),
+            vLineColor: () => PAL.innerBorder,
             vLineWidth: () => 0.5,
             paddingLeft:   () => 5,
             paddingRight:  () => 5,
             paddingTop:    () => 5,
             paddingBottom: () => 5,
-            // Subtle row striping for readability on long lists —
-            // every other body row gets a very faint tint.
-            fillColor: function (rowIndex) {
+            // Subtle row striping — every other body row gets a
+            // very faint warm-grey tint.
+            fillColor: function (rowIndex, node) {
               if (rowIndex === 0) return null;  // header has its own fill
-              return rowIndex % 2 === 0 ? '#FAFBFC' : null;
+              // Category rows also bring their own fill (sectionFill)
+              // Don't double-fill them — only stripe true body rows.
+              return rowIndex % 2 === 0 ? PAL.bodyAltFill : PAL.bodyFill;
             }
           }
         },
