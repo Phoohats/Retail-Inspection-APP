@@ -100,7 +100,8 @@ async function uploadSignature(blobOrFile, inspectionId, context = {}) {
   const photoId = context.photoId || _uid('sig');
   const projectId = context.projectId || 'default-project';
   const unitId = context.unitId || 'unknown-unit';
-  const signatureRole = context.signatureRole === 'staff' ? 'staff' : 'owner';
+  const rawRole = String(context.signatureRole || 'owner');
+  const signatureRole = rawRole.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40) || 'owner';
   const storagePath = `signatures/${projectId}/${unitId}/${inspectionId}/${signatureRole}_${photoId}.png`;
 
   if (USE_FIREBASE && storage) {

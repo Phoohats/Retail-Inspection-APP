@@ -1,5 +1,85 @@
 # Retail Inspection App - Progress Log
 
+## 2026-05-19 - iPhone/LINE flow hardening after user QA bugs 01-04
+
+**Request:** debug the iPhone user-reported issues: Back to Edit stuck,
+Review & Sign stuck at Submitted, signature pad confirm button becoming
+unusable after zoom, and sign-off showing failed even though print later
+showed signatures.
+
+**Root cause summary:**
+
+- iPhone/LINE WebView was still using Firestore's normal WebChannel transport
+  plus offline persistence. In this app's final-state writes, that can hang
+  long enough to hit the 75s submit timeout.
+- `submitInspection` treated the follow-up unit status write as part of the
+  blocking submit path. If the inspection was already submitted but unit status
+  was slow, the user still saw a failed flow.
+- `signOffInspection` used `saveInspection()` for a full inspection-document
+  write. A slow ACK could show "Sign-off failed" even when the Firestore write
+  later committed.
+- `unlockInspection` had no hard timeout around its Firestore write, so Back
+  to Edit could stay on "Unlocking..." if the SDK promise hung.
+- The signature pad canvas used the remaining full-screen area directly. After
+  iPhone zoom/pinch, the drawing surface could visually fight the footer.
+
+**Fixes implemented:**
+
+- `src/config/firebase.js`
+  - Detects iPhone/in-app browser UA including LINE.
+  - Uses Firestore long-polling for those browsers.
+  - Skips Firestore persistence in iOS/in-app WebView to reduce IndexedDB /
+    WebChannel stuck states.
+- `src/data/firestore.js`
+  - Submit inspection strict write now uses a 30s mobile UX cap.
+  - If submit write times out, it re-reads the inspection; if cloud already
+    shows `workflowStatus: submitted`, the app proceeds instead of showing a
+    false failure.
+  - Unit status update after submit is now best-effort (`unitStatusSynced`).
+    Inspection submit remains authoritative; dashboard status can sync later
+    without blocking sign-off.
+  - Sign-off now writes a small merge patch with a 20s timeout and verifies
+    after timeout before reporting failure.
+  - Back to Edit now writes with a 15s timeout and verifies after timeout.
+- `inspect.html`
+  - Reduced `CLOUD_SUBMIT_TIMEOUT_MS` from 120s to 45s.
+  - Guarded sign-off so it cannot run unless the inspection is really
+    submitted, with a refresh check before rejecting.
+  - Added `#sigPadBody`, protected footer z-index, and disabled page zoom via
+    viewport so the confirm button remains outside the drawing area.
+  - Cache-bumped inspect dependencies to `20260519-ios-flowfix`.
+- `src/data/storage.js`
+  - Allows distinct signature storage roles such as `witness0`, instead of
+    collapsing every non-staff signature into `owner`.
+- `functions/index.js`
+  - Corrected callable unlock audit/update target from `submitted` to `draft`
+    for architecture consistency. Current hosting path still uses client data
+    layer because `USE_CALLABLE_FUNCTIONS=false`.
+- `tests/photo-queue-checks.js`
+  - Updated regression checks for mobile submit verification, best-effort unit
+    status, Firestore long-polling, sign-off/unlock timeout recovery, and
+    signature pad footer protection.
+
+**Verification:**
+
+- `npm run check:syntax`: PASS.
+- `npm run check`: PASS.
+- `node tests/photo-queue-checks.js`: 145/145 PASS.
+- Mobile browser smoke using Chromium iPhone 14 Pro + LINE UA on local server:
+  - `Review & Sign` mocked submit opens sign-off panel.
+  - Commit modal closes after submit.
+  - Sign-off guard blocks signing when inspection is not submitted.
+  - Signature pad footer and confirm button are visible, and canvas stays above
+    footer (`canvasBottom=587`, `footerTop=588`, viewport height `660`).
+
+**Architecture note for the next agent:**
+
+- The production-grade version should move submit/sign-off/unlock to Cloud
+  Functions + Firebase Auth roles. This patch keeps the public-link client
+  model but reduces WebView hangs and false failure states.
+- Only deploy Hosting for these client fixes unless `USE_CALLABLE_FUNCTIONS`
+  is turned on. Deploy Functions separately only if callable mode is enabled.
+
 ## 2026-05-19 - Middle flow: Review & Sign, Back to Edit, signer organizations
 
 **Request:** simplify the user-facing Save/Submit/Commit flow, add a controlled

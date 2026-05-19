@@ -493,13 +493,45 @@ async function submitInspection(inspectionId, opts) {
   // unit status while the inspection itself is marked submitted.
   // 75 s inspection write + 25 s unit status write — adjusted to leave full
   // headroom after parallel defect writes within the 120 s outer budget.
-  const saved = await saveInspection(inspection, { strict: true, timeoutMs: 75000 });
-  await updateUnitStatus(saved.unitId, saved.overallResult, {
-    currentRound: saved.round,
-    latestInspectionId: saved.id
-  }, { strict: true, timeoutMs: 25000 });
+  let saved = null;
+  try {
+    saved = await saveInspection(inspection, { strict: true, timeoutMs: 30000 });
+  } catch (e) {
+    const latest = await getInspectionById(inspectionId);
+    if (latest && latest.workflowStatus === 'submitted' && !latest.isFinal) {
+      saved = latest;
+    } else {
+      throw e;
+    }
+  }
 
-  return { success: true, inspectionId: saved.id, overallResult: saved.overallResult, defectCount: Object.keys(defectIdsByItem).length };
+  let unitStatusSynced = true;
+  try {
+    await updateUnitStatus(saved.unitId, saved.overallResult, {
+      currentRound: saved.round,
+      latestInspectionId: saved.id
+    }, { strict: true, timeoutMs: 8000 });
+  } catch (e) {
+    unitStatusSynced = false;
+    if (typeof window !== 'undefined') {
+      window.__lastFirestoreError = {
+        code: e && e.code ? String(e.code) : 'firestore/unknown',
+        message: e && e.message ? String(e.message) : '',
+        where: 'updateUnitStatus after submit',
+        timeoutMs: e && e.timeoutMs ? e.timeoutMs : null,
+        at: _now()
+      };
+    }
+    console.warn('submitInspection unit status sync deferred:', e && e.message);
+  }
+
+  return {
+    success: true,
+    inspectionId: saved.id,
+    overallResult: saved.overallResult,
+    defectCount: Object.keys(defectIdsByItem).length,
+    unitStatusSynced
+  };
 }
 
 async function getInspectionById(inspectionId) {
@@ -722,7 +754,30 @@ async function signOffInspection(inspectionId, signData) {
     updatedBy: _currentUid(),
     updatedAt: _serverOrIso()
   };
-  return saveInspection({ ...inspection, ...patch }, { strict: true, timeoutMs: 30000 });
+  if (USE_FIREBASE && db) {
+    try {
+      await _queueWithTimeout(
+        db.collection(COLLECTIONS.INSPECTIONS).doc(inspectionId).set(patch, { merge: true }),
+        20000,
+        'sign-off write'
+      );
+      return { ...inspection, ...patch };
+    } catch (e) {
+      if (typeof window !== 'undefined') {
+        window.__lastFirestoreError = {
+          code: e && e.code ? String(e.code) : 'firestore/unknown',
+          message: e && e.message ? String(e.message) : '',
+          where: 'signOffInspection',
+          timeoutMs: e && e.timeoutMs ? e.timeoutMs : null,
+          at: _now()
+        };
+      }
+      const latest = await getInspectionById(inspectionId);
+      if (latest && (latest.workflowStatus === 'signed' || latest.isFinal)) return latest;
+      throw e;
+    }
+  }
+  return saveInspection({ ...inspection, ...patch }, { strict: true, timeoutMs: 20000 });
 }
 
 // ------------------------------------------------------------
@@ -815,10 +870,31 @@ async function unlockInspection(inspectionId, reason) {
 
   if (USE_FIREBASE && db) {
     try {
-      await db.collection(COLLECTIONS.INSPECTIONS).doc(inspectionId).set(patch, { merge: true });
+      await _queueWithTimeout(
+        db.collection(COLLECTIONS.INSPECTIONS).doc(inspectionId).set(patch, { merge: true }),
+        15000,
+        'unlock inspection write'
+      );
       _appendAuditLog('unlock_inspection', { inspectionId, reason: reason.trim() });
       return;
-    } catch (e) { console.warn('unlockInspection:', e.message); }
+    } catch (e) {
+      console.warn('unlockInspection:', e.message);
+      if (typeof window !== 'undefined') {
+        window.__lastFirestoreError = {
+          code: e && e.code ? String(e.code) : 'firestore/unknown',
+          message: e && e.message ? String(e.message) : '',
+          where: 'unlockInspection',
+          timeoutMs: e && e.timeoutMs ? e.timeoutMs : null,
+          at: _now()
+        };
+      }
+      const latest = await getInspectionById(inspectionId);
+      if (latest && latest.workflowStatus === 'draft' && latest.isFinal !== true) {
+        _appendAuditLog('unlock_inspection', { inspectionId, reason: reason.trim(), verifiedAfterTimeout: true });
+        return;
+      }
+      throw e;
+    }
   }
   // INSPECTIONS stored as object {[id]: inspection} — convert to lookup
   const allInsp = _localGet(LOCAL_KEYS.INSPECTIONS) || {};

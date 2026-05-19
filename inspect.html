@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Retail Unit Inspection - Anvinest Retail</title>
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/base.css">
@@ -120,9 +120,10 @@
 #sigPadHeader{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--border);flex-shrink:0}
 #sigPadHeader h3{font-size:16px;font-weight:700;color:var(--text-primary)}
 #sigPadClose{border:none;background:none;font-size:22px;cursor:pointer;padding:4px 8px;color:var(--text-muted)}
+#sigPadBody{position:relative;flex:1;min-height:240px;height:calc(100dvh - 132px);overflow:hidden;touch-action:none}
 #sigPadCanvas{flex:1;width:100%;height:100%;display:block;cursor:crosshair;touch-action:none;background:#fafafa}
 .sig-guide-line{position:absolute;left:5%;right:5%;border-top:1px dashed #ccc;pointer-events:none}
-#sigPadFooter{display:flex;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border);flex-shrink:0}
+#sigPadFooter{position:relative;z-index:3;background:#fff;display:flex;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border);flex-shrink:0}
 #sigPadFooter .btn{flex:1;padding:13px}
 body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch-action:none;overscroll-behavior:none}
 /* Signature preview thumbnail in sign-off form */
@@ -371,7 +372,7 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
     <h3>✏️ วาดลายเซ็น</h3>
     <button id="sigPadClose" onclick="closeSigPad()">✕</button>
   </div>
-  <div style="position:relative;flex:1;overflow:hidden">
+  <div id="sigPadBody">
     <canvas id="sigPadCanvas"></canvas>
     <div class="sig-guide-line" style="top:60%"></div>
     <div style="position:absolute;bottom:12px;left:0;right:0;text-align:center;font-size:12px;color:#bbb;pointer-events:none">วาดลายเซ็นบนพื้นที่ด้านบน</div>
@@ -514,16 +515,16 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260519-flow-signatures"></script>
-<script src="src/data/firestore.js?v=20260519-flow-signatures"></script>
-<script src="src/data/storage.js?v=20260519-flow-signatures"></script>
-<script src="src/data/checklist-template.js?v=20260519-flow-signatures"></script>
-<script src="src/print/pdfFonts.js?v=20260519-flow-signatures"></script>
-<script src="src/print/pdfImages.js?v=20260519-flow-signatures"></script>
-<script src="src/print/signatureAdapter.js?v=20260519-flow-signatures"></script>
-<script src="src/print/pdfDocDef.js?v=20260519-flow-signatures"></script>
-<script src="src/print/pdfReport.js?v=20260519-flow-signatures"></script>
-<script src="src/print/pdfShare.js?v=20260519-flow-signatures"></script>
+<script src="src/config/firebase.js?v=20260519-ios-flowfix"></script>
+<script src="src/data/firestore.js?v=20260519-ios-flowfix"></script>
+<script src="src/data/storage.js?v=20260519-ios-flowfix"></script>
+<script src="src/data/checklist-template.js?v=20260519-ios-flowfix"></script>
+<script src="src/print/pdfFonts.js?v=20260519-ios-flowfix"></script>
+<script src="src/print/pdfImages.js?v=20260519-ios-flowfix"></script>
+<script src="src/print/signatureAdapter.js?v=20260519-ios-flowfix"></script>
+<script src="src/print/pdfDocDef.js?v=20260519-ios-flowfix"></script>
+<script src="src/print/pdfReport.js?v=20260519-ios-flowfix"></script>
+<script src="src/print/pdfShare.js?v=20260519-ios-flowfix"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -551,7 +552,7 @@ let syncInFlight = false;
 // underlying network stack can take 60+ s to flush a write the first
 // time after coming back online. Reload is fast (read-only).
 const CLOUD_SAVE_TIMEOUT_MS = 90000;
-const CLOUD_SUBMIT_TIMEOUT_MS = 120000;  // Fix 4: increased from 90 s — parallelize defects + save(75s) + unit(25s) = ~115s worst-case
+const CLOUD_SUBMIT_TIMEOUT_MS = 45000;   // Mobile UX cap: submit write 30s + verify/reload + unit-status best effort
 const CLOUD_RELOAD_TIMEOUT_MS = 25000;
 const DOC_SIZE_WARN_BYTES = 700 * 1024;
 
@@ -1383,7 +1384,7 @@ async function onSubmitConfirm() {
       CLOUD_SUBMIT_TIMEOUT_MS,
       'submit'
     );
-    _setStep('submitSteps', 'submit', 'done', '✅ Submitted (' + res.overallResult + (res.defectCount ? ' · ' + res.defectCount + ' defect' : '') + ')');
+    _setStep('submitSteps', 'submit', 'done', '✅ Submitted (' + res.overallResult + (res.defectCount ? ' · ' + res.defectCount + ' defect' : '') + (res.unitStatusSynced === false ? ' · unit status syncing' : '') + ')');
 
     _setStep('submitSteps', 'reload', 'active', '⏳ Refreshing result…');
     const refreshed = await withTimeout(getInspectionById(inspection.id), CLOUD_RELOAD_TIMEOUT_MS, 'reload inspection');
@@ -1969,12 +1970,12 @@ async function onCommitConfirm() {
     _setStep('commitSteps', 'save', 'done', '✅ Prepared');
 
     _setStep('commitSteps', 'submit', 'active', '⏳ Submitting inspection…');
-    await withTimeout(
+    const res = await withTimeout(
       submitInspection(inspection.id, { inspectionOverride: inspection }),
       CLOUD_SUBMIT_TIMEOUT_MS,
       'submit before commit'
     );
-    _setStep('commitSteps', 'submit', 'done', '✅ Submitted');
+    _setStep('commitSteps', 'submit', 'done', '✅ Submitted' + (res && res.unitStatusSynced === false ? ' · unit status syncing' : ''));
 
     _setStep('commitSteps', 'reload', 'active', '⏳ Refreshing result…');
     const refreshed = await withTimeout(getInspectionById(inspection.id), CLOUD_RELOAD_TIMEOUT_MS, 'reload inspection');
@@ -2003,6 +2004,10 @@ async function onCommitConfirm() {
 }
 
 function _openSignOffDialog() {
+  if (inspection && inspection.workflowStatus !== 'submitted') {
+    showToast('ต้อง Review & Sign ให้ cloud ยืนยันก่อนลงนาม', 'error');
+    return;
+  }
   const sign = inspection.sign || {};
   document.getElementById('soStaffName').value = sign.staffName || inspection.inspectedBy || '';
   document.getElementById('soStaffOrg').value = sign.staffOrganization || inspection.staffOrganization || '';
@@ -2323,6 +2328,15 @@ async function uploadSignatureSafe(blob, dataUrl, signatureRole) {
 }
 
 async function confirmSignOff() {
+  if (inspection && inspection.workflowStatus !== 'submitted') {
+    try {
+      const latest = await getInspectionById(inspection.id);
+      if (latest) inspection = latest;
+    } catch (_) {}
+    if (!inspection || inspection.workflowStatus !== 'submitted') {
+      return showToast('ยังลงนามไม่ได้: กรุณากด Review & Sign ให้ Submit สำเร็จก่อน', 'error');
+    }
+  }
   const staffName = document.getElementById('soStaffName').value.trim();
   const staffOrganization = document.getElementById('soStaffOrg').value.trim();
   const ownerName = document.getElementById('soOwnerName').value.trim();
@@ -2392,7 +2406,7 @@ async function confirmSignOff() {
       const fn = firebase.functions().httpsCallable('cloudFn_signOffInspection');
       await withTimeout(fn({ inspectionId: inspection.id, ...signData }), 15000, 'sign-off');
     } else {
-      await withTimeout(signOffInspection(inspection.id, signData), 15000, 'sign-off');
+      await withTimeout(signOffInspection(inspection.id, signData), 25000, 'sign-off');
     }
 
     const refreshed = await getInspectionById(inspection.id);

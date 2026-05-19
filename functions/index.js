@@ -306,7 +306,7 @@ exports.cloudFn_unlockInspection = onCall(async (request) => {
       targetId: inspectionId,
       action: "unlock_inspection",
       before: { isFinal: true, workflowStatus: snap.data().workflowStatus },
-      after: { isFinal: false, workflowStatus: "submitted" },
+      after: { isFinal: false, workflowStatus: "draft" },
       reason,
       performedBy: uid,
       performedAt: FieldValue.serverTimestamp()
@@ -315,7 +315,7 @@ exports.cloudFn_unlockInspection = onCall(async (request) => {
       isFinal: false,
       lockedAt: null,
       lockedBy: null,
-      workflowStatus: "submitted",
+      workflowStatus: "draft",
       updatedBy: uid,
       updatedAt: FieldValue.serverTimestamp()
     });

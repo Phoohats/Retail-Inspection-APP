@@ -16,6 +16,8 @@ const USE_FIREBASE = FIREBASE_CONFIG.apiKey !== "__FIREBASE_API_KEY__";
 const PUBLIC_LINK_MODE = true;
 const PUBLIC_USER_ID = "public-link-user";
 const USE_CALLABLE_FUNCTIONS = false;
+const FIREBASE_WEBVIEW_UA = typeof navigator !== "undefined"
+  && /Line\/|FBAN|FBAV|Instagram|MicroMessenger|iPhone|iPad|CriOS|FxiOS/i.test(navigator.userAgent || "");
 
 let app = null;
 let db = null;
@@ -32,15 +34,28 @@ if (USE_FIREBASE) {
       app = firebase.apps[0];
     }
     db = firebase.firestore();
+    try {
+      db.settings({
+        experimentalForceLongPolling: FIREBASE_WEBVIEW_UA,
+        useFetchStreams: !FIREBASE_WEBVIEW_UA,
+        ignoreUndefinedProperties: true
+      });
+    } catch (settingsErr) {
+      console.warn("Firestore settings skipped:", settingsErr.message);
+    }
     storage = firebase.storage();
 
-    db.enablePersistence({ synchronizeTabs: true }).catch(err => {
-      if (err.code === "failed-precondition") {
-        console.warn("Firestore persistence: multiple tabs open");
-      } else if (err.code === "unimplemented") {
-        console.warn("Firestore persistence: browser not supported");
-      }
-    });
+    if (FIREBASE_WEBVIEW_UA) {
+      console.info("Firestore persistence skipped for iOS/in-app WebView; using long-polling transport.");
+    } else {
+      db.enablePersistence({ synchronizeTabs: true }).catch(err => {
+        if (err.code === "failed-precondition") {
+          console.warn("Firestore persistence: multiple tabs open");
+        } else if (err.code === "unimplemented") {
+          console.warn("Firestore persistence: browser not supported");
+        }
+      });
+    }
 
     console.info("Firebase connected in Public Link Mode - Project:", FIREBASE_CONFIG.projectId);
     console.info("Storage bucket configured:", FIREBASE_CONFIG.storageBucket);

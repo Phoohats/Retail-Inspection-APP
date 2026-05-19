@@ -143,7 +143,8 @@ check('submit-passes-override', /onSubmitConfirm[\s\S]{0,4000}submitInspection\(
 check('commit-passes-override-flow', /onCommitConfirm[\s\S]{0,4000}submitInspection\(inspection\.id,\s*\{\s*inspectionOverride:\s*inspection\s*\}\)/.test(inspect), 'onCommitConfirm passes inspectionOverride');
 check('submitInspection-supports-override', /async function submitInspection\(inspectionId,\s*opts\)[\s\S]{0,2000}opts\.inspectionOverride[\s\S]{0,400}opts\.inspectionOverride\.id\s*===\s*inspectionId/.test(firestore), 'submitInspection accepts opts.inspectionOverride and uses it when id matches');
 check('submitInspection-skips-reread', /opts\.inspectionOverride\s*&&\s*opts\.inspectionOverride\.id\s*===\s*inspectionId[\s\S]{0,400}inspection\s*=\s*opts\.inspectionOverride/.test(firestore), 'submitInspection skips getInspectionById when inspectionOverride is provided');
-check('submitInspection-still-strict', /opts\.inspectionOverride[\s\S]{0,4000}saveInspection\(inspection,\s*\{\s*strict:\s*true,\s*timeoutMs:\s*75000\s*\}\)/.test(firestore), 'submitInspection internal save remains strict — cloud-authoritative invariant preserved');
+check('submitInspection-still-strict', /opts\.inspectionOverride[\s\S]{0,5000}saveInspection\(inspection,\s*\{\s*strict:\s*true,\s*timeoutMs:\s*30000\s*\}\)/.test(firestore), 'submitInspection internal save remains strict with mobile UX timeout');
+check('submitInspection-verifies-after-timeout', /catch\s*\(e\)[\s\S]{0,300}getInspectionById\(inspectionId\)[\s\S]{0,300}workflowStatus\s*===\s*'submitted'/.test(firestore), 'submitInspection verifies cloud state after a timed-out submit ACK');
 check('submit-stepper-prepares', /_setStep\('submitSteps',\s*'save',\s*'active',\s*'⏳\s*Preparing/.test(inspect), 'submit stepper step 1 renamed to Preparing… (instant, no 90s pre-save wait)');
 check('commit-stepper-prepares', /_setStep\('commitSteps',\s*'save',\s*'active',\s*'⏳\s*Preparing/.test(inspect), 'commit stepper step 1 renamed to Preparing… (instant, no 90s pre-save wait)');
 // 2026-05-17 Codex review: submit/commit no longer proceed past save if
@@ -196,8 +197,8 @@ check('save-draft-immediate-feedback', /บันทึกในเครื่�
 // strict save inside submitInspection fails, it rethrows — the catch block
 // in onSubmitConfirm/onCommitConfirm shows the error and the inspection
 // stays in draft. Cloud-authoritative final transition is preserved.
-check('submit-blocks-on-offline-save', /saveInspection\(inspection,\s*\{\s*strict:\s*true,\s*timeoutMs:\s*75000\s*\}\)/.test(firestore), 'submitInspection internal save is strict — failure rethrows, no fake Done');
-check('commit-blocks-on-offline-save', /updateUnitStatus\([\s\S]{0,300}\{\s*strict:\s*true,\s*timeoutMs:\s*25000\s*\}\)/.test(firestore), 'submitInspection unit-status write is strict — failure rethrows, no fake Done');
+check('submit-blocks-on-offline-save', /saveInspection\(inspection,\s*\{\s*strict:\s*true,\s*timeoutMs:\s*30000\s*\}\)/.test(firestore), 'submitInspection internal save is strict — failure rethrows unless cloud verification proves submitted');
+check('unit-status-best-effort', /let\s+unitStatusSynced\s*=\s*true/.test(firestore) && /unitStatusSynced\s*=\s*false/.test(firestore) && /return\s*\{[\s\S]{0,250}unitStatusSynced/.test(firestore), 'unit status sync is best-effort after inspection is submitted');
 
 // P2: Force Pass confirmation checkbox + live validation
 check('force-pass-checkbox', /id="fpConfirmCheckbox"/.test(inspect) && /ยืนยัน Force Pass[\s\S]{0,40}เข้าใจ/.test(inspect), 'Force Pass modal has confirmation checkbox with explicit Thai text');
@@ -322,11 +323,24 @@ check('submitInspection-passes-defect-timeout',
   /submitInspection[\s\S]{0,4000}createDefectFromItem\(inspection,\s*item,\s*\{\s*timeoutMs:\s*20000\s*\}\)/.test(firestore),
   'submitInspection passes timeoutMs:20000 to createDefectFromItem (parallel writes)');
 check('submitInspection-passes-save-timeout',
-  /submitInspection[\s\S]{0,5000}saveInspection\(inspection,\s*\{\s*strict:\s*true,\s*timeoutMs:\s*75000\s*\}\)/.test(firestore),
-  'submitInspection passes strict:true + timeoutMs:75000 to saveInspection (single authoritative write)');
+  /submitInspection[\s\S]{0,5000}saveInspection\(inspection,\s*\{\s*strict:\s*true,\s*timeoutMs:\s*30000\s*\}\)/.test(firestore),
+  'submitInspection passes strict:true + timeoutMs:30000 to saveInspection (single authoritative write with mobile cap)');
 check('submitInspection-passes-unit-timeout',
-  /submitInspection[\s\S]{0,5000}updateUnitStatus\([\s\S]{0,300}\{\s*strict:\s*true,\s*timeoutMs:\s*25000\s*\}\)/.test(firestore),
-  'submitInspection passes strict:true + timeoutMs:25000 to updateUnitStatus');
+  /submitInspection[\s\S]{0,5000}updateUnitStatus\([\s\S]{0,300}\{\s*strict:\s*true,\s*timeoutMs:\s*8000\s*\}\)/.test(firestore),
+  'submitInspection passes strict:true + timeoutMs:8000 to updateUnitStatus as best-effort follow-up');
+
+check('firebase-webview-long-polling',
+  /FIREBASE_WEBVIEW_UA/.test(config) && /experimentalForceLongPolling:\s*FIREBASE_WEBVIEW_UA/.test(config) && /persistence skipped for iOS\/in-app WebView/.test(config),
+  'firebase.js uses long-polling and skips persistence for iOS/in-app WebView');
+check('signoff-direct-patch-timeout',
+  /signOffInspection[\s\S]{0,2600}sign-off write/.test(firestore) && /where:\s*['"]signOffInspection['"]/.test(firestore),
+  'signOffInspection writes a small patch with timeout and diagnostics');
+check('unlock-direct-patch-timeout',
+  /unlockInspection[\s\S]{0,2200}unlock inspection write/.test(firestore) && /verifiedAfterTimeout/.test(firestore),
+  'unlockInspection has timeout plus verify-after-timeout recovery');
+check('sigpad-footer-protected',
+  /id="sigPadBody"/.test(inspect) && /#sigPadFooter\{[^}]*z-index:3/.test(inspect) && /user-scalable=no/.test(inspect),
+  'signature pad keeps footer outside drawing area on iPhone zoom/in-app WebView');
 
 // 6) __lastFirestoreError must include where + timeoutMs everywhere so
 // the diagnostic toast can tell the user which call timed out.
