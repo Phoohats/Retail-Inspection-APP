@@ -142,7 +142,14 @@ check('commit-no-pre-save', !/onCommitConfirm[\s\S]{0,4000}_strictSaveOrFallback
 check('submit-passes-override', /onSubmitConfirm[\s\S]{0,4000}submitInspection\(inspection\.id,\s*\{\s*inspectionOverride:\s*inspection\s*\}\)/.test(inspect), 'onSubmitConfirm passes inspectionOverride');
 check('commit-passes-override-flow', /onCommitConfirm[\s\S]{0,4000}submitInspection\(inspection\.id,\s*\{\s*inspectionOverride:\s*inspection\s*\}\)/.test(inspect), 'onCommitConfirm passes inspectionOverride');
 check('submitInspection-supports-override', /async function submitInspection\(inspectionId,\s*opts\)[\s\S]{0,2000}opts\.inspectionOverride[\s\S]{0,400}opts\.inspectionOverride\.id\s*===\s*inspectionId/.test(firestore), 'submitInspection accepts opts.inspectionOverride and uses it when id matches');
-check('submitInspection-skips-reread', /opts\.inspectionOverride\s*&&\s*opts\.inspectionOverride\.id\s*===\s*inspectionId[\s\S]{0,400}inspection\s*=\s*opts\.inspectionOverride/.test(firestore), 'submitInspection skips getInspectionById when inspectionOverride is provided');
+// 2026-05-19: revision-check now ALWAYS reads cloud when override is
+// present (to compare draftRevision for multi-device safety). Falls back
+// to the override when cloud is older or equal. Test asserts the
+// guarded fast-path (override + id match + cloud read + draftRevision
+// compare + eventual override assignment) all appear in submitInspection.
+check('submitInspection-revision-check-or-override',
+  /opts\.inspectionOverride\s*&&\s*opts\.inspectionOverride\.id\s*===\s*inspectionId[\s\S]{0,2500}getInspectionById\(inspectionId\)[\s\S]{0,2500}draftRevision[\s\S]{0,2500}inspection\s*=\s*opts\.inspectionOverride/.test(firestore),
+  'submitInspection compares cloud draftRevision before using inspectionOverride');
 check('submitInspection-still-strict', /opts\.inspectionOverride[\s\S]{0,5000}saveInspection\(inspection,\s*\{\s*strict:\s*true,\s*timeoutMs:\s*30000\s*\}\)/.test(firestore), 'submitInspection internal save remains strict with mobile UX timeout');
 check('submitInspection-verifies-after-timeout', /catch\s*\(e\)[\s\S]{0,300}getInspectionById\(inspectionId\)[\s\S]{0,300}workflowStatus\s*===\s*'submitted'/.test(firestore), 'submitInspection verifies cloud state after a timed-out submit ACK');
 check('submit-stepper-prepares', /_setStep\('submitSteps',\s*'save',\s*'active',\s*'⏳\s*Preparing/.test(inspect), 'submit stepper step 1 renamed to Preparing… (instant, no 90s pre-save wait)');
@@ -255,7 +262,9 @@ check('manualRetry-shows-kept-count', inspect.includes('r.kept') && inspect.incl
 
 // P2: updateUnitStatus must support strict mode and submit must use it
 check('updateUnitStatus-strict', /async function updateUnitStatus[\s\S]{0,2000}if\s*\(strict\)\s*throw/.test(firestore) && firestore.includes('opts.strict'), 'updateUnitStatus supports strict mode that rethrows on Firebase failure (P2)');
-check('submit-strict-unit-status', /submitInspection[\s\S]{0,4000}updateUnitStatus\([\s\S]{0,400}\{\s*strict:\s*true(?:\s*,\s*timeoutMs:\s*\d+)?\s*\}\)/.test(firestore), 'submitInspection passes strict:true to updateUnitStatus (P2)');
+// 2026-05-19: window was tightened from 4000 to 5000 because the revision-check
+// branch adds ~600 chars between submitInspection and updateUnitStatus.
+check('submit-strict-unit-status', /submitInspection[\s\S]{0,5500}updateUnitStatus\([\s\S]{0,400}\{\s*strict:\s*true(?:\s*,\s*timeoutMs:\s*\d+)?\s*\}\)/.test(firestore), 'submitInspection passes strict:true to updateUnitStatus (P2)');
 check('updateUnitStatus-firestore-error-tracked', /updateUnitStatus[\s\S]{0,500}__lastFirestoreError/.test(firestore), 'updateUnitStatus tracks lastFirestoreError on failure');
 
 // P2: Deterministic defect ID — retry idempotent
@@ -338,9 +347,16 @@ check('signoff-direct-patch-timeout',
 check('unlock-direct-patch-timeout',
   /unlockInspection[\s\S]{0,2200}unlock inspection write/.test(firestore) && /verifiedAfterTimeout/.test(firestore),
   'unlockInspection has timeout plus verify-after-timeout recovery');
+// 2026-05-19: replaced user-scalable=no (accessibility regression) with a
+// 56 px release strip + pinch-zoom-allowed footer/header. Test now asserts
+// that the new structure is in place (and that the old global block is gone).
 check('sigpad-footer-protected',
-  /id="sigPadBody"/.test(inspect) && /#sigPadFooter\{[^}]*z-index:3/.test(inspect) && /user-scalable=no/.test(inspect),
-  'signature pad keeps footer outside drawing area on iPhone zoom/in-app WebView');
+  /id="sigPadBody"/.test(inspect) &&
+  /#sigPadFooter\{[^}]*z-index:\s*3/.test(inspect) &&
+  /id="sigPadReleaseStrip"/.test(inspect) &&
+  /#sigPadReleaseStrip\s*\{[^}]*touch-action:\s*pinch-zoom/.test(inspect) &&
+  !/maximum-scale=1\.0[^>]*user-scalable=no/.test(inspect),
+  'sig pad has release strip + footer z-index, viewport allows zoom again');
 
 // 6) __lastFirestoreError must include where + timeoutMs everywhere so
 // the diagnostic toast can tell the user which call timed out.

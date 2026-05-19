@@ -1,5 +1,96 @@
 # Retail Inspection App - Progress Log
 
+## 2026-05-19 - Sign-pad release-strip, edit-lock, concurrency hardening
+
+**User-reported bugs addressed:**
+
+1. **Sign pad full-screen drawing trap** — user reported that pinch-zooming
+   the page BEFORE tapping Sign left the whole sigPad screen as drawing
+   area, making the Confirm button unreachable until they refreshed.
+
+2. **Post-submit edit should require password+reason** — already
+   architecturally true via the existing `unlockEditBtn` / `unlockOverlay`
+   flow, but item-edit UI was not blocked when the inspection was in
+   `submitted`/`signed` state. A user could tap Pass/Fail and the
+   autosave would silently fail at the server (or worse, accidentally
+   succeed if rules ever loosen).
+
+**Plus the 4 follow-ups from the previous review report:**
+
+3. `confirmSignOff` always refreshes from cloud before status check.
+4. `submitInspection` revision-checks the in-memory override against
+   cloud `draftRevision` to catch multi-device staleness.
+5. Smoke tests promoted into `npm run check`.
+
+**Fixes shipped:**
+
+### 1. Sign pad accessibility-friendly fix (`inspect.html`)
+
+- Removed `maximum-scale=1.0, user-scalable=no` from `<meta viewport>`.
+  Page zoom is allowed again — accessibility (WCAG 1.4.4) restored.
+- `#sigPadOverlay`, `#sigPadHeader`, `#sigPadFooter` now have
+  `touch-action: auto` so pinch-zoom works there.
+- Canvas is bounded to `top:0; bottom:56px` (no longer fills sigPadBody).
+- New `#sigPadReleaseStrip` (56 px at the bottom of sigPadBody) shows
+  a hint "↕ พื้นที่ปรับซูม — ลากใช้นิ้วบีบเพื่อย่อ/ขยาย" and accepts
+  `touch-action: pinch-zoom` so the user can always un-zoom from there.
+- `initSigPad()` measures the canvas itself (not parent) so the dpr
+  scaling is correct for the 56 px-shorter drawing area.
+
+### 2. Edit-lock guard (`inspect.html`)
+
+- New helper `_isInspectionEditable()` returns false unless
+  `workflowStatus === 'draft' && !isFinal`.
+- `setResult`, `setSeverity`, `setNote`, `handlePhoto`, `removeItemPhoto`,
+  `addCustomItem`, `removeCustomItem` all early-return with a Thai toast
+  if not editable. The Back-to-Edit flow (existing password + reason)
+  is the ONLY way to re-enter draft.
+
+### 3. `confirmSignOff` — always refresh (`inspect.html`)
+
+Refresh happens unconditionally before the status check. Closes the
+race window where admin unlocks (cloud → draft) while inspector's local
+copy still says submitted; previously the pre-flight skipped the
+refresh and let the sign attempt proceed to a server-side rejection.
+
+### 4. `submitInspection` revision check (`src/data/firestore.js`)
+
+When `opts.inspectionOverride` is supplied, the function now reads the
+cloud doc first and compares `draftRevision`. If cloud is newer (another
+device or a background autosave landed), the cloud's items are used as
+the base and the user's mutable fields (`result`, `severity`, `note`,
+`photos`, plus any custom items) are replayed on top. Concurrent edits
+from a second device no longer get clobbered by a stale override.
+
+### 5. Smoke tests in CI (`package.json`)
+
+`npm run check` now runs `tests/smoke/user-walkthrough.js` and
+`tests/smoke/concurrent.js` after the other 7 suites. Adds 29 contract
+checks + 6 concurrent-race scenarios to the pre-deploy gate. New
+`npm run check:smoke` for quickly running just the smoke tier.
+
+**Files changed:**
+
+- `inspect.html` — viewport meta, sigPad CSS, `#sigPadReleaseStrip` DOM,
+  `_isInspectionEditable()` helper, 7 edit-paths guarded,
+  `confirmSignOff` always-refresh, `initSigPad()` canvas-measure fix.
+- `src/data/firestore.js` — `submitInspection` revision-check branch.
+- `tests/photo-queue-checks.js` — 3 stale tests updated for new shape.
+- `tests/smoke/user-walkthrough.js` — 9 new R-series asserts; cache-key
+  test made self-healing (parses live key out of inspect.html).
+- `package.json` — `check` and `check:syntax` include smoke tests.
+- `dashboard.html` / `defects.html` / `index.html` / `inspect.html` /
+  `manager.html` — cache-bumped `v=20260519-sigpad-zone`.
+
+**Tests:** check:syntax pass · photo-queue **146/146** · pdf-report
+102/102 · pdf-runtime 38/38 · bugfix4 16/16 · reliability-fixes 20/20 ·
+mobile-ui-readiness pass · add-room pass · user-walkthrough **29/29**
+contract checks · concurrent **6/6** (3 clean / 3 known-risk / 0 fail).
+
+**Deploy:** Hosting + cache key `v=20260519-sigpad-zone`.
+
+---
+
 ## 2026-05-19 - Timeout-budget invariant + cache-bump all pages
 
 **Request:** "เบื่อปัญหา time out มาก" — user explicitly asked to stop the

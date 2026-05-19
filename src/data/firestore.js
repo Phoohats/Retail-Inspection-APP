@@ -443,9 +443,44 @@ async function submitInspection(inspectionId, opts) {
 
   let inspection = null;
   if (opts.inspectionOverride && opts.inspectionOverride.id === inspectionId) {
-    // Single-authoritative-save path: use the UI's in-memory copy. This is
-    // the same snapshot the user just authored, so we don't re-read.
-    inspection = opts.inspectionOverride;
+    // 2026-05-19 — Multi-device safety: when a UI snapshot is handed in,
+    // re-fetch the cloud doc and compare draftRevision. If cloud has a
+    // newer revision (another device or background autosave landed
+    // between when this UI loaded and when the user tapped Submit), the
+    // override is stale. Fall back to the cloud copy with the user's
+    // mutable fields (item results + notes) replayed on top so we don't
+    // silently lose those edits but also don't clobber concurrent work.
+    let cloudCopy = null;
+    try { cloudCopy = await getInspectionById(inspectionId); }
+    catch (_) { /* cloud read failed; trust override */ }
+
+    if (cloudCopy &&
+        Number(cloudCopy.draftRevision || 0) >
+        Number(opts.inspectionOverride.draftRevision || 0)) {
+      // Cloud is newer. Replay user's item-level intent on top of cloud.
+      const userItemsById = {};
+      (opts.inspectionOverride.items || []).forEach(function(it) {
+        userItemsById[it.id] = it;
+      });
+      cloudCopy.items = (cloudCopy.items || []).map(function(it) {
+        const userIt = userItemsById[it.id];
+        if (!userIt) return it;
+        return Object.assign({}, it, {
+          result: userIt.result,
+          severity: userIt.severity,
+          note: userIt.note,
+          photos: userIt.photos || it.photos
+        });
+      });
+      // Carry over any custom items the user added that aren't on cloud
+      const cloudItemIds = new Set((cloudCopy.items || []).map(function(i){return i.id;}));
+      (opts.inspectionOverride.items || []).forEach(function(it) {
+        if (!cloudItemIds.has(it.id) && it.isCustom) cloudCopy.items.push(it);
+      });
+      inspection = cloudCopy;
+    } else {
+      inspection = opts.inspectionOverride;
+    }
   } else {
     // Backwards-compat: legacy callers (no override) still read first.
     inspection = await getInspectionById(inspectionId);

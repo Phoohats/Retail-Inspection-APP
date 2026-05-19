@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Retail Unit Inspection - Anvinest Retail</title>
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/base.css">
@@ -114,18 +114,31 @@
 .sheet-btn-cam{background:#1e3a8a;color:#fff}
 .sheet-btn-gal{background:#f0f4ff;color:#1e3a8a}
 .sheet-btn-cancel{background:var(--gray-lt);color:var(--text-muted);font-weight:500}
-/* ── Full-screen Signature Pad ─────────────────────────────── */
-#sigPadOverlay{position:fixed;inset:0;z-index:700;background:#fff;display:none;flex-direction:column;width:100vw;height:100vh;height:100dvh;overflow:hidden;touch-action:none;overscroll-behavior:none}
+/* ── Full-screen Signature Pad ───────────────────────────────
+   2026-05-19: layout strategy changed. Previously the WHOLE overlay
+   had touch-action:none, so a user who happened to have the page
+   pinch-zoomed before tapping "Sign" was stuck — the entire screen
+   became drawing area and they could not pinch-out to reach the
+   Confirm button. The viewport meta also disabled zoom globally
+   (an accessibility regression).
+   New strategy: touch-action:none ONLY on the canvas itself.
+   Header + footer + a small bottom "release strip" inside the body
+   allow native pinch-zoom so the user can always rescale to find
+   the Confirm button. */
+#sigPadOverlay{position:fixed;inset:0;z-index:700;background:#fff;display:none;flex-direction:column;width:100vw;height:100vh;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:auto}
 #sigPadOverlay.active{display:flex}
-#sigPadHeader{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--border);flex-shrink:0}
+#sigPadHeader{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--border);flex-shrink:0;touch-action:auto}
 #sigPadHeader h3{font-size:16px;font-weight:700;color:var(--text-primary)}
 #sigPadClose{border:none;background:none;font-size:22px;cursor:pointer;padding:4px 8px;color:var(--text-muted)}
-#sigPadBody{position:relative;flex:1;min-height:240px;height:calc(100dvh - 132px);overflow:hidden;touch-action:none}
-#sigPadCanvas{flex:1;width:100%;height:100%;display:block;cursor:crosshair;touch-action:none;background:#fafafa}
+#sigPadBody{position:relative;flex:1;min-height:240px;height:calc(100dvh - 132px);overflow:hidden;touch-action:auto}
+#sigPadCanvas{position:absolute;top:0;left:0;right:0;bottom:56px;display:block;cursor:crosshair;touch-action:none;background:#fafafa}
+/* "Release strip" — 56 px tall non-draw zone above the footer where
+   the user can pinch-zoom even with the page zoomed in. */
+#sigPadReleaseStrip{position:absolute;left:0;right:0;bottom:0;height:56px;background:linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,0.95) 60%);pointer-events:none;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;font-size:11px;color:#94a3b8;font-style:italic;touch-action:pinch-zoom}
 .sig-guide-line{position:absolute;left:5%;right:5%;border-top:1px dashed #ccc;pointer-events:none}
-#sigPadFooter{position:relative;z-index:3;background:#fff;display:flex;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border);flex-shrink:0}
+#sigPadFooter{position:relative;z-index:3;background:#fff;display:flex;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border);flex-shrink:0;touch-action:auto}
 #sigPadFooter .btn{flex:1;padding:13px}
-body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch-action:none;overscroll-behavior:none}
+body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overscroll-behavior:none}
 /* Signature preview thumbnail in sign-off form */
 #sigPreviewWrap{margin-top:8px;display:none}
 #sigPreview{border:1px solid var(--border);border-radius:8px;max-width:100%;max-height:120px;display:block}
@@ -375,7 +388,11 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
   <div id="sigPadBody">
     <canvas id="sigPadCanvas"></canvas>
     <div class="sig-guide-line" style="top:60%"></div>
-    <div style="position:absolute;bottom:12px;left:0;right:0;text-align:center;font-size:12px;color:#bbb;pointer-events:none">วาดลายเซ็นบนพื้นที่ด้านบน</div>
+    <!-- "Release strip" (2026-05-19): 56 px bottom zone where the
+         canvas is NOT drawn. touch-action: pinch-zoom so the user
+         can still pinch to un-zoom and reach the Confirm button
+         even if they zoomed in before opening the sig pad. -->
+    <div id="sigPadReleaseStrip" aria-hidden="true">↕ พื้นที่ปรับซูม — ลากใช้นิ้วบีบเพื่อย่อ/ขยาย</div>
   </div>
   <div id="sigPadFooter">
     <button class="btn btn-outline" onclick="clearSigPad()">🗑️ ล้าง</button>
@@ -515,16 +532,16 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260519-timeout-budget"></script>
-<script src="src/data/firestore.js?v=20260519-timeout-budget"></script>
-<script src="src/data/storage.js?v=20260519-timeout-budget"></script>
-<script src="src/data/checklist-template.js?v=20260519-timeout-budget"></script>
-<script src="src/print/pdfFonts.js?v=20260519-timeout-budget"></script>
-<script src="src/print/pdfImages.js?v=20260519-timeout-budget"></script>
-<script src="src/print/signatureAdapter.js?v=20260519-timeout-budget"></script>
-<script src="src/print/pdfDocDef.js?v=20260519-timeout-budget"></script>
-<script src="src/print/pdfReport.js?v=20260519-timeout-budget"></script>
-<script src="src/print/pdfShare.js?v=20260519-timeout-budget"></script>
+<script src="src/config/firebase.js?v=20260519-sigpad-zone"></script>
+<script src="src/data/firestore.js?v=20260519-sigpad-zone"></script>
+<script src="src/data/storage.js?v=20260519-sigpad-zone"></script>
+<script src="src/data/checklist-template.js?v=20260519-sigpad-zone"></script>
+<script src="src/print/pdfFonts.js?v=20260519-sigpad-zone"></script>
+<script src="src/print/pdfImages.js?v=20260519-sigpad-zone"></script>
+<script src="src/print/signatureAdapter.js?v=20260519-sigpad-zone"></script>
+<script src="src/print/pdfDocDef.js?v=20260519-sigpad-zone"></script>
+<script src="src/print/pdfReport.js?v=20260519-sigpad-zone"></script>
+<script src="src/print/pdfShare.js?v=20260519-sigpad-zone"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -880,7 +897,31 @@ function switchCat(catId) {
   renderChecklist(catId);
 }
 
+// 2026-05-19: Defense-in-depth guard. After Submit & Sign the inspection
+// must be read-only unless the user goes through the "Back to Edit"
+// password+reason flow (which sets workflowStatus back to 'draft' and
+// pushes the previous sign into signHistory). Without this guard the
+// UI would let a user tap Pass/Fail on items in a submitted/signed
+// state — the autosave would then try to write to a non-draft doc and
+// hit a server-side rule rejection (silent or visible depending on
+// Firestore rules). Refuse the mutation up-front with a clear toast.
+function _isInspectionEditable() {
+  if (!inspection) return false;
+  if (inspection.workflowStatus !== 'draft') return false;
+  if (_isInspectionFinal(inspection)) return false;
+  return true;
+}
+
+function _refuseEditWithToast() {
+  const status = (inspection && inspection.workflowStatus) || 'unknown';
+  showToast(
+    'แก้ไขไม่ได้: รายงานอยู่ในสถานะ ' + status + ' — กด ↩ Edit (ต้องใช้รหัสและเหตุผล) เพื่อแก้',
+    'error'
+  );
+}
+
 function setResult(itemId, result) {
+  if (!_isInspectionEditable()) return _refuseEditWithToast();
   const item = findItem(itemId);
   const current = item.result || item.status || 'pending';
   const next = current === result && !item.forcedPass ? 'pending' : result;
@@ -894,6 +935,7 @@ function setResult(itemId, result) {
 }
 
 function setSeverity(itemId, severity) {
+  if (!_isInspectionEditable()) return _refuseEditWithToast();
   const item = findItem(itemId);
   if (!item) return;
   if (!['minor', 'major', 'critical'].includes(severity)) return;
@@ -902,6 +944,7 @@ function setSeverity(itemId, severity) {
 }
 
 function setNote(itemId, note) {
+  if (!_isInspectionEditable()) return _refuseEditWithToast();
   const item = findItem(itemId);
   if (!item) return;
   item.note = note;
@@ -949,6 +992,7 @@ function queuePhotoRetry(photo, itemId, file, photoType) {
 }
 
 async function handlePhoto(itemId, input) {
+  if (!_isInspectionEditable()) { input.value = ''; return _refuseEditWithToast(); }
   const files = Array.from(input.files || []);
   input.value = '';
   if (!files.length) return;
@@ -1785,6 +1829,7 @@ function renderPhotoGrid(item) {
 }
 
 async function removeItemPhoto(itemId, photoIndex) {
+  if (!_isInspectionEditable()) return _refuseEditWithToast();
   const item = findItem(itemId);
   if (!item || !Array.isArray(item.photos)) return;
   if (!confirm('Delete this photo and retake/select another one?')) return;
@@ -1801,6 +1846,7 @@ async function removeItemPhoto(itemId, photoIndex) {
 }
 
 async function addCustomItem() {
+  if (!_isInspectionEditable()) return _refuseEditWithToast();
   const nameEl = document.getElementById('customItemName');
   const catEl  = document.getElementById('customItemCategory');
   const name   = (nameEl.value || '').trim();
@@ -1831,6 +1877,7 @@ async function addCustomItem() {
 }
 
 async function removeCustomItem(itemId) {
+  if (!_isInspectionEditable()) return _refuseEditWithToast();
   const item = findItem(itemId);
   if (!item || !item.isCustom) return;
   if (!confirm(`ลบรายการ "${item.name}" หรือไม่?`)) return;
@@ -2127,9 +2174,13 @@ function unlockSigPadScroll() {
 function initSigPad() {
   const canvas = document.getElementById('sigPadCanvas');
   if (!canvas) { console.error("sigPadCanvas not found"); return; }
-  const wrap = canvas.parentElement;
   const dpr = window.devicePixelRatio || 1;
-  const rect = wrap.getBoundingClientRect();
+  // 2026-05-19: measure the canvas itself (not the parent) so the
+  // 56 px release strip at the bottom of #sigPadBody is excluded
+  // from the drawing area. Falls back to the parent rect for the
+  // very first render before layout has settled.
+  let rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) rect = canvas.parentElement.getBoundingClientRect();
   const width = Math.max(Math.floor(rect.width), 280);
   const height = Math.max(Math.floor(rect.height), 240);
   canvas.width = Math.floor(width * dpr);
@@ -2348,14 +2399,19 @@ async function uploadSignatureSafe(blob, dataUrl, signatureRole) {
 }
 
 async function confirmSignOff() {
-  if (inspection && inspection.workflowStatus !== 'submitted') {
+  // 2026-05-19: ALWAYS refresh from cloud before signing, not only when
+  // local says not-submitted. Closes the race where admin unlocks
+  // (cloud=draft) while inspector's local copy still says submitted —
+  // previously the pre-flight skipped the refresh and let the inspector
+  // attempt a sign-off that would only fail at the server-side rules.
+  if (inspection && inspection.id) {
     try {
       const latest = await getInspectionById(inspection.id);
       if (latest) inspection = latest;
-    } catch (_) {}
-    if (!inspection || inspection.workflowStatus !== 'submitted') {
-      return showToast('ยังลงนามไม่ได้: กรุณากด Review & Sign ให้ Submit สำเร็จก่อน', 'error');
-    }
+    } catch (_) { /* keep local copy on read failure; rules will catch */ }
+  }
+  if (!inspection || inspection.workflowStatus !== 'submitted') {
+    return showToast('ยังลงนามไม่ได้: กรุณากด Review & Sign ให้ Submit สำเร็จก่อน', 'error');
   }
   const staffName = document.getElementById('soStaffName').value.trim();
   const staffOrganization = document.getElementById('soStaffOrg').value.trim();
