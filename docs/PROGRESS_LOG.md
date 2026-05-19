@@ -1,5 +1,78 @@
 # Retail Inspection App - Progress Log
 
+## 2026-05-19 - Anvinest brand · Round 2 · Hamburger drawer + Desktop sidebar
+
+**Scope:** add app-wide navigation (hamburger drawer on mobile, pinned
+sidebar on desktop ≥ 1080 px) without touching any of the existing
+page HTML content. Runtime DOM injection from a single shared JS file.
+
+**New file `assets/js/anvinest-nav.js` (~120 lines):**
+
+- On `DOMContentLoaded`, injects:
+  1. A hamburger button as the first child of `.app-header` `.header-left`
+  2. A drawer `<aside class="anv-drawer">` with the full nav (Rooms /
+     Dashboard / Defects / Manager) + a footer slot for the Round-3
+     Brand Settings entry (placeholder, marked `disabled`)
+  3. An overlay `<div class="anv-drawer-overlay">` for tap-to-close
+- Wires up: hamburger → open, close button / overlay / ESC key → close,
+  tap nav link → close-then-navigate.
+- Active item is highlighted via a regex match on `location.pathname`.
+
+**CSS in `anvinest-theme.css` (Round-2 block ~180 lines):**
+
+- `.anv-menu-btn` — 40×40 transparent header button, white ☰, hover-fill
+- `.anv-drawer` — 280 px wide dark teal panel, `transform: translateX(-100%)`
+  by default, `translateX(0)` when `.active`. 0.25 s ease transition.
+- `.anv-drawer-overlay` — fixed `inset: 0` semi-transparent dark + blur,
+  tap to close.
+- `body.anv-drawer-open` — `overflow: hidden` so the page underneath
+  doesn't scroll while the drawer is open.
+
+**Responsive behavior (the heart of Round 2):**
+
+```
+@media (min-width: 1080px) {
+  .anv-drawer        { transform: none; width: 240px; }  /* pinned */
+  .anv-menu-btn      { display: none; }                   /* hide ☰ */
+  .anv-drawer-close  { display: none; }                   /* no close X */
+  .anv-drawer-overlay{ display: none; }                   /* no veil */
+  body               { padding-left: 240px; }             /* push content */
+  .bottom-nav        { display: none; }                   /* sidebar wins */
+}
+```
+
+So the same HTML/CSS/JS gives:
+- **Mobile (< 1080 px):** hamburger top-left, slide-in drawer, overlay,
+  bottom-nav still works for muscle memory.
+- **Desktop (≥ 1080 px):** sidebar pinned permanently, hamburger and
+  bottom-nav hidden, body offset by 240 px, executive feel.
+
+**HTML changes (5 files):**
+
+- `index.html`, `inspect.html`, `dashboard.html`, `defects.html`,
+  `manager.html` — single `<script src="assets/js/anvinest-nav.js?v=20260519-anvinest-r2"></script>` line added before `</body>`.
+  No structural HTML changes.
+- CSS cache key bumped to `v=20260519-anvinest-r2`.
+
+**Accessibility:**
+
+- Hamburger has `aria-label`, `aria-controls`, `aria-expanded`.
+- Drawer has `aria-label="Main navigation"`, `aria-hidden` toggled on
+  open/close.
+- ESC key closes the drawer.
+- Nav items are real `<a href>` so right-click / cmd-click / keyboard
+  Enter all work.
+- `.anv-nav-item.disabled` carries `aria-disabled="true"`.
+
+**Tests:** check:syntax PASS · photo-queue 146/146 · pdf-report 102/102 ·
+pdf-runtime 38/38 · user-walkthrough 29/29 · concurrent 6/6 · plus a new
+local contract test for the nav (17/17 — DOM helpers + CSS rules +
+script tag in all 5 HTMLs).
+
+**Deploy:** Firebase Hosting · cache key `v=20260519-anvinest-r2`.
+
+---
+
 ## 2026-05-19 - Anvinest brand rebrand · Round 1 · Visual theme overlay
 
 **User request (confirmed answers to 4 design questions):**

@@ -1,0 +1,159 @@
+/* ============================================================
+   Anvinest Navigation — Hamburger drawer (mobile) + Sidebar (desktop)
+   Round 2 of brand-system rollout · 2026-05-19
+
+   How it works:
+   - On every page that loads this script, the DOMContentLoaded
+     handler injects:
+       1. A hamburger button into .app-header (left side)
+       2. A drawer <aside class="anv-drawer"> with the full nav
+       3. An overlay <div class="anv-drawer-overlay"> for tap-to-close
+   - CSS in anvinest-theme.css controls responsive behavior:
+       * < 1080 px → drawer hidden, slides in on hamburger tap
+       * ≥ 1080 px → drawer pinned permanently, hamburger hidden,
+                     body gets padding-left: 240px
+   - No HTML changes needed in the 5 pages beyond the <script> tag.
+   ============================================================ */
+
+(function () {
+  'use strict';
+
+  // ── Inline Anvinest mark — same as anvinest-theme.css uses ──
+  const LOGO_SVG = '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
+    + '<path d="M4 36 L20 18 L28 24 L36 18 L44 24 L60 36 L60 40 L4 40 Z" fill="#fff"/>'
+    + '<rect x="28" y="32" width="8" height="8" fill="#fff"/></svg>';
+
+  // ── Nav entries — keep small, action-oriented ──
+  // active: regex matched against location.pathname so the right
+  // item gets highlighted on each page.
+  const NAV = [
+    { href: 'index.html',     icon: '🏠', label: 'ห้องทั้งหมด',  sub: 'Rooms',         active: /index\.html|inspect\.html|^\/$/i },
+    { href: 'dashboard.html', icon: '📊', label: 'Dashboard',  sub: 'ภาพรวม',         active: /dashboard\.html/i },
+    { href: 'defects.html',   icon: '⚠️', label: 'Defects',    sub: 'ปัญหาที่พบ',     active: /defects\.html/i },
+    { href: 'manager.html',   icon: '🔐', label: 'Manager',    sub: 'เครื่องมือ',     active: /manager\.html/i }
+  ];
+
+  // Bottom secondary items (appears at the foot of the drawer)
+  const NAV_FOOTER = [
+    // Round 3 will replace this href with the real Brand Settings page
+    { icon: '🎨', label: 'Brand Settings', sub: 'เร็ว ๆ นี้ (Round 3)', disabled: true }
+  ];
+
+  function buildDrawer() {
+    const path = (location.pathname || '').toLowerCase();
+    const isActive = (rx) => rx.test(path);
+
+    const navHTML = NAV.map(function (item) {
+      const cls = 'anv-nav-item' + (isActive(item.active) ? ' active' : '');
+      return ''
+        + '<a class="' + cls + '" href="' + item.href + '">'
+        +   '<span class="anv-nav-icon" aria-hidden="true">' + item.icon + '</span>'
+        +   '<span class="anv-nav-text">'
+        +     '<span class="anv-nav-label">' + item.label + '</span>'
+        +     '<span class="anv-nav-sub">' + item.sub + '</span>'
+        +   '</span>'
+        + '</a>';
+    }).join('');
+
+    const footerHTML = NAV_FOOTER.map(function (item) {
+      const cls = 'anv-nav-item' + (item.disabled ? ' disabled' : '');
+      return ''
+        + '<a class="' + cls + '"' + (item.disabled ? ' aria-disabled="true"' : '') + '>'
+        +   '<span class="anv-nav-icon" aria-hidden="true">' + item.icon + '</span>'
+        +   '<span class="anv-nav-text">'
+        +     '<span class="anv-nav-label">' + item.label + '</span>'
+        +     '<span class="anv-nav-sub">' + item.sub + '</span>'
+        +   '</span>'
+        + '</a>';
+    }).join('');
+
+    const drawerHTML = ''
+      + '<aside class="anv-drawer" id="anvDrawer" aria-label="Main navigation" aria-hidden="true">'
+      +   '<div class="anv-drawer-head">'
+      +     '<div class="anv-drawer-logo">' + LOGO_SVG + '</div>'
+      +     '<div class="anv-drawer-brand">'
+      +       '<div class="anv-drawer-name">ANVINEST</div>'
+      +       '<div class="anv-drawer-sub">Development Partners</div>'
+      +     '</div>'
+      +     '<button type="button" class="anv-drawer-close" aria-label="ปิดเมนู" id="anvDrawerClose">✕</button>'
+      +   '</div>'
+      +   '<nav class="anv-nav">' + navHTML + '</nav>'
+      +   '<div class="anv-drawer-spacer"></div>'
+      +   '<nav class="anv-nav anv-nav-footer">' + footerHTML + '</nav>'
+      +   '<div class="anv-drawer-meta">Retail Inspection · v1.0</div>'
+      + '</aside>'
+      + '<div class="anv-drawer-overlay" id="anvDrawerOverlay" aria-hidden="true"></div>';
+
+    document.body.insertAdjacentHTML('beforeend', drawerHTML);
+  }
+
+  function injectHamburger() {
+    const header = document.querySelector('.app-header');
+    if (!header) return;
+    // If a hamburger is already there (e.g. someone manually added one)
+    // do not duplicate.
+    if (header.querySelector('.anv-menu-btn')) return;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'anv-menu-btn';
+    btn.setAttribute('aria-label', 'เปิดเมนู');
+    btn.setAttribute('aria-controls', 'anvDrawer');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.innerHTML = '<span aria-hidden="true">☰</span>';
+
+    // Insert as the very first child of .header-left (or the header
+    // itself if .header-left is missing).
+    const left = header.querySelector('.header-left') || header;
+    left.insertBefore(btn, left.firstChild);
+  }
+
+  function wire() {
+    const drawer = document.getElementById('anvDrawer');
+    const overlay = document.getElementById('anvDrawerOverlay');
+    const closeBtn = document.getElementById('anvDrawerClose');
+    const openBtn = document.querySelector('.anv-menu-btn');
+    if (!drawer || !overlay) return;
+
+    function setOpen(state) {
+      drawer.classList.toggle('active', state);
+      overlay.classList.toggle('active', state);
+      drawer.setAttribute('aria-hidden', state ? 'false' : 'true');
+      overlay.setAttribute('aria-hidden', state ? 'false' : 'true');
+      if (openBtn) openBtn.setAttribute('aria-expanded', state ? 'true' : 'false');
+      document.body.classList.toggle('anv-drawer-open', state);
+    }
+
+    if (openBtn)  openBtn.addEventListener('click', function () { setOpen(true); });
+    if (closeBtn) closeBtn.addEventListener('click', function () { setOpen(false); });
+    overlay.addEventListener('click', function () { setOpen(false); });
+
+    // ESC closes the drawer
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && drawer.classList.contains('active')) {
+        setOpen(false);
+      }
+    });
+
+    // Tapping a nav link inside the drawer closes the drawer first so
+    // the next page render isn't competing with a slide-out animation.
+    drawer.querySelectorAll('a.anv-nav-item:not(.disabled)').forEach(function (a) {
+      a.addEventListener('click', function () { setOpen(false); });
+    });
+  }
+
+  // ── Bootstrap ──
+  function init() {
+    // Don't run twice on the same page.
+    if (document.getElementById('anvDrawer')) return;
+    buildDrawer();
+    injectHamburger();
+    wire();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();

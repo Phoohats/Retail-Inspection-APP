@@ -405,3 +405,244 @@ body {
   background: #FEE4E2 !important;
   color: #991B1B !important;
 }
+
+
+/* ============================================================
+   ROUND 2 (2026-05-19) — Navigation drawer + Desktop sidebar
+   Injected at runtime by assets/js/anvinest-nav.js.
+   - < 1080 px: hamburger button visible, drawer hidden, slides
+                in from left when opened.
+   - ≥ 1080 px: drawer pinned permanently (sidebar), hamburger
+                hidden, body pushed right to leave room.
+   ============================================================ */
+
+/* ── Hamburger button (inside .app-header) ──────────────────── */
+.anv-menu-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .10);
+  border: 1px solid rgba(255, 255, 255, .20);
+  color: #fff;
+  font-size: 18px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0;
+  transition: background .15s;
+}
+.anv-menu-btn:hover, .anv-menu-btn:focus {
+  background: rgba(255, 255, 255, .20);
+  outline: none;
+}
+.anv-menu-btn span {
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* ── Drawer container ──────────────────────────────────────── */
+.anv-drawer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 280px;
+  max-width: 86vw;
+  background: var(--anv-brand-2);
+  color: #fff;
+  z-index: 1000;
+  transform: translateX(-100%);
+  transition: transform .25s ease;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 6px 0 24px rgba(15, 78, 73, .25);
+  overscroll-behavior: contain;
+  overflow-y: auto;
+  /* Respect iOS safe area on phones with notch */
+  padding-top: env(safe-area-inset-top, 0);
+  padding-bottom: env(safe-area-inset-bottom, 0);
+}
+.anv-drawer.active { transform: translateX(0); }
+
+/* Drawer header */
+.anv-drawer-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 18px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, .10);
+}
+.anv-drawer-logo {
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(255, 255, 255, .26);
+  border-radius: 8px;
+  padding: 6px;
+  background: rgba(255, 255, 255, .08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.anv-drawer-logo svg { width: 100%; height: 100%; display: block; }
+.anv-drawer-brand { flex: 1; min-width: 0; }
+.anv-drawer-name {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  line-height: 1.1;
+  color: #fff;
+}
+.anv-drawer-sub {
+  margin-top: 3px;
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, .72);
+  line-height: 1.2;
+}
+.anv-drawer-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .08);
+  border: 0;
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background .15s;
+}
+.anv-drawer-close:hover, .anv-drawer-close:focus {
+  background: rgba(255, 255, 255, .18);
+  outline: none;
+}
+
+/* Drawer nav list */
+.anv-nav {
+  padding: 12px 10px;
+  display: grid;
+  gap: 2px;
+}
+.anv-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: rgba(255, 255, 255, .78);
+  text-decoration: none;
+  min-height: 48px;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background .12s, color .12s;
+}
+.anv-nav-item:hover {
+  background: rgba(255, 255, 255, .08);
+  color: #fff;
+}
+.anv-nav-item.active {
+  background: rgba(255, 255, 255, .14);
+  color: #fff;
+  font-weight: 700;
+}
+.anv-nav-item.active .anv-nav-label { font-weight: 700; }
+.anv-nav-item.disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.anv-nav-item.disabled:hover { background: transparent; }
+.anv-nav-icon {
+  font-size: 20px;
+  width: 28px;
+  text-align: center;
+  flex-shrink: 0;
+}
+.anv-nav-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  min-width: 0;
+}
+.anv-nav-label {
+  font-size: 14px;
+  font-weight: 500;
+  color: inherit;
+}
+.anv-nav-sub {
+  font-size: 11px;
+  opacity: 0.72;
+  margin-top: 2px;
+  letter-spacing: 0.02em;
+}
+
+/* Footer nav section (Brand Settings etc.) — pushed to the bottom */
+.anv-drawer-spacer { flex: 1; min-height: 12px; }
+.anv-nav-footer {
+  border-top: 1px solid rgba(255, 255, 255, .10);
+  padding: 8px 10px 6px;
+}
+.anv-drawer-meta {
+  padding: 10px 22px 18px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, .35);
+}
+
+/* ── Overlay (tap outside to close) ────────────────────────── */
+.anv-drawer-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 35, 33, .55);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  z-index: 999;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s ease;
+}
+.anv-drawer-overlay.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* When drawer is open, lock body scroll on mobile */
+body.anv-drawer-open {
+  overflow: hidden;
+}
+
+/* ── Desktop sidebar mode (≥ 1080 px) ──────────────────────── */
+@media (min-width: 1080px) {
+  /* Pin the drawer permanently as a sidebar */
+  .anv-drawer {
+    transform: none !important;
+    box-shadow: none;
+    border-right: 1px solid rgba(255, 255, 255, .06);
+    width: 240px;
+    max-width: 240px;
+  }
+  /* No need for hamburger or overlay on desktop */
+  .anv-menu-btn { display: none !important; }
+  .anv-drawer-close { display: none !important; }
+  .anv-drawer-overlay { display: none !important; }
+  /* Push the rest of the page right to make room for the sidebar */
+  body { padding-left: 240px; }
+  /* Sticky header stays at the top of the content area, not the
+     full viewport, otherwise it would overlap the sidebar visually */
+  .app-header { left: 0; }
+  /* Hide the bottom-nav on desktop since the sidebar covers nav */
+  .bottom-nav { display: none !important; }
+  .main { padding-bottom: 32px !important; }
+}
+
+/* ── Mobile drawer header behaviour ──────────────────────────
+   When the drawer is opened, the .app-header's logo would overlap
+   the drawer's logo briefly. Hide the page logo while drawer is open. */
+@media (max-width: 1079px) {
+  body.anv-drawer-open .app-header { /* visually neutral */ }
+}
