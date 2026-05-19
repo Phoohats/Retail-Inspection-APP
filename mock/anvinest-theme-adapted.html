@@ -1,0 +1,1382 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Anvinest Theme · Adapted for Production · Mobile-first</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   P-UI Adapted Mockup — keeps Anvinest's executive tone from
+   the user's mockup but refits to:
+     1. Mobile-first (iPhone LINE WebView is the primary device)
+     2. Existing app's 5 pages (index / inspect / dashboard /
+        defects / manager)
+     3. Existing components (KPI cards, sticky bottom nav, sigPad,
+        room cards, checklist items)
+   Side-by-side with the current production look so you can see
+   what changes and what stays.
+   ============================================================ */
+
+:root {
+  /* Brand — taken from user's mockup */
+  --brand:        #176A61;
+  --brand-2:      #0F4E49;
+  --brand-soft:   #E6F1EF;
+  --brand-tint:   #F0F7F5;
+  --gold:         #B88A44;
+  --gold-soft:    #FFF9EF;
+  --gold-line:    #EAD4AD;
+  /* Neutral */
+  --ink:          #142321;
+  --muted:        #687775;
+  --line:         #DBE4E2;
+  --line-soft:    #EAEFEE;
+  --surface:      #FFFFFF;
+  --page:        #F6F8F7;
+  /* Semantic — kept as universal signals */
+  --pass:         #187447;
+  --pass-soft:    #DCFCE7;
+  --fail:         #B42318;
+  --fail-soft:    #FEE4E2;
+  --warn:         #B76E00;
+  --warn-soft:    #FEF3C7;
+  /* Sizing */
+  --radius-sm:    6px;
+  --radius:       8px;
+  --radius-lg:    12px;
+  --shadow-sm:    0 1px 3px rgba(17, 35, 32, .06);
+  --shadow:       0 8px 24px rgba(17, 35, 32, .08);
+  --shadow-lg:    0 18px 45px rgba(17, 35, 32, .12);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: "Inter", "Sarabun", system-ui, -apple-system, sans-serif;
+  background: var(--page);
+  color: var(--ink);
+  line-height: 1.55;
+  padding-bottom: 60px;
+}
+button, input, select { font: inherit; }
+button { cursor: pointer; }
+
+/* ── Document header ── */
+.doc-header {
+  background: linear-gradient(135deg, var(--brand-2), var(--brand));
+  color: white;
+  padding: 36px 24px;
+  text-align: center;
+}
+.doc-header h1 {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+.doc-header p {
+  margin-top: 8px;
+  font-size: 13px;
+  opacity: 0.85;
+  max-width: 600px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.wrap { max-width: 1280px; margin: 24px auto; padding: 0 16px; }
+
+.section-h {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 32px 0 16px;
+}
+.section-h .n {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  background: var(--brand);
+  color: white;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 700;
+  font-size: 14px;
+}
+.section-h h2 {
+  font-size: 20px;
+  font-weight: 700;
+}
+.section-h .sub {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.card-pad { padding: 20px; }
+
+.muted { color: var(--muted); }
+
+/* ──────────────────────────────────────────────────────────────
+   COMPATIBILITY MATRIX
+   ──────────────────────────────────────────────────────────── */
+.compat-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.compat-table th, .compat-table td {
+  text-align: left;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.compat-table th {
+  background: var(--brand-tint);
+  color: var(--brand-2);
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.tag.ok    { background: var(--pass-soft); color: var(--pass); }
+.tag.warn  { background: var(--warn-soft); color: var(--warn); }
+.tag.adapt { background: var(--brand-soft); color: var(--brand-2); }
+.tag.no    { background: var(--fail-soft); color: var(--fail); }
+
+/* ──────────────────────────────────────────────────────────────
+   PHONE FRAME — for showing actual app pages styled
+   ──────────────────────────────────────────────────────────── */
+.phone-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 24px;
+  margin-top: 16px;
+}
+.phone-col h4 {
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 10px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+.phone {
+  width: 100%;
+  max-width: 380px;
+  margin: 0 auto;
+  border: 10px solid #111;
+  border-radius: 38px;
+  overflow: hidden;
+  background: var(--page);
+  box-shadow: var(--shadow-lg);
+}
+.phone-screen {
+  height: 720px;
+  overflow-y: auto;
+  background: var(--page);
+  font-size: 13px;
+}
+.phone-statusbar {
+  height: 32px;
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 22px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+  position: sticky; top: 0; z-index: 10;
+  border-bottom: 1px solid var(--line);
+}
+
+/* ──────────────────────────────────────────────────────────────
+   APP-LEVEL THEMING — Anvinest version
+   ──────────────────────────────────────────────────────────── */
+.app-header {
+  background: var(--brand-2);
+  color: white;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.app-header .logo {
+  width: 40px; height: 40px;
+  border-radius: 8px;
+  background: rgba(255,255,255,.10);
+  border: 1px solid rgba(255,255,255,.20);
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  padding: 6px;
+}
+.app-header .logo svg { width: 100%; height: 100%; }
+.app-header .brand-text { flex: 1; min-width: 0; }
+.app-header .brand-text .name {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+.app-header .brand-text .app {
+  margin-top: 3px;
+  font-size: 10px;
+  letter-spacing: .12em;
+  color: rgba(255,255,255,.72);
+  text-transform: uppercase;
+}
+.app-header .menu-btn {
+  width: 36px; height: 36px;
+  border-radius: 8px;
+  background: rgba(255,255,255,.10);
+  border: 0;
+  color: white;
+  font-size: 18px;
+  display: flex; align-items: center; justify-content: center;
+}
+
+/* OLD header (for comparison) */
+.app-header-old {
+  background: linear-gradient(135deg, #1e3a5f, #2563eb);
+  color: white;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.app-header-old .h {
+  width: 36px; height: 36px;
+  background: rgba(255,255,255,.18);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px;
+}
+.app-header-old .t .name { font-size: 14px; font-weight: 700; }
+.app-header-old .t .sub { font-size: 10px; opacity: .85; margin-top: 2px; }
+
+/* KPI cards */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 14px;
+}
+.kpi {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 12px;
+  border-top: 3px solid var(--brand);
+}
+.kpi.pass { border-top-color: var(--pass); }
+.kpi.fail { border-top-color: var(--fail); }
+.kpi.warn { border-top-color: var(--warn); }
+.kpi .label { font-size: 11px; color: var(--muted); font-weight: 500; }
+.kpi .value { font-size: 24px; font-weight: 800; margin-top: 4px; letter-spacing: -.02em; }
+.kpi .unit { font-size: 11px; color: var(--muted); margin-left: 2px; font-weight: 500; }
+
+/* Inspection list / room cards */
+.list-section { padding: 0 14px; }
+.list-section h3 {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  margin: 8px 0 8px;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.unit-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--brand);
+  border-radius: var(--radius);
+  padding: 14px;
+  margin-bottom: 10px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.unit-card.pass { border-left-color: var(--pass); }
+.unit-card.fail { border-left-color: var(--fail); }
+.unit-card.pend { border-left-color: var(--warn); }
+.unit-card .info { flex: 1; min-width: 0; }
+.unit-card .unit-no { font-weight: 700; font-size: 14px; }
+.unit-card .meta { font-size: 11px; color: var(--muted); margin-top: 3px; }
+.unit-card .score {
+  width: 40px; height: 40px;
+  border-radius: 8px;
+  background: var(--brand-tint);
+  color: var(--brand-2);
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 16px;
+}
+.unit-card.pass .score { background: var(--pass-soft); color: var(--pass); }
+.unit-card.fail .score { background: var(--fail-soft); color: var(--fail); }
+.unit-card.pend .score { background: var(--warn-soft); color: var(--warn); }
+
+/* Bottom nav (existing pattern, retheme) */
+.bottom-nav {
+  position: sticky;
+  bottom: 0;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+  display: flex;
+  z-index: 5;
+}
+.bn-item {
+  flex: 1 1 0;
+  border: 0;
+  background: transparent;
+  padding: 6px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  color: var(--muted);
+  font-size: 10px;
+}
+.bn-item.active { color: var(--brand); font-weight: 700; }
+.bn-item .icon { font-size: 18px; line-height: 1; }
+.bn-item.add .icon {
+  width: 36px; height: 36px;
+  background: var(--brand);
+  color: white;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  margin-bottom: 2px;
+  font-size: 22px;
+  font-weight: 300;
+  box-shadow: 0 6px 14px rgba(23, 106, 97, .35);
+}
+.bn-item.add { color: var(--brand); font-weight: 700; }
+
+/* Sticky primary action (alternative to bottom-nav for inspect page) */
+.sticky-action {
+  position: sticky;
+  bottom: 0;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  gap: 10px;
+  z-index: 5;
+}
+.sticky-action .btn { flex: 1; }
+
+/* Buttons */
+.btn {
+  min-height: 44px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  padding: 0 16px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: all .12s;
+}
+.btn:hover { border-color: var(--brand); color: var(--brand); }
+.btn.primary {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: white;
+  box-shadow: 0 8px 18px rgba(23, 106, 97, .22);
+}
+.btn.primary:hover { background: var(--brand-2); color: white; }
+.btn.gold {
+  background: var(--gold-soft);
+  border-color: var(--gold-line);
+  color: var(--gold);
+}
+.btn.danger {
+  background: var(--fail-soft);
+  border-color: transparent;
+  color: var(--fail);
+}
+.btn.sm { min-height: 36px; padding: 0 12px; font-size: 12px; }
+
+/* Inspect page — checklist item */
+.checklist-section {
+  background: var(--surface);
+  margin: 8px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.checklist-section .head {
+  background: var(--brand-tint);
+  padding: 10px 14px;
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--brand-2);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.checklist-section .head .count {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.checklist-item {
+  padding: 12px 14px;
+  border-top: 1px solid var(--line-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.checklist-item:first-of-type { border-top: 0; }
+.checklist-item .name { font-weight: 600; font-size: 13px; }
+.status-row {
+  display: flex;
+  gap: 6px;
+}
+.status-btn {
+  flex: 1;
+  min-height: 36px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--muted);
+}
+.status-btn.active.pass { border-color: var(--pass); background: var(--pass-soft); color: var(--pass); }
+.status-btn.active.fail { border-color: var(--fail); background: var(--fail-soft); color: var(--fail); }
+.status-btn.active.na   { border-color: var(--muted); background: var(--line-soft); color: var(--ink); }
+
+/* Signature pad mini-preview */
+.sigpad {
+  background: white;
+  margin: 12px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.sigpad .head {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 700;
+  font-size: 13px;
+}
+.sigpad .draw-wrap {
+  margin: 8px 12px;
+  height: 180px;
+  border: 2px solid var(--gold);
+  border-radius: var(--radius);
+  background: #fafafa;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-style: italic;
+  font-size: 12px;
+}
+.sigpad .release {
+  padding: 16px 14px 0;
+  text-align: center;
+  font-size: 11px;
+  color: var(--muted);
+  font-style: italic;
+}
+.sigpad .footer {
+  padding: 12px 14px;
+  display: flex;
+  gap: 8px;
+}
+.sigpad .footer button { flex: 1; }
+
+/* ──────────────────────────────────────────────────────────────
+   BRAND SETTINGS panel — for desktop
+   ──────────────────────────────────────────────────────────── */
+.brand-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 24px;
+  align-items: start;
+}
+@media (max-width: 920px) {
+  .brand-settings { grid-template-columns: 1fr; }
+}
+
+.field { margin-bottom: 14px; }
+.field label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+.field input[type="text"], .field select {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius);
+  background: white;
+  font-size: 14px;
+}
+.field input[type="text"]:focus, .field select:focus {
+  outline: none; border-color: var(--brand);
+}
+.color-row { display: flex; gap: 10px; align-items: center; }
+.color-row input[type="color"] {
+  width: 50px; height: 38px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.color-row .hex {
+  flex: 1;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.upload-zone {
+  border: 2px dashed var(--line);
+  border-radius: var(--radius);
+  padding: 18px;
+  text-align: center;
+  background: var(--brand-tint);
+  cursor: pointer;
+  transition: border-color .12s;
+}
+.upload-zone:hover { border-color: var(--brand); }
+.upload-zone .icon { font-size: 28px; color: var(--brand); }
+.upload-zone .text { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+.preview-card {
+  background: var(--brand-tint);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px;
+}
+.preview-card h5 {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--brand-2);
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  margin-bottom: 10px;
+}
+
+/* Decision boxes */
+.decision-box {
+  background: var(--brand-tint);
+  border-left: 4px solid var(--brand);
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  margin-top: 14px;
+}
+.decision-box b { color: var(--brand-2); }
+
+/* Roll-out cards */
+.rollout {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+.step {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--brand);
+  border-radius: var(--radius);
+  padding: 14px;
+}
+.step .phase {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--brand);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.step .title { font-weight: 700; margin: 6px 0 4px; font-size: 14px; }
+.step .desc { font-size: 12px; color: var(--muted); }
+
+/* PDF preview */
+.pdf-prev {
+  background: white;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-size: 11px;
+}
+.pdf-prev .pdf-head {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  border-bottom: 2px solid var(--brand);
+  padding-bottom: 14px;
+}
+.pdf-prev .pdf-logo {
+  width: 52px; height: 52px;
+  background: var(--brand);
+  border-radius: 8px;
+  padding: 8px;
+}
+.pdf-prev .pdf-logo svg { width: 100%; height: 100%; }
+.pdf-prev .pdf-title {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: .22em;
+  color: var(--brand-2);
+}
+.pdf-prev .pdf-sub {
+  font-size: 9px;
+  letter-spacing: .12em;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+.pdf-prev .pdf-type {
+  margin-left: auto;
+  text-align: right;
+  font-size: 10px;
+  color: var(--muted);
+}
+.pdf-prev h6 {
+  margin: 14px 0 6px;
+  font-size: 12px;
+  color: var(--brand-2);
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 4px;
+}
+.pdf-prev table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10px;
+}
+.pdf-prev td, .pdf-prev th {
+  padding: 4px 6px;
+  border-bottom: 1px solid #f0f0f0;
+  text-align: left;
+}
+.pdf-prev th { background: var(--brand-tint); color: var(--brand-2); font-weight: 700; }
+.pdf-prev .pass { color: var(--pass); font-weight: 700; }
+.pdf-prev .fail { color: var(--fail); font-weight: 700; }
+.pdf-prev .sig-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin-top: 16px;
+}
+.pdf-prev .sig-block .label { font-size: 9px; color: var(--brand-2); font-weight: 700; }
+.pdf-prev .sig-block .sig {
+  height: 50px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  margin: 6px 0;
+  background: #fafafa;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--muted);
+  font-style: italic;
+  font-size: 9px;
+}
+.pdf-prev .sig-block .name {
+  border-bottom: 1px solid var(--ink);
+  font-size: 10px;
+  padding-bottom: 2px;
+}
+.pdf-prev .sig-block .org {
+  font-size: 9px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+/* SVG logo (inline) */
+.anv-logo {
+  width: 100%; height: 100%;
+  display: block;
+}
+</style>
+</head>
+<body>
+
+<header class="doc-header">
+  <h1>Anvinest Theme · Adapted Mockup</h1>
+  <p>Refit ของ design ที่คุณส่งมา ให้เข้ากับ production reality — mobile-first, iPhone LINE WebView, และ existing component structure ของ Retail Inspection App</p>
+</header>
+
+<div class="wrap">
+
+  <!-- ─────────────────────────── 1. Compatibility ─────────────────────────── -->
+  <div class="section-h">
+    <span class="n">1</span>
+    <h2>Compatibility Analysis</h2>
+    <span class="sub">Mockup ของคุณ vs Production reality</span>
+  </div>
+
+  <div class="card card-pad">
+    <p style="margin-bottom:14px;font-size:13px;color:var(--muted)">
+      Design tone ของคุณ (executive teal + gold accent + sidebar pattern) <b style="color:var(--brand-2)">เข้ากันได้</b>
+      แต่ต้องปรับ <b style="color:var(--brand-2)">3 จุดสำคัญ</b> เพราะ production เป็น mobile-first
+    </p>
+
+    <table class="compat-table">
+      <thead>
+        <tr><th style="width:32%">องค์ประกอบใน mockup ของคุณ</th><th>สถานะ</th><th>หมายเหตุ / การปรับ</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Color tokens<br><code style="font-size:11px">#176A61 / #0F4E49 / #B88A44</code></td>
+          <td><span class="tag ok">เข้ากันได้</span></td>
+          <td>นำมาใช้แทน <code>--brand</code>, <code>--blue</code> ใน <code>assets/css/base.css</code> ได้เลย</td>
+        </tr>
+        <tr>
+          <td>Inter + Sarabun font stack</td>
+          <td><span class="tag ok">เข้ากันได้</span></td>
+          <td>Production ใช้ Sarabun อยู่แล้ว เพิ่ม Inter เป็น primary, fallback Sarabun สำหรับไทย</td>
+        </tr>
+        <tr>
+          <td>Border-radius 8 px</td>
+          <td><span class="tag adapt">ปรับ</span></td>
+          <td>Production ใช้ 6/10/14/20 px กระจาย — unify เป็น <code>8 px</code> primary + <code>12 px</code> for cards</td>
+        </tr>
+        <tr>
+          <td>Sidebar 276 px (desktop nav)</td>
+          <td><span class="tag warn">ต้องปรับ</span></td>
+          <td>iPhone LINE 390 px กว้าง — sidebar กินเกือบทั้งจอ <b>แก้:</b> sidebar เป็น hamburger drawer <br>(แตะที่ menu icon → slide ออกจากซ้าย) บน desktop ค่อยโชว์เต็ม</td>
+        </tr>
+        <tr>
+          <td>Hero card + Unsplash image</td>
+          <td><span class="tag adapt">ปรับ</span></td>
+          <td>Index page (รายการห้อง) มีพื้นที่ — โชว์ได้. Inspect page (กำลังตรวจ) ตัดออก เพราะกินที่เกินจำเป็น</td>
+        </tr>
+        <tr>
+          <td>KPI grid 2×2 (Ready/Open/Passed/Avg)</td>
+          <td><span class="tag ok">เข้ากันได้</span></td>
+          <td>Index page มี 4 KPI อยู่แล้ว (ห้องทั้งหมด / ผ่าน / ไม่ผ่าน / รอตรวจ) — แค่ retheme</td>
+        </tr>
+        <tr>
+          <td>Score badge (A / B+ / C)</td>
+          <td><span class="tag adapt">ปรับ</span></td>
+          <td>Production มี <code>overallResult: pass/conditional_pass/fail</code> — map เป็น A / B+ / C ได้, แต่ <b>อาจสับสน</b> เพราะคนตรวจไม่ได้คิดเป็นเกรด <br><b>เสนอ:</b> ใช้ icon + label แทน (✓ Pass · ⚠ Conditional · ✕ Fail)</td>
+        </tr>
+        <tr>
+          <td>Top bar + search + actions</td>
+          <td><span class="tag ok">เข้ากันได้</span></td>
+          <td>คล้าย header ปัจจุบัน — ปรับสีเป็น brand-2 teal, เก็บ Print/Excel/Save/Submit/Sign buttons</td>
+        </tr>
+        <tr>
+          <td>Brand Settings panel</td>
+          <td><span class="tag ok">เข้ากันได้</span></td>
+          <td>ตรงกับที่ผมเสนอใน mockup ก่อน — เพิ่มใน <code>manager.html</code></td>
+        </tr>
+        <tr>
+          <td>Sticky bottom nav (4 ปุ่ม)</td>
+          <td><span class="tag adapt">เก็บ + retheme</span></td>
+          <td>Production มีอยู่แล้ว (ห้อง / เพิ่ม / Dashboard / Manager) — retheme เป็น teal + ปุ่ม + ตรงกลางเป็นวงกลม</td>
+        </tr>
+        <tr>
+          <td>Mobile frame preview ใน Brand Settings</td>
+          <td><span class="tag ok">เข้ากันได้</span></td>
+          <td>Excellent idea — ช่วยให้ manager เห็นว่าโทนใหม่จะแสดงยังไงก่อนกด Save</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="decision-box">
+    <b>⚖️ Trade-off ที่ต้องตัดสินใจร่วมกัน:</b>
+    Sidebar pattern ใน mockup สวยและ executive feel ดี — แต่จะใช้ <b>บน desktop เท่านั้น</b> (≥ 1080 px)
+    เพราะบน iPhone 390 px sidebar กินที่เกินไป จะปรับเป็น hamburger drawer slide-in แทน
+    ขอ confirm: <b>เห็นด้วยกับ approach นี้หรือไม่?</b>
+  </div>
+
+
+  <!-- ─────────────────────────── 2. Index page — Before / After ─────────────────────────── -->
+  <div class="section-h">
+    <span class="n">2</span>
+    <h2>Index page (รายการห้อง) — Before / After</h2>
+    <span class="sub">iPhone 390 px width</span>
+  </div>
+
+  <div class="phone-row">
+    <!-- BEFORE -->
+    <div class="phone-col">
+      <h4>⏪ Production ปัจจุบัน</h4>
+      <div class="phone">
+        <div class="phone-screen">
+          <div class="phone-statusbar"><span>13:21</span><span>📶 5G 81%</span></div>
+          <div class="app-header-old">
+            <div class="h">🏠</div>
+            <div class="t">
+              <div class="name">ระบบตรวจรับมอบห้อง</div>
+              <div class="sub">Retail Unit Inspection</div>
+            </div>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi" style="border-top-color:#2563eb"><div class="label">ห้องทั้งหมด</div><div class="value">42<span class="unit">ห้อง</span></div></div>
+            <div class="kpi pass"><div class="label">ผ่านการตรวจ</div><div class="value">28<span class="unit">ห้อง</span></div></div>
+            <div class="kpi fail"><div class="label">ไม่ผ่าน</div><div class="value">9<span class="unit">ห้อง</span></div></div>
+            <div class="kpi warn"><div class="label">รอตรวจ</div><div class="value">5<span class="unit">ห้อง</span></div></div>
+          </div>
+          <div style="height:200px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px;font-style:italic">(รายการห้อง...)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AFTER -->
+    <div class="phone-col">
+      <h4>✨ Anvinest theme (adapted)</h4>
+      <div class="phone">
+        <div class="phone-screen">
+          <div class="phone-statusbar"><span>13:21</span><span>📶 5G 81%</span></div>
+
+          <!-- New Anvinest header -->
+          <div class="app-header">
+            <button class="menu-btn" title="เมนู">☰</button>
+            <div class="logo">
+              <svg class="anv-logo" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+                <path d="M4 36 L20 18 L28 24 L36 18 L44 24 L60 36 L60 40 L4 40 Z" fill="white"/>
+                <rect x="28" y="32" width="8" height="8" fill="white"/>
+              </svg>
+            </div>
+            <div class="brand-text">
+              <div class="name">Anvinest</div>
+              <div class="app">Inspection</div>
+            </div>
+          </div>
+
+          <!-- Hero strip (compact for mobile) -->
+          <div style="background:linear-gradient(135deg,var(--brand-2),var(--brand));padding:14px 16px;color:white">
+            <div style="font-size:11px;letter-spacing:.12em;opacity:.7;text-transform:uppercase">วันที่ 19 พฤษภาคม 2569</div>
+            <div style="font-size:16px;font-weight:700;margin-top:4px">ตรวจรับมอบ 5 ห้องวันนี้</div>
+          </div>
+
+          <!-- KPI -->
+          <div class="kpi-grid">
+            <div class="kpi"><div class="label">ห้องทั้งหมด</div><div class="value">42<span class="unit">ห้อง</span></div></div>
+            <div class="kpi pass"><div class="label">ผ่านการตรวจ</div><div class="value">28<span class="unit">ห้อง</span></div></div>
+            <div class="kpi fail"><div class="label">ไม่ผ่าน</div><div class="value">9<span class="unit">ห้อง</span></div></div>
+            <div class="kpi warn"><div class="label">รอตรวจ</div><div class="value">5<span class="unit">ห้อง</span></div></div>
+          </div>
+
+          <!-- Unit list -->
+          <div class="list-section">
+            <h3>วันนี้ — รอลงนาม</h3>
+
+            <div class="unit-card pass">
+              <div class="info">
+                <div class="unit-no">A-1205 · The Reserve 61</div>
+                <div class="meta">ตรวจเสร็จ · รอเซ็น · 0 ปัญหา</div>
+              </div>
+              <div class="score">✓</div>
+            </div>
+
+            <div class="unit-card pend">
+              <div class="info">
+                <div class="unit-no">A-1208 · The Reserve 61</div>
+                <div class="meta">กำลังตรวจ · 8/12 รายการ</div>
+              </div>
+              <div class="score">⏳</div>
+            </div>
+
+            <div class="unit-card fail">
+              <div class="info">
+                <div class="unit-no">B-803 · Somerset Rama 9</div>
+                <div class="meta">3 ปัญหา · ต้องตรวจซ้ำ</div>
+              </div>
+              <div class="score">✕</div>
+            </div>
+          </div>
+
+          <!-- Bottom nav (retheme) -->
+          <div class="bottom-nav">
+            <button class="bn-item active"><span class="icon">🏠</span>ห้อง</button>
+            <button class="bn-item add"><span class="icon">+</span>เพิ่ม</button>
+            <button class="bn-item"><span class="icon">📊</span>Dashboard</button>
+            <button class="bn-item"><span class="icon">🔐</span>Manager</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ─────────────────────────── 3. Inspect page — checklist ─────────────────────────── -->
+  <div class="section-h">
+    <span class="n">3</span>
+    <h2>Inspect page (หน้าตรวจ) — Anvinest theme</h2>
+    <span class="sub">หน้าใช้งานเยอะที่สุด</span>
+  </div>
+
+  <div class="phone-row">
+    <div class="phone-col" style="grid-column:1/-1;max-width:380px;margin:0 auto">
+      <div class="phone">
+        <div class="phone-screen">
+          <div class="phone-statusbar"><span>13:45</span><span>📶 5G 78%</span></div>
+
+          <div class="app-header">
+            <button class="menu-btn" title="ย้อนกลับ">‹</button>
+            <div class="logo">
+              <svg class="anv-logo" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+                <path d="M4 36 L20 18 L28 24 L36 18 L44 24 L60 36 L60 40 L4 40 Z" fill="white"/>
+                <rect x="28" y="32" width="8" height="8" fill="white"/>
+              </svg>
+            </div>
+            <div class="brand-text">
+              <div class="name">A-1208</div>
+              <div class="app">The Reserve 61 · Round 1</div>
+            </div>
+          </div>
+
+          <!-- Progress -->
+          <div style="padding:12px 14px;background:var(--surface);border-bottom:1px solid var(--line)">
+            <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:4px">
+              <span>ความคืบหน้า</span><span><b style="color:var(--brand-2)">8</b> / 12 รายการ</span>
+            </div>
+            <div style="height:6px;background:var(--line-soft);border-radius:3px;overflow:hidden">
+              <div style="height:100%;width:67%;background:var(--brand);border-radius:3px"></div>
+            </div>
+          </div>
+
+          <!-- Checklist sections -->
+          <div class="checklist-section">
+            <div class="head">
+              <span>🛏 ห้องนอน 1</span>
+              <span class="count">4 / 4</span>
+            </div>
+            <div class="checklist-item">
+              <div class="name">พื้น · ไม่มีร่องรอย</div>
+              <div class="status-row">
+                <button class="status-btn active pass">✓ Pass</button>
+                <button class="status-btn">✕ Fail</button>
+                <button class="status-btn">N/A</button>
+              </div>
+            </div>
+            <div class="checklist-item">
+              <div class="name">ผนัง · สีไม่ลอก</div>
+              <div class="status-row">
+                <button class="status-btn active pass">✓ Pass</button>
+                <button class="status-btn">✕ Fail</button>
+                <button class="status-btn">N/A</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="checklist-section">
+            <div class="head">
+              <span>🚿 ห้องน้ำ</span>
+              <span class="count">2 / 4</span>
+            </div>
+            <div class="checklist-item">
+              <div class="name">ระบบประปา · รั่ว</div>
+              <div class="status-row">
+                <button class="status-btn">✓ Pass</button>
+                <button class="status-btn active fail">✕ Fail</button>
+                <button class="status-btn">N/A</button>
+              </div>
+              <textarea placeholder="รายละเอียดข้อบกพร่อง..." style="width:100%;min-height:60px;padding:8px;border:1px solid var(--line);border-radius:6px;font-size:12px;font-family:inherit">น้ำรั่วจากก๊อก ต้องเปลี่ยนยาง</textarea>
+            </div>
+          </div>
+
+          <!-- Sticky action -->
+          <div class="sticky-action">
+            <button class="btn">💾 Save</button>
+            <button class="btn primary">✓ Review &amp; Sign</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ─────────────────────────── 4. Signature pad theme ─────────────────────────── -->
+  <div class="section-h">
+    <span class="n">4</span>
+    <h2>Signature Pad · เก็บ release strip + เพิ่ม gold accent</h2>
+    <span class="sub">โทนเดียวกับ Anvinest</span>
+  </div>
+
+  <div class="phone-row">
+    <div class="phone-col" style="grid-column:1/-1;max-width:380px;margin:0 auto">
+      <div class="phone">
+        <div class="phone-screen" style="height:auto;min-height:520px">
+          <div class="phone-statusbar"><span>14:00</span><span>📶 5G 76%</span></div>
+          <div class="sigpad" style="margin:0;border-radius:0;border:0">
+            <div class="head">
+              <span>✏️ เซ็นชื่อผู้รับมอบ</span>
+              <button style="border:0;background:none;font-size:18px;color:var(--muted)">✕</button>
+            </div>
+            <div class="draw-wrap">
+              (พื้นที่เซ็น · กรอบทองคำคือ "เซ็นในที่นี้")
+            </div>
+            <div class="release">↕ พื้นที่ด้านล่างนี้ใช้นิ้วบีบเพื่อย่อ/ขยายได้</div>
+            <div class="footer">
+              <button class="btn">🗑 ล้าง</button>
+              <button class="btn primary">✓ ยืนยันลายเซ็น</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p style="margin-top:14px;font-size:12px;color:var(--muted);text-align:center">
+        <b style="color:var(--brand-2)">การเปลี่ยน:</b> กรอบเซ็นเดิมแดง → ทองคำ (Anvinest gold) · ปุ่ม Confirm เป็นสี brand
+      </p>
+    </div>
+  </div>
+
+
+  <!-- ─────────────────────────── 5. Desktop view (Manager / Dashboard) ─────────────────────────── -->
+  <div class="section-h">
+    <span class="n">5</span>
+    <h2>Desktop view · สำหรับ Manager ใช้ tablet หรือ PC</h2>
+    <span class="sub">≥ 1024 px ใช้ sidebar pattern ของคุณได้</span>
+  </div>
+
+  <div class="card" style="overflow:visible">
+    <div style="background:linear-gradient(135deg,var(--brand-2),var(--brand));color:white;padding:20px 24px">
+      <div style="font-size:11px;letter-spacing:.12em;opacity:.7;text-transform:uppercase">Mockup · Desktop (1280 px)</div>
+      <div style="font-size:16px;font-weight:700;margin-top:4px">Dashboard with Anvinest sidebar</div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:240px 1fr;background:var(--page);min-height:480px">
+      <!-- Sidebar -->
+      <aside style="background:var(--brand-2);color:white;padding:20px 16px;display:flex;flex-direction:column;gap:24px">
+        <div style="display:flex;align-items:center;gap:10px">
+          <div style="width:42px;height:42px;border:1px solid rgba(255,255,255,.26);border-radius:8px;padding:6px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.08)">
+            <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%">
+              <path d="M4 36 L20 18 L28 24 L36 18 L44 24 L60 36 L60 40 L4 40 Z" fill="white"/>
+              <rect x="28" y="32" width="8" height="8" fill="white"/>
+            </svg>
+          </div>
+          <div>
+            <div style="font-size:14px;font-weight:700;letter-spacing:.22em;text-transform:uppercase">ANVINEST</div>
+            <div style="font-size:9px;letter-spacing:.18em;color:rgba(255,255,255,.7);text-transform:uppercase;margin-top:2px">Development Partners</div>
+          </div>
+        </div>
+
+        <nav style="display:grid;gap:4px">
+          <button style="background:rgba(255,255,255,.13);color:white;border:0;text-align:left;padding:10px 12px;border-radius:8px;font-weight:600;font-size:13px;display:flex;align-items:center;gap:10px">📊 Dashboard</button>
+          <button style="background:transparent;color:rgba(255,255,255,.76);border:0;text-align:left;padding:10px 12px;border-radius:8px;font-size:13px;display:flex;align-items:center;gap:10px">🏠 ห้องทั้งหมด</button>
+          <button style="background:transparent;color:rgba(255,255,255,.76);border:0;text-align:left;padding:10px 12px;border-radius:8px;font-size:13px;display:flex;align-items:center;gap:10px">⚠️ Defects</button>
+          <button style="background:transparent;color:rgba(255,255,255,.76);border:0;text-align:left;padding:10px 12px;border-radius:8px;font-size:13px;display:flex;align-items:center;gap:10px">📄 รายงาน</button>
+          <button style="background:transparent;color:rgba(255,255,255,.76);border:0;text-align:left;padding:10px 12px;border-radius:8px;font-size:13px;display:flex;align-items:center;gap:10px">🎨 Brand Settings</button>
+        </nav>
+
+        <div style="margin-top:auto;padding:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:8px">
+          <strong style="font-size:12px;display:block;margin-bottom:4px">In-company preview</strong>
+          <p style="font-size:11px;color:rgba(255,255,255,.72);line-height:1.5;margin:0">Beta · v0.5 · 19 May 2026</p>
+        </div>
+      </aside>
+
+      <!-- Content -->
+      <main style="padding:20px 24px;background:var(--page);display:grid;gap:18px;align-content:start">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <h3 style="font-size:18px;font-weight:700">Inspection Control</h3>
+            <p style="font-size:12px;color:var(--muted);margin-top:2px">ภาพรวมและการจัดการตรวจรับมอบทั้งหมด</p>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn sm">📥 Export</button>
+            <button class="btn sm primary">+ ตรวจใหม่</button>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">
+          <div class="kpi" style="border-top-color:var(--brand)"><div class="label">ห้องทั้งหมด</div><div class="value">42</div></div>
+          <div class="kpi pass"><div class="label">ผ่าน</div><div class="value">28</div></div>
+          <div class="kpi fail"><div class="label">ไม่ผ่าน</div><div class="value">9</div></div>
+          <div class="kpi warn"><div class="label">รอตรวจ</div><div class="value">5</div></div>
+        </div>
+
+        <div style="background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden">
+          <div style="padding:14px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <h4 style="font-size:14px;font-weight:700">วันนี้ · คิวรอลงนาม</h4>
+              <p style="font-size:11px;color:var(--muted);margin-top:2px">เรียงตามความพร้อม</p>
+            </div>
+            <span style="padding:4px 10px;border-radius:999px;background:var(--brand-soft);color:var(--brand-2);font-size:11px;font-weight:700">🟢 LIVE SYNC</span>
+          </div>
+          <div>
+            <div style="padding:12px 18px;border-bottom:1px solid var(--line-soft);display:flex;justify-content:space-between;align-items:center">
+              <div><b style="font-size:13px">A-1205 · The Reserve 61</b><br><small style="color:var(--muted);font-size:11px">รอลงนาม · 0 ปัญหา</small></div>
+              <div style="display:flex;gap:8px;align-items:center"><span style="padding:6px 10px;background:var(--pass-soft);color:var(--pass);border-radius:6px;font-weight:700;font-size:11px">✓ PASS</span><button class="btn sm primary">Review &amp; Sign</button></div>
+            </div>
+            <div style="padding:12px 18px;border-bottom:1px solid var(--line-soft);display:flex;justify-content:space-between;align-items:center">
+              <div><b style="font-size:13px">A-1208 · The Reserve 61</b><br><small style="color:var(--muted);font-size:11px">กำลังตรวจ · 8/12 รายการ</small></div>
+              <div style="display:flex;gap:8px;align-items:center"><span style="padding:6px 10px;background:var(--warn-soft);color:var(--warn);border-radius:6px;font-weight:700;font-size:11px">⏳ 67%</span><button class="btn sm">เปิด</button></div>
+            </div>
+            <div style="padding:12px 18px;display:flex;justify-content:space-between;align-items:center">
+              <div><b style="font-size:13px">B-803 · Somerset Rama 9</b><br><small style="color:var(--muted);font-size:11px">ต้องตรวจซ้ำ · 3 ปัญหา</small></div>
+              <div style="display:flex;gap:8px;align-items:center"><span style="padding:6px 10px;background:var(--fail-soft);color:var(--fail);border-radius:6px;font-weight:700;font-size:11px">✕ FAIL</span><button class="btn sm">Resolve</button></div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <p style="margin-top:14px;font-size:12px;color:var(--muted);text-align:center">
+    <b style="color:var(--brand-2)">เปลี่ยนจาก mockup ของคุณ:</b> Score grades (A/B+/C) → status pills (PASS/Conditional/FAIL) เพื่อให้ตรงกับ data model จริงและสื่อสารชัดเจนกว่า
+  </p>
+
+
+  <!-- ─────────────────────────── 6. Brand Settings ─────────────────────────── -->
+  <div class="section-h">
+    <span class="n">6</span>
+    <h2>Brand Settings UI · ในหน้า Manager</h2>
+    <span class="sub">เปลี่ยนชื่อ + โลโก้ + สี ทั้งระบบรับ real-time</span>
+  </div>
+
+  <div class="card">
+    <div style="background:linear-gradient(135deg,var(--brand-2),var(--brand));color:white;padding:18px 22px">
+      <h3 style="font-size:16px;font-weight:700">🎨 ตั้งค่าตราบริษัท</h3>
+      <p style="font-size:12px;opacity:.8;margin-top:2px">เฉพาะ Manager / Admin</p>
+    </div>
+
+    <div class="card-pad">
+      <div class="brand-settings">
+        <!-- LEFT — form -->
+        <div>
+          <div class="field">
+            <label>ชื่อบริษัท (Display Name) *</label>
+            <input type="text" value="Anvinest">
+          </div>
+          <div class="field">
+            <label>คำขยาย (Subtitle)</label>
+            <input type="text" value="Development Partners">
+          </div>
+          <div class="field">
+            <label>ชื่อแอป (ใต้ logo)</label>
+            <input type="text" value="ระบบตรวจรับมอบห้อง · Retail Inspection">
+          </div>
+
+          <div class="field">
+            <label>สีหลัก (Primary)</label>
+            <div class="color-row">
+              <input type="color" value="#176A61">
+              <span class="hex">#176A61</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>สีรองเข้ม (Sidebar / Header)</label>
+            <div class="color-row">
+              <input type="color" value="#0F4E49">
+              <span class="hex">#0F4E49</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>สี Accent (Gold)</label>
+            <div class="color-row">
+              <input type="color" value="#B88A44">
+              <span class="hex">#B88A44</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>โลโก้ (PNG / SVG · 1 MB max)</label>
+            <div class="upload-zone">
+              <div class="icon">⬆️</div>
+              <div class="text">ลาก-วาง หรือคลิกเพื่อเลือกไฟล์<br>แนะนำ 512×512 px พื้นโปร่ง</div>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:10px;margin-top:18px">
+            <button class="btn primary" style="flex:1">💾 บันทึก &amp; ใช้ทันที</button>
+            <button class="btn">ยกเลิก</button>
+          </div>
+        </div>
+
+        <!-- RIGHT — live preview -->
+        <div>
+          <div class="preview-card">
+            <h5>Header preview</h5>
+            <div class="app-header" style="border-radius:6px">
+              <div class="logo">
+                <svg class="anv-logo" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M4 36 L20 18 L28 24 L36 18 L44 24 L60 36 L60 40 L4 40 Z" fill="white"/>
+                  <rect x="28" y="32" width="8" height="8" fill="white"/>
+                </svg>
+              </div>
+              <div class="brand-text">
+                <div class="name">Anvinest</div>
+                <div class="app">Inspection</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="preview-card" style="margin-top:12px">
+            <h5>PDF report preview</h5>
+            <div class="pdf-prev">
+              <div class="pdf-head">
+                <div class="pdf-logo">
+                  <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M4 36 L20 18 L28 24 L36 18 L44 24 L60 36 L60 40 L4 40 Z" fill="white"/>
+                    <rect x="28" y="32" width="8" height="8" fill="white"/>
+                  </svg>
+                </div>
+                <div>
+                  <div class="pdf-title">ANVINEST</div>
+                  <div class="pdf-sub">Development Partners</div>
+                </div>
+                <div class="pdf-type">
+                  รายงานการตรวจรับมอบห้อง<br>Unit Handover Inspection Report
+                </div>
+              </div>
+
+              <h6>ข้อมูลห้อง</h6>
+              <table>
+                <tr><td style="width:35%;font-weight:700">โครงการ</td><td>The Reserve 61 Sukhumvit</td></tr>
+                <tr><td style="font-weight:700">หมายเลขห้อง</td><td>A-1205</td></tr>
+                <tr><td style="font-weight:700">ผู้ตรวจ</td><td>คุณ พู — Anvinest Quality</td></tr>
+              </table>
+
+              <h6>สรุปผล</h6>
+              <table>
+                <thead><tr><th>หมวด</th><th>ผ่าน</th><th>ไม่ผ่าน</th><th>ผล</th></tr></thead>
+                <tr><td>ห้องนอน 1</td><td>11</td><td>1</td><td class="pass">PASS</td></tr>
+                <tr><td>ห้องน้ำ</td><td>8</td><td>0</td><td class="pass">PASS</td></tr>
+                <tr><td>ห้องครัว</td><td>7</td><td>3</td><td class="fail">FAIL</td></tr>
+              </table>
+
+              <h6>ลายเซ็น</h6>
+              <div class="sig-row">
+                <div class="sig-block">
+                  <div class="label">ผู้ส่งมอบ</div>
+                  <div class="sig">(signature)</div>
+                  <div class="name">คุณ พู</div>
+                  <div class="org">Anvinest Quality</div>
+                </div>
+                <div class="sig-block">
+                  <div class="label">ผู้รับมอบ</div>
+                  <div class="sig">(signature)</div>
+                  <div class="name">คุณ ลูกค้า</div>
+                  <div class="org">Owner</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ─────────────────────────── 7. Roll-out plan ─────────────────────────── -->
+  <div class="section-h">
+    <span class="n">7</span>
+    <h2>Roll-out · ทำเป็น phases ปลอดภัยแบบ in-company first</h2>
+    <span class="sub">~7 working days · ไม่กระทบ production จนกว่าจะ test ผ่าน</span>
+  </div>
+
+  <div class="rollout">
+    <div class="step">
+      <div class="phase">Phase 1 · 1 day</div>
+      <div class="title">Foundation</div>
+      <div class="desc">สร้าง <code>/config/branding</code> Firestore doc + Storage rule + default fallback ถ้ายังไม่ตั้งค่า</div>
+    </div>
+    <div class="step">
+      <div class="phase">Phase 2 · 2 days</div>
+      <div class="title">Theme tokens + loader</div>
+      <div class="desc">แทน <code>--brand</code>, <code>--blue</code> ใน <code>base.css</code> ด้วย <code>--anv-*</code>. โหลด branding ตอน boot. CSS custom properties update ทุกหน้า</div>
+    </div>
+    <div class="step">
+      <div class="phase">Phase 3 · 2 days</div>
+      <div class="title">UI components retheme</div>
+      <div class="desc">Header ทั้ง 5 หน้า, bottom-nav, sigPad (gold border), buttons, badges</div>
+    </div>
+    <div class="step">
+      <div class="phase">Phase 4 · 1 day</div>
+      <div class="title">Brand Settings UI</div>
+      <div class="desc">เพิ่มหน้าใน <code>manager.html</code> + logo uploader + live preview</div>
+    </div>
+    <div class="step">
+      <div class="phase">Phase 5 · 1 day</div>
+      <div class="title">PDF + Excel rebrand</div>
+      <div class="desc">pdfDocDef.js + excel export อ่าน branding doc · ใช้สี/โลโก้ใน report</div>
+    </div>
+  </div>
+
+  <div class="decision-box">
+    <b>📋 In-company → Production rollout:</b><br>
+    1. ทำใน branch <code>branding-anvinest</code> · ไม่ merge เข้า main<br>
+    2. Deploy preview channel <code>npx firebase hosting:channel:deploy branding</code> ได้ URL แยกสำหรับทดสอบ<br>
+    3. ทีม Anvinest ภายในใช้ 1-2 สัปดาห์ feedback<br>
+    4. ถ้า OK merge เข้า main + deploy production. Feature flag <code>/config/branding.enabled</code> ให้ปิดได้ทันทีถ้ามีปัญหา
+  </div>
+
+
+  <!-- ─────────────────────────── 8. Decision points ─────────────────────────── -->
+  <div class="section-h">
+    <span class="n">8</span>
+    <h2>คำถาม 4 ข้อก่อนเริ่ม implement</h2>
+    <span class="sub">ตอบแล้วผมเริ่ม Phase 1 ทันที</span>
+  </div>
+
+  <div class="card card-pad" style="font-size:13.5px;line-height:1.9">
+    <ol style="padding-left:18px;display:grid;gap:14px">
+      <li>
+        <b style="color:var(--brand-2)">Sidebar vs Hamburger drawer บน mobile</b><br>
+        ตัวเลือก:
+        <ul style="margin:6px 0 0 18px;font-size:12.5px;color:var(--muted)">
+          <li><b>A</b> · Hamburger ☰ บน mobile (≤ 1080 px) → slide drawer ของ desktop sidebar (ผมแนะนำ)</li>
+          <li><b>B</b> · ใช้ bottom-nav เดิมตลอด ไม่ใช้ sidebar เลย (mobile feel มากกว่า)</li>
+          <li><b>C</b> · Sidebar แสดงเฉพาะ <code>manager.html</code> และ <code>dashboard.html</code> (ทำให้แอป feel เป็น 2 ระดับ)</li>
+        </ul>
+      </li>
+      <li>
+        <b style="color:var(--brand-2)">Score badge — เกรด A/B+ หรือ Status pill?</b><br>
+        ผมแนะนำ Status pill (✓ PASS / ⚠ Conditional / ✕ FAIL) เพราะตรงกับ data model + คนตรวจไม่ได้คิดเป็นเกรด แต่ถ้าคุณชอบเกรดสำหรับ executive feel ก็ใช้คู่ได้
+      </li>
+      <li>
+        <b style="color:var(--brand-2)">โลโก้ Anvinest จริง</b><br>
+        ส่ง SVG/PNG มาให้ผมหรือให้ผมดาวน์โหลดจาก anvinest.com? (SVG จะคมที่สุดบน PDF)
+      </li>
+      <li>
+        <b style="color:var(--brand-2)">Multi-tenant ในอนาคต?</b><br>
+        ถ้าจะให้บริษัทอื่น (white-label) ใช้ระบบนี้ ต้องเก็บ branding ใต้ <code>/orgs/{id}/branding</code> ตั้งแต่ phase 1. ถ้า Anvinest ใช้คนเดียวพอ → <code>/config/branding</code> ก็พอ
+      </li>
+    </ol>
+  </div>
+
+
+  <p style="text-align:center;color:var(--muted);font-size:11px;margin-top:30px">
+    Mockup ของ P-UI · ปรับจาก design ของคุณให้เข้ากับ production reality<br>
+    Path: <code>mock/anvinest-theme-adapted.html</code><br>
+    Production code ยังไม่ถูกแก้ — รอ approve
+  </p>
+
+</div>
+
+<script>
+// Inject Anvinest logo into all .logo svg slots
+const logoSvg = `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+  <path d="M4 36 L20 18 L28 24 L36 18 L44 24 L60 36 L60 40 L4 40 Z" fill="white"/>
+  <rect x="28" y="32" width="8" height="8" fill="white"/>
+</svg>`;
+</script>
+</body>
+</html>
