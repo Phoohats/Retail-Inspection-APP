@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Branding Mockup — Anvinest Theme</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&family=Cormorant+Garamond:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   MOCKUP-ONLY STYLES — not part of production
+   This file demonstrates how the app would look with Anvinest's
+   brand tones applied. Inline + scoped here so you can preview
+   without changing any production file. Open this file directly
+   in your browser to interact.
+   ============================================================ */
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── Anvinest brand tokens (sampled from logo + website tone) ── */
+:root {
+  /* Primary palette */
+  --anv-teal:        #0F5757;   /* main logo background */
+  --anv-teal-dark:   #0A3F3F;   /* hover / active */
+  --anv-teal-light:  #E6F0F0;   /* tint backgrounds */
+  --anv-cream:       #FBF7EF;   /* warm off-white from anvinest.com */
+  --anv-gold:        #B89C5C;   /* accent (subtle) */
+  --anv-text:        #1A2F33;   /* dark text */
+  --anv-text-soft:   #4B5F62;
+  --anv-line:        #D8E0E0;
+  /* Semantic stays the same — pass/fail/critical have universal meanings */
+  --pass:  #16a34a;
+  --fail:  #dc2626;
+  --warn:  #ea580c;
+
+  /* Sizing carried from production app */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-sm: 0 1px 4px rgba(15,87,87,.08);
+  --shadow-md: 0 4px 16px rgba(15,87,87,.10);
+}
+
+body {
+  font-family: 'Sarabun', system-ui, -apple-system, sans-serif;
+  background: #F5F5F4;
+  color: var(--anv-text);
+  line-height: 1.55;
+  padding: 0 0 60px;
+}
+
+.page-title {
+  background: var(--anv-teal);
+  color: white;
+  padding: 28px 24px;
+  text-align: center;
+}
+.page-title h1 {
+  font-family: 'Cormorant Garamond', 'Sarabun', serif;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+}
+.page-title p {
+  margin-top: 8px;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  opacity: 0.85;
+}
+
+.container {
+  max-width: 1200px;
+  margin: 24px auto;
+  padding: 0 16px;
+}
+
+.section {
+  background: white;
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  margin-bottom: 24px;
+  box-shadow: var(--shadow-sm);
+}
+.section h2 {
+  font-size: 18px;
+  color: var(--anv-teal);
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--anv-teal-light);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.section h2 .num {
+  display: inline-flex;
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  background: var(--anv-teal);
+  color: white;
+  align-items: center; justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.subtle {
+  font-size: 13px;
+  color: var(--anv-text-soft);
+  margin-bottom: 18px;
+}
+
+/* ── Side-by-side comparison ── */
+.compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.compare > div {
+  border: 1px solid var(--anv-line);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.compare-label {
+  padding: 8px 14px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.compare-label.before { background: #FFE4E6; color: #991B1B; }
+.compare-label.after  { background: var(--anv-teal-light); color: var(--anv-teal-dark); }
+
+/* ── Mock app header — "Before" (current) ── */
+.app-header-before {
+  background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 100%);
+  color: white;
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.app-header-before .home-emoji {
+  width: 38px; height: 38px;
+  background: rgba(255,255,255,.15);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px;
+}
+.app-header-before h3 { font-size: 16px; font-weight: 700; }
+.app-header-before p { font-size: 11px; opacity: 0.85; }
+.app-header-before .actions { margin-left: auto; display: flex; gap: 6px; }
+.app-header-before button {
+  background: white; color: #1e3a5f;
+  border: 0; padding: 6px 10px;
+  border-radius: 6px; font-size: 11px; font-weight: 600;
+}
+
+/* ── Mock app header — "After" (Anvinest) ── */
+.app-header-after {
+  background: var(--anv-teal);
+  color: white;
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.app-header-after .logo-mark {
+  width: 44px; height: 44px;
+  flex-shrink: 0;
+  background: white;
+  border-radius: 8px;
+  padding: 6px;
+  display: flex; align-items: center; justify-content: center;
+}
+.app-header-after .logo-mark svg { width: 100%; height: 100%; }
+.app-header-after .company-text {
+  display: flex; flex-direction: column;
+}
+.app-header-after .company-text .name-en {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  line-height: 1;
+}
+.app-header-after .company-text .app-name {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  opacity: 0.78;
+  margin-top: 4px;
+}
+.app-header-after .actions { margin-left: auto; display: flex; gap: 6px; }
+.app-header-after button {
+  background: white; color: var(--anv-teal);
+  border: 0; padding: 6px 10px;
+  border-radius: 6px; font-size: 11px; font-weight: 600;
+  font-family: 'Sarabun', sans-serif;
+}
+.app-header-after button.primary {
+  background: var(--anv-gold); color: white;
+}
+
+/* ── Mock app body ── */
+.app-body {
+  padding: 14px;
+  min-height: 200px;
+}
+.app-body.before { background: #f1f5f9; }
+.app-body.after  { background: var(--anv-cream); }
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.kpi {
+  background: white;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 11px;
+}
+.kpi .label { color: var(--anv-text-soft); }
+.kpi .value { font-size: 22px; font-weight: 800; margin-top: 2px; }
+.kpi .unit  { font-size: 11px; color: var(--anv-text-soft); margin-left: 4px; }
+.kpi.after { border-top: 3px solid var(--anv-teal); }
+.kpi.after.pass  { border-top-color: var(--pass); }
+.kpi.after.fail  { border-top-color: var(--fail); }
+.kpi.after.pend  { border-top-color: var(--warn); }
+
+.kpi.before { border-top: 3px solid #2563eb; }
+.kpi.before.pass { border-top-color: var(--pass); }
+.kpi.before.fail { border-top-color: var(--fail); }
+.kpi.before.pend { border-top-color: var(--warn); }
+
+/* ── Branding Settings panel — the new feature ── */
+.settings-grid {
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 28px;
+}
+.settings-form .field {
+  margin-bottom: 16px;
+}
+.settings-form label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--anv-text-soft);
+  margin-bottom: 6px;
+  letter-spacing: 0.02em;
+}
+.settings-form input[type="text"],
+.settings-form select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid var(--anv-line);
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 14px;
+  background: white;
+}
+.settings-form input[type="text"]:focus,
+.settings-form select:focus {
+  outline: none;
+  border-color: var(--anv-teal);
+}
+.color-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.color-row input[type="color"] {
+  width: 50px; height: 38px;
+  border: 1.5px solid var(--anv-line);
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+.color-row .hex {
+  flex: 1;
+  font-family: 'Courier New', monospace;
+  font-size: 13px;
+  color: var(--anv-text-soft);
+}
+
+.logo-uploader {
+  border: 2px dashed var(--anv-line);
+  border-radius: 8px;
+  padding: 18px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color .15s;
+}
+.logo-uploader:hover { border-color: var(--anv-teal); background: var(--anv-teal-light); }
+.logo-uploader .icon { font-size: 28px; color: var(--anv-teal); }
+.logo-uploader .text { font-size: 12px; color: var(--anv-text-soft); margin-top: 4px; }
+.logo-current {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  background: var(--anv-teal);
+  border-radius: 8px;
+}
+.logo-current img {
+  height: 38px;
+  width: auto;
+}
+.logo-current .meta {
+  flex: 1;
+  font-size: 11px;
+  color: white;
+}
+.logo-current .remove {
+  background: none; border: 0; color: rgba(255,255,255,.7);
+  font-size: 16px; cursor: pointer;
+}
+
+.action-row {
+  margin-top: 24px;
+  display: flex;
+  gap: 10px;
+}
+.btn {
+  padding: 10px 18px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  border: 0;
+  cursor: pointer;
+}
+.btn-primary {
+  background: var(--anv-teal);
+  color: white;
+}
+.btn-primary:hover { background: var(--anv-teal-dark); }
+.btn-ghost {
+  background: transparent;
+  color: var(--anv-text-soft);
+  border: 1.5px solid var(--anv-line);
+}
+.btn-danger {
+  background: white;
+  color: var(--fail);
+  border: 1.5px solid var(--fail);
+}
+
+/* ── Live preview ── */
+.preview-card {
+  background: white;
+  border: 1.5px solid var(--anv-line);
+  border-radius: var(--radius-md);
+  padding: 0;
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+.preview-card .preview-title {
+  padding: 10px 14px;
+  background: var(--anv-teal-light);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--anv-teal-dark);
+  text-transform: uppercase;
+}
+.preview-frame {
+  padding: 0;
+}
+
+/* ── PDF preview (the printed report) ── */
+.pdf-preview {
+  background: white;
+  border: 1px solid var(--anv-line);
+  border-radius: var(--radius-md);
+  padding: 22px;
+  font-size: 11px;
+}
+.pdf-preview .pdf-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 14px;
+  border-bottom: 2px solid var(--anv-teal);
+}
+.pdf-preview .pdf-header img,
+.pdf-preview .pdf-header .pdf-logo {
+  width: 56px; height: 56px;
+  border-radius: 8px;
+}
+.pdf-preview .pdf-header .pdf-logo {
+  background: var(--anv-teal);
+  display: flex; align-items: center; justify-content: center;
+  padding: 8px;
+}
+.pdf-preview .pdf-header .pdf-logo svg { width: 100%; height: 100%; }
+.pdf-preview .pdf-title {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 18px;
+  letter-spacing: 0.16em;
+  color: var(--anv-teal);
+}
+.pdf-preview .pdf-subtitle {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--anv-text-soft);
+}
+.pdf-preview .pdf-doctype {
+  margin-left: auto;
+  text-align: right;
+  font-size: 10px;
+  color: var(--anv-text-soft);
+}
+.pdf-preview h3 {
+  margin: 14px 0 6px;
+  font-size: 12px;
+  color: var(--anv-teal);
+  border-bottom: 1px solid var(--anv-line);
+  padding-bottom: 4px;
+}
+.pdf-preview table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10px;
+  margin-top: 6px;
+}
+.pdf-preview td, .pdf-preview th {
+  padding: 4px 8px;
+  border-bottom: 1px solid #f0f0f0;
+}
+.pdf-preview th { text-align: left; background: var(--anv-teal-light); color: var(--anv-teal-dark); }
+.pdf-preview .pass { color: var(--pass); font-weight: 700; }
+.pdf-preview .fail { color: var(--fail); font-weight: 700; }
+
+/* ── Storage / persistence schema diagram ── */
+.schema {
+  background: #0F172A;
+  color: #E2E8F0;
+  border-radius: var(--radius-md);
+  padding: 18px;
+  font-family: 'Courier New', monospace;
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-x: auto;
+}
+.schema .key   { color: #93C5FD; }
+.schema .str   { color: #A7F3D0; }
+.schema .num   { color: #FCD34D; }
+.schema .cmt   { color: #94A3B8; font-style: italic; }
+
+/* ── Roll-out plan box ── */
+.rollout {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.step {
+  background: white;
+  border-left: 4px solid var(--anv-teal);
+  border-radius: 6px;
+  padding: 12px;
+  font-size: 12px;
+}
+.step .num { font-weight: 700; color: var(--anv-teal); font-size: 11px; letter-spacing: 0.1em; }
+.step .title { font-weight: 700; margin: 4px 0; }
+.step .desc { color: var(--anv-text-soft); }
+
+/* Small responsive */
+@media (max-width: 920px) {
+  .compare { grid-template-columns: 1fr; }
+  .settings-grid { grid-template-columns: 1fr; }
+  .rollout { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+
+<div class="page-title">
+  <h1>BRANDING MOCKUP</h1>
+  <p>การปรับเปลี่ยนตราสัญลักษณ์และชื่อบริษัทในแอป Retail Inspection · 2026-05-19</p>
+</div>
+
+<div class="container">
+
+  <!-- ─────────────────────────── 1. Before / After ─────────────────────────── -->
+  <div class="section">
+    <h2><span class="num">1</span> เปรียบเทียบ — ก่อน / หลัง</h2>
+    <div class="subtle">โทนสีปัจจุบันเป็นสีน้ำเงิน / ม่วง ระบบจะปรับเป็นโทนทีล (Anvinest) ทันทีเมื่อตั้งค่า — ทุกหน้าใช้ตัวแปร CSS เดียวกัน เปลี่ยนที่เดียว ทั้งระบบเปลี่ยนตาม</div>
+
+    <div class="compare">
+      <!-- BEFORE -->
+      <div>
+        <div class="compare-label before">เดิม (Current Production)</div>
+        <div class="app-header-before">
+          <div class="home-emoji">🏠</div>
+          <div>
+            <h3>ระบบตรวจรับมอบห้อง</h3>
+            <p>Retail Unit Inspection</p>
+          </div>
+          <div class="actions">
+            <button>📊 Dashboard</button>
+            <button>+ เพิ่มห้อง</button>
+          </div>
+        </div>
+        <div class="app-body before">
+          <div class="kpi-grid">
+            <div class="kpi before"><div class="label">ห้องทั้งหมด</div><div class="value">42<span class="unit">ห้อง</span></div></div>
+            <div class="kpi before pass"><div class="label">ผ่านการตรวจ</div><div class="value">28<span class="unit">ห้อง</span></div></div>
+            <div class="kpi before fail"><div class="label">ไม่ผ่าน / แก้ไข</div><div class="value">9<span class="unit">ห้อง</span></div></div>
+            <div class="kpi before pend"><div class="label">รอตรวจ</div><div class="value">5<span class="unit">ห้อง</span></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- AFTER -->
+      <div>
+        <div class="compare-label after">ใหม่ (Anvinest theme)</div>
+        <div class="app-header-after">
+          <div class="logo-mark">
+            <!-- Inline SVG approximation of the Anvinest mark — will be
+                 replaced by uploaded logo once user uploads it. -->
+            <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+              <path d="M4 36 L20 18 L28 24 L36 18 L44 24 L60 36 L60 40 L4 40 Z" fill="#0F5757"/>
+              <rect x="28" y="32" width="8" height="8" fill="#0F5757"/>
+            </svg>
+          </div>
+          <div class="company-text">
+            <div class="name-en">ANVINEST</div>
+            <div class="app-name">ระบบตรวจรับมอบห้อง · Retail Inspection</div>
+          </div>
+          <div class="actions">
+            <button>📊 Dashboard</button>
+            <button class="primary">+ เพิ่มห้อง</button>
+          </div>
+        </div>
+        <div class="app-body after">
+          <div class="kpi-grid">
+            <div class="kpi after"><div class="label">ห้องทั้งหมด</div><div class="value">42<span class="unit">ห้อง</span></div></div>
+            <div class="kpi after pass"><div class="label">ผ่านการตรวจ</div><div class="value">28<span class="unit">ห้อง</span></div></div>
+            <div class="kpi after fail"><div class="label">ไม่ผ่าน / แก้ไข</div><div class="value">9<span class="unit">ห้อง</span></div></div>
+            <div class="kpi after pend"><div class="label">รอตรวจ</div><div class="value">5<span class="unit">ห้อง</span></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ─────────────────────────── 2. Settings UI ─────────────────────────── -->
+  <div class="section">
+    <h2><span class="num">2</span> หน้าตั้งค่าตราบริษัท — Branding Settings</h2>
+    <div class="subtle">หน้าใหม่ที่จะเพิ่มใน <code>manager.html</code> (เฉพาะ role manager/admin) ปรับชื่อ + โลโก้ + สีหลัก แล้วกดบันทึก ระบบทุกหน้า + PDF จะเปลี่ยนตามภายในไม่กี่วินาที</div>
+
+    <div class="settings-grid">
+      <!-- LEFT — form -->
+      <div class="settings-form">
+        <div class="field">
+          <label>ชื่อบริษัท (ภาษาอังกฤษ) *</label>
+          <input type="text" id="nameEn" value="Anvinest">
+        </div>
+        <div class="field">
+          <label>ชื่อบริษัท (ภาษาไทย)</label>
+          <input type="text" id="nameTh" value="อันวีเนสต์">
+        </div>
+        <div class="field">
+          <label>คำขยายชื่อ (subtitle)</label>
+          <input type="text" id="subtitle" value="Development Partners">
+        </div>
+        <div class="field">
+          <label>ชื่อแอป (แสดงใต้โลโก้)</label>
+          <input type="text" id="appName" value="ระบบตรวจรับมอบห้อง · Retail Inspection">
+        </div>
+
+        <div class="field">
+          <label>สีหลัก (Primary)</label>
+          <div class="color-row">
+            <input type="color" id="primaryColor" value="#0F5757">
+            <span class="hex" id="primaryHex">#0F5757</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>สีรอง (Accent)</label>
+          <div class="color-row">
+            <input type="color" id="accentColor" value="#B89C5C">
+            <span class="hex" id="accentHex">#B89C5C</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>โลโก้บริษัท (PNG, JPG, SVG · 1 MB max)</label>
+          <div class="logo-uploader" id="logoUploader">
+            <div class="icon">⬆️</div>
+            <div class="text">ลาก-วาง หรือคลิกเพื่อเลือกไฟล์<br>แนะนำขนาด 512×512 px พื้นใส</div>
+          </div>
+          <div class="logo-current">
+            <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" style="background:white;border-radius:4px;padding:4px;height:38px;width:auto">
+              <path d="M4 36 L20 18 L28 24 L36 18 L44 24 L60 36 L60 40 L4 40 Z" fill="#0F5757"/>
+              <rect x="28" y="32" width="8" height="8" fill="#0F5757"/>
+            </svg>
+            <div class="meta">anvinest-logo.svg · 4.2 KB<br>อัปโหลดเมื่อ 2026-05-19 16:42</div>
+            <button class="remove" title="ลบโลโก้">✕</button>
+          </div>
+        </div>
+
+        <div class="action-row">
+          <button class="btn btn-primary">💾 บันทึกและใช้ทันที</button>
+          <button class="btn btn-ghost">ยกเลิก</button>
+          <button class="btn btn-danger" style="margin-left:auto">↺ คืนค่าเดิม</button>
+        </div>
+      </div>
+
+      <!-- RIGHT — live preview -->
+      <div>
+        <div class="preview-card">
+          <div class="preview-title">🔍 LIVE PREVIEW — Header</div>
+          <div class="preview-frame">
+            <div class="app-header-after">
+              <div class="logo-mark">
+                <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M4 36 L20 18 L28 24 L36 18 L44 24 L60 36 L60 40 L4 40 Z" fill="#0F5757"/>
+                  <rect x="28" y="32" width="8" height="8" fill="#0F5757"/>
+                </svg>
+              </div>
+              <div class="company-text">
+                <div class="name-en">ANVINEST</div>
+                <div class="app-name">ระบบตรวจรับมอบห้อง · Retail Inspection</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="preview-card" style="margin-top:14px">
+          <div class="preview-title">📄 LIVE PREVIEW — Printed PDF</div>
+          <div class="preview-frame" style="padding:14px;background:#F5F5F4">
+            <div class="pdf-preview">
+              <div class="pdf-header">
+                <div class="pdf-logo">
+                  <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M4 36 L20 18 L28 24 L36 18 L44 24 L60 36 L60 40 L4 40 Z" fill="white"/>
+                    <rect x="28" y="32" width="8" height="8" fill="white"/>
+                  </svg>
+                </div>
+                <div>
+                  <div class="pdf-title">ANVINEST</div>
+                  <div class="pdf-subtitle">DEVELOPMENT PARTNERS</div>
+                </div>
+                <div class="pdf-doctype">
+                  รายงานการตรวจรับมอบห้อง<br>
+                  Unit Handover Inspection Report
+                </div>
+              </div>
+
+              <h3>ข้อมูลห้อง / Unit Information</h3>
+              <table>
+                <tr><td style="width:35%"><b>โครงการ</b></td><td>The Reserve 61 Sukhumvit</td></tr>
+                <tr><td><b>หมายเลขห้อง</b></td><td>A-1205</td></tr>
+                <tr><td><b>วันที่ตรวจ</b></td><td>2026-05-19</td></tr>
+                <tr><td><b>ผู้ตรวจ</b></td><td>คุณ พู — Anvinest Quality</td></tr>
+              </table>
+
+              <h3>สรุปผล / Summary</h3>
+              <table>
+                <thead><tr><th>หมวด</th><th>ตรวจ</th><th>ผ่าน</th><th>ไม่ผ่าน</th><th>ผล</th></tr></thead>
+                <tbody>
+                  <tr><td>ห้องนอน 1</td><td>12</td><td>11</td><td>1</td><td class="pass">PASS</td></tr>
+                  <tr><td>ห้องน้ำ</td><td>8</td><td>8</td><td>0</td><td class="pass">PASS</td></tr>
+                  <tr><td>ห้องครัว</td><td>10</td><td>7</td><td>3</td><td class="fail">FAIL</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ─────────────────────────── 3. Storage schema ─────────────────────────── -->
+  <div class="section">
+    <h2><span class="num">3</span> ที่เก็บข้อมูล — Firestore Schema</h2>
+    <div class="subtle">ตั้งค่า branding เก็บใน Firestore ที่ <code>/config/branding</code> และไฟล์โลโก้เก็บใน Cloud Storage ที่ <code>gs://.../branding/logo_{timestamp}.{ext}</code> — ทุกหน้าอ่านจากนี้ตอน load + listen real-time ปรับครั้งเดียวเปลี่ยนทุกอุปกรณ์</div>
+
+    <div class="schema">
+<span class="cmt">// Firestore: /config/branding</span>
+{
+  <span class="key">"companyNameEn"</span>: <span class="str">"Anvinest"</span>,
+  <span class="key">"companyNameTh"</span>: <span class="str">"อันวีเนสต์"</span>,
+  <span class="key">"subtitleEn"</span>: <span class="str">"Development Partners"</span>,
+  <span class="key">"appName"</span>: <span class="str">"ระบบตรวจรับมอบห้อง · Retail Inspection"</span>,
+  <span class="key">"logoStoragePath"</span>: <span class="str">"branding/logo_20260519_164213.svg"</span>,
+  <span class="key">"logoUrl"</span>: <span class="str">"https://firebasestorage.googleapis.com/.../logo_20260519_164213.svg"</span>,
+  <span class="key">"primaryColor"</span>: <span class="str">"#0F5757"</span>,
+  <span class="key">"accentColor"</span>: <span class="str">"#B89C5C"</span>,
+  <span class="key">"updatedAt"</span>: <span class="cmt">&lt;serverTimestamp&gt;</span>,
+  <span class="key">"updatedBy"</span>: <span class="str">"uid_phoohats"</span>,
+  <span class="key">"version"</span>: <span class="num">1</span>
+}
+
+<span class="cmt">// Storage rules — branding/* is admin-write, public-read</span>
+match /branding/{file} {
+  allow read:  <span class="key">if</span> true;            <span class="cmt">// any authenticated client</span>
+  allow write: <span class="key">if</span> isAdmin();        <span class="cmt">// only admin can change logo</span>
+}
+    </div>
+  </div>
+
+
+  <!-- ─────────────────────────── 4. Rollout plan ─────────────────────────── -->
+  <div class="section">
+    <h2><span class="num">4</span> แผน Roll-out — In-Company first → Production</h2>
+    <div class="subtle">ทำ in-company branch ก่อน ทดสอบ 1-2 สัปดาห์กับทีม Anvinest ภายใน แล้วค่อย merge เข้า production</div>
+
+    <div class="rollout">
+      <div class="step">
+        <div class="num">PHASE 1 · 1 day</div>
+        <div class="title">Schema + persistence</div>
+        <div class="desc">เพิ่ม <code>/config/branding</code> doc, storage rules, fallback default ถ้ายังไม่ตั้งค่า</div>
+      </div>
+      <div class="step">
+        <div class="num">PHASE 2 · 2 days</div>
+        <div class="title">Theme loader + CSS vars</div>
+        <div class="desc">ทุกหน้าโหลด branding ตอน boot, แทน CSS variables, listen real-time updates</div>
+      </div>
+      <div class="step">
+        <div class="num">PHASE 3 · 2 days</div>
+        <div class="title">Settings UI ใน manager.html</div>
+        <div class="desc">ฟอร์ม + logo uploader + color picker + live preview + save callable</div>
+      </div>
+      <div class="step">
+        <div class="num">PHASE 4 · 1 day</div>
+        <div class="title">PDF + Excel rebrand</div>
+        <div class="desc">pdfDocDef.js + excel export อ่าน branding doc, ใช้สี/โลโก้ใน report</div>
+      </div>
+    </div>
+
+    <div style="margin-top:18px;padding:14px;background:var(--anv-teal-light);border-radius:8px;font-size:13px">
+      <b style="color:var(--anv-teal-dark)">In-company → Production:</b>
+      ใช้ branch <code>branding-system</code> ทดสอบกับ team ภายใน 1-2 สัปดาห์ ถ้าทุกอย่าง OK ค่อย merge เข้า <code>main</code> ที่ deploy production เปิดเป็น <code>feature flag</code> ใน <code>/config/branding.enabled</code> เพื่อปิดได้รวดเร็วถ้าเกิดปัญหา
+    </div>
+  </div>
+
+
+  <!-- ─────────────────────────── 5. Open questions ─────────────────────────── -->
+  <div class="section">
+    <h2><span class="num">5</span> คำถามที่ต้องการคำตอบจากคุณก่อนเริ่มสร้างจริง</h2>
+    <ol style="padding-left:18px;font-size:13.5px;line-height:2">
+      <li><b>โลโก้ที่ใช้</b> — ใช้ SVG ของ Anvinest ที่มีอยู่จริง (จะใช้ดาวน์โหลดจากเว็บ) หรือคุณจะส่ง SVG/PNG file ไฟล์มาให้?</li>
+      <li><b>โทนสีหลัก</b> — ผมเห็นเขียวทีล <code>#0F5757</code> จากภาพ logo. ที่เว็บ <code>anvinest.com</code> ดูเป็นทีลที่ลึกกว่าเล็กน้อย จะใช้ตัวไหน?</li>
+      <li><b>ตัวอักษร</b> — ผมเลือก <code>Cormorant Garamond</code> (serif) สำหรับชื่อ Anvinest ตามเว็บ + <code>Sarabun</code> สำหรับ UI ไทย. OK ไหม?</li>
+      <li><b>Multi-tenant ตอนต่อไป</b> — ระบบนี้ออกแบบเป็น single-tenant. ถ้าอนาคตจะให้ลูกค้าอื่นใช้ (white-label) ต้องเก็บ branding ใต้ <code>/projects/{id}/branding</code> หรือ <code>/orgs/{id}/branding</code> แทน <code>/config/branding</code>. จะวางแผน multi-tenant ตั้งแต่ต้นไหม?</li>
+      <li><b>Role ที่แก้ได้</b> — ตามแผนเดิม admin + manager เท่านั้น (inspector แก้ไม่ได้). OK?</li>
+      <li><b>Fallback ถ้า logo โหลดไม่ขึ้น</b> — ผมเสนอใช้ตัวอักษรย่อ "AN" บนพื้นสีหลัก. หรือต้องการ default Anvinest mark inline?</li>
+    </ol>
+  </div>
+
+  <div style="text-align:center;color:var(--anv-text-soft);font-size:11px;margin-top:30px">
+    เปิดไฟล์นี้ในเบราว์เซอร์เพื่อดู Mockup เต็มขนาด<br>
+    Path: <code>mock/branding-mockup.html</code><br>
+    Production code ยังไม่ถูกแก้ — รอ approve จากคุณก่อน
+  </div>
+</div>
+
+<script>
+// Tiny interactivity for the color picker preview
+document.getElementById('primaryColor').addEventListener('input', function(e) {
+  document.getElementById('primaryHex').textContent = e.target.value.toUpperCase();
+  document.documentElement.style.setProperty('--anv-teal', e.target.value);
+});
+document.getElementById('accentColor').addEventListener('input', function(e) {
+  document.getElementById('accentHex').textContent = e.target.value.toUpperCase();
+  document.documentElement.style.setProperty('--anv-gold', e.target.value);
+});
+['nameEn','nameTh','subtitle','appName'].forEach(function(id) {
+  document.getElementById(id).addEventListener('input', function() {
+    // Mockup: not wired to the previews. Real implementation would
+    // update the live preview elements here.
+  });
+});
+</script>
+</body>
+</html>
