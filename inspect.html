@@ -7,6 +7,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/base.css">
 <link rel="stylesheet" href="assets/css/components.css?v=20260518-bottomnav">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260519-anvinest-r1">
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -227,6 +228,7 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
 <header class="app-header">
   <div class="header-left">
     <button class="btn btn-white btn-sm" onclick="goBack()">Back</button>
+    <div class="header-logo">🏠</div>
     <div class="header-title">
       <h1 id="headerTitle">Retail Unit Inspection</h1>
       <p id="headerSub">Loading...</p>
@@ -544,20 +546,20 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260519-phase2-split"></script>
-<script src="src/data/firestore.js?v=20260519-phase2-split"></script>
-<script src="src/data/firestore-units.js?v=20260519-phase2-split"></script>
-<script src="src/data/firestore-defects.js?v=20260519-phase2-split"></script>
-<script src="src/data/firestore-inspections.js?v=20260519-phase2-split"></script>
-<script src="src/data/firestore-finals.js?v=20260519-phase2-split"></script>
-<script src="src/data/storage.js?v=20260519-phase2-split"></script>
-<script src="src/data/checklist-template.js?v=20260519-phase2-split"></script>
-<script src="src/print/pdfFonts.js?v=20260519-phase2-split"></script>
-<script src="src/print/pdfImages.js?v=20260519-phase2-split"></script>
-<script src="src/print/signatureAdapter.js?v=20260519-phase2-split"></script>
-<script src="src/print/pdfDocDef.js?v=20260519-phase2-split"></script>
-<script src="src/print/pdfReport.js?v=20260519-phase2-split"></script>
-<script src="src/print/pdfShare.js?v=20260519-phase2-split"></script>
+<script src="src/config/firebase.js?v=20260519-anvinest-r1"></script>
+<script src="src/data/firestore.js?v=20260519-anvinest-r1"></script>
+<script src="src/data/firestore-units.js?v=20260519-anvinest-r1"></script>
+<script src="src/data/firestore-defects.js?v=20260519-anvinest-r1"></script>
+<script src="src/data/firestore-inspections.js?v=20260519-anvinest-r1"></script>
+<script src="src/data/firestore-finals.js?v=20260519-anvinest-r1"></script>
+<script src="src/data/storage.js?v=20260519-anvinest-r1"></script>
+<script src="src/data/checklist-template.js?v=20260519-anvinest-r1"></script>
+<script src="src/print/pdfFonts.js?v=20260519-anvinest-r1"></script>
+<script src="src/print/pdfImages.js?v=20260519-anvinest-r1"></script>
+<script src="src/print/signatureAdapter.js?v=20260519-anvinest-r1"></script>
+<script src="src/print/pdfDocDef.js?v=20260519-anvinest-r1"></script>
+<script src="src/print/pdfReport.js?v=20260519-anvinest-r1"></script>
+<script src="src/print/pdfShare.js?v=20260519-anvinest-r1"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');

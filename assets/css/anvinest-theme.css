@@ -1,0 +1,378 @@
+/* ============================================================
+   Anvinest Theme — overlay over base.css + components.css
+   Loaded AFTER components.css so all rules override cleanly.
+   Created 2026-05-19 as Round 1 of brand-system rollout.
+   Hard-coded for Anvinest (single-tenant per Firebase project);
+   Round 4 will load these tokens from /config/branding instead.
+   ============================================================ */
+
+:root {
+  /* ── Anvinest brand tokens ────────────────────────────────── */
+  --anv-brand:        #176A61;   /* medium teal — primary CTA, KPI accents */
+  --anv-brand-2:      #0F4E49;   /* dark teal — header, sidebar */
+  --anv-brand-soft:   #E6F1EF;   /* tint backgrounds */
+  --anv-brand-tint:   #F0F7F5;   /* lighter tint */
+  --anv-gold:         #B88A44;   /* gold accent — sigpad border, secondary */
+  --anv-gold-soft:    #FFF9EF;
+  --anv-gold-line:    #EAD4AD;
+  --anv-ink:          #142321;
+  --anv-muted:        #687775;
+  --anv-line:         #DBE4E2;
+  --anv-line-soft:    #EAEFEE;
+  --anv-page:         #F6F8F7;
+  --anv-shadow-sm:    0 1px 3px rgba(17, 35, 32, .06);
+  --anv-shadow:       0 8px 24px rgba(17, 35, 32, .08);
+  --anv-shadow-lg:    0 18px 45px rgba(17, 35, 32, .12);
+
+  /* ── Override existing app variables ──────────────────────── */
+  --brand:            var(--anv-brand-2);
+  --blue:             var(--anv-brand);
+  --blue-lt:          var(--anv-brand-tint);
+  --blue-mid:         var(--anv-brand-soft);
+}
+
+/* ── Typography — load Inter alongside Sarabun ───────────────
+   (font-family stack updated; Sarabun stays as fallback for Thai) */
+body {
+  font-family: "Inter", "Sarabun", system-ui, -apple-system, "Segoe UI", sans-serif !important;
+  background: var(--anv-page) !important;
+  color: var(--anv-ink) !important;
+}
+
+/* ── Header ── solid teal, no gradient ────────────────────── */
+.app-header {
+  background: var(--anv-brand-2) !important;
+  color: #fff !important;
+  box-shadow: 0 2px 12px rgba(15, 78, 73, .25) !important;
+  border-bottom: 1px solid rgba(255,255,255,.06) !important;
+}
+
+/* ── Header logo — hide the emoji 🏠, show Anvinest SVG ────
+   Uses background-image so no HTML change needed across 5 pages.
+   text-indent moves the emoji glyph off-screen. */
+.header-logo {
+  background: rgba(255,255,255,.10) !important;
+  border: 1px solid rgba(255,255,255,.20) !important;
+  border-radius: 8px !important;
+  color: transparent !important;
+  text-indent: -9999px !important;
+  overflow: hidden !important;
+  background-image: url("data:image/svg+xml;utf8,<svg viewBox='0 0 64 64' xmlns='http://www.w3.org/2000/svg'><path d='M4 36 L20 18 L28 24 L36 18 L44 24 L60 36 L60 40 L4 40 Z' fill='%23fff'/><rect x='28' y='32' width='8' height='8' fill='%23fff'/></svg>") !important;
+  background-size: 70% 70% !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+  background-color: rgba(255,255,255,.10) !important;
+}
+
+/* ── Header title — Anvinest typography (uppercase + tracking) ─ */
+.header-title h1 {
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.18em !important;
+  text-transform: uppercase !important;
+  line-height: 1.15 !important;
+}
+.header-title p {
+  font-size: 10px !important;
+  letter-spacing: 0.10em !important;
+  text-transform: uppercase !important;
+  opacity: 0.72 !important;
+  margin-top: 3px !important;
+}
+
+/* Anvinest header logo tile */
+.anv-logo-tile {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: rgba(255,255,255,.10);
+  border: 1px solid rgba(255,255,255,.20);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 6px;
+}
+.anv-logo-tile svg { width: 100%; height: 100%; display: block; }
+
+.anv-brand-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.anv-brand-text .anv-name {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  line-height: 1.1;
+  color: #fff;
+}
+.anv-brand-text .anv-sub {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,.72);
+  line-height: 1.1;
+}
+
+/* ── Header right-side buttons ─────────────────────────────── */
+.header .header-right .btn,
+.header-right .btn.btn-white {
+  background: rgba(255,255,255,.10) !important;
+  border: 1px solid rgba(255,255,255,.18) !important;
+  color: #fff !important;
+}
+.header-right .btn.btn-white:hover {
+  background: rgba(255,255,255,.20) !important;
+}
+.header-right .btn.btn-success {
+  background: var(--anv-gold) !important;
+  border-color: var(--anv-gold) !important;
+  color: #fff !important;
+  box-shadow: 0 4px 12px rgba(184,138,68,.30) !important;
+}
+.header-right .btn.btn-primary {
+  background: #fff !important;
+  border-color: #fff !important;
+  color: var(--anv-brand-2) !important;
+}
+.header-right .btn.btn-warning {
+  background: #fef3c7 !important;
+  border-color: transparent !important;
+  color: #92400e !important;
+}
+
+/* ── KPI cards — teal accent ──────────────────────────────── */
+.kpi-card {
+  border-top-color: var(--anv-brand) !important;
+  border-radius: 8px !important;
+}
+
+/* ── Primary buttons ────────────────────────────────────────── */
+.btn-primary {
+  background: var(--anv-brand) !important;
+  border-color: var(--anv-brand) !important;
+  color: #fff !important;
+  box-shadow: 0 6px 16px rgba(23, 106, 97, .22) !important;
+}
+.btn-primary:hover {
+  background: var(--anv-brand-2) !important;
+}
+.btn-success {
+  background: var(--anv-brand) !important;
+  border-color: var(--anv-brand) !important;
+}
+.btn-success:hover {
+  background: var(--anv-brand-2) !important;
+}
+.btn-outline {
+  border-color: var(--anv-line) !important;
+}
+.btn-outline:hover {
+  border-color: var(--anv-brand) !important;
+  color: var(--anv-brand) !important;
+}
+
+/* ── Bottom nav (mobile sticky) ─────────────────────────────── */
+.bottom-nav {
+  background: #fff !important;
+  border-top: 1px solid var(--anv-line) !important;
+}
+.bn-item {
+  color: var(--anv-muted) !important;
+}
+.bn-item.active {
+  color: var(--anv-brand) !important;
+  font-weight: 700 !important;
+}
+
+/* ── Sticky primary action ─────────────────────────────────── */
+.sticky-bar {
+  background: #fff !important;
+  border-top: 1px solid var(--anv-line) !important;
+}
+
+/* ── Tabs ──────────────────────────────────────────────────── */
+.cat-tab.active {
+  background: var(--anv-brand) !important;
+  color: #fff !important;
+  border-color: var(--anv-brand) !important;
+}
+
+/* ── Section headers / check section ───────────────────────── */
+.check-head {
+  background: var(--anv-brand-tint) !important;
+  color: var(--anv-brand-2) !important;
+  border-bottom: 1px solid var(--anv-line-soft) !important;
+}
+
+/* ── Status buttons in checklist (Pass/Fail/N/A) ───────────── */
+.status-btn {
+  border-color: var(--anv-line) !important;
+  color: var(--anv-muted) !important;
+  background: #fff !important;
+}
+.status-btn.active-pass {
+  background: #DCFCE7 !important;
+  border-color: #16A34A !important;
+  color: #166534 !important;
+}
+.status-btn.active-fail {
+  background: #FEE4E2 !important;
+  border-color: #B42318 !important;
+  color: #991B1B !important;
+}
+.status-btn.active-na {
+  background: var(--anv-line-soft) !important;
+  border-color: var(--anv-muted) !important;
+  color: var(--anv-ink) !important;
+}
+
+/* ── Sigpad — RED border → ANVINEST GOLD ──────────────────── */
+#sigPadDrawWrap {
+  border-color: var(--anv-gold) !important;
+  background: #fafafa !important;
+}
+#sigPadReleaseStrip {
+  color: var(--anv-muted) !important;
+}
+
+/* ── Status pills (NEW) — used everywhere overallResult shows ── */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.status-pill::before {
+  font-size: 11px;
+  line-height: 1;
+}
+.status-pill.pass {
+  background: #DCFCE7;
+  color: #166534;
+}
+.status-pill.pass::before { content: "✓"; }
+.status-pill.conditional {
+  background: #FEF3C7;
+  color: #92400E;
+}
+.status-pill.conditional::before { content: "⚠"; }
+.status-pill.fail {
+  background: #FEE4E2;
+  color: #991B1B;
+}
+.status-pill.fail::before { content: "✕"; }
+.status-pill.pending {
+  background: var(--anv-brand-tint);
+  color: var(--anv-brand-2);
+}
+.status-pill.pending::before { content: "⏳"; }
+.status-pill.signed {
+  background: var(--anv-brand);
+  color: #fff;
+}
+.status-pill.signed::before { content: "🤝"; }
+
+/* ── Score grade badge (Manager / Dashboard executive view) ── */
+.score-grade {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-weight: 800;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+  background: var(--anv-brand-tint);
+  color: var(--anv-brand-2);
+  border: 1.5px solid var(--anv-brand-soft);
+}
+.score-grade.A   { background: #DCFCE7;          color: #166534;          border-color: #BBF7D0; }
+.score-grade.B   { background: var(--anv-brand-tint); color: var(--anv-brand-2); border-color: var(--anv-brand-soft); }
+.score-grade.C   { background: #FEF3C7;          color: #92400E;          border-color: #FDE68A; }
+.score-grade.D   { background: #FFEDD5;          color: #9A3412;          border-color: #FED7AA; }
+.score-grade.F   { background: #FEE4E2;          color: #991B1B;          border-color: #FECACA; }
+
+/* Side-by-side status + grade (for manager / executive view) */
+.result-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ── Unit / room card (used in index list) ─────────────────── */
+.room-card {
+  background: #fff !important;
+  border-radius: 8px !important;
+  border: 1px solid var(--anv-line) !important;
+  border-left-width: 4px !important;
+  border-left-color: var(--anv-brand) !important;
+  transition: box-shadow .15s, border-color .15s;
+}
+.room-card:hover {
+  box-shadow: var(--anv-shadow) !important;
+}
+.room-card.status-pass { border-left-color: #16A34A !important; }
+.room-card.status-fail { border-left-color: #B42318 !important; }
+.room-card.status-conditional_pass { border-left-color: #B76E00 !important; }
+.room-card.status-pending { border-left-color: var(--anv-muted) !important; }
+
+/* ── Modals / overlays — softer shadows ─────────────────────── */
+.confirm-box,
+.modal-content,
+.sheet-content {
+  box-shadow: var(--anv-shadow-lg) !important;
+  border-radius: 12px !important;
+}
+
+/* ── Badge restyle (legacy badge → status pill look) ────────── */
+.badge.badge-pass        { background: #DCFCE7 !important; color: #166534 !important; }
+.badge.badge-fail        { background: #FEE4E2 !important; color: #991B1B !important; }
+.badge.badge-pending     { background: var(--anv-brand-tint) !important; color: var(--anv-brand-2) !important; }
+.badge.badge-final,
+.badge.badge-signed      { background: var(--anv-brand) !important; color: #fff !important; }
+
+/* ── Form inputs — gentler border ──────────────────────────── */
+.form-input,
+.form-select,
+.form-textarea {
+  border-color: var(--anv-line) !important;
+  border-radius: 8px !important;
+}
+.form-input:focus,
+.form-select:focus,
+.form-textarea:focus {
+  border-color: var(--anv-brand) !important;
+  outline: 2px solid rgba(23, 106, 97, .15) !important;
+  outline-offset: 0 !important;
+}
+
+/* ── Section / card surfaces ───────────────────────────────── */
+.check-section,
+.card,
+.section {
+  border-radius: 8px !important;
+  border-color: var(--anv-line) !important;
+}
+
+/* ── Status bar (Firebase connection indicator) ────────────── */
+.status-bar.connected {
+  background: var(--anv-brand-soft) !important;
+  color: var(--anv-brand-2) !important;
+  border-color: var(--anv-brand-soft) !important;
+}
+.status-bar.error {
+  background: #FEE4E2 !important;
+  color: #991B1B !important;
+}

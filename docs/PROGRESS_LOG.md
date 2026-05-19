@@ -1,5 +1,73 @@
 # Retail Inspection App - Progress Log
 
+## 2026-05-19 - Anvinest brand rebrand · Round 1 · Visual theme overlay
+
+**User request (confirmed answers to 4 design questions):**
+
+1. Sidebar: hamburger drawer on mobile / sidebar on desktop — defer to Round 2.
+2. Score grade + Status pill: use **both** — Status pill (✓ PASS / ⚠ Conditional /
+   ✕ FAIL) everywhere; add Score grade (A/B+/C/F) component for Manager view.
+3. Logo: use the inline SVG approximation I drew (real file to come later).
+4. Multi-tenant: Anvinest is the first **test project**. Other companies will
+   each get their **own Firebase project** (white-label model). No fancy
+   `/orgs/{id}/branding` schema needed — single-tenant per project is fine.
+
+**Round 1 scope (this commit) — visual overlay only:**
+
+- New file `assets/css/anvinest-theme.css` (overlay loaded AFTER `components.css`):
+  - Anvinest tokens: `--anv-brand #176A61` / `--anv-brand-2 #0F4E49` /
+    `--anv-gold #B88A44` / `--anv-brand-soft` / `--anv-brand-tint`
+  - Overrides existing `--brand`, `--blue` so the existing gradient header
+    becomes solid teal across all pages
+  - `.header-logo` background-image swapped to inline SVG of the Anvinest
+    arch mark; emoji 🏠 hidden via `text-indent: -9999px`
+  - Header typography upgraded to uppercase + letter-spacing 0.18em (executive
+    feel)
+  - Bottom nav, sticky-bar, KPI cards, primary buttons, checklist
+    status buttons, badges, form inputs, modal shadows — all retoned
+  - Sigpad red border → Anvinest gold (`var(--anv-gold)`)
+  - New components for Round 2-3:
+    - `.status-pill.pass / .conditional / .fail / .pending / .signed`
+    - `.score-grade.A / .B / .C / .D / .F` (manager executive view)
+    - `.result-cluster` (status pill + grade side-by-side)
+- `index.html` (already had it) + `inspect.html`, `dashboard.html`,
+  `defects.html`, `manager.html` — all 5 pages now include a `.header-logo`
+  div between the Back button and the title block. The emoji `🏠` is hidden
+  by the CSS; the Anvinest arch SVG shows in its place.
+- Cache key `v=20260519-anvinest-r1` on all 5 HTML pages.
+
+**Round 1 deferred to later rounds:**
+
+- Round 2: Hamburger drawer for navigation (desktop sidebar ≥ 1080 px,
+  slide-in drawer on mobile)
+- Round 3: Brand Settings UI in `manager.html` (logo upload, name + color
+  pickers, live preview)
+- Round 4: Firestore `/config/branding` loader so the theme is configurable
+  per-project without code changes
+- Round 5: PDF + Excel rebrand to use Anvinest logo and palette
+
+**Architectural note (multi-tenant):**
+
+Because every customer will get their own Firebase project, the branding
+config can stay simple — `/config/branding` Firestore doc, no per-org
+sub-collection needed. White-label is achieved by deploying the same
+codebase to a new Firebase project with different `firebase.js` config
+and different `/config/branding` content.
+
+**Files:**
+
+- NEW: `assets/css/anvinest-theme.css` (~260 lines)
+- `inspect.html`, `dashboard.html`, `defects.html`, `manager.html` —
+  added `<link>` to anvinest-theme.css + `<div class="header-logo">🏠</div>`
+- `index.html` — added `<link>` (logo div already present)
+
+**Tests:** check:syntax PASS · photo-queue 146/146 · pdf-report 102/102 ·
+pdf-runtime 38/38 · user-walkthrough 29/29 · concurrent 6/6 · all green.
+
+**Deploy:** Firebase Hosting · `v=20260519-anvinest-r1`.
+
+---
+
 ## 2026-05-19 - Phase 2 split: firestore.js → 5 modules + sig-pad v2 + edit-lock UI
 
 **User requests:**
