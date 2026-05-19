@@ -515,16 +515,16 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;touch
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260519-ios-flowfix"></script>
-<script src="src/data/firestore.js?v=20260519-ios-flowfix"></script>
-<script src="src/data/storage.js?v=20260519-ios-flowfix"></script>
-<script src="src/data/checklist-template.js?v=20260519-ios-flowfix"></script>
-<script src="src/print/pdfFonts.js?v=20260519-ios-flowfix"></script>
-<script src="src/print/pdfImages.js?v=20260519-ios-flowfix"></script>
-<script src="src/print/signatureAdapter.js?v=20260519-ios-flowfix"></script>
-<script src="src/print/pdfDocDef.js?v=20260519-ios-flowfix"></script>
-<script src="src/print/pdfReport.js?v=20260519-ios-flowfix"></script>
-<script src="src/print/pdfShare.js?v=20260519-ios-flowfix"></script>
+<script src="src/config/firebase.js?v=20260519-timeout-budget"></script>
+<script src="src/data/firestore.js?v=20260519-timeout-budget"></script>
+<script src="src/data/storage.js?v=20260519-timeout-budget"></script>
+<script src="src/data/checklist-template.js?v=20260519-timeout-budget"></script>
+<script src="src/print/pdfFonts.js?v=20260519-timeout-budget"></script>
+<script src="src/print/pdfImages.js?v=20260519-timeout-budget"></script>
+<script src="src/print/signatureAdapter.js?v=20260519-timeout-budget"></script>
+<script src="src/print/pdfDocDef.js?v=20260519-timeout-budget"></script>
+<script src="src/print/pdfReport.js?v=20260519-timeout-budget"></script>
+<script src="src/print/pdfShare.js?v=20260519-timeout-budget"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -547,13 +547,33 @@ let saveTimer = null;
 //   "Retry sync" press during an autosave sync doesn't run twice in parallel.
 let operationLock = null; // null | 'save' | 'submit' | 'commit' | 'signoff'
 let syncInFlight = false;
-// 90 s for save/submit — observed 45 s was too tight when running inside
-// LINE in-app WebView, where Firestore's offline-persistence queue + the
-// underlying network stack can take 60+ s to flush a write the first
-// time after coming back online. Reload is fast (read-only).
-const CLOUD_SAVE_TIMEOUT_MS = 90000;
-const CLOUD_SUBMIT_TIMEOUT_MS = 45000;   // Mobile UX cap: submit write 30s + verify/reload + unit-status best effort
-const CLOUD_RELOAD_TIMEOUT_MS = 25000;
+// ── Timeout budget (2026-05-19) ─────────────────────────────────────────
+// Architectural invariant: every outer withTimeout(...) MUST be ≥ the
+// worst-case sum of inner per-operation timeouts so the inner verify-
+// after-timeout recovery can run. Violating this re-introduces fake-fail
+// toasts on slow LINE WebView submits (the bug we've now fixed 4 times).
+//
+// Inner stack worst case (from src/data/firestore.js):
+//   submitInspection:
+//     - Promise.all(defects, 20 s each, parallel)            → up to 20 s
+//     - saveInspection({strict, 30 s})                       → up to 30 s
+//     - verify-after-timeout getInspectionById (inner 8 s)   → up to 8 s
+//     - updateUnitStatus({strict, 8 s}, best-effort)         → up to 8 s
+//     ──────────────────────────────────────────────────────────────────
+//     SUBMIT_INNER_MAX                                       = ~66 s
+//   signOffInspection:
+//     - set(patch, {merge:true}) wrapped 20 s                → up to 20 s
+//     - verify-after-timeout getInspectionById               → up to 8 s
+//     ──────────────────────────────────────────────────────────────────
+//     SIGNOFF_INNER_MAX                                      = ~28 s
+//
+// Outer budgets are inner-max + 25 % safety margin, rounded to a friendly
+// number. The regression test `outer-budget-covers-inner-stack` in
+// tests/photo-queue-checks.js asserts these stay ≥ the formula.
+const CLOUD_SAVE_TIMEOUT_MS    = 90000;  // Save Draft strict mode
+const CLOUD_SUBMIT_TIMEOUT_MS  = 90000;  // submit: 20+30+8+8 = 66 → 90 (35 % margin)
+const CLOUD_SIGNOFF_TIMEOUT_MS = 40000;  // sign-off: 20+8 = 28 → 40 (43 % margin)
+const CLOUD_RELOAD_TIMEOUT_MS  = 25000;
 const DOC_SIZE_WARN_BYTES = 700 * 1024;
 
 // Wraps cloud saves so a network/offline-persistence timeout falls back
@@ -2404,9 +2424,9 @@ async function confirmSignOff() {
 
     if (USE_FIREBASE && USE_CALLABLE_FUNCTIONS && typeof firebase !== 'undefined' && firebase.functions) {
       const fn = firebase.functions().httpsCallable('cloudFn_signOffInspection');
-      await withTimeout(fn({ inspectionId: inspection.id, ...signData }), 15000, 'sign-off');
+      await withTimeout(fn({ inspectionId: inspection.id, ...signData }), CLOUD_SIGNOFF_TIMEOUT_MS, 'sign-off');
     } else {
-      await withTimeout(signOffInspection(inspection.id, signData), 25000, 'sign-off');
+      await withTimeout(signOffInspection(inspection.id, signData), CLOUD_SIGNOFF_TIMEOUT_MS, 'sign-off');
     }
 
     const refreshed = await getInspectionById(inspection.id);

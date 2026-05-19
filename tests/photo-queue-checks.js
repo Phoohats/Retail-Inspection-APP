@@ -372,6 +372,51 @@ check('no-legacy-10s-inline-inspection-write',
   !/_queueWithTimeout\([\s\S]{0,200}set\([\s\S]{0,200},\s*10000,\s*['"]inspection write['"]/.test(firestore),
   'inspection-write no longer pinned to 10000 ms (must derive from opts)');
 
+// ── 2026-05-19 Budget invariant: outer ≥ worst-case inner stack ──────────
+// Each time we tightened an outer timeout, we broke the inner verify-after-
+// timeout recovery for the multi-defect path (re-introducing the
+// "Sign-off failed" false negative — 4 times in 2 weeks). This block
+// parses the actual constants out of inspect.html and firestore.js and
+// fails if any outer < sum of worst-case inner.
+function _extractInt(re, src, label) {
+  const m = src.match(re);
+  if (!m) throw new Error('budget parse failed: ' + label + ' not found');
+  return parseInt(m[1], 10);
+}
+let _budgetOk = true, _budgetDetail = '';
+try {
+  const submitOuter  = _extractInt(/CLOUD_SUBMIT_TIMEOUT_MS\s*=\s*(\d+)/, inspect, 'CLOUD_SUBMIT_TIMEOUT_MS');
+  const signoffOuter = _extractInt(/CLOUD_SIGNOFF_TIMEOUT_MS\s*=\s*(\d+)/, inspect, 'CLOUD_SIGNOFF_TIMEOUT_MS');
+  const saveOuter    = _extractInt(/CLOUD_SAVE_TIMEOUT_MS\s*=\s*(\d+)/, inspect, 'CLOUD_SAVE_TIMEOUT_MS');
+
+  // Inner — parse from firestore.js submitInspection block
+  const submitBlock = firestore.match(/async function submitInspection[\s\S]{0,5000}^\}/m);
+  const submitSrc = submitBlock ? submitBlock[0] : firestore;
+  const defectInner = _extractInt(/createDefectFromItem\([^)]*timeoutMs:\s*(\d+)/, submitSrc, 'defect timeoutMs');
+  const saveInner   = _extractInt(/saveInspection\(inspection,\s*\{\s*strict:\s*true,\s*timeoutMs:\s*(\d+)/, submitSrc, 'submit saveInspection timeoutMs');
+  const unitInner   = _extractInt(/updateUnitStatus\([\s\S]{0,400}timeoutMs:\s*(\d+)/, submitSrc, 'updateUnitStatus timeoutMs');
+
+  // sign-off inner — parse from signOffInspection block
+  const signoffBlock = firestore.match(/async function signOffInspection[\s\S]{0,4000}^\}/m);
+  const signoffSrc = signoffBlock ? signoffBlock[0] : firestore;
+  const signoffInner = _extractInt(/_queueWithTimeout\([\s\S]{0,200},\s*(\d+),\s*['"]sign-off write['"]/, signoffSrc, 'sign-off inner');
+
+  // Verify-read inner (getInspectionById)
+  const verifyInner = _extractInt(/_queueWithTimeout\([\s\S]{0,200},\s*(\d+),\s*['"]inspection read['"]/, firestore, 'inspection read');
+
+  const submitWorst  = defectInner + saveInner + verifyInner + unitInner;
+  const signoffWorst = signoffInner + verifyInner;
+  _budgetDetail = `submit outer=${submitOuter} inner-stack=${submitWorst} (defect ${defectInner} + save ${saveInner} + verify ${verifyInner} + unit ${unitInner}); ` +
+                  `sign-off outer=${signoffOuter} inner-stack=${signoffWorst} (signoff ${signoffInner} + verify ${verifyInner}); ` +
+                  `save outer=${saveOuter}`;
+  _budgetOk = submitOuter >= submitWorst && signoffOuter >= signoffWorst && saveOuter >= saveInner;
+} catch (e) {
+  _budgetOk = false;
+  _budgetDetail = 'parse error: ' + e.message;
+}
+check('outer-budget-covers-inner-stack', _budgetOk,
+  'CLOUD_*_TIMEOUT_MS must be ≥ worst-case inner-timeout sum so verify-after-timeout recovery can run. ' + _budgetDetail);
+
 let failed = 0;
 for (const result of results) {
   if (!result.ok) failed += 1;

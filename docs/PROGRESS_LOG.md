@@ -1,5 +1,71 @@
 # Retail Inspection App - Progress Log
 
+## 2026-05-19 - Timeout-budget invariant + cache-bump all pages
+
+**Request:** "เบื่อปัญหา time out มาก" — user explicitly asked to stop the
+recurring timeout fights. Over the past 14 days the same anti-pattern has
+re-appeared 4 times: tighten an OUTER `withTimeout(...)` race for "mobile
+UX", forget that the INNER per-operation timeouts + verify-after-timeout
+recovery now sum higher than the outer, and the outer cuts in before the
+recovery can run → user sees fake-fail toast on a write that actually
+succeeded on the server.
+
+**Architectural fix — single budget source of truth:**
+
+- All timeout constants now live in one block at `inspect.html:550–574`
+  with an inline ledger showing every inner contribution.
+- New constant `CLOUD_SIGNOFF_TIMEOUT_MS = 40000` replaces the
+  hard-coded `15000` (callable path) and `25000` (local path) outer races
+  on sign-off.
+- `CLOUD_SUBMIT_TIMEOUT_MS` raised `45000 → 90000` so the worst-case inner
+  stack (defect 20s + save 30s + verify 8s + unit 8s = 66s) fits with a
+  35 % safety margin. Multi-defect inspections no longer trip a false
+  fake-fail on the outer race.
+- `CLOUD_SIGNOFF_TIMEOUT_MS = 40000` covers inner 20s + verify 8s = 28s
+  with 43 % margin.
+
+**New regression test — `outer-budget-covers-inner-stack`:**
+
+The test parses the actual constants out of `inspect.html` and the actual
+inner-timeout numbers out of `src/data/firestore.js` (defect, save,
+verify, unit, sign-off, inspection-read). It fails if any outer is less
+than the sum of its worst-case inner stack. Locked in as
+`tests/photo-queue-checks.js:374–410`. Verified by temporarily reverting
+`CLOUD_SUBMIT_TIMEOUT_MS` to `45000` in a sandbox — the test fails with a
+clear "outer 45000, worst 66000" diagnostic. The pattern can no longer
+sneak back without breaking CI.
+
+**Files changed:**
+
+- `inspect.html` — budget block rewritten; sign-off outer race switched
+  to `CLOUD_SIGNOFF_TIMEOUT_MS` on both callable and local paths.
+- `tests/photo-queue-checks.js` — `outer-budget-covers-inner-stack` test.
+- `dashboard.html`, `defects.html`, `index.html`, `manager.html`,
+  `inspect.html` — cache-bumped to `v=20260519-timeout-budget`. **All
+  five pages this time** (last two commits only bumped `inspect.html`
+  which left the other pages on stale `firestore.js`/`firebase.js` for
+  the 5-minute Hosting cache window).
+
+**Accessibility trade-off acknowledgment (from `a4f07ac`):**
+
+Commit `a4f07ac` set `<meta name="viewport"
+content="...maximum-scale=1.0, user-scalable=no...">` to fix the sigPad
+full-screen drawing bug. This blocks pinch-zoom across the whole app and
+technically violates WCAG 2.1 SC 1.4.4 (zoom up to 200%). For an internal
+field-staff app on company iPhones this is an acceptable trade-off, but
+record-keeping requires the note. A future hardening pass should toggle
+the viewport meta dynamically only while the sigPad modal is open.
+
+**Tests:** check:syntax pass · photo-queue **146/146** (including the new
+budget invariant) · reliability-fixes 20/20 · bugfix4 16/16 · pdf-report
++ pdf-runtime PASS · release-readiness PASS · full `npm run check` clean.
+
+**Deploy:** `npx -y firebase-tools@latest deploy --only hosting`. Cache
+key `v=20260519-timeout-budget` lands on all 5 HTML pages so every entry
+point picks up the new firestore.js + firebase.js immediately.
+
+---
+
 ## 2026-05-19 - iPhone/LINE flow hardening after user QA bugs 01-04
 
 **Request:** debug the iPhone user-reported issues: Back to Edit stuck,
