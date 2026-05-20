@@ -225,3 +225,39 @@ function computeInspectionResult(items) {
       : 'pass';
   return { canSubmit: true, overallResult, counts };
 }
+
+// ============================================================
+//  Phase 1 (2026-05-20) — Re-inspection carry-forward (items side)
+//  Builds the items[] payload for the next-round inspection draft.
+//  Photos reset to []; lockedFromPreviousRound=true; result='pending'.
+//  linkedDefectId is filled in by startNextRound after defect docs
+//  have been created (deterministic id, so we can compute it here too).
+// ============================================================
+function _buildCarriedItems(prevInspection, prevDefects, newInspId, newRound) {
+  const carryable = new Map(); // itemId → { defect, severity }
+  (prevDefects || []).forEach(d => {
+    if (d.status !== 'verified' && d.status !== 'waived') {
+      carryable.set(d.itemId, d);
+    }
+  });
+  return (prevInspection.items || [])
+    .filter(it => carryable.has(it.id))
+    .map(it => {
+      const prevDefect = carryable.get(it.id);
+      const newDefectId = newInspId
+        ? `defect_${newInspId}_${it.id}_r${newRound || (prevInspection.round || 1) + 1}`
+        : '';
+      return {
+        id: it.id,
+        category: it.category || '',
+        name: it.name || '',
+        result: 'pending',                                  // reset — must re-inspect
+        severity: prevDefect.severity || it.severity || 'minor',
+        note: '',
+        linkedDefectId: newDefectId,
+        lockedFromPreviousRound: true,
+        photos: [],                                         // empty per locked decision #5
+        isCustom: Boolean(it.isCustom)                      // preserve custom-item flag
+      };
+    });
+}

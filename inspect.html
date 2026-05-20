@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="th">
 <head>
 <meta charset="UTF-8">
@@ -7,7 +7,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/base.css">
 <link rel="stylesheet" href="assets/css/components.css?v=20260518-bottomnav">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260519-corporate-green">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260520-phase1-rounds">
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -17,6 +17,19 @@
 .unit-strip{background:var(--surface);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .unit-title{font-size:20px;font-weight:800;color:var(--text-primary)}
 .unit-meta{font-size:12px;color:var(--text-muted)}
+/* Round tabs (Phase 1 — re-inspection rounds). Distinct from .tabs (category
+   tabs) below. Horizontal scroll on mobile; pill-style; current round filled. */
+.round-tabs{display:flex;gap:8px;overflow-x:auto;background:var(--surface);border-bottom:1px solid var(--border);padding:8px 24px;align-items:center}
+.round-tab{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:#fff;color:var(--text-primary);font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer;text-decoration:none}
+.round-tab:hover{background:#f9fafb}
+.round-tab.is-active{background:var(--blue);color:#fff;border-color:var(--blue)}
+.round-tab.is-final{background:#15803d;color:#fff;border-color:#15803d}
+.round-tab .round-tab-date{font-size:10px;opacity:.85;font-weight:500}
+.round-tab .round-tab-icon{font-size:11px}
+.round-tab-divider{flex:1}
+.round-tab-action{margin-left:auto;padding:6px 12px;border-radius:6px;border:1px solid #15803d;background:#15803d;color:#fff;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+.round-tab-action:disabled{background:#e5e7eb;border-color:#d1d5db;color:#9ca3af;cursor:not-allowed}
+.carry-badge{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:4px;border:1px solid #fcd34d;margin-left:6px}
 .tabs{display:flex;overflow-x:auto;background:var(--surface);border-bottom:2px solid var(--border);padding:0 24px}
 .tab{padding:10px 14px;border:0;border-bottom:2px solid transparent;background:transparent;font-family:inherit;font-size:12px;font-weight:700;white-space:nowrap;color:var(--text-muted);cursor:pointer}
 .tab.active{color:var(--blue);border-bottom-color:var(--blue)}
@@ -297,6 +310,11 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
   </div>
   <span class="badge badge-blue" id="overallBadge">Draft</span>
 </div>
+
+<!-- Phase 1 (2026-05-20) — Re-inspection round selector. One pill per round
+     inspection found in history; trailing button starts the next round if
+     gate allows. populated by renderRoundTabs(). -->
+<div class="round-tabs" id="roundTabs" role="tablist" aria-label="Inspection rounds" style="display:none"></div>
 
 <div class="tabs" id="catTabs"></div>
 
@@ -593,20 +611,21 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260519-corporate-green"></script>
-<script src="src/data/firestore.js?v=20260519-corporate-green"></script>
-<script src="src/data/firestore-units.js?v=20260519-corporate-green"></script>
-<script src="src/data/firestore-defects.js?v=20260519-corporate-green"></script>
-<script src="src/data/firestore-inspections.js?v=20260519-corporate-green"></script>
-<script src="src/data/firestore-finals.js?v=20260519-corporate-green"></script>
-<script src="src/data/storage.js?v=20260519-corporate-green"></script>
-<script src="src/data/checklist-template.js?v=20260519-corporate-green"></script>
-<script src="src/print/pdfFonts.js?v=20260519-corporate-green"></script>
-<script src="src/print/pdfImages.js?v=20260519-corporate-green"></script>
-<script src="src/print/signatureAdapter.js?v=20260519-corporate-green"></script>
-<script src="src/print/pdfDocDef.js?v=20260519-corporate-green"></script>
-<script src="src/print/pdfReport.js?v=20260519-corporate-green"></script>
-<script src="src/print/pdfShare.js?v=20260519-corporate-green"></script>
+<script src="src/config/firebase.js?v=20260520-phase1-rounds"></script>
+<script src="src/data/firestore.js?v=20260520-phase1-rounds"></script>
+<script src="src/data/firestore-units.js?v=20260520-phase1-rounds"></script>
+<script src="src/data/firestore-defects.js?v=20260520-phase1-rounds"></script>
+<script src="src/data/firestore-inspections.js?v=20260520-phase1-rounds"></script>
+<script src="src/data/firestore-finals.js?v=20260520-phase1-rounds"></script>
+<script src="src/data/round-lifecycle.js?v=20260520-phase1-rounds"></script>
+<script src="src/data/storage.js?v=20260520-phase1-rounds"></script>
+<script src="src/data/checklist-template.js?v=20260520-phase1-rounds"></script>
+<script src="src/print/pdfFonts.js?v=20260520-phase1-rounds"></script>
+<script src="src/print/pdfImages.js?v=20260520-phase1-rounds"></script>
+<script src="src/print/signatureAdapter.js?v=20260520-phase1-rounds"></script>
+<script src="src/print/pdfDocDef.js?v=20260520-phase1-rounds"></script>
+<script src="src/print/pdfReport.js?v=20260520-phase1-rounds"></script>
+<script src="src/print/pdfShare.js?v=20260520-phase1-rounds"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -818,6 +837,88 @@ async function init() {
   renderChecklist(activeCatId);
   updateProgress();
   await hydratePendingPhotoPreviews();
+  // Phase 1: render round tab strip after inspection is settled. Best-effort
+  // — failure must not break the checklist. Feature-flag escape hatch:
+  // localStorage.__pt_disable_round_tabs__ === '1' hides the entire strip.
+  try { await renderRoundTabs(); } catch (e) { console.warn('renderRoundTabs:', e && e.message); }
+}
+
+// Phase 1 (2026-05-20) — Re-inspection round selector
+// Reads getInspectionHistory(UNIT_ID), renders one pill per inspection,
+// asc by round. Click → reload page with ?inspectionId=<that round>.
+// Trailing "Start Next Round" button visible only when guard allows.
+async function renderRoundTabs() {
+  const box = document.getElementById('roundTabs');
+  if (!box) return;
+  if (typeof localStorage !== 'undefined' &&
+      localStorage.getItem('__pt_disable_round_tabs__') === '1') {
+    box.style.display = 'none';
+    return;
+  }
+  if (!UNIT_ID || !inspection) { box.style.display = 'none'; return; }
+  let history = [];
+  try { history = await getInspectionHistory(UNIT_ID); }
+  catch (e) { console.warn('getInspectionHistory:', e && e.message); }
+  if (!history.length) { box.style.display = 'none'; return; }
+  // Asc by round for the pill strip (history is desc).
+  const asc = history.slice().sort((a, b) => (a.round || 0) - (b.round || 0));
+  const currentId = inspection.id;
+  const pills = asc.map(insp => {
+    const isCurrent = insp.id === currentId;
+    const isFinal   = Boolean(insp.isFinal);
+    const label     = roundLabel(insp.round, isFinal);
+    const icon      = insp.workflowStatus === 'signed' ? '✅'
+                    : insp.workflowStatus === 'submitted' ? '🔵'
+                    : '🟡';
+    const date      = insp.inspectedAt
+      ? `<span class="round-tab-date">${escapeHtml(insp.inspectedAt)}</span>`
+      : '';
+    const cls = 'round-tab'
+      + (isCurrent ? ' is-active' : '')
+      + (isFinal   ? ' is-final'  : '');
+    const href = `inspect.html?unitId=${encodeURIComponent(UNIT_ID)}&inspectionId=${encodeURIComponent(insp.id)}`;
+    return `<a class="${cls}" href="${href}" role="tab" aria-selected="${isCurrent}">`
+         + `<span class="round-tab-icon">${icon}</span>`
+         + `<span>${escapeHtml(label)}</span>${date}</a>`;
+  }).join('');
+  // Trailing action button — only when the LATEST inspection (history[0])
+  // allows a new round. Block reasons surface via title tooltip.
+  const latest = history[0];
+  let defects = [];
+  try { defects = await getDefects({ inspectionId: latest.id }); }
+  catch (e) { console.warn('getDefects(latest):', e && e.message); }
+  const gate = canStartNextRound({ id: UNIT_ID }, latest, defects);
+  const actionLabel = gate.allowed
+    ? `➕ Start Round ${gate.nextRound}`
+    : '➕ Start Next Round';
+  const action = `<button id="btnStartNextRound" type="button" class="round-tab-action"`
+    + ` onclick="handleStartNextRound()"`
+    + ` ${gate.allowed ? '' : 'disabled'}`
+    + ` title="${escapeHtml(gate.allowed ? 'Begin a new inspection round' : 'Blocked: ' + (gate.reason || 'unknown'))}">`
+    + `${escapeHtml(actionLabel)}</button>`;
+  box.innerHTML = pills + '<span class="round-tab-divider"></span>' + action;
+  box.style.display = '';
+}
+
+async function handleStartNextRound() {
+  const btn = document.getElementById('btnStartNextRound');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Starting…'; }
+  try {
+    if (!confirm('เริ่มรอบตรวจถัดไป? ระบบจะคัดลอก defect ที่ยังไม่ปิดมายังรอบใหม่')) {
+      if (btn) { btn.disabled = false; btn.textContent = '➕ Start Next Round'; }
+      return;
+    }
+    const result = await startNextRound(UNIT_ID);
+    showToast(`เริ่ม Round ${result.newInspection.round} แล้ว — โหลด ${result.carriedDefects.length} รายการต่อ`, 'success');
+    setTimeout(() => {
+      window.location.href = `inspect.html?unitId=${encodeURIComponent(UNIT_ID)}`
+        + `&inspectionId=${encodeURIComponent(result.newInspection.id)}`;
+    }, 600);
+  } catch (e) {
+    console.error('handleStartNextRound:', e);
+    showToast('เริ่มรอบใหม่ไม่สำเร็จ: ' + (e && e.reason ? e.reason : (e && e.message || 'error')), 'error');
+    if (btn) { btn.disabled = false; btn.textContent = '➕ Start Next Round'; }
+  }
 }
 
 // Show a one-line progress message in the initial loading area.
@@ -1260,6 +1361,11 @@ function updateProgress() {
   // Sign button is only meaningful after a cloud submit and before final.
   // Draft users should see one primary path: Review & Sign.
   document.getElementById('signOffBtn').style.display   = isSubmitted ? '' : 'none';
+  // Phase 1 (2026-05-20) — relabel sign button when this is the explicit
+  // Final round so the inspector knows they're closing out, not just signing
+  // an interim follow-up. Plain "🤝 Sign" otherwise.
+  const signLbl = document.querySelector('#signOffBtn .btn-lbl-always');
+  if (signLbl) signLbl.textContent = inspection.isFinal ? ' Sign Final Handover' : ' Sign';
   const unlockBtn = document.getElementById('unlockEditBtn');
   if (unlockBtn) unlockBtn.style.display = (isSubmitted || isFinal) ? '' : 'none';
   // Force Pass button: only in draft mode when there are still pending/fail items
@@ -1952,6 +2058,12 @@ function renderItem(item) {
   const failClass = result === 'fail' ? 'fail' : '';
   const severity = item.severity || 'minor';
   const customBadge = item.isCustom ? '<span class="item-custom-badge">Custom</span>' : '';
+  // Phase 1 (2026-05-20) — carry-forward visual: lockedFromPreviousRound is
+  // set on items that came from a prior round still-open defect. Show the
+  // origin so inspector knows this is a re-inspection of an unresolved item.
+  const carryBadge = item.lockedFromPreviousRound
+    ? `<span class="carry-badge" title="Carried forward from previous round">🔄 Carried from Round ${Math.max(1, (inspection && inspection.round || 1) - 1)}</span>`
+    : '';
   const forcedBanner = isForced
     ? `<div class="force-pass-banner">Force Pass - ${escapeHtml(item.forcePassReason || '')} (${escapeHtml(item.forcePassBy || '')})</div>`
     : '';
@@ -1968,7 +2080,7 @@ function renderItem(item) {
     <div class="item ${failClass}${lockedClass}" id="item-${item.id}">
       <div class="item-top">
         <div>
-          <div class="item-name">${customBadge} ${escapeHtml(item.name)}</div>
+          <div class="item-name">${customBadge}${carryBadge} ${escapeHtml(item.name)}</div>
           ${item.isCustom ? `<div class="custom-row-meta">Custom category: ${escapeHtml(categoryName(item.category))}</div>` : ''}
         </div>
         <div class="item-actions">
@@ -2219,7 +2331,7 @@ let sigSignatureDataUrl = '';
 
 // Commit / sign-off entry. Replaces the legacy native confirm() with an
 // app modal + 4-step stepper so the user has visible progress and lock.
-function openSignOff() {
+async function openSignOff() {
   if (!inspection) {
     return showToast('ยังไม่ได้โหลดข้อมูลการตรวจ', 'error');
   }
@@ -2231,6 +2343,19 @@ function openSignOff() {
     return showToast('การตรวจนี้เสร็จสิ้นและลงนามแล้ว', 'error');
   }
   if (isLocked()) return;
+  // Phase 1 (2026-05-20) — when the user is signing off on an explicitly
+  // Final round, every critical AND major defect must be verified/waived.
+  // Minor defects don't block. canSignFinal lives in round-lifecycle.js.
+  if (inspection.isFinal === true && typeof canSignFinal === 'function') {
+    try {
+      const allDefects = await getDefects({ inspectionId: inspection.id });
+      const gate = canSignFinal(allDefects);
+      if (!gate.allowed) {
+        const n = gate.blockingDefects.length;
+        return showToast(`ลงนาม Final ไม่ได้ — ยังมี ${n} defect (critical/major) ที่ยังไม่ปิด`, 'error');
+      }
+    } catch (e) { console.warn('canSignFinal preflight:', e && e.message); }
+  }
   if (inspection.workflowStatus === 'draft') {
     _resetStepper('commitSteps');
     document.getElementById('commitSteps').style.display = 'none';
@@ -3512,7 +3637,7 @@ function escapeHtml(value) {
   }[ch]));
 }
 </script>
-<script src="assets/js/anvinest-branding.js?v=20260519-corporate-green"></script>
-<script src="assets/js/anvinest-nav.js?v=20260519-corporate-green"></script>
+<script src="assets/js/anvinest-branding.js?v=20260520-phase1-rounds"></script>
+<script src="assets/js/anvinest-nav.js?v=20260520-phase1-rounds"></script>
 </body>
 </html>

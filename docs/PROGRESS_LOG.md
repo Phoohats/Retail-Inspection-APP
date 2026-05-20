@@ -1,5 +1,106 @@
 # Retail Inspection App - Progress Log
 
+## 2026-05-20 — Phase 1: Re-inspection Core (rounds + carry-forward)
+
+**Scope:** Inspector can now run multiple inspection rounds on the same unit
+until handover is complete. R1 → fix → R2 → fix → R3 / Final. Defects that
+remain `open`/`in_fix`/`fixed` automatically carry into the next round; only
+`verified` / `waived` defects stay closed. Spec source of truth:
+`docs/PHASE1_REINSPECTION_SPEC.md`.
+
+**Implementation:**
+
+- **NEW `src/data/round-lifecycle.js` (~135 lines)** — public surface:
+  `canStartNextRound`, `canSignFinal`, `getRoundSummary`, `roundLabel`,
+  `startNextRound`. Browser globals; loaded after `firestore-finals.js`.
+  Orchestrates: read history → guard → build carried items → write new
+  inspection draft (strict, 30 s) → carry defect docs → bump unit pointer.
+- **NEW helper `carryForwardOpenDefects(prevInspId, newInspId, newRound, prevDefects)`**
+  appended to `src/data/firestore-defects.js`. Strict write per locked
+  decision #5 — empty photos per round, deterministic id
+  `defect_<newInspId>_<itemId>_r<N>`, `previousDefectId` set for audit chain.
+- **NEW helper `_buildCarriedItems(prevInspection, prevDefects, newInspId, newRound)`**
+  appended to `src/data/firestore-inspections.js`. Resets `result='pending'`,
+  empties photos, sets `lockedFromPreviousRound=true`, computes
+  `linkedDefectId` deterministically so it matches the defect doc that
+  `carryForwardOpenDefects` will write.
+- **`inspect.html` (+~120 lines, no refactor)**:
+  - Round-tab strip below the unit-strip header (`#roundTabs`) — one pill
+    per inspection, asc by round, signed=✅ / submitted=🔵 / draft=🟡.
+    Click reloads with `?inspectionId=…`.
+  - Trailing **"➕ Start Round N+1"** action button — enabled only when
+    `canStartNextRound(...).allowed === true`; tooltip surfaces the
+    blocking `reason`.
+  - **`renderRoundTabs()`** + **`handleStartNextRound()`** call sites
+    wired from `init()`. Confirm dialog + spinner + idempotent button
+    disable prevents the double-click R2+R3 race (§9 known risk).
+  - Per-item **"🔄 Carried from Round N"** badge when
+    `item.lockedFromPreviousRound === true`.
+  - **`canSignFinal` gate** in `openSignOff()` — when `inspection.isFinal`
+    is true, every critical + major defect must be `verified` / `waived`
+    before the sign-off dialog opens. Minor defects don't block.
+  - Sign button label flips to **"🤝 Sign Final Handover"** when
+    `inspection.isFinal === true`.
+  - CSS: `.round-tabs`, `.round-tab`, `.round-tab.is-active`,
+    `.round-tab.is-final`, `.carry-badge` (5 new rules).
+  - Feature-flag escape hatch: `localStorage.__pt_disable_round_tabs__='1'`
+    hides the strip per §6 of the spec.
+- **`dashboard.html` (+~8 lines)** — round pill on every recent-inspection
+  card per locked decision #4 (`Round N` blue, `Final` green).
+- **Cache-key bump** to `v=20260520-phase1-rounds` across all 5 HTML pages
+  (`dashboard.html`, `defects.html`, `index.html`, `inspect.html`,
+  `manager.html`) — required so the X.cache-key-bumped-on-all-pages
+  release-readiness test stays green.
+
+**Tests (NEW `tests/round-lifecycle-checks.js`, 34 functional checks):**
+
+Loads all 5 firestore modules + `round-lifecycle.js` into a
+`vm.runInContext` sandbox (USE_FIREBASE=false), seeds local store, runs
+`startNextRound` end-to-end. Coverage:
+
+- 1.1 Carry-forward correctness — 13 assertions (3/2/1 open scenarios,
+  deterministic id format, `previousDefectId`, empty photos, severity
+  inheritance, `lockedFromPreviousRound`, `linkedDefectId`).
+- 1.2 `canStartNextRound` guards — 4 assertions
+  (`no_signed_inspection`, `no_open_defects`, `already_final`, allowed).
+- 1.3 `canSignFinal` final rule — 5 assertions per locked decision #3.
+- 1.4 `roundLabel` — 5 assertions (force-final + undefined fallback).
+- 1.5 Backward compatibility — 3 assertions (legacy insp without
+  `round` / `inspectionType` / `previousDefectId`).
+- 1.6 `getRoundSummary` — 3 assertions.
+
+Wired into both `check` and `check:syntax` scripts in `package.json`.
+
+**Verification:**
+
+- `npm run check` — 286 + 34 = 320+ assertions, 0 fail (3 known-risk hold)
+- `npm run check:syntax` — all modules parse including
+  `src/data/round-lifecycle.js`
+- Backup: `versions/preFix_round-lifecycle_20260520.zip` (160 KB)
+
+**Don't-touch list (locked decision #8) was respected:**
+
+- `src/data/firestore.js` core untouched (only appended to defects /
+  inspections modules)
+- `src/data/firestore-finals.js` untouched
+- `src/print/pdfDocDef.js` palette untouched
+- defect status enum untouched (Phase 2 territory)
+- `functions/index.js` untouched
+
+**Known risks (per §9 of the spec):**
+
+- 🟡 Cache propagation on iOS LINE WebView — the existing refresh banner
+  is the mitigation. New cache key forces a fetch when honoured.
+- 🟡 Carry-forward double-click race — mitigated by spinner + button
+  disable + idempotent `updateUnitStatus`.
+- 🟢 No data migration needed — additive schema.
+- 🟢 Sign-off path untouched in non-final rounds.
+
+**Next step:** Phase 2 — defect lifecycle 7-state migration. Hold ≥ 24 h
+of live Phase 1 data before starting.
+
+---
+
 ## 2026-05-19 - Anvinest brand · Round 5 · PDF + Excel + legacy print rebrand
 
 **Scope:** every printable / exportable artefact now reads its colours,

@@ -115,3 +115,71 @@ async function updateDefectStatus(defectId, status, extras = {}) {
   if (all[defectId]) Object.assign(all[defectId], patch, { updatedAt: _now() });
   _localSet(LOCAL_KEYS.DEFECTS, all);
 }
+
+// ============================================================
+//  Phase 1 (2026-05-20) — Re-inspection carry-forward
+//  Creates new defect docs for the next round, one per still-open
+//  prev-round defect. Empty photos per locked decision #5.
+//  Strict-style: throws on Firebase write failure. No silent fallback.
+// ============================================================
+async function carryForwardOpenDefects(prevInspId, newInspId, newRound, prevDefects) {
+  const OPEN_STATES = new Set(['open', 'in_fix', 'fixed']); // anything not verified/waived
+  const carried = [];
+  const localAll = _localGet(LOCAL_KEYS.DEFECTS) || {};
+  for (const prev of (prevDefects || [])) {
+    const status = prev.status || 'open';
+    if (status === 'verified' || status === 'waived') continue;
+    // Defensive: only honour the two terminal states above. Anything else
+    // counts as "still open" and carries forward, even unknown states.
+    void OPEN_STATES;
+    const newId = `defect_${newInspId}_${prev.itemId}_r${newRound}`;
+    const data = {
+      id: newId,
+      unitId: prev.unitId,
+      projectId: prev.projectId,
+      inspectionId: newInspId,
+      round: newRound,
+      itemId: prev.itemId,
+      category: prev.category || '',
+      name: prev.name || '',
+      severity: prev.severity || 'minor',
+      status: 'open',
+      description: prev.description || '',
+      assignedTo: prev.assignedTo || '',
+      dueDate: prev.dueDate || '',
+      fixNotes: prev.fixNotes || '',
+      photos: [],                       // empty per locked decision #5
+      previousDefectId: prev.id,
+      isArchived: false,
+      createdBy: _currentUid(),
+      updatedBy: _currentUid(),
+      createdAt: _serverOrIso(),
+      updatedAt: _serverOrIso()
+    };
+    if (USE_FIREBASE && db) {
+      const { id: _id, ...writeData } = data;
+      try {
+        await _queueWithTimeout(
+          db.collection(COLLECTIONS.DEFECTS).doc(newId).set(writeData, { merge: true }),
+          15000,
+          'carry defect'
+        );
+      } catch (e) {
+        if (typeof window !== 'undefined') {
+          window.__lastFirestoreError = {
+            code: e && e.code ? String(e.code) : 'firestore/unknown',
+            message: e && e.message ? String(e.message) : '',
+            where: 'carryForwardOpenDefects',
+            at: _now()
+          };
+        }
+        throw e;
+      }
+    } else {
+      localAll[newId] = { ...data, createdAt: _now(), updatedAt: _now() };
+    }
+    carried.push(data);
+  }
+  if (!USE_FIREBASE || !db) _localSet(LOCAL_KEYS.DEFECTS, localAll);
+  return carried;
+}

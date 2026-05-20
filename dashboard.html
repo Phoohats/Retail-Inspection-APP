@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="th">
 <head>
 <meta charset="UTF-8">
@@ -7,7 +7,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/base.css">
 <link rel="stylesheet" href="assets/css/components.css?v=20260518-bottomnav">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260519-corporate-green">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260520-phase1-rounds">
 
 <!-- Firebase SDKs -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -264,13 +264,14 @@
 </nav>
 
 <!-- SCRIPTS -->
-<script src="src/config/firebase.js?v=20260519-corporate-green"></script>
-<script src="src/data/firestore.js?v=20260519-corporate-green"></script>
-<script src="src/data/firestore-units.js?v=20260519-corporate-green"></script>
-<script src="src/data/firestore-defects.js?v=20260519-corporate-green"></script>
-<script src="src/data/firestore-inspections.js?v=20260519-corporate-green"></script>
-<script src="src/data/firestore-finals.js?v=20260519-corporate-green"></script>
-<script src="src/data/checklist-template.js?v=20260519-corporate-green"></script>
+<script src="src/config/firebase.js?v=20260520-phase1-rounds"></script>
+<script src="src/data/firestore.js?v=20260520-phase1-rounds"></script>
+<script src="src/data/firestore-units.js?v=20260520-phase1-rounds"></script>
+<script src="src/data/firestore-defects.js?v=20260520-phase1-rounds"></script>
+<script src="src/data/firestore-inspections.js?v=20260520-phase1-rounds"></script>
+<script src="src/data/firestore-finals.js?v=20260520-phase1-rounds"></script>
+<script src="src/data/round-lifecycle.js?v=20260520-phase1-rounds"></script>
+<script src="src/data/checklist-template.js?v=20260520-phase1-rounds"></script>
 
 <script>
 let allRooms = [];
@@ -485,13 +486,20 @@ function renderRecentList() {
       ? new Date(insp.updatedAt).toLocaleDateString('th-TH', { day:'numeric', month:'short', year:'2-digit' })
       : '—';
     const navId = escapeHtml(insp.unitId || insp.roomId || '');
+    // Phase 1 (2026-05-20) — round pill per locked decision #4. Uses the
+    // shared roundLabel helper so the "Final" semantics stay consistent
+    // with the inspect.html tab strip.
+    const roundTxt = typeof roundLabel === 'function'
+      ? roundLabel(insp.round, insp.isFinal)
+      : ('Round ' + (insp.round || 1));
+    const roundPill = `<span class="badge ${insp.isFinal ? 'badge-pass' : 'badge-pending'}" style="margin-left:6px;font-size:10px">${escapeHtml(roundTxt)}</span>`;
     return `
       <div class="recent-item" onclick="location.href='inspect.html?unitId=${navId}'">
         <div>
           <span class="badge ${badgeMap[badgeKey]}">${lblMap[badgeKey]}</span>
         </div>
         <div class="recent-item-info">
-          <div class="recent-item-unit">🏠 ${unitNum}</div>
+          <div class="recent-item-unit">🏠 ${unitNum}${roundPill}</div>
           <div class="recent-item-meta">${proj}${inspector ? ' · ' + inspector : ''}</div>
         </div>
         <div class="recent-item-time">${dt}</div>
@@ -706,7 +714,7 @@ function showToast(msg, type = 'default') {
 }
 </script>
 
-<script src="assets/js/anvinest-branding.js?v=20260519-corporate-green"></script>
-<script src="assets/js/anvinest-nav.js?v=20260519-corporate-green"></script>
+<script src="assets/js/anvinest-branding.js?v=20260520-phase1-rounds"></script>
+<script src="assets/js/anvinest-nav.js?v=20260520-phase1-rounds"></script>
 </body>
 </html>
