@@ -9,7 +9,7 @@
     "check:mobile": "node tests/mobile-ui-readiness.js",
     "check:add-room": "node tests/add-room-regression.js",
     "check:release": "node tests/release-readiness.js",
-    "check:smoke": "node tests/smoke/user-walkthrough.js && node tests/smoke/concurrent.js && node tests/smoke/budget-stress.js",
+    "check:smoke": "node tests/smoke/user-walkthrough.js && node tests/smoke/concurrent.js && node tests/smoke/budget-stress.js && node tests/smoke/end-to-end-2026-05-21.js",
     "serve": "npx -y firebase-tools@latest emulators:start --only hosting",
     "deploy:rules": "npx -y firebase-tools@latest deploy --only firestore:rules,storage",
     "deploy:cors": "gcloud storage buckets update gs://retail-inspection-app-9783d.firebasestorage.app --cors-file=storage.cors.json",
