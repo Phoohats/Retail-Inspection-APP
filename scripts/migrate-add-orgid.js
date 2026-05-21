@@ -59,14 +59,19 @@ async function main() {
     process.exit(2);
   }
 
-  // Lazy-require firebase-admin so the script can be parsed/linted without
-  // the dependency installed locally. Real run requires functions/ deps OR
-  // a top-level firebase-admin install.
+  // Lazy-require firebase-admin. Look at repo root first, then fall
+  // back to functions/node_modules so a single `cd functions && npm
+  // install` is enough — no extra root install needed.
+  const path = require('path');
   let admin;
   try { admin = require('firebase-admin'); }
-  catch (e) {
-    console.error('firebase-admin is not installed. Run `cd functions && npm install` or `npm install firebase-admin` at repo root.');
-    process.exit(2);
+  catch (_) {
+    try {
+      admin = require(path.join(__dirname, '..', 'functions', 'node_modules', 'firebase-admin'));
+    } catch (e2) {
+      console.error('firebase-admin not installed. Run: cd functions && npm install');
+      process.exit(2);
+    }
   }
   if (!admin.apps.length) admin.initializeApp();
   const db = admin.firestore();
