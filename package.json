@@ -17,6 +17,7 @@
     "deploy:indexes": "npx -y firebase-tools@latest deploy --only firestore:indexes",
     "deploy:functions": "npx -y firebase-tools@latest deploy --only functions",
     "deploy:hosting": "npx -y firebase-tools@latest deploy --only hosting",
+    "deploy:verify": "node scripts/verify-deploy.js",
     "deploy": "npx -y firebase-tools@latest deploy"
   },
   "devDependencies": {}
