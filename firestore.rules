@@ -138,11 +138,21 @@ service cloud.firestore {
 
     // ──────────────────────────── users ───────────────────────────────
     match /users/{uid} {
-      // A user can read their own profile + admins can read anyone in
-      // their org. Claims are managed by adminSetUserClaims — clients
-      // cannot self-assign role or organizationId.
-      allow read: if isAuthed() && (callerUid() == uid
-        || (isAdmin() && sameOrg(resource.data)));
+      // Read:
+      //   - own profile (any signed-in user)
+      //   - admin reading users in their own org (active members)
+      //   - admin reading PENDING requests (no organizationId yet) —
+      //     allows the manager.html "Pending Approval" panel to find
+      //     newly-signed-in users without claims. Pending docs are
+      //     visible to admins only across the project (small risk).
+      allow read: if isAuthed() && (
+        callerUid() == uid
+        || (isAdmin() && sameOrg(resource.data))
+        || (isAdmin() && resource.data.pendingApproval == true)
+      );
+      // Writes go through Cloud Functions: cloudFn_requestAccess +
+      // cloudFn_approveUser + cloudFn_updateUserRole + cloudFn_revokeUserAccess.
+      // Client cannot self-assign role/organizationId.
       allow create, update, delete: if false;
     }
 

@@ -87,6 +87,7 @@
     if (!user) {
       window.__anvAuth = { user: null, email: '', organizationId: '', role: '' };
       try { localStorage.removeItem('inspect_current_org_id'); } catch (_) {}
+      hideWaitingBanner();
       updateButton();
       return;
     }
@@ -104,12 +105,75 @@
       if (claims.organizationId) {
         try { localStorage.setItem('inspect_current_org_id', claims.organizationId); } catch (_) {}
       }
+      // First-time sign-in without claims → call requestAccess so the
+      // admin sees a pending request in manager.html. Show waiting
+      // banner. Hide normal app UI to avoid permission-error spam.
+      if (!claims.organizationId || !claims.role) {
+        await triggerRequestAccess(user);
+        showWaitingBanner(user);
+      } else {
+        hideWaitingBanner();
+      }
     } catch (e) {
       console.warn('getIdTokenResult:', e && e.message);
       window.__anvAuth.user = user;
     }
     updateButton();
   });
+
+  // ── Request-access call (fire-and-forget) ─────────────────
+  async function triggerRequestAccess(user) {
+    try {
+      if (typeof firebase.functions !== 'function') return;
+      const fn = firebase.functions().httpsCallable('cloudFn_requestAccess');
+      await fn({ email: user.email || '', displayName: user.displayName || '' });
+    } catch (e) {
+      console.warn('requestAccess:', e && e.message);
+      // Non-fatal — admin can still see the user in Auth + Console
+    }
+  }
+
+  // ── Waiting banner ────────────────────────────────────────
+  // Shows when user is signed in but has no claims. Hides normal
+  // app UI so the user sees a polite "waiting" state instead of
+  // "Missing or insufficient permissions" toasts from every read.
+  function showWaitingBanner(user) {
+    let banner = document.getElementById('anvWaitingBanner');
+    if (!banner) {
+      banner = document.createElement('div');
+      banner.id = 'anvWaitingBanner';
+      banner.style.cssText = [
+        'position:fixed', 'inset:0',
+        'background:rgba(15,78,73,0.96)',
+        'z-index:9998',
+        'display:flex', 'flex-direction:column',
+        'align-items:center', 'justify-content:center',
+        'padding:32px', 'text-align:center', 'color:#fff'
+      ].join(';');
+      banner.innerHTML = ''
+        + '<div style="font-size:48px;margin-bottom:18px">✋</div>'
+        + '<div style="font-size:22px;font-weight:800;margin-bottom:10px">รออนุมัติจาก admin</div>'
+        + '<div id="anvWaitingEmail" style="font-size:14px;opacity:.85;margin-bottom:22px"></div>'
+        + '<div style="font-size:13px;line-height:1.6;max-width:480px;opacity:.85">'
+        + 'ระบบส่งคำขอเข้าใช้งานไปยัง admin แล้ว ปกติใช้เวลาไม่เกิน 24 ชม.<br>'
+        + 'หลัง admin อนุมัติ — กดออกจากระบบแล้วเข้าใหม่อีกครั้งเพื่อโหลดสิทธิ์'
+        + '</div>'
+        + '<button id="anvWaitingSignOut" style="margin-top:24px;padding:10px 24px;'
+        + 'background:#fff;color:#0F4E49;border:0;border-radius:8px;'
+        + 'font-weight:700;cursor:pointer">ออกจากระบบ</button>';
+      document.body.appendChild(banner);
+      document.getElementById('anvWaitingSignOut').onclick = function () {
+        auth.signOut();
+      };
+    }
+    document.getElementById('anvWaitingEmail').textContent
+      = 'อีเมล: ' + (user.email || user.uid);
+    banner.style.display = 'flex';
+  }
+  function hideWaitingBanner() {
+    const banner = document.getElementById('anvWaitingBanner');
+    if (banner) banner.style.display = 'none';
+  }
 
   // ── Boot ──────────────────────────────────────────────────
   if (document.readyState === 'loading') {

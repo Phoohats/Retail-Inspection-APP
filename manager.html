@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Manager Controls — Retail Inspection</title>
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260522-org-isolation">
+<link rel="stylesheet" href="assets/css/base.css?v=20260522-self-onboard">
 <link rel="stylesheet" href="assets/css/components.css?v=20260518-bottomnav">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260522-org-isolation">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260522-self-onboard">
 
 <!-- Firebase SDKs -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -130,6 +130,24 @@
       <span style="font-size:12px;color:var(--text-muted)" id="finalCount"></span>
     </div>
     <div id="finalList"><div class="empty-msg">กำลังโหลด...</div></div>
+  </div>
+
+  <!-- USER MANAGEMENT (Phase 2.5+) — Pending requests + Team members -->
+  <div class="card" id="userMgmtCard" style="margin-bottom:20px;display:none">
+    <div class="card-head">
+      <h3>👥 จัดการ User</h3>
+      <span style="font-size:12px;color:var(--text-muted)" id="userMgmtCount">—</span>
+    </div>
+    <div style="padding:8px 16px 14px">
+      <div id="pendingUsersSection" style="margin-bottom:16px">
+        <div style="font-size:12px;font-weight:700;color:#92400e;margin-bottom:8px">🆕 รออนุมัติ</div>
+        <div id="pendingUsersList"><div class="empty-msg" style="padding:14px">กำลังโหลด...</div></div>
+      </div>
+      <div id="activeUsersSection">
+        <div style="font-size:12px;font-weight:700;color:#15803d;margin-bottom:8px">✅ Active members</div>
+        <div id="activeUsersList"><div class="empty-msg" style="padding:14px">กำลังโหลด...</div></div>
+      </div>
+    </div>
   </div>
 
   <!-- ARCHIVE UNIT -->
@@ -352,15 +370,15 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="src/config/firebase.js?v=20260522-org-isolation"></script>
-<script src="src/data/firestore.js?v=20260522-org-isolation"></script>
-<script src="src/data/firestore-units.js?v=20260522-org-isolation"></script>
-<script src="src/data/firestore-defects.js?v=20260522-org-isolation"></script>
-<script src="src/data/firestore-inspections.js?v=20260522-org-isolation"></script>
-<script src="src/data/firestore-finals.js?v=20260522-org-isolation"></script>
-<script src="src/data/defect-lifecycle.js?v=20260522-org-isolation"></script>
-<script src="assets/js/anvinest-branding.js?v=20260522-org-isolation"></script>
-<script src="assets/js/anvinest-auth.js?v=20260522-org-isolation"></script>
+<script src="src/config/firebase.js?v=20260522-self-onboard"></script>
+<script src="src/data/firestore.js?v=20260522-self-onboard"></script>
+<script src="src/data/firestore-units.js?v=20260522-self-onboard"></script>
+<script src="src/data/firestore-defects.js?v=20260522-self-onboard"></script>
+<script src="src/data/firestore-inspections.js?v=20260522-self-onboard"></script>
+<script src="src/data/firestore-finals.js?v=20260522-self-onboard"></script>
+<script src="src/data/defect-lifecycle.js?v=20260522-self-onboard"></script>
+<script src="assets/js/anvinest-branding.js?v=20260522-self-onboard"></script>
+<script src="assets/js/anvinest-auth.js?v=20260522-self-onboard"></script>
 
 <script>
 let allInspections = [];
@@ -392,9 +410,139 @@ async function loadAll() {
     renderSubmitted();
     renderFinal();
     renderAuditLogs();
+    if (currentRole() === 'admin') {
+      await loadAndRenderUsers();
+    }
   } catch (e) {
     showToast('โหลดข้อมูลไม่สำเร็จ: ' + e.message, 'error');
   }
+}
+
+// ── Phase 2.5+ user management (admin only) ─────────────────
+const ROLE_OPTIONS = [
+  { value: 'inspector', label: 'Inspector' },
+  { value: 'manager',   label: 'Manager' },
+  { value: 'admin',     label: 'Admin' },
+  { value: 'contractor', label: 'Contractor' },
+  { value: 'viewer',    label: 'Viewer' }
+];
+
+async function loadAndRenderUsers() {
+  const card = document.getElementById('userMgmtCard');
+  if (!card) return;
+  card.style.display = '';
+  try {
+    if (typeof firebase === 'undefined' || !firebase.firestore) {
+      document.getElementById('pendingUsersList').innerHTML =
+        '<div class="empty-msg" style="padding:14px">Firebase not loaded</div>';
+      return;
+    }
+    const fdb = firebase.firestore();
+    const orgId = (window.__anvAuth && window.__anvAuth.organizationId) || '';
+    const pendingSnap = await fdb.collection('users').where('pendingApproval','==',true).get();
+    const activeSnap  = orgId
+      ? await fdb.collection('users').where('organizationId','==',orgId).get()
+      : { docs: [] };
+    const pending = pendingSnap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .filter(u => !u.role); // exclude any that already got approved during read
+    const active = activeSnap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .filter(u => u.role && !u.revoked);
+    document.getElementById('userMgmtCount').textContent =
+      'รออนุมัติ ' + pending.length + ' · active ' + active.length;
+    renderPendingUsers(pending);
+    renderActiveUsers(active);
+  } catch (e) {
+    console.warn('loadAndRenderUsers:', e && e.message);
+    document.getElementById('pendingUsersList').innerHTML =
+      '<div class="empty-msg" style="padding:14px;color:#dc2626">โหลดไม่สำเร็จ: ' + esc(e.message) + '</div>';
+  }
+}
+
+function renderPendingUsers(users) {
+  const el = document.getElementById('pendingUsersList');
+  if (!users.length) {
+    el.innerHTML = '<div class="empty-msg" style="padding:14px">— ไม่มีคำขอที่รออนุมัติ —</div>';
+    return;
+  }
+  el.innerHTML = users.map(u => userRow(u, true)).join('');
+}
+function renderActiveUsers(users) {
+  const el = document.getElementById('activeUsersList');
+  if (!users.length) {
+    el.innerHTML = '<div class="empty-msg" style="padding:14px">— ยังไม่มี active member —</div>';
+    return;
+  }
+  el.innerHTML = users.map(u => userRow(u, false)).join('');
+}
+
+function userRow(u, isPending) {
+  const requestedAt = u.requestedAt && u.requestedAt.toDate
+    ? u.requestedAt.toDate().toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' })
+    : '';
+  const selectId = 'role-sel-' + u.id;
+  const opts = ROLE_OPTIONS.map(r =>
+    '<option value="' + r.value + '"' + (u.role === r.value ? ' selected' : '') + '>'
+    + r.label + '</option>'
+  ).join('');
+  const defaultRole = isPending ? 'inspector' : (u.role || 'inspector');
+  const actionBtn = isPending
+    ? '<button class="btn btn-success btn-sm" onclick="handleApproveUser(\'' + u.id + '\')">Approve</button>'
+      + '<button class="btn btn-outline btn-sm" onclick="handleRevokeUser(\'' + u.id + '\', true)">Deny</button>'
+    : '<button class="btn btn-primary btn-sm" onclick="handleUpdateRole(\'' + u.id + '\')">Update</button>'
+      + '<button class="btn btn-danger btn-sm" onclick="handleRevokeUser(\'' + u.id + '\', false)">Revoke</button>';
+  return '<div class="insp-row" style="gap:10px;flex-wrap:wrap">'
+    + '<div class="insp-info" style="min-width:200px">'
+    + '<div class="insp-unit">' + esc(u.email || u.id) + '</div>'
+    + '<div class="insp-meta">' + esc(u.displayName || '') + (requestedAt ? ' · ขอเมื่อ ' + requestedAt : '') + '</div>'
+    + '</div>'
+    + '<select id="' + selectId + '" class="form-select" style="min-width:130px;max-width:160px">'
+    + opts.replace('selected', '').replace('value="' + defaultRole + '"', 'value="' + defaultRole + '" selected')
+    + '</select>'
+    + '<div class="insp-actions" style="gap:6px">' + actionBtn + '</div>'
+    + '</div>';
+}
+
+async function handleApproveUser(uid) {
+  if (!confirm('Approve user นี้?')) return;
+  const role = document.getElementById('role-sel-' + uid).value;
+  try {
+    const fn = firebase.functions().httpsCallable('cloudFn_approveUser');
+    await fn({ uid: uid, role: role });
+    showToast('อนุมัติเรียบร้อย — แจ้งให้ user sign-out + sign-in ใหม่', 'success');
+    await loadAndRenderUsers();
+  } catch (e) {
+    showToast('Approve failed: ' + (e.message || 'error'), 'error');
+  }
+}
+async function handleUpdateRole(uid) {
+  const role = document.getElementById('role-sel-' + uid).value;
+  if (!confirm('เปลี่ยน role เป็น ' + role + '?')) return;
+  try {
+    const fn = firebase.functions().httpsCallable('cloudFn_updateUserRole');
+    await fn({ uid: uid, role: role });
+    showToast('อัปเดต role เรียบร้อย — user ต้อง sign-out + sign-in ใหม่', 'success');
+    await loadAndRenderUsers();
+  } catch (e) {
+    showToast('Update failed: ' + (e.message || 'error'), 'error');
+  }
+}
+async function handleRevokeUser(uid, isDeny) {
+  const label = isDeny ? 'ปฏิเสธคำขอ' : 'ปลดสิทธิ์';
+  const reason = prompt(label + ' — เหตุผล (ไม่บังคับ):', '');
+  if (reason === null) return; // cancelled
+  try {
+    const fn = firebase.functions().httpsCallable('cloudFn_revokeUserAccess');
+    await fn({ uid: uid, reason: reason || '' });
+    showToast(label + 'เรียบร้อย', 'success');
+    await loadAndRenderUsers();
+  } catch (e) {
+    showToast('Failed: ' + (e.message || 'error'), 'error');
+  }
+}
+function esc(s) {
+  return (s == null ? '' : String(s))
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 // ── KPI ──────────────────────────────────────────────────────
@@ -818,6 +966,6 @@ function showToast(msg, type = 'default') {
   renderPreview();
 })();
 </script>
-<script src="assets/js/anvinest-nav.js?v=20260522-org-isolation"></script>
+<script src="assets/js/anvinest-nav.js?v=20260522-self-onboard"></script>
 </body>
 </html>

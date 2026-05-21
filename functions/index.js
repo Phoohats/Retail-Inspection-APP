@@ -370,6 +370,125 @@ exports.cloudFn_appendAuditLog = onCall(async (request) => {
   return { ok: true };
 });
 
+// ────────────────────────────────────────────────────────────────
+// Phase 2.5+ (2026-05-22) — Self-serve onboarding + admin user mgmt
+// ────────────────────────────────────────────────────────────────
+
+// Called by client on first sign-in when no claims exist. Records the
+// request in users/{uid} with pendingApproval=true so admins can see
+// + approve via manager.html. Server-stamps email/uid/timestamp from
+// the verified token — client cannot fabricate identity.
+exports.cloudFn_requestAccess = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "Sign in required.");
+  }
+  const uid = request.auth.uid;
+  const token = request.auth.token || {};
+  // If already approved (has claims), no-op
+  if (token.organizationId && token.role) {
+    return { ok: true, alreadyApproved: true };
+  }
+  const email = token.email || (request.data && request.data.email) || "";
+  const displayName = token.name || (request.data && request.data.displayName) || "";
+  // Idempotent: merge so repeated sign-ins don't reset the request time
+  const ref = db.collection("users").doc(uid);
+  const existing = await ref.get();
+  await ref.set({
+    uid,
+    email,
+    displayName,
+    pendingApproval: existing.exists && existing.data().pendingApproval === false
+      ? false
+      : true,
+    requestedAt: existing.exists
+      ? existing.data().requestedAt || FieldValue.serverTimestamp()
+      : FieldValue.serverTimestamp(),
+    lastSeenAt: FieldValue.serverTimestamp(),
+    organizationId: existing.exists ? existing.data().organizationId || "" : "",
+    role: existing.exists ? existing.data().role || "" : ""
+  }, { merge: true });
+  return { ok: true, uid };
+});
+
+// Admin-only — approve a pending request OR change role of an existing
+// user. Same code path; works for both. Sets custom claims + mirrors to
+// users/{uid}.
+exports.cloudFn_approveUser = onCall(async (request) => {
+  if (!request.auth || (request.auth.token && request.auth.token.role) !== "admin") {
+    throw new HttpsError("permission-denied", "Admin only.");
+  }
+  const adminOrg = request.auth.token.organizationId;
+  if (!adminOrg) throw new HttpsError("permission-denied", "Admin missing organizationId.");
+  const { uid, role } = request.data || {};
+  if (!uid) throw new HttpsError("invalid-argument", "uid required.");
+  if (!ALLOWED_ROLES.includes(role)) {
+    throw new HttpsError("invalid-argument", "Bad role.");
+  }
+  // Default to admin's own org unless explicitly given (Phase 7 will
+  // allow multi-org admins to cross-assign)
+  const organizationId = request.data.organizationId || adminOrg;
+  if (!ORG_ID_REGEX.test(organizationId)) {
+    throw new HttpsError("invalid-argument", "Bad organizationId.");
+  }
+  await admin.auth().setCustomUserClaims(uid, { organizationId, role });
+  await db.collection("users").doc(uid).set({
+    organizationId, role,
+    pendingApproval: false,
+    approvedBy: request.auth.uid,
+    approvedAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp()
+  }, { merge: true });
+  return { ok: true, uid, claims: { organizationId, role } };
+});
+
+// Admin-only — change role of an existing user. Convenience wrapper
+// that requires user already approved.
+exports.cloudFn_updateUserRole = onCall(async (request) => {
+  if (!request.auth || (request.auth.token && request.auth.token.role) !== "admin") {
+    throw new HttpsError("permission-denied", "Admin only.");
+  }
+  const { uid, role } = request.data || {};
+  if (!uid) throw new HttpsError("invalid-argument", "uid required.");
+  if (!ALLOWED_ROLES.includes(role)) {
+    throw new HttpsError("invalid-argument", "Bad role.");
+  }
+  const existing = await admin.auth().getUser(uid);
+  const claims = existing.customClaims || {};
+  if (!claims.organizationId) {
+    throw new HttpsError("failed-precondition", "User has no organizationId yet — use approveUser instead.");
+  }
+  await admin.auth().setCustomUserClaims(uid, {
+    organizationId: claims.organizationId, role
+  });
+  await db.collection("users").doc(uid).set({
+    role,
+    updatedBy: request.auth.uid,
+    updatedAt: FieldValue.serverTimestamp()
+  }, { merge: true });
+  return { ok: true, uid, role };
+});
+
+// Admin-only — revoke access. Clears claims + marks revoked. The
+// users/{uid} doc is kept (not deleted) for audit history.
+exports.cloudFn_revokeUserAccess = onCall(async (request) => {
+  if (!request.auth || (request.auth.token && request.auth.token.role) !== "admin") {
+    throw new HttpsError("permission-denied", "Admin only.");
+  }
+  const { uid, reason } = request.data || {};
+  if (!uid) throw new HttpsError("invalid-argument", "uid required.");
+  await admin.auth().setCustomUserClaims(uid, null);
+  await db.collection("users").doc(uid).set({
+    role: "",
+    organizationId: "",
+    pendingApproval: false,
+    revoked: true,
+    revokedBy: request.auth.uid,
+    revokedAt: FieldValue.serverTimestamp(),
+    revokedReason: reason || ""
+  }, { merge: true });
+  return { ok: true, uid };
+});
+
 // Admin-only claim setter. Bootstrap: first admin gets claims set via
 // Firebase Console (Auth → user → custom claims). After that, only an
 // existing admin can promote / re-org / demote other users.
