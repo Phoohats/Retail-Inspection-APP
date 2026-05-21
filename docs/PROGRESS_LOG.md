@@ -1,5 +1,84 @@
 # Retail Inspection App - Progress Log
 
+## 2026-05-21 — Phase 2: Defect Lifecycle 7-state + lazy 5-state shim
+
+**Scope:** Defects evolve from 5-state to a proper 7-state work-item lifecycle.
+Real-world handover workflow: `open → assigned → in_progress →
+fixed_pending_recheck → closed`, with `rejected` (loops back to `assigned`)
+and `accepted_with_condition` (terminal, requires explanation). No migration
+script; legacy 5-state docs continue to read correctly via a lazy shim.
+
+Spec: `docs/PHASE2_DEFECT_LIFECYCLE_SPEC.md` · 9 user-confirmed locked decisions.
+
+### What shipped
+
+| File | Change |
+|---|---|
+| `src/data/defect-lifecycle.js` (NEW, ~150 LOC) | Public API: `normalizeStatus`, `isTerminal`, `canTransition`, `transitionDefect`, `statusLabel`, `statusBadgeColor` + browser globals `DEFECT_STATUS_7`, `DEFECT_TRANSITIONS` |
+| `tests/defect-lifecycle-checks.js` (NEW) | 46 functional checks across 7 phases (shim, terminal predicate, transitions, orchestration, carry-forward parity, canSignFinal regression, label/color) |
+| `src/data/firestore-defects.js` | `carryForwardOpenDefects` now uses `isTerminal()` — legacy `verified`/`waived` + new `closed`/`accepted_with_condition` all skip |
+| `src/data/round-lifecycle.js` | `canStartNextRound`, `canSignFinal`, `getRoundSummary` use `isTerminal()` — same shim coverage |
+| `defects.html` | `STATUS_NEXT` linear-flow replaced with state-machine UI sourcing `DEFECT_TRANSITIONS`. Quick-action buttons + reason modal (≥5 chars `rejected`, ≥10 chars `accepted_with_condition`). Filter dropdown + KPI counters use `normalizeStatus()`. Old `openWaiveModal`/`confirmWaive` route to new `openReasonModal`/`confirmReasonTransition` |
+| `inspect.html`, `dashboard.html`, `manager.html` | `<script src="defect-lifecycle.js">` wired after `firestore-finals.js` (and after `round-lifecycle.js` where relevant) |
+| `package.json` | `check` + `check:syntax` include `tests/defect-lifecycle-checks.js` |
+| Cache key | `v=20260520-quick-fixes` → `v=20260521-defect-7state` |
+
+### Locked decisions honoured
+
+| # | Setting | Value |
+|---|---|---|
+| 1 | 7-state enum | `open` / `assigned` / `in_progress` / `fixed_pending_recheck` / `closed` / `rejected` / `accepted_with_condition` |
+| 2 | Legacy shim | `open→open` · `in_fix→in_progress` · `fixed→fixed_pending_recheck` · `verified→closed` · `waived→closed` |
+| 3 | `statusHistory` | Array in defect doc |
+| 4 | Migration | Lazy — no backfill script. Read path normalises; new writes use 7-state |
+| 5 | `accepted_with_condition` reason | Mandatory ≥ 10 chars |
+| 6 | `rejected` reason | Mandatory ≥ 5 chars |
+| 7 | Terminal carry-forward | `closed` + `accepted_with_condition` are terminal (carries skip them) |
+| 8 | `rejected → assigned` | Preserves contractor binding |
+| 9 | Don't-touch list | `firestore.js` core, `firestore-finals.js`, `pdfDocDef.js` palette, `round-lifecycle.js` core API, `functions/index.js`, defect severity enum — all untouched ✓ |
+
+### Test coverage (46 new assertions)
+
+```
+2.1 Read-side shim                                 8 ✓
+2.2 Terminal predicate                             6 ✓
+2.3 Allowed transitions (12 edges + 1 legacy)     12 ✓
+2.4 transitionDefect orchestration + reason rules 10 ✓
+2.5 Carry-forward parity (legacy + new mix)        5 ✓
+2.6 canSignFinal parity                            2 ✓
+2.7 statusLabel + statusBadgeColor                 3 ✓
+```
+
+Full `npm run check`: **366+ assertions, 0 fail** (3 known-risk hold from concurrent-edit smoke).
+
+### Architectural notes
+
+- **Lazy migration**: no `scripts/migrate-defects-7state.js`. The decision is reversible — if we ever need a real `.where('status', '==', 'closed')` query in Firestore (Phase 4 manager dashboard), that query will miss legacy `verified`/`waived` and we'll need either an explicit OR-over-legacy or a one-shot backfill. Flagged in spec §9.
+- **`statusHistory` is an array in the doc**, not a subcollection. Easier atomic writes; 1 MB Firestore doc limit = ~6,500 history entries = practically unbounded for this domain. Phase 8 (audit log) will be the canonical event store; `statusHistory` is the per-defect convenience view.
+- **`updateDefectStatus` signature unchanged** — `transitionDefect` is a thin layer above it. Old call sites still work.
+- **`accepted_with_condition` vs `waived`**: legacy `waived` maps to `closed` (not `accepted_with_condition`) per locked decision #2. Reason: `waived` historically meant "no fix needed", whereas `accepted_with_condition` is the new explicit "we accept this defect with documented terms". Different intents — preserved as different states going forward.
+
+### Known risks (carried forward)
+
+- 🟡 **Shim drift over time** — if Phase 4 dashboards add `.where('status', '==', ...)` queries directly against Firestore, those queries will miss legacy 5-state docs. Mitigation: every `where('status', ...)` must OR-over-legacy OR we run backfill before that query exists.
+- 🟡 **`statusHistory` array growth** — bounded by 1 MB Firestore doc limit. Document the soft ceiling.
+- 🟡 **Manager force-pass / unlock** still has no role check — Phase 7 territory. Note also in `force_pass`/`unlock` paths.
+- 🟢 **Phase 1 contracts untouched** — carry-forward + Force-Not-Pass + Sign-as-Not-Pass continue to work.
+- 🟢 **No data migration** — every existing defect renders correctly under the shim.
+
+### Next step
+
+**Phase 2.5 — Multi-tenancy + audit baseline** (must do within ~3 weeks, before customer #2 onboarding):
+- Add `organizationId` to every collection (units, inspections, defects, auditLogs)
+- Backfill existing prod data as `org_anvinest`
+- Firestore rules enforce org filter on every read/write
+- Cloud Function write-only audit log (deploy live)
+- Role check on `forcePass`, `unlockInspection`, `signOff`
+
+Hold Phase 2.5 start until Phase 2 has ≥ 24 h live data with no regressions.
+
+---
+
 ## 2026-05-20 — UX fixes from in-room testing: global filter chips · sign-off-as-fail flow · PDF round label
 
 Three fixes surfaced from real inspector workflow after the ADR-001 ship.

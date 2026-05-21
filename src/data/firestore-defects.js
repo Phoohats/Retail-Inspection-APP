@@ -123,15 +123,18 @@ async function updateDefectStatus(defectId, status, extras = {}) {
 //  Strict-style: throws on Firebase write failure. No silent fallback.
 // ============================================================
 async function carryForwardOpenDefects(prevInspId, newInspId, newRound, prevDefects) {
-  const OPEN_STATES = new Set(['open', 'in_fix', 'fixed']); // anything not verified/waived
   const carried = [];
   const localAll = _localGet(LOCAL_KEYS.DEFECTS) || {};
   for (const prev of (prevDefects || [])) {
     const status = prev.status || 'open';
-    if (status === 'verified' || status === 'waived') continue;
-    // Defensive: only honour the two terminal states above. Anything else
-    // counts as "still open" and carries forward, even unknown states.
-    void OPEN_STATES;
+    // Phase 2 (2026-05-21): use isTerminal() from defect-lifecycle.js
+    // to honour 7-state + legacy 5-state via shim. Falls back to the
+    // original hard-coded check if defect-lifecycle.js hasn't loaded.
+    if (typeof isTerminal === 'function') {
+      if (isTerminal(status)) continue;
+    } else {
+      if (status === 'verified' || status === 'waived') continue;
+    }
     const newId = `defect_${newInspId}_${prev.itemId}_r${newRound}`;
     const data = {
       id: newId,

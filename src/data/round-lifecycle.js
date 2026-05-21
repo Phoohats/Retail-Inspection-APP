@@ -43,10 +43,13 @@ function canStartNextRound(unit, latestInspection, defects) {
   const nextRound = (Number(latestInspection.round) || 1) + 1;
 
   if (latestInspection.workflowStatus === 'signed') {
-    // Normal flow: must have at least one open defect to carry forward
-    const open = (defects || []).filter(d =>
-      d && d.status !== 'verified' && d.status !== 'waived'
-    );
+    // Normal flow: must have at least one non-terminal defect to carry.
+    // Phase 2: use isTerminal() so 7-state + legacy 5-state both work.
+    const open = (defects || []).filter(d => {
+      if (!d) return false;
+      if (typeof isTerminal === 'function') return !isTerminal(d.status);
+      return d.status !== 'verified' && d.status !== 'waived';
+    });
     if (open.length === 0) {
       return { allowed: false, reason: 'no_open_defects' };
     }
@@ -86,6 +89,10 @@ function canSignFinal(defects) {
   const blocking = (defects || []).filter(d => {
     if (!d) return false;
     if (d.severity !== 'critical' && d.severity !== 'major') return false;
+    // Phase 2: blocking = still-open (non-terminal). Uses isTerminal()
+    // so the legacy 5-state shim + new accepted_with_condition both
+    // count as "resolved" correctly.
+    if (typeof isTerminal === 'function') return !isTerminal(d.status);
     return d.status !== 'verified' && d.status !== 'waived';
   });
   return { allowed: blocking.length === 0, blockingDefects: blocking };
@@ -95,9 +102,11 @@ function getRoundSummary(inspection, defects) {
   const items = (inspection && inspection.items) || [];
   const passCount = items.filter(i => (i.result || i.status) === 'pass').length;
   const failCount = items.filter(i => (i.result || i.status) === 'fail').length;
-  const openDefects = (defects || []).filter(d =>
-    d && d.status !== 'verified' && d.status !== 'waived'
-  );
+  const openDefects = (defects || []).filter(d => {
+    if (!d) return false;
+    if (typeof isTerminal === 'function') return !isTerminal(d.status);
+    return d.status !== 'verified' && d.status !== 'waived';
+  });
   const criticalOpen = openDefects.filter(d => d.severity === 'critical');
   return {
     round: Number((inspection && inspection.round) || 1),
