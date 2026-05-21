@@ -18,7 +18,17 @@ service cloud.firestore {
     // — otherwise they will be locked out.
     // ────────────────────────────────────────────────────────────
 
-    function isAuthed() { return request.auth != null; }
+    // Phase 2.5+ (2026-05-22) — expiresAt support. claims.expiresAt is
+    // a millis-since-epoch number; 0 or missing means lifetime. The
+    // isAuthed() helper now refuses expired tokens so role-gated paths
+    // (Force Pass / Unlock / Archive / etc.) get blocked at the rules
+    // layer once a user's access window closes.
+    function isAuthed() {
+      return request.auth != null
+        && (request.auth.token.expiresAt == null
+            || request.auth.token.expiresAt == 0
+            || request.time.toMillis() < request.auth.token.expiresAt);
+    }
     function callerUid() { return request.auth.uid; }
     function callerOrg() { return request.auth.token.organizationId; }
     function callerRole() {

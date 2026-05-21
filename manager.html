@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Manager Controls — Retail Inspection</title>
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260522-self-onboard">
+<link rel="stylesheet" href="assets/css/base.css?v=20260522-self-onboard-expiry">
 <link rel="stylesheet" href="assets/css/components.css?v=20260518-bottomnav">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260522-self-onboard">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260522-self-onboard-expiry">
 
 <!-- Firebase SDKs -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -370,15 +370,15 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="src/config/firebase.js?v=20260522-self-onboard"></script>
-<script src="src/data/firestore.js?v=20260522-self-onboard"></script>
-<script src="src/data/firestore-units.js?v=20260522-self-onboard"></script>
-<script src="src/data/firestore-defects.js?v=20260522-self-onboard"></script>
-<script src="src/data/firestore-inspections.js?v=20260522-self-onboard"></script>
-<script src="src/data/firestore-finals.js?v=20260522-self-onboard"></script>
-<script src="src/data/defect-lifecycle.js?v=20260522-self-onboard"></script>
-<script src="assets/js/anvinest-branding.js?v=20260522-self-onboard"></script>
-<script src="assets/js/anvinest-auth.js?v=20260522-self-onboard"></script>
+<script src="src/config/firebase.js?v=20260522-self-onboard-expiry"></script>
+<script src="src/data/firestore.js?v=20260522-self-onboard-expiry"></script>
+<script src="src/data/firestore-units.js?v=20260522-self-onboard-expiry"></script>
+<script src="src/data/firestore-defects.js?v=20260522-self-onboard-expiry"></script>
+<script src="src/data/firestore-inspections.js?v=20260522-self-onboard-expiry"></script>
+<script src="src/data/firestore-finals.js?v=20260522-self-onboard-expiry"></script>
+<script src="src/data/defect-lifecycle.js?v=20260522-self-onboard-expiry"></script>
+<script src="assets/js/anvinest-branding.js?v=20260522-self-onboard-expiry"></script>
+<script src="assets/js/anvinest-auth.js?v=20260522-self-onboard-expiry"></script>
 
 <script>
 let allInspections = [];
@@ -437,12 +437,24 @@ async function loadAndRenderUsers() {
         '<div class="empty-msg" style="padding:14px">Firebase not loaded</div>';
       return;
     }
+    // Wait up to 3s for window.__anvAuth.organizationId to populate
+    // (anvinest-auth.js writes it inside onAuthStateChanged → async).
+    // If still empty after the grace period, render an empty state
+    // rather than fire a query with no filter.
+    let orgId = (window.__anvAuth && window.__anvAuth.organizationId) || '';
+    for (let i = 0; i < 30 && !orgId; i++) {
+      await new Promise(r => setTimeout(r, 100));
+      orgId = (window.__anvAuth && window.__anvAuth.organizationId) || '';
+    }
+    if (!orgId) {
+      document.getElementById('pendingUsersList').innerHTML =
+        '<div class="empty-msg" style="padding:14px">— sign in ก่อน —</div>';
+      document.getElementById('activeUsersList').innerHTML = '';
+      return;
+    }
     const fdb = firebase.firestore();
-    const orgId = (window.__anvAuth && window.__anvAuth.organizationId) || '';
     const pendingSnap = await fdb.collection('users').where('pendingApproval','==',true).get();
-    const activeSnap  = orgId
-      ? await fdb.collection('users').where('organizationId','==',orgId).get()
-      : { docs: [] };
+    const activeSnap  = await fdb.collection('users').where('organizationId','==',orgId).get();
     const pending = pendingSnap.docs.map(d => ({ id: d.id, ...d.data() }))
       .filter(u => !u.role); // exclude any that already got approved during read
     const active = activeSnap.docs.map(d => ({ id: d.id, ...d.data() }))
@@ -457,6 +469,17 @@ async function loadAndRenderUsers() {
       '<div class="empty-msg" style="padding:14px;color:#dc2626">โหลดไม่สำเร็จ: ' + esc(e.message) + '</div>';
   }
 }
+
+// Re-render whenever the auth state + claims have updated. anvinest-auth.js
+// dispatches `anv:auth-changed` after onAuthStateChanged + token refresh,
+// which is exactly when window.__anvAuth.organizationId / .role becomes
+// readable. Without this, the initial loadAll() runs before claims load
+// and the user-mgmt panel shows empty.
+window.addEventListener('anv:auth-changed', function (e) {
+  if (window.__anvAuth && window.__anvAuth.role === 'admin') {
+    loadAndRenderUsers();
+  }
+});
 
 function renderPendingUsers(users) {
   const el = document.getElementById('pendingUsersList');
@@ -479,35 +502,72 @@ function userRow(u, isPending) {
   const requestedAt = u.requestedAt && u.requestedAt.toDate
     ? u.requestedAt.toDate().toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' })
     : '';
-  const selectId = 'role-sel-' + u.id;
+  const defaultRole = isPending ? 'inspector' : (u.role || 'inspector');
   const opts = ROLE_OPTIONS.map(r =>
-    '<option value="' + r.value + '"' + (u.role === r.value ? ' selected' : '') + '>'
+    '<option value="' + r.value + '"' + (defaultRole === r.value ? ' selected' : '') + '>'
     + r.label + '</option>'
   ).join('');
-  const defaultRole = isPending ? 'inspector' : (u.role || 'inspector');
+  // Current expiresAt (millis). 0 = lifetime.
+  const currExp = Number(u.expiresAt || 0);
+  const isLifetime = currExp === 0;
+  const expDateStr = isLifetime ? '' : new Date(currExp).toISOString().split('T')[0];
+  const expHumanStr = isLifetime
+    ? 'ไม่หมดอายุ'
+    : ('หมดอายุ ' + new Date(currExp).toLocaleDateString('th-TH'));
+
   const actionBtn = isPending
     ? '<button class="btn btn-success btn-sm" onclick="handleApproveUser(\'' + u.id + '\')">Approve</button>'
       + '<button class="btn btn-outline btn-sm" onclick="handleRevokeUser(\'' + u.id + '\', true)">Deny</button>'
     : '<button class="btn btn-primary btn-sm" onclick="handleUpdateRole(\'' + u.id + '\')">Update</button>'
       + '<button class="btn btn-danger btn-sm" onclick="handleRevokeUser(\'' + u.id + '\', false)">Revoke</button>';
-  return '<div class="insp-row" style="gap:10px;flex-wrap:wrap">'
-    + '<div class="insp-info" style="min-width:200px">'
-    + '<div class="insp-unit">' + esc(u.email || u.id) + '</div>'
-    + '<div class="insp-meta">' + esc(u.displayName || '') + (requestedAt ? ' · ขอเมื่อ ' + requestedAt : '') + '</div>'
+
+  return '<div class="insp-row" style="gap:10px;flex-wrap:wrap;align-items:flex-start">'
+    + '<div class="insp-info" style="min-width:220px;flex:1">'
+    +   '<div class="insp-unit">' + esc(u.email || u.id) + '</div>'
+    +   '<div class="insp-meta">' + esc(u.displayName || '') + (requestedAt ? ' · ขอเมื่อ ' + requestedAt : '') + '</div>'
+    +   (isPending ? '' : '<div class="insp-meta" style="margin-top:3px;color:' + (isLifetime ? '#15803d' : '#92400e') + '">' + expHumanStr + '</div>')
     + '</div>'
-    + '<select id="' + selectId + '" class="form-select" style="min-width:130px;max-width:160px">'
-    + opts.replace('selected', '').replace('value="' + defaultRole + '"', 'value="' + defaultRole + '" selected')
-    + '</select>'
-    + '<div class="insp-actions" style="gap:6px">' + actionBtn + '</div>'
+    + '<div style="display:flex;flex-direction:column;gap:6px;min-width:160px">'
+    +   '<select id="role-sel-' + u.id + '" class="form-select" style="font-size:12px;padding:6px 8px">'
+    +     opts
+    +   '</select>'
+    +   '<div style="display:flex;gap:4px;align-items:center;font-size:11px">'
+    +     '<input type="date" id="exp-date-' + u.id + '" class="form-input" style="font-size:11px;padding:4px 6px;flex:1" value="' + expDateStr + '" onchange="document.getElementById(\'exp-life-' + u.id + '\').checked=false">'
+    +   '</div>'
+    +   '<label style="display:flex;gap:4px;align-items:center;font-size:11px;cursor:pointer">'
+    +     '<input type="checkbox" id="exp-life-' + u.id + '"' + (isLifetime ? ' checked' : '') + ' onchange="if(this.checked) document.getElementById(\'exp-date-' + u.id + '\').value=\'\''>'
+    +     '<span>Lifetime (ไม่หมดอายุ)</span>'
+    +   '</label>'
+    + '</div>'
+    + '<div class="insp-actions" style="gap:6px;flex-direction:column;align-items:stretch;min-width:90px">' + actionBtn + '</div>'
     + '</div>';
 }
 
-async function handleApproveUser(uid) {
-  if (!confirm('Approve user นี้?')) return;
+// Read role + expiresAt from a row's inputs. expiresAt = 0 means lifetime
+// (either the checkbox is ticked OR the date input is empty).
+function _readUserRowInputs(uid) {
   const role = document.getElementById('role-sel-' + uid).value;
+  const lifetimeCb = document.getElementById('exp-life-' + uid);
+  const dateInput  = document.getElementById('exp-date-' + uid);
+  let expiresAt = 0;
+  if (lifetimeCb && lifetimeCb.checked) {
+    expiresAt = 0;
+  } else if (dateInput && dateInput.value) {
+    // Treat the picked day as expiring at end-of-day in local time
+    // so "approve until 2026-06-30" stays valid through that day.
+    const d = new Date(dateInput.value + 'T23:59:59');
+    if (!isNaN(d.getTime())) expiresAt = d.getTime();
+  }
+  return { role: role, expiresAt: expiresAt };
+}
+
+async function handleApproveUser(uid) {
+  const { role, expiresAt } = _readUserRowInputs(uid);
+  const expLabel = expiresAt === 0 ? 'ไม่หมดอายุ' : ('หมดอายุ ' + new Date(expiresAt).toLocaleDateString('th-TH'));
+  if (!confirm('Approve user นี้?\n  Role: ' + role + '\n  ' + expLabel)) return;
   try {
     const fn = firebase.functions().httpsCallable('cloudFn_approveUser');
-    await fn({ uid: uid, role: role });
+    await fn({ uid: uid, role: role, expiresAt: expiresAt });
     showToast('อนุมัติเรียบร้อย — แจ้งให้ user sign-out + sign-in ใหม่', 'success');
     await loadAndRenderUsers();
   } catch (e) {
@@ -515,12 +575,13 @@ async function handleApproveUser(uid) {
   }
 }
 async function handleUpdateRole(uid) {
-  const role = document.getElementById('role-sel-' + uid).value;
-  if (!confirm('เปลี่ยน role เป็น ' + role + '?')) return;
+  const { role, expiresAt } = _readUserRowInputs(uid);
+  const expLabel = expiresAt === 0 ? 'ไม่หมดอายุ' : ('หมดอายุ ' + new Date(expiresAt).toLocaleDateString('th-TH'));
+  if (!confirm('อัปเดต user นี้?\n  Role: ' + role + '\n  ' + expLabel)) return;
   try {
     const fn = firebase.functions().httpsCallable('cloudFn_updateUserRole');
-    await fn({ uid: uid, role: role });
-    showToast('อัปเดต role เรียบร้อย — user ต้อง sign-out + sign-in ใหม่', 'success');
+    await fn({ uid: uid, role: role, expiresAt: expiresAt });
+    showToast('อัปเดตเรียบร้อย — user ต้อง sign-out + sign-in ใหม่', 'success');
     await loadAndRenderUsers();
   } catch (e) {
     showToast('Update failed: ' + (e.message || 'error'), 'error');
@@ -966,6 +1027,6 @@ function showToast(msg, type = 'default') {
   renderPreview();
 })();
 </script>
-<script src="assets/js/anvinest-nav.js?v=20260522-self-onboard"></script>
+<script src="assets/js/anvinest-nav.js?v=20260522-self-onboard-expiry"></script>
 </body>
 </html>

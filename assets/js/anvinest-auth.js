@@ -112,8 +112,22 @@
         await triggerRequestAccess(user);
         showWaitingBanner(user);
       } else {
-        hideWaitingBanner();
+        // Phase 2.5+ — expiresAt check. claims.expiresAt = 0 or
+        // missing means lifetime; non-zero past timestamp = expired.
+        const exp = Number(claims.expiresAt || 0);
+        if (exp > 0 && Date.now() > exp) {
+          showWaitingBanner(user, true /* expired */);
+        } else {
+          hideWaitingBanner();
+        }
       }
+      // Tell page-specific code that auth + claims are now ready so it
+      // can re-render UI that depends on currentRole() / currentOrgId().
+      try {
+        window.dispatchEvent(new CustomEvent('anv:auth-changed', {
+          detail: { claims, user }
+        }));
+      } catch (_) { /* CustomEvent not supported on IE11 — skip */ }
     } catch (e) {
       console.warn('getIdTokenResult:', e && e.message);
       window.__anvAuth.user = user;
@@ -137,7 +151,7 @@
   // Shows when user is signed in but has no claims. Hides normal
   // app UI so the user sees a polite "waiting" state instead of
   // "Missing or insufficient permissions" toasts from every read.
-  function showWaitingBanner(user) {
+  function showWaitingBanner(user, expired) {
     let banner = document.getElementById('anvWaitingBanner');
     if (!banner) {
       banner = document.createElement('div');
@@ -151,10 +165,10 @@
         'padding:32px', 'text-align:center', 'color:#fff'
       ].join(';');
       banner.innerHTML = ''
-        + '<div style="font-size:48px;margin-bottom:18px">✋</div>'
-        + '<div style="font-size:22px;font-weight:800;margin-bottom:10px">รออนุมัติจาก admin</div>'
+        + '<div style="font-size:48px;margin-bottom:18px" id="anvWaitingIcon">✋</div>'
+        + '<div style="font-size:22px;font-weight:800;margin-bottom:10px" id="anvWaitingTitle">รออนุมัติจาก admin</div>'
         + '<div id="anvWaitingEmail" style="font-size:14px;opacity:.85;margin-bottom:22px"></div>'
-        + '<div style="font-size:13px;line-height:1.6;max-width:480px;opacity:.85">'
+        + '<div style="font-size:13px;line-height:1.6;max-width:480px;opacity:.85" id="anvWaitingBody">'
         + 'ระบบส่งคำขอเข้าใช้งานไปยัง admin แล้ว ปกติใช้เวลาไม่เกิน 24 ชม.<br>'
         + 'หลัง admin อนุมัติ — กดออกจากระบบแล้วเข้าใหม่อีกครั้งเพื่อโหลดสิทธิ์'
         + '</div>'
@@ -168,6 +182,19 @@
     }
     document.getElementById('anvWaitingEmail').textContent
       = 'อีเมล: ' + (user.email || user.uid);
+    if (expired) {
+      document.getElementById('anvWaitingIcon').textContent  = '⏰';
+      document.getElementById('anvWaitingTitle').textContent = 'สิทธิ์การใช้งานหมดอายุแล้ว';
+      document.getElementById('anvWaitingBody').innerHTML    =
+        'กรุณาติดต่อ admin เพื่อต่ออายุการใช้งาน<br>'
+        + 'หลังจาก admin ต่ออายุ — กดออกจากระบบแล้วเข้าใหม่';
+    } else {
+      document.getElementById('anvWaitingIcon').textContent  = '✋';
+      document.getElementById('anvWaitingTitle').textContent = 'รออนุมัติจาก admin';
+      document.getElementById('anvWaitingBody').innerHTML    =
+        'ระบบส่งคำขอเข้าใช้งานไปยัง admin แล้ว ปกติใช้เวลาไม่เกิน 24 ชม.<br>'
+        + 'หลัง admin อนุมัติ — กดออกจากระบบแล้วเข้าใหม่อีกครั้งเพื่อโหลดสิทธิ์';
+    }
     banner.style.display = 'flex';
   }
   function hideWaitingBanner() {

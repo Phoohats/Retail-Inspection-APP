@@ -410,9 +410,24 @@ exports.cloudFn_requestAccess = onCall(async (request) => {
   return { ok: true, uid };
 });
 
+// Helper — validate + normalise expiresAt input.
+//   0 / null / undefined → 0 (lifetime)
+//   number > 0 (millis since epoch) → must be in the future
+function normalizeExpiresAt(value) {
+  if (value == null || value === 0 || value === "0") return 0;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0) {
+    throw new HttpsError("invalid-argument", "expiresAt must be a non-negative number (millis) or 0 for lifetime.");
+  }
+  if (n > 0 && n < Date.now()) {
+    throw new HttpsError("invalid-argument", "expiresAt is in the past.");
+  }
+  return n;
+}
+
 // Admin-only — approve a pending request OR change role of an existing
-// user. Same code path; works for both. Sets custom claims + mirrors to
-// users/{uid}.
+// user. Sets custom claims (organizationId, role, expiresAt) + mirrors
+// to users/{uid}. expiresAt defaults to 0 = lifetime.
 exports.cloudFn_approveUser = onCall(async (request) => {
   if (!request.auth || (request.auth.token && request.auth.token.role) !== "admin") {
     throw new HttpsError("permission-denied", "Admin only.");
@@ -424,25 +439,25 @@ exports.cloudFn_approveUser = onCall(async (request) => {
   if (!ALLOWED_ROLES.includes(role)) {
     throw new HttpsError("invalid-argument", "Bad role.");
   }
-  // Default to admin's own org unless explicitly given (Phase 7 will
-  // allow multi-org admins to cross-assign)
+  const expiresAt = normalizeExpiresAt(request.data.expiresAt);
   const organizationId = request.data.organizationId || adminOrg;
   if (!ORG_ID_REGEX.test(organizationId)) {
     throw new HttpsError("invalid-argument", "Bad organizationId.");
   }
-  await admin.auth().setCustomUserClaims(uid, { organizationId, role });
+  await admin.auth().setCustomUserClaims(uid, { organizationId, role, expiresAt });
   await db.collection("users").doc(uid).set({
-    organizationId, role,
+    organizationId, role, expiresAt,
     pendingApproval: false,
     approvedBy: request.auth.uid,
     approvedAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp()
   }, { merge: true });
-  return { ok: true, uid, claims: { organizationId, role } };
+  return { ok: true, uid, claims: { organizationId, role, expiresAt } };
 });
 
-// Admin-only — change role of an existing user. Convenience wrapper
-// that requires user already approved.
+// Admin-only — change role and/or expiry of an existing user.
+// If expiresAt key is absent from the request, the existing value is
+// preserved. Pass expiresAt=0 explicitly to extend to lifetime.
 exports.cloudFn_updateUserRole = onCall(async (request) => {
   if (!request.auth || (request.auth.token && request.auth.token.role) !== "admin") {
     throw new HttpsError("permission-denied", "Admin only.");
@@ -457,15 +472,18 @@ exports.cloudFn_updateUserRole = onCall(async (request) => {
   if (!claims.organizationId) {
     throw new HttpsError("failed-precondition", "User has no organizationId yet — use approveUser instead.");
   }
+  const expiresAt = ("expiresAt" in (request.data || {}))
+    ? normalizeExpiresAt(request.data.expiresAt)
+    : Number(claims.expiresAt || 0);
   await admin.auth().setCustomUserClaims(uid, {
-    organizationId: claims.organizationId, role
+    organizationId: claims.organizationId, role, expiresAt
   });
   await db.collection("users").doc(uid).set({
-    role,
+    role, expiresAt,
     updatedBy: request.auth.uid,
     updatedAt: FieldValue.serverTimestamp()
   }, { merge: true });
-  return { ok: true, uid, role };
+  return { ok: true, uid, role, expiresAt };
 });
 
 // Admin-only — revoke access. Clears claims + marks revoked. The
