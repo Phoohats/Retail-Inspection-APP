@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Retail Unit Inspection - Anvinest Retail</title>
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260520-logo-rebrand-v2">
+<link rel="stylesheet" href="assets/css/base.css?v=20260520-force-not-pass">
 <link rel="stylesheet" href="assets/css/components.css?v=20260518-bottomnav">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260520-logo-rebrand-v2">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260520-force-not-pass">
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -403,6 +403,50 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
 </div>
 
 <!-- Sign-off panel (shown after submitted) -->
+<!-- ADR-001 (2026-05-20) — Force-Not-Pass modal
+     Lets the inspector close the current draft round as "Not Pass"
+     atomically and jump straight to the next round. Acknowledgement
+     checkbox is required before the confirm button enables. -->
+<div class="confirm-overlay" id="forceNotPassOverlay">
+  <div class="confirm-box" style="max-width:520px;text-align:left;max-height:92vh;overflow-y:auto">
+    <h3 style="margin-bottom:4px">⚠ ปิด Round <span id="fnpRound">1</span> เป็น Not Pass + เริ่ม Round <span id="fnpNextRound">2</span></h3>
+    <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px">
+      Round นี้ยังตรวจไม่ครบ. ระบบจะปิดรอบเป็น "ไม่ผ่าน" + carry-forward รายการที่เหลือไปยัง Round ถัดไปอัตโนมัติ
+    </p>
+
+    <div style="background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:10px 12px;margin-bottom:14px;font-size:13px">
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px">
+        <div>ทั้งหมด</div>          <div style="text-align:right;font-weight:700"><span id="fnpTotal">0</span> รายการ</div>
+        <div style="color:#15803d">✓ ผ่าน</div>       <div style="text-align:right;color:#15803d"><span id="fnpPass">0</span></div>
+        <div style="color:#b91c1c">✗ ไม่ผ่าน</div>   <div style="text-align:right;color:#b91c1c"><span id="fnpFail">0</span></div>
+        <div style="color:#6b7280">N/A</div>           <div style="text-align:right;color:#6b7280"><span id="fnpNa">0</span></div>
+        <div style="color:#92400e;font-weight:700">⏳ ยังไม่ตรวจ</div>
+        <div style="text-align:right;color:#92400e;font-weight:700"><span id="fnpPending">0</span></div>
+      </div>
+    </div>
+
+    <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;padding:10px;border:1px solid var(--border);border-radius:8px;margin-bottom:14px">
+      <input type="checkbox" id="fnpAck" style="margin-top:3px;flex-shrink:0">
+      <span style="font-size:13px;line-height:1.5">
+        <strong>ลงนามว่า Round นี้ไม่ผ่าน (Sign as Not Pass)</strong><br>
+        <span style="color:var(--text-muted)">
+          — Items ที่ยังไม่ตรวจ จะถูก mark เป็น "ไม่ผ่าน" (severity: minor)<br>
+          — สร้าง defect แล้ว carry-forward ไป Round ถัดไป<br>
+          — ลายเซ็น inspector ใช้ user ปัจจุบันอัตโนมัติ<br>
+          — Round นี้จะ lock — แก้ไขไม่ได้หลัง confirm
+        </span>
+      </span>
+    </label>
+
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button type="button" class="btn btn-white" onclick="closeForceNotPassModal()">ยกเลิก</button>
+      <button type="button" class="btn btn-danger" id="fnpConfirmBtn" onclick="confirmForceNotPass()" disabled>
+        ลงนาม Not Pass + เริ่ม Round ถัดไป
+      </button>
+    </div>
+  </div>
+</div>
+
 <div class="confirm-overlay" id="signOffOverlay">
   <div class="confirm-box" id="signOffBox" style="max-width:500px;text-align:left;max-height:92vh;overflow-y:auto">
     <h3 style="margin-bottom:4px">🤝 ลงนามรับมอบห้อง</h3>
@@ -611,21 +655,21 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260520-logo-rebrand-v2"></script>
-<script src="src/data/firestore.js?v=20260520-logo-rebrand-v2"></script>
-<script src="src/data/firestore-units.js?v=20260520-logo-rebrand-v2"></script>
-<script src="src/data/firestore-defects.js?v=20260520-logo-rebrand-v2"></script>
-<script src="src/data/firestore-inspections.js?v=20260520-logo-rebrand-v2"></script>
-<script src="src/data/firestore-finals.js?v=20260520-logo-rebrand-v2"></script>
-<script src="src/data/round-lifecycle.js?v=20260520-logo-rebrand-v2"></script>
-<script src="src/data/storage.js?v=20260520-logo-rebrand-v2"></script>
-<script src="src/data/checklist-template.js?v=20260520-logo-rebrand-v2"></script>
-<script src="src/print/pdfFonts.js?v=20260520-logo-rebrand-v2"></script>
-<script src="src/print/pdfImages.js?v=20260520-logo-rebrand-v2"></script>
-<script src="src/print/signatureAdapter.js?v=20260520-logo-rebrand-v2"></script>
-<script src="src/print/pdfDocDef.js?v=20260520-logo-rebrand-v2"></script>
-<script src="src/print/pdfReport.js?v=20260520-logo-rebrand-v2"></script>
-<script src="src/print/pdfShare.js?v=20260520-logo-rebrand-v2"></script>
+<script src="src/config/firebase.js?v=20260520-force-not-pass"></script>
+<script src="src/data/firestore.js?v=20260520-force-not-pass"></script>
+<script src="src/data/firestore-units.js?v=20260520-force-not-pass"></script>
+<script src="src/data/firestore-defects.js?v=20260520-force-not-pass"></script>
+<script src="src/data/firestore-inspections.js?v=20260520-force-not-pass"></script>
+<script src="src/data/firestore-finals.js?v=20260520-force-not-pass"></script>
+<script src="src/data/round-lifecycle.js?v=20260520-force-not-pass"></script>
+<script src="src/data/storage.js?v=20260520-force-not-pass"></script>
+<script src="src/data/checklist-template.js?v=20260520-force-not-pass"></script>
+<script src="src/print/pdfFonts.js?v=20260520-force-not-pass"></script>
+<script src="src/print/pdfImages.js?v=20260520-force-not-pass"></script>
+<script src="src/print/signatureAdapter.js?v=20260520-force-not-pass"></script>
+<script src="src/print/pdfDocDef.js?v=20260520-force-not-pass"></script>
+<script src="src/print/pdfReport.js?v=20260520-force-not-pass"></script>
+<script src="src/print/pdfShare.js?v=20260520-force-not-pass"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -887,14 +931,25 @@ async function renderRoundTabs() {
   let defects = [];
   try { defects = await getDefects({ inspectionId: latest.id }); }
   catch (e) { console.warn('getDefects(latest):', e && e.message); }
+  // ADR-001 (2026-05-20): button is enabled in two cases:
+  //   (1) latest round signed + has open defects → normal flow
+  //   (2) latest round draft/submitted + has pending/fail items → force-not-pass flow
+  // Disabled only when blocked outright (already_final, no_inspection,
+  // all_items_pass, no_open_defects).
   const gate = canStartNextRound({ id: UNIT_ID }, latest, defects);
   const actionLabel = gate.allowed
     ? `➕ Start Round ${gate.nextRound}`
     : '➕ Start Next Round';
+  const tooltipText = gate.allowed
+    ? (gate.mode === 'force_not_pass'
+        ? 'Round ปัจจุบันยังไม่เสร็จ — กดเพื่อปิด Not Pass + เริ่มรอบใหม่'
+        : 'Begin a new inspection round')
+    : 'Blocked: ' + (gate.reason || 'unknown');
   const action = `<button id="btnStartNextRound" type="button" class="round-tab-action"`
     + ` onclick="handleStartNextRound()"`
     + ` ${gate.allowed ? '' : 'disabled'}`
-    + ` title="${escapeHtml(gate.allowed ? 'Begin a new inspection round' : 'Blocked: ' + (gate.reason || 'unknown'))}">`
+    + ` data-mode="${gate.mode || ''}"`
+    + ` title="${escapeHtml(tooltipText)}">`
     + `${escapeHtml(actionLabel)}</button>`;
   box.innerHTML = pills + '<span class="round-tab-divider"></span>' + action;
   box.style.display = '';
@@ -902,6 +957,29 @@ async function renderRoundTabs() {
 
 async function handleStartNextRound() {
   const btn = document.getElementById('btnStartNextRound');
+  // Re-read latest to decide flow (state may have changed since last render).
+  let history = [];
+  try { history = await getInspectionHistory(UNIT_ID); }
+  catch (e) { return showToast('โหลด history ไม่สำเร็จ', 'error'); }
+  const latest = history[0];
+  if (!latest) return showToast('ไม่พบ inspection', 'error');
+  if (latest.isFinal) return showToast('รอบนี้ปิด Final แล้ว', 'error');
+
+  let defects = [];
+  try { defects = await getDefects({ inspectionId: latest.id }); }
+  catch (e) { console.warn('getDefects(latest):', e && e.message); }
+  const gate = canStartNextRound({ id: UNIT_ID }, latest, defects);
+  if (!gate.allowed) {
+    return showToast('เริ่มรอบใหม่ไม่ได้: ' + (gate.reason || 'unknown'), 'error');
+  }
+
+  if (gate.mode === 'force_not_pass') {
+    // Round still draft → open Force-Not-Pass modal (acknowledgement required)
+    openForceNotPassModal(latest, gate);
+    return;
+  }
+
+  // Normal flow — round already signed
   if (btn) { btn.disabled = true; btn.textContent = '⏳ Starting…'; }
   try {
     if (!confirm('เริ่มรอบตรวจถัดไป? ระบบจะคัดลอก defect ที่ยังไม่ปิดมายังรอบใหม่')) {
@@ -918,6 +996,49 @@ async function handleStartNextRound() {
     console.error('handleStartNextRound:', e);
     showToast('เริ่มรอบใหม่ไม่สำเร็จ: ' + (e && e.reason ? e.reason : (e && e.message || 'error')), 'error');
     if (btn) { btn.disabled = false; btn.textContent = '➕ Start Next Round'; }
+  }
+}
+
+// ADR-001 (2026-05-20) — Force-Not-Pass modal
+// Opens when user wants to start the next round but the current round
+// is still draft/submitted. Shows stats + a "Sign as Not Pass" checkbox
+// that must be ticked before the action is committed.
+function openForceNotPassModal(latest, gate) {
+  document.getElementById('fnpRound').textContent     = latest.round || 1;
+  document.getElementById('fnpNextRound').textContent = gate.nextRound;
+  document.getElementById('fnpTotal').textContent     = gate.totalCount;
+  document.getElementById('fnpPass').textContent      = gate.passCount;
+  document.getElementById('fnpFail').textContent      = gate.failCount;
+  document.getElementById('fnpNa').textContent        = gate.naCount;
+  document.getElementById('fnpPending').textContent   = gate.pendingCount;
+  const ack = document.getElementById('fnpAck');
+  const btn = document.getElementById('fnpConfirmBtn');
+  ack.checked = false;
+  btn.disabled = true;
+  ack.onchange = () => { btn.disabled = !ack.checked; };
+  document.getElementById('forceNotPassOverlay').classList.add('active');
+}
+
+function closeForceNotPassModal() {
+  document.getElementById('forceNotPassOverlay').classList.remove('active');
+}
+
+async function confirmForceNotPass() {
+  const btn = document.getElementById('fnpConfirmBtn');
+  if (!document.getElementById('fnpAck').checked) return;
+  btn.disabled = true; btn.textContent = '⏳ กำลังปิด Round + เริ่มรอบใหม่…';
+  try {
+    const result = await startNextRound(UNIT_ID, { forceNotPass: true });
+    closeForceNotPassModal();
+    showToast(`เริ่ม Round ${result.newInspection.round} แล้ว — carry ${result.carriedDefects.length} รายการ`, 'success');
+    setTimeout(() => {
+      window.location.href = `inspect.html?unitId=${encodeURIComponent(UNIT_ID)}`
+        + `&inspectionId=${encodeURIComponent(result.newInspection.id)}`;
+    }, 600);
+  } catch (e) {
+    console.error('confirmForceNotPass:', e);
+    showToast('ปิดรอบไม่สำเร็จ: ' + (e && e.reason ? e.reason : (e && e.message || 'error')), 'error');
+    btn.disabled = false; btn.textContent = 'ลงนาม Not Pass + เริ่ม Round ถัดไป';
   }
 }
 
@@ -1128,10 +1249,9 @@ function setResult(itemId, result) {
   if (!_isInspectionEditable()) return _refuseEditWithToast();
   const item = findItem(itemId);
   if (!item) return;
-  const previous = _snapshotItem(item);
   const current = item.result || item.status || 'pending';
   const next = current === result && !item.forcedPass ? 'pending' : result;
-  // No-op (same result, same forcedPass) — skip undo toast
+  // No-op — same result, same forcedPass
   if (current === next) return;
   item.result = next;
   item.status = next;
@@ -1140,19 +1260,11 @@ function setResult(itemId, result) {
   buildCategoryTabs();
   updateProgress();
   autoSaveDraft();
-  // 2026-05-19: undo toast for fast misclicks. Only show for fail/pass
-  // since N/A and pending are usually intentional.
-  const labels = { pass: '✓ Pass', fail: '✕ Fail', na: 'N/A', pending: 'Pending' };
-  showUndoToast(
-    'ตั้ง ' + (item.name || 'รายการ') + ' เป็น ' + (labels[next] || next),
-    function () {
-      _restoreItem(previous);
-      renderChecklist(activeCatId);
-      buildCategoryTabs();
-      updateProgress();
-      autoSaveDraft();
-    }
-  );
+  // 2026-05-20: removed undo toast on pass/fail/N/A toggle per user
+  // feedback — toast appearing after every tap was annoying. Tap-again
+  // already restores prior state (current === next → no-op), so undo is
+  // redundant here. Undo on destructive ops (delete photo, force pass
+  // batch) is preserved.
 }
 
 function setSeverity(itemId, severity) {
@@ -3637,7 +3749,7 @@ function escapeHtml(value) {
   }[ch]));
 }
 </script>
-<script src="assets/js/anvinest-branding.js?v=20260520-logo-rebrand-v2"></script>
-<script src="assets/js/anvinest-nav.js?v=20260520-logo-rebrand-v2"></script>
+<script src="assets/js/anvinest-branding.js?v=20260520-force-not-pass"></script>
+<script src="assets/js/anvinest-nav.js?v=20260520-force-not-pass"></script>
 </body>
 </html>

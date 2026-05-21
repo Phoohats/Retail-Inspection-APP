@@ -1,5 +1,63 @@
 # Retail Inspection App - Progress Log
 
+## 2026-05-20 — ADR-001 Force-Not-Pass flow + remove pass/fail/N/A undo toast
+
+Two UX issues from in-room inspector workflow surfaced after Phase 1 ship:
+
+### Issue #1 — "Start Next Round" blocked when prev round still draft (ADR-001)
+
+**Symptom:** Inspector ตรวจห้องแค่ 2/60 items (1 pass, 1 fail, 58 pending),
+รู้แล้วว่ารอบนี้ "ไม่ผ่านแน่ๆ" อยากเริ่ม Round 2 ทันที. แต่ปุ่ม `Start Next
+Round` disabled พร้อม tooltip `Blocked: no_signed_inspection` เพราะ Locked
+Decision #2 ใน Phase 1 spec กำหนดว่า prev round ต้อง signed ก่อน.
+
+**Fix:** ADR-001 (recorded in PT Brain) — allow force-close flow:
+
+- `canStartNextRound` now returns one of:
+  - `{ allowed:true, mode:'normal', nextRound }` — when prev round signed + has open defects
+  - `{ allowed:true, mode:'force_not_pass', nextRound, totalCount, passCount, failCount, naCount, pendingCount }` — when prev round draft/submitted but has pending or fail items
+  - `{ allowed:false, reason:'all_items_pass' }` — new reason: unsigned but every item already pass/na (should submit normally, not force)
+  - existing reasons: `no_inspection`, `already_final`, `no_open_defects`
+- `startNextRound(unitId, opts)` accepts `opts.forceNotPass`:
+  - If true and prev round unsigned, atomically:
+    1. Mutate pending items → `result='fail'` `severity='minor'` `note='ยังไม่ตรวจ — ปิดรอบเป็น Not Pass'`
+    2. `saveInspection(prev)` with `workflowStatus='signed'`, `overallResult='fail'`, `sign.mode='not_pass_force'`, `overallResultSource='not_pass_force'`
+    3. `createDefectFromItem` for every fail item (idempotent — deterministic id)
+  - Then runs the existing carry-forward path → R2 created
+- Inspect UI:
+  - Button enabled whenever gate allows (no more disabled-on-draft)
+  - `handleStartNextRound` re-reads latest state at click time, then either:
+    - Opens existing confirm dialog (normal flow), or
+    - Opens new **Force-Not-Pass modal** with R summary stats + required acknowledgement checkbox
+  - Modal shows: total / pass / fail / na / pending counts + 4-line plain-language description of what will happen
+  - Confirm button disabled until checkbox ticked (defense against fat-finger)
+  - Locked decisions (from user): pending → fail+minor / auto-sign as current user / always-on (no feature gate)
+
+**Tests added (`tests/round-lifecycle-checks.js`)** — Phase 1.7 section:
+- 9 new assertions (8 force-not-pass scenarios + 1 updated 1.2 mode field)
+- Verifies: force-not-pass throws without flag · creates R2 with mutated items
+  carried · R1 ends up signed + result=fail + sign.mode=not_pass_force · pending
+  items mutated to fail+minor · signed+forceNotPass still works (no-op on close)
+
+### Issue #2 — Remove pass/fail/N/A undo toast
+
+**Symptom:** Toast "ตั้ง [item] เป็น ✓ Pass [↶ Undo]" pops up at every tap.
+Inspector ตรวจรัวๆ 60 items = รำคาญ. Re-tapping the same button already
+toggles back to pending — undo redundant.
+
+**Fix:** Removed `showUndoToast` call + orphaned snapshot in `setResult`
+(inspect.html L1146-1155). Photo-delete undo and Force-Pass-batch undo
+preserved — they are destructive ops where undo is genuinely useful.
+
+### Cache-key bump
+- `v=20260520-logo-rebrand-v2` → `v=20260520-force-not-pass` across 5 HTML pages
+
+### Verification
+- `npm run check` — 43 (was 34) round-lifecycle assertions + all others pass, 0 fail
+- 3 known-risk hold (concurrent edit smoke — pre-existing)
+
+---
+
 ## 2026-05-20 — Logo rebrand: replace arch-mark with official ANVINEST wordmark
 
 **Scope:** Replace the prior arch-mark approximation logo (used in app

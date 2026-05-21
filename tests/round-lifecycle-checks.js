@@ -195,11 +195,30 @@ async function buildR1Scenario(ctx, defectSpecs) {
   // ── Phase 1.2: Guards (canStartNextRound) ─────────────────────────
   {
     const ctx = loadCtx();
-    // Not signed → reason no_signed_inspection
-    const draftInsp = { id: 'i', workflowStatus: 'draft', isFinal: false, round: 1 };
+    // ADR-001 (2026-05-20): unsigned round + has work → force_not_pass allowed
+    const draftInsp = {
+      id: 'i', workflowStatus: 'draft', isFinal: false, round: 1,
+      items: [
+        { id: 'i1', result: 'pending' },
+        { id: 'i2', result: 'fail', severity: 'minor' }
+      ]
+    };
     const r = ctx.canStartNextRound({ id: 'u1' }, draftInsp, []);
-    check('1.2 not signed → no_signed_inspection',
-      r.allowed === false && r.reason === 'no_signed_inspection', JSON.stringify(r));
+    check('1.2 unsigned + has pending/fail → mode=force_not_pass',
+      r.allowed === true && r.mode === 'force_not_pass' && r.nextRound === 2,
+      JSON.stringify(r));
+  }
+  {
+    const ctx = loadCtx();
+    // Unsigned + all items pass → not allowed (inspector should submit normally)
+    const draftInsp = {
+      id: 'i', workflowStatus: 'draft', isFinal: false, round: 1,
+      items: [{ id: 'i1', result: 'pass' }, { id: 'i2', result: 'na' }]
+    };
+    const r = ctx.canStartNextRound({ id: 'u1' }, draftInsp, []);
+    check('1.2 unsigned + all pass/na → blocked (all_items_pass)',
+      r.allowed === false && r.reason === 'all_items_pass',
+      JSON.stringify(r));
   }
   {
     const ctx = loadCtx();
@@ -224,8 +243,90 @@ async function buildR1Scenario(ctx, defectSpecs) {
     const signed = { id: 'i', workflowStatus: 'signed', isFinal: false, round: 1 };
     const r = ctx.canStartNextRound({ id: 'u1' }, signed,
       [{ id: 'd1', status: 'open' }]);
-    check('1.2 signed + ≥1 open → allowed nextRound=2',
-      r.allowed === true && r.nextRound === 2, JSON.stringify(r));
+    check('1.2 signed + ≥1 open → allowed mode=normal nextRound=2',
+      r.allowed === true && r.mode === 'normal' && r.nextRound === 2,
+      JSON.stringify(r));
+  }
+
+  // ── Phase 1.7: Force-not-pass flow (ADR-001) ─────────────────────
+  {
+    const ctx = loadCtx();
+    const unitId = 'u-fnp';
+    // Seed unit
+    ctx.localStorage.setItem('inspect_units_v31', JSON.stringify({
+      [unitId]: {
+        id: unitId, projectId: 'p1', projectName: 'P1',
+        unitNumber: '999', currentRound: 1, latestInspectionId: 'insp-r1-fnp',
+        status: 'in_progress'
+      }
+    }));
+    // Seed R1 as DRAFT (not signed) with mixed items
+    await ctx.saveInspection({
+      id: 'insp-r1-fnp',
+      unitId, projectId: 'p1',
+      templateId: 't1', templateVersionId: 'tv1',
+      round: 1, inspectionType: 'initial',
+      workflowStatus: 'draft', isFinal: false,
+      items: [
+        item('p1', 'pass'),
+        item('f1', 'fail', 'critical'),
+        item('pd1', 'pending'),
+        item('pd2', 'pending')
+      ],
+      inspectedBy: 'tester', inspectedByUid: 'u-test', inspectedAt: '2026-05-20'
+    });
+
+    // Try without forceNotPass → should fail
+    let caught = null;
+    try { await ctx.startNextRound(unitId); }
+    catch (e) { caught = e; }
+    check('1.7 unsigned + no forceNotPass → throws no_signed_inspection',
+      caught && caught.reason === 'no_signed_inspection',
+      caught && caught.reason);
+
+    // Now with forceNotPass → R1 gets force-closed + R2 created
+    const result = await ctx.startNextRound(unitId, { forceNotPass: true });
+    check('1.7 forceNotPass → R2 created',
+      result.newInspection && result.newInspection.round === 2);
+    check('1.7 forceNotPass → 3 items carried (1 original fail + 2 pending→fail)',
+      result.carriedDefects.length === 3,
+      'got ' + result.carriedDefects.length);
+
+    // Verify R1 in store: workflowStatus=signed, overallResult=fail, sign.mode=not_pass_force
+    const updatedR1 = await ctx.getInspectionById('insp-r1-fnp');
+    check('1.7 R1 workflowStatus → signed',
+      updatedR1.workflowStatus === 'signed', updatedR1.workflowStatus);
+    check('1.7 R1 overallResult → fail',
+      updatedR1.overallResult === 'fail', updatedR1.overallResult);
+    check('1.7 R1 sign.mode → not_pass_force',
+      updatedR1.sign && updatedR1.sign.mode === 'not_pass_force',
+      JSON.stringify(updatedR1.sign));
+    check('1.7 R1 pending items got mutated → fail + severity=minor',
+      updatedR1.items.filter(i => i.id === 'pd1' && i.result === 'fail' && i.severity === 'minor').length === 1);
+  }
+  {
+    const ctx = loadCtx();
+    // Signed round + forceNotPass=true should still work (no-op on prev close, normal flow)
+    const unitId = 'u-fnp2';
+    ctx.localStorage.setItem('inspect_units_v31', JSON.stringify({
+      [unitId]: { id: unitId, projectId: 'p1', projectName: 'P1',
+        unitNumber: '888', currentRound: 1, latestInspectionId: 'insp-fnp2',
+        status: 'in_progress' }
+    }));
+    await ctx.saveInspection({
+      id: 'insp-fnp2', unitId, projectId: 'p1',
+      templateId: 't1', templateVersionId: 'tv1',
+      round: 1, inspectionType: 'initial',
+      workflowStatus: 'signed', isFinal: false,
+      items: [item('x1', 'fail', 'critical')],
+      inspectedBy: 't', inspectedByUid: 'u', inspectedAt: '2026-05-20'
+    });
+    ctx.localStorage.setItem('inspect_defects_v31', JSON.stringify({
+      'defect_insp-fnp2_x1_r1': defect('defect_insp-fnp2_x1_r1', 'x1', 'insp-fnp2', 'critical', 'open')
+    }));
+    const result = await ctx.startNextRound(unitId, { forceNotPass: true });
+    check('1.7 signed + forceNotPass=true → still works (normal carry-forward)',
+      result.newInspection.round === 2 && result.carriedDefects.length === 1);
   }
 
   // ── Phase 1.3: Final rule (canSignFinal) ──────────────────────────
