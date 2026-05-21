@@ -1,5 +1,72 @@
 # Retail Inspection App - Progress Log
 
+## 2026-05-20 — Logo rebrand: replace arch-mark with official ANVINEST wordmark
+
+**Scope:** Replace the prior arch-mark approximation logo (used in app
+headers + PDF reports + branding fallback) with the canonical Anvinest
+wordmark SVG supplied by the brand owner (`assets/img/anvinest-logo.svg`,
+267×81, aspect ~3.3:1, fill `#04403D`).
+
+**Files changed:**
+
+- **NEW `assets/img/anvinest-logo.svg`** — canonical wordmark stored in
+  the repo (single source of truth for future updates).
+- **`assets/css/base.css`** — `.header-logo` reshaped from 40×40 square
+  with emoji 🏠 to 132×40 white rectangular pill (host for wordmark).
+  Mobile (≤ 768 px) hides `.header-title` per design call so the
+  wordmark stands alone without redundant brand text. Mobile pill
+  size: 116×34.
+- **`assets/css/anvinest-theme.css`** — replaced inline arch-mark SVG
+  background with the wordmark. Tile color flipped to solid `#fffff`
+  so the dark-green wordmark stays legible on the dark brand header.
+  `background-size: 86% auto` gives ~6 px of breathing room inside the
+  pill on all sides.
+- **`assets/js/anvinest-branding.js`** — `DEFAULT_LOGO_SVG` data URL
+  replaced with the new wordmark (slim variant — wordmark only, no
+  tagline, since header tiles are small). Sets the
+  `.header-logo` background-image at runtime when no custom logo is
+  uploaded via Brand Settings.
+- **`src/print/pdfDocDef.js`** —
+  - `DEFAULT_LOGO_SVG_RAW` replaced with the **full wordmark** (incl.
+    tagline + arch glyph) so the PDF report header still carries
+    the complete brand signature.
+  - PDF header collapsed from 3-column (logo | wordmark-text | doc#) to
+    2-column (wordmark | doc#). The wordmark SVG itself contains the
+    company name + tagline, so the prior text overlay was redundant.
+    `_logoNode(brand.logoDataUrl, 180, 54)` keeps the wordmark crisp.
+- **Cache-key bump** — `v=20260520-phase1-rounds` → `v=20260520-logo-rebrand`
+  across all 5 HTML pages + `base.css` now carries the key (was
+  previously unversioned — would have left users with stale 40×40
+  pill CSS even after the wordmark SVG arrived).
+
+**HTML markup unchanged** — the existing `<div class="header-logo">🏠</div>`
+emoji is suppressed via `font-size: 0` + `text-indent: -9999px`, so
+the wordmark replaces it visually without touching the 5 HTML files.
+Keeps the diff surgical.
+
+**Verification:**
+
+- `npm run check:syntax` ✅
+- `npm run check` — 320+ assertions, 0 fail (3 known-risk hold)
+- `node --check src/print/pdfDocDef.js` ✅ (the inline SVG raw string
+  is the biggest change — confirmed it parses as JS)
+
+**Risks / known issues:**
+
+- 🟡 Cache propagation on iOS LINE WebView — base.css now carries the
+  key; legacy users will see the stale 40×40 pill until they hard
+  refresh, but the wordmark SVG inside is correct via the
+  anvinest-theme.css `!important` background-image override.
+- 🟢 No data migration.
+- 🟢 White-label customers who uploaded their own logo through Brand
+  Settings are unaffected (their `logoDataUrl` takes priority over the
+  default).
+
+**Branch + commit:** standalone `chore(brand)` commit after Phase 1
+(`443e30a`). Deploys via `npm run deploy:hosting`.
+
+---
+
 ## 2026-05-20 — Phase 1: Re-inspection Core (rounds + carry-forward)
 
 **Scope:** Inspector can now run multiple inspection rounds on the same unit

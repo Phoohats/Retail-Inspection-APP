@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Manager Controls — Retail Inspection</title>
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css">
+<link rel="stylesheet" href="assets/css/base.css?v=20260520-logo-rebrand-v2">
 <link rel="stylesheet" href="assets/css/components.css?v=20260518-bottomnav">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260520-phase1-rounds">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260520-logo-rebrand-v2">
 
 <!-- Firebase SDKs -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -64,7 +64,7 @@
 <header class="app-header">
   <div class="header-left">
     <button class="btn btn-white btn-sm" onclick="location.href='index.html'">← กลับ</button>
-    <div class="header-logo">🏠</div>
+    <div class="header-logo" aria-label="Anvinest"><svg viewBox="75 0 120 24" xmlns="http://www.w3.org/2000/svg"><path d="M163.637 20.8572L190.16 2.90527H179.216L155.214 19.4977H153.576L129.74 2.90527H103.819L77.3081 20.8572H88.24L112.242 4.26469H113.66L137.728 20.8572H163.637Z" fill="#ffffff"/></svg></div>
     <div class="header-title">
       <h1>🔐 Manager Controls</h1>
       <p>Override · Unlock · Archive · Audit</p>
@@ -351,13 +351,13 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="src/config/firebase.js?v=20260520-phase1-rounds"></script>
-<script src="src/data/firestore.js?v=20260520-phase1-rounds"></script>
-<script src="src/data/firestore-units.js?v=20260520-phase1-rounds"></script>
-<script src="src/data/firestore-defects.js?v=20260520-phase1-rounds"></script>
-<script src="src/data/firestore-inspections.js?v=20260520-phase1-rounds"></script>
-<script src="src/data/firestore-finals.js?v=20260520-phase1-rounds"></script>
-<script src="assets/js/anvinest-branding.js?v=20260520-phase1-rounds"></script>
+<script src="src/config/firebase.js?v=20260520-logo-rebrand-v2"></script>
+<script src="src/data/firestore.js?v=20260520-logo-rebrand-v2"></script>
+<script src="src/data/firestore-units.js?v=20260520-logo-rebrand-v2"></script>
+<script src="src/data/firestore-defects.js?v=20260520-logo-rebrand-v2"></script>
+<script src="src/data/firestore-inspections.js?v=20260520-logo-rebrand-v2"></script>
+<script src="src/data/firestore-finals.js?v=20260520-logo-rebrand-v2"></script>
+<script src="assets/js/anvinest-branding.js?v=20260520-logo-rebrand-v2"></script>
 
 <script>
 let allInspections = [];
@@ -798,6 +798,6 @@ function showToast(msg, type = 'default') {
   renderPreview();
 })();
 </script>
-<script src="assets/js/anvinest-nav.js?v=20260520-phase1-rounds"></script>
+<script src="assets/js/anvinest-nav.js?v=20260520-logo-rebrand-v2"></script>
 </body>
 </html>
