@@ -88,7 +88,13 @@
     const drawerHTML = ''
       + '<aside class="anv-drawer" id="anvDrawer" aria-label="Main navigation" aria-hidden="true">'
       +   '<div class="anv-drawer-head">'
-      +     '<div class="anv-drawer-logo">' + LOGO_SVG + '</div>'
+      // 2026-05-22: logo wraps an <a href="index.html"> so users can
+      // click it to return Home — a habit migrated from most webapps.
+      // Plain anchor avoids hijacking back-stack like history.replaceState.
+      +     '<a class="anv-drawer-logo anv-drawer-logo-link" href="index.html"'
+      +       ' aria-label="กลับหน้าหลัก" title="กลับหน้าหลัก">'
+      +       LOGO_SVG
+      +     '</a>'
       +     '<div class="anv-drawer-brand">'
       // 2026-05-20: removed duplicate "ANVINEST" text — the wordmark
       // SVG above already carries the company name. Tagline only.

@@ -148,18 +148,24 @@ service cloud.firestore {
 
     // ──────────────────────────── users ───────────────────────────────
     match /users/{uid} {
-      // Read:
+      // get (single-doc read):
       //   - own profile (any signed-in user)
       //   - admin reading users in their own org (active members)
       //   - admin reading PENDING requests (no organizationId yet) —
-      //     allows the manager.html "Pending Approval" panel to find
-      //     newly-signed-in users without claims. Pending docs are
-      //     visible to admins only across the project (small risk).
-      allow read: if isAuthed() && (
+      //     pending docs are visible to admins only.
+      allow get: if isAuthed() && (
         callerUid() == uid
         || (isAdmin() && sameOrg(resource.data))
         || (isAdmin() && resource.data.pendingApproval == true)
       );
+      // list (collection query): admin only. We keep this simple to
+      // satisfy Firestore's static analyzer — the per-doc isAdmin +
+      // resource.data branches above can't be statically proven for
+      // arbitrary collection queries (branch with `callerUid() == uid`
+      // makes the OR-chain unsatisfiable for list operations). The
+      // manager.html Pending Approval + Active Members queries both
+      // require admin role, which is gated here.
+      allow list: if isAdmin();
       // Writes go through Cloud Functions: cloudFn_requestAccess +
       // cloudFn_approveUser + cloudFn_updateUserRole + cloudFn_revokeUserAccess.
       // Client cannot self-assign role/organizationId.

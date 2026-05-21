@@ -768,6 +768,13 @@ body {
   flex-shrink: 0;
 }
 .anv-drawer-logo svg { width: 100%; height: 100%; display: block; }
+/* 2026-05-22: logo is also a Home link. Keep it visually identical to
+   the static version, but show a pointer cursor + subtle hover to hint
+   it's clickable. */
+.anv-drawer-logo-link { text-decoration: none; cursor: pointer; transition: opacity .15s; }
+.anv-drawer-logo-link:hover,
+.anv-drawer-logo-link:focus-visible { opacity: 0.78; outline: none; }
+.anv-drawer-logo-link:focus-visible { box-shadow: 0 0 0 2px rgba(255,255,255,0.45); border-radius: 4px; }
 .anv-drawer-brand { flex: 1; min-width: 0; }
 /* .anv-drawer-name removed 2026-05-20 — duplicate of wordmark. */
 .anv-drawer-sub {
