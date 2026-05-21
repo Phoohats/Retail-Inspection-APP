@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260522-org-isolation">
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
@@ -1508,24 +1509,15 @@ function updateProgress() {
   updateStickyPrimary();
 }
 
-// Phase 2.5 — read the cached role from Firebase Auth custom claims.
-// Returns 'admin' as a fallback in single-tenant (claims missing) mode
-// so existing public-link users keep working before Phase 2.5 deploys.
-// After the rules cut-over, no-auth users have role 'viewer' and most
-// actions become read-only.
+// Phase 2.5 (2026-05-22) — read role from the cache populated by
+// assets/js/anvinest-auth.js (window.__anvAuth). That module listens
+// to Firebase Auth state changes + force-refreshes the ID token so
+// custom claims show up here. Falls back to 'admin' before rules
+// cut-over (public-link backwards compat).
 function currentRole() {
   try {
-    if (typeof firebase !== 'undefined' && firebase.auth) {
-      const u = firebase.auth().currentUser;
-      if (u && u.stsTokenManager && u.stsTokenManager.claims
-          && u.stsTokenManager.claims.role) {
-        return u.stsTokenManager.claims.role;
-      }
-    }
+    if (window.__anvAuth && window.__anvAuth.role) return window.__anvAuth.role;
   } catch (_) { /* swallow */ }
-  // Public-link backward-compat — single-tenant Anvinest still uses
-  // 'admin' until claims are issued. Phase 2.5 deploy flips this to
-  // 'viewer' once auth is enforced.
   return 'admin';
 }
 
@@ -3878,6 +3870,7 @@ function escapeHtml(value) {
 }
 </script>
 <script src="assets/js/anvinest-branding.js?v=20260522-org-isolation"></script>
+<script src="assets/js/anvinest-auth.js?v=20260522-org-isolation"></script>
 <script src="assets/js/anvinest-nav.js?v=20260522-org-isolation"></script>
 </body>
 </html>

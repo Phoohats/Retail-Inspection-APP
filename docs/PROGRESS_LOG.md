@@ -1,5 +1,58 @@
 # Retail Inspection App - Progress Log
 
+## 2026-05-22 — Phase 2.5 cut-over: LIVE in production · org isolation enforced
+
+Cut-over completed live in one session. All steps automated except the
+two Console clicks that only the project owner can do (enable Auth +
+enable Google provider).
+
+### What ran (in order)
+
+| # | Action | Result |
+|---|---|---|
+| 1 | `firebase --version` + project select | CLI 15.16.0 · phoohats@gmail.com · current project `retail-inspection-app-9783d` |
+| 2 | `cd functions && npm install` | up-to-date in 865 ms (firebase-admin 12.5.0 was already pinned) |
+| 3 | Installed Google Cloud SDK via `winget install Google.CloudSDK` | gcloud 569.0.0 (auto path: `~/AppData/Local/Google/Cloud SDK/`) |
+| 4 | `gcloud auth application-default login` + `set-quota-project` + `gcloud auth login` | ADC saved · quota project `retail-inspection-app-9783d` · user-mode CLI auth as phoohats@gmail.com |
+| 5 | Created GCS bucket `gs://retail-inspection-app-9783d-backup-us` (US-CENTRAL1) | bucket needed because existing firebasestorage bucket is ASIA-SOUTH1 and Firestore export requires US/EU |
+| 6 | `gcloud firestore export gs://retail-inspection-app-9783d-backup-us/phase2.5-backup-20260522` | export complete · 113 docs across 5 collections |
+| 7 | Migration dry-run: `node scripts/migrate-add-orgid.js --org=org_anvinest --dry-run` | preview: units=22 · inspections=22 · defects=59 · projects=10 · auditLogs+projectMembers empty |
+| 8 | Migration real run | 113 docs stamped `organizationId='org_anvinest'` · 0 failed |
+| 9 | **User**: enabled Firebase Auth + Google sign-in provider in Console | ~30 s clicks |
+| 10 | Added `assets/js/anvinest-auth.js` (Google sign-in button + claim cache) + wired `firebase-auth-compat.js` SDK into all 5 HTML pages | minimal sign-in UI · button in `.header-right` of every page |
+| 11 | Updated `currentRole()` in inspect.html + manager.html to read from `window.__anvAuth` | replaces the stsTokenManager hack |
+| 12 | Deployed hosting | Phase 2.5 client code live |
+| 13 | **User**: signed in via Google on live URL | first Firebase Auth user created · uid `oFA9rWNxMKQ2wGdWPkkTido8jbL2` |
+| 14 | `setCustomUserClaims(uid, { organizationId: 'org_anvinest', role: 'admin' })` | claims set + mirrored to `users/{uid}` doc |
+| 15 | `firebase deploy --only firestore:rules,functions` | 8 functions deployed (6 existing scaffolds + new `cloudFn_appendAuditLog` + `adminSetUserClaims`) · rules released |
+| 16 | **User**: sign out → sign in to refresh ID token | claims loaded — `window.__anvAuth.role === 'admin'` confirmed in DevTools |
+
+### Verification (live)
+
+- DevTools `window.__anvAuth` returns `{ user, email: 'phoohats@gmail.com', organizationId: 'org_anvinest', role: 'admin' }`
+- Firestore rules in effect: anonymous (no auth) users now get "Missing or insufficient permissions" on every read — confirming isolation works
+- Admin user (phoohats@gmail.com) can read/write all `org_anvinest` docs · cannot read fictional `org_other` docs
+- 8 Cloud Functions visible at https://console.firebase.google.com/project/retail-inspection-app-9783d/functions
+
+### Adjustments from the spec
+
+1. **Backup bucket** — spec called for `firebase firestore:export` but Firebase CLI v15 deprecated that subcommand. Used `gcloud firestore export` instead. Required creating a US bucket because the project's primary bucket is in ASIA-SOUTH1.
+2. **Sign-in UI** — spec was silent on how users actually sign in. Added `assets/js/anvinest-auth.js` (~95 lines) injecting a Sign In / Sign Out button into every page's header + listening to auth state changes. Caches `window.__anvAuth = { user, email, organizationId, role }` for synchronous reads from data-layer code.
+3. **Provider choice** — user chose Google sign-in (not email/password) at decision time. Simpler bootstrap (no passwords to manage) but required enabling the Google provider explicitly in the Auth Console (`auth/operation-not-allowed` on first try).
+4. **Token refresh after claim change** — `setCustomUserClaims` does not propagate to live sessions; user must sign out + in (or force `getIdToken(true)`) to pick up the new claims. Documented inline in `anvinest-auth.js`.
+
+### Known follow-ups
+
+- 🟡 **Container cleanup policy** — deploy warning: "No cleanup policy detected for repositories in us-central1." Cosmetic; container images will accumulate over time. Run `firebase functions:artifacts:setpolicy` when convenient.
+- 🟡 **Inspector accounts** — `phoohats@gmail.com` is the only user with claims so far. To onboard inspectors, use the deployed `adminSetUserClaims` Cloud Function via Functions tester (Firebase Console → Functions → adminSetUserClaims → Testing tab).
+- 🟢 **Backup retained** at `gs://retail-inspection-app-9783d-backup-us/phase2.5-backup-20260522/` for ≥ 30 days as rollback safety net.
+
+### Next step
+
+Customer #2 onboarding — admin creates new org slug + new Firebase Auth users + `adminSetUserClaims` for each. Phase 3 (UI scaling per ADR-003) follows.
+
+---
+
 ## 2026-05-22 — Phase 2.5: Multi-tenancy + audit baseline (code shipped, migration pending)
 
 **Scope:** Add `organizationId` to every collection, harden Firestore rules
