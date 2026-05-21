@@ -2,126 +2,174 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Public Link Mode: anyone with the Hosting URL can use the app.
-    // This is intentionally permissive for online testing, while hard deletes remain blocked.
-    function isSignedIn() {
-      return true;
-    }
+    // ────────────────────────────────────────────────────────────
+    // Phase 2.5 (2026-05-22) — Multi-tenancy + audit baseline
+    //
+    // Every collection that holds tenant data now requires the caller
+    // to be authenticated AND to share organizationId with the doc.
+    // Custom claims (`organizationId`, `role`) are set by the admin
+    // Cloud Function `adminSetUserClaims` — clients cannot self-elevate.
+    //
+    // Backwards compat: before Phase 2.5 the rules ran in "public-link
+    // mode" (anyone with the URL could read/write). The migration
+    // `scripts/migrate-add-orgid.js` stamps every existing doc with
+    // `organizationId='org_anvinest'`. Anvinest staff must be issued
+    // Firebase Auth accounts + claims before this rules file is deployed
+    // — otherwise they will be locked out.
+    // ────────────────────────────────────────────────────────────
 
-    function role() {
-      return request.auth != null && request.auth.token.role != null
-        ? request.auth.token.role
-        : "admin";
+    function isAuthed() { return request.auth != null; }
+    function callerUid() { return request.auth.uid; }
+    function callerOrg() { return request.auth.token.organizationId; }
+    function callerRole() {
+      return request.auth.token.role != null ? request.auth.token.role : "viewer";
     }
-
-    function isAdmin() {
-      return role() == "admin";
-    }
-
-    function isManager() {
-      return role() in ["admin", "manager"];
-    }
-
+    function isAdmin()     { return isAuthed() && callerRole() == "admin"; }
+    function isManager()   { return isAuthed() && (callerRole() == "manager" || isAdmin()); }
     function isInspector() {
-      return role() in ["admin", "manager", "inspector"];
+      return isAuthed() && (callerRole() in ["inspector", "manager", "admin"]);
+    }
+    function isContractor() { return isAuthed() && callerRole() == "contractor"; }
+
+    // Org-membership helpers
+    function sameOrg(doc) {
+      return isAuthed() && callerOrg() != null && doc.organizationId == callerOrg();
+    }
+    function creatingInOwnOrg() {
+      return isAuthed() && callerOrg() != null
+          && request.resource.data.organizationId == callerOrg();
+    }
+    // For updates: forbid org-id transfer (cannot move a doc to another org)
+    function notChangingOrg() {
+      return resource.data.organizationId == request.resource.data.organizationId;
     }
 
-    function callerUid() {
-      return request.auth != null ? request.auth.uid : "public-link-user";
-    }
-
+    // ──────────────────────────── projects ────────────────────────────
     match /projects/{projectId} {
-      allow read: if isSignedIn();
-      allow create: if isAdmin()
-        && request.resource.data.createdBy == callerUid();
-      allow update: if isAdmin();
+      allow read:   if isAuthed() && sameOrg(resource.data);
+      allow create: if isManager() && creatingInOwnOrg()
+                                   && request.resource.data.createdBy == callerUid();
+      allow update: if isManager() && sameOrg(resource.data) && notChangingOrg();
       allow delete: if false;
     }
 
     match /projectMembers/{memberDocId} {
-      allow read: if isSignedIn();
-      allow create, update: if isAdmin();
+      allow read:   if isAuthed() && sameOrg(resource.data);
+      allow create, update: if isManager() && creatingInOwnOrg();
       allow delete: if false;
     }
 
+    // ──────────────────────────── units ────────────────────────────
     match /units/{unitId} {
-      allow read: if isSignedIn();
-      allow create: if isInspector()
-        && request.resource.data.keys().hasAll(["projectId", "unitNumber", "status"])
-        && request.resource.data.status == "pending"
-        && request.resource.data.createdBy == callerUid();
-      allow update: if isInspector();
-      allow delete: if false;
+      allow read:   if isAuthed() && sameOrg(resource.data);
+      allow create: if isInspector() && creatingInOwnOrg()
+                                     && request.resource.data.createdBy == callerUid()
+                                     && request.resource.data.keys().hasAll(
+                                          ["projectId", "unitNumber", "status", "organizationId"])
+                                     && request.resource.data.status == "pending";
+      allow update: if isInspector() && sameOrg(resource.data) && notChangingOrg();
+      // Archive is logical (status='archived') — hard delete restricted to admin
+      allow delete: if isAdmin() && sameOrg(resource.data);
 
       match /pii/{docId} {
-        allow read, write: if isManager();
+        // PII is manager-only — inspectors cannot read tenant phone/email/etc.
+        allow read, write: if isManager()
+          && sameOrg(get(/databases/$(database)/documents/units/$(unitId)).data);
         allow delete: if false;
       }
     }
 
+    // ──────────────────────────── inspections ────────────────────────
     match /inspections/{inspectionId} {
-      allow read: if isSignedIn();
-      allow create: if isInspector()
-        && request.resource.data.keys().hasAll([
-             "unitId", "projectId", "templateId", "templateVersionId",
-             "round", "workflowStatus"])
-        && request.resource.data.workflowStatus == "draft"
-        && request.resource.data.isFinal == false
-        && request.resource.data.createdBy == callerUid();
-      // Public Link Mode allows client submit/sign-off/manager edits because callable
-      // Functions are disabled for this temporary shared-link test mode.
-      // The client may write final-state fields such as isFinal and lockedAt here.
-      allow update: if isInspector();
+      allow read:   if isAuthed() && sameOrg(resource.data);
+      allow create: if isInspector() && creatingInOwnOrg()
+                                     && request.resource.data.keys().hasAll([
+                                          "unitId", "projectId", "templateId",
+                                          "templateVersionId", "round", "workflowStatus",
+                                          "organizationId"])
+                                     && request.resource.data.workflowStatus == "draft"
+                                     && request.resource.data.isFinal == false
+                                     && request.resource.data.createdBy == callerUid();
+      // Updates are still client-side for draft autosave + Force-Not-Pass.
+      // Phase 7 will route sign-off + override through Cloud Functions.
+      // Guard: when transitioning to isFinal=true, lockedAt + lockedBy
+      // must be set (legal-grade audit anchor; preserved from Phase 1).
+      allow update: if isInspector() && sameOrg(resource.data) && notChangingOrg()
+        && (request.resource.data.isFinal == false
+            || (request.resource.data.lockedAt != null
+                && request.resource.data.lockedBy != null));
       allow delete: if false;
     }
 
+    // ──────────────────────────── defects ────────────────────────────
     match /defects/{defectId} {
-      allow read: if isSignedIn();
-      allow create: if isInspector()
-        && request.resource.data.keys().hasAll([
-             "unitId", "projectId", "inspectionId", "itemId",
-             "severity", "status"])
-        && request.resource.data.status == "open"
-        && request.resource.data.createdBy == callerUid();
-      allow update: if isInspector()
+      allow read:   if isAuthed() && sameOrg(resource.data);
+      allow create: if isInspector() && creatingInOwnOrg()
+                                     && request.resource.data.keys().hasAll([
+                                          "unitId", "projectId", "inspectionId",
+                                          "itemId", "severity", "status",
+                                          "organizationId"])
+                                     && request.resource.data.status in [
+                                          "open", "assigned", "in_progress",
+                                          "fixed_pending_recheck"]
+                                     && request.resource.data.createdBy == callerUid();
+      // Contractors can also update defects assigned to them (Phase 3).
+      // For now, inspectors and managers only.
+      allow update: if isInspector() && sameOrg(resource.data) && notChangingOrg()
         && !request.resource.data.diff(resource.data).affectedKeys()
              .hasAny(["isArchived", "archivedBy", "archivedAt"]);
       allow delete: if false;
     }
 
+    // ──────────────────────────── checklist templates ─────────────────
     match /checklistTemplates/{templateId} {
-      allow read: if isSignedIn();
+      // Templates can be shared across orgs (system-level read).
+      // Writes are admin-only — Phase 7 will narrow this further.
+      allow read: if isAuthed();
       allow create, update: if isAdmin();
       allow delete: if false;
 
       match /versions/{versionId} {
-        allow read: if isSignedIn();
+        allow read: if isAuthed();
         allow create: if isAdmin();
         allow update, delete: if false;
       }
     }
 
+    // ──────────────────────────── users ───────────────────────────────
     match /users/{uid} {
-      allow read, create, update: if isSignedIn();
-      allow delete: if false;
+      // A user can read their own profile + admins can read anyone in
+      // their org. Claims are managed by adminSetUserClaims — clients
+      // cannot self-assign role or organizationId.
+      allow read: if isAuthed() && (callerUid() == uid
+        || (isAdmin() && sameOrg(resource.data)));
+      allow create, update, delete: if false;
     }
 
+    // ──────────────────────────── photos ──────────────────────────────
     match /photos/{photoId} {
-      allow read: if isSignedIn();
+      allow read:   if isAuthed() && sameOrg(resource.data);
       allow create, update: if false;
       allow delete: if false;
     }
 
+    // ──────────────────────────── audit logs ──────────────────────────
     match /auditLogs/{logId} {
-      allow read: if isManager();
-      allow create, update, delete: if false;
+      // Read: managers + admins of the same org
+      allow read: if isManager() && sameOrg(resource.data);
+      // Writes ONLY via cloudFn_appendAuditLog — clients cannot fabricate
+      allow create: if false;
+      allow update, delete: if false;
     }
 
+    // ──────────────────────────── config (branding etc.) ──────────────
     match /config/{docId} {
-      allow read: if isSignedIn();
+      // Branding is org-scoped — fall back to read-any for system defaults
+      allow read:  if isAuthed();
       allow write: if isAdmin();
     }
 
+    // ──────────────────────────── catch-all DENY ──────────────────────
     match /{document=**} {
       allow read, write: if false;
     }

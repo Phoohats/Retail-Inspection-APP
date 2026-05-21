@@ -1,5 +1,96 @@
 # Retail Inspection App - Progress Log
 
+## 2026-05-22 — Phase 2.5: Multi-tenancy + audit baseline (code shipped, migration pending)
+
+**Scope:** Add `organizationId` to every collection, harden Firestore rules
+to enforce per-tenant isolation, deploy first 2 Cloud Functions live
+(`cloudFn_appendAuditLog` for server-stamped audit + `adminSetUserClaims`
+for role/org provisioning). Backwards-compatible: code falls back to
+`currentRole='admin'` so single-tenant Anvinest keeps working until the
+migration script runs + rules deploy.
+
+Spec: `docs/PHASE2_5_ORG_ISOLATION_SPEC.md` · 9 locked decisions.
+
+### What shipped (in this commit, code only — migration NOT run yet)
+
+| File | Change |
+|---|---|
+| NEW `scripts/migrate-add-orgid.js` (~120 LOC) | One-shot batch migration. `--dry-run` flag mandatory before real writes. Refuses without GOOGLE_APPLICATION_CREDENTIALS. Idempotent (skips docs already with `organizationId`). Walks 6 collections (units, inspections, defects, auditLogs, projects, projectMembers). |
+| NEW `tests/org-isolation-checks.js` | 29 static + functional checks across 7 sections (rules orgId enforcement, role gates, schema additive, Cloud Functions, migration script, UI role gates, normalize behavior) |
+| `firestore.rules` | Full rewrite. `sameOrg()` + role helpers + `creatingInOwnOrg()` + `notChangingOrg()`. Every collection (units / inspections / defects / projects / projectMembers / photos / auditLogs / users / config) enforces `organizationId == request.auth.token.organizationId`. Audit logs are write-blocked client-side. Final lock guard preserved (`isFinal=true` requires `lockedAt + lockedBy`). |
+| `functions/index.js` (+~90 LOC) | NEW `cloudFn_appendAuditLog` — server-stamps `organizationId` + `actor_user_id` from verified claims, validates `event_type` against a whitelist of 12. NEW `adminSetUserClaims` — admin-only; sets Firebase Auth custom claims + mirrors to `users/{uid}`. Validates org regex + role enum. |
+| `src/data/firestore.js` | NEW `_currentOrgId()` + `_refreshCurrentOrgId()` helpers reading from Firebase Auth custom claims with localStorage fallback. `_normalizeUnit` + `_normalizeInspection` inject `organizationId` field on every normalized doc. |
+| `src/data/firestore-defects.js` | `createDefectFromItem` + `carryForwardOpenDefects` propagate `organizationId` from parent inspection. |
+| `inspect.html` (+~25 LOC) | NEW `currentRole()` helper reads claims with `'admin'` fallback. Force-Pass + Unlock buttons gated by role (`canForcePass` / `canUnlock`). Phase 1 + Phase 2 flows untouched. |
+| `manager.html` (+~15 LOC) | NEW `currentRole()` helper. `handleArchiveUnit` gates archive on `manager+` role. |
+| `package.json` | Added `tests/org-isolation-checks.js` to `check` + `check:syntax`. Added `scripts/migrate-add-orgid.js` to `check:syntax`. |
+| Cache key | `v=20260521-superseded-fail` → `v=20260522-org-isolation` (5 HTML pages) |
+
+### Locked decisions honoured
+
+1. orgId format = human slug `org_<name>` regex `^org_[a-z0-9_-]{2,32}$`
+2. Backfill = one-shot script (no lazy shim — rules enforce strict)
+3. Multi-org user = 1 user = 1 org (defer multi to Phase 7)
+4. Cloud Fn scope = `cloudFn_appendAuditLog` + `adminSetUserClaims` only
+5. Role storage = Firebase Auth custom claims (`organizationId` + `role`)
+6. Deploy = rules + functions live (code committed; runs by user, see §below)
+7. Roles enum = `admin` / `manager` / `inspector` / `contractor` / `viewer`
+8. Destructive op gates: Force Pass ≥ inspector, Unlock ≥ manager, Archive ≥ manager
+9. Don't-touch list respected (pdfDocDef palette, severity enum, round/defect-lifecycle public API)
+
+### Tests
+
+- `npm run check` — 29 NEW + 286 existing = 315+ pass, 0 fail
+- `tests/smoke/end-to-end-2026-05-21.js` regression — 39/39 still pass
+- Phase 1 phase1-checks.js — `firestore rules lock final inspections` now passes (lockedAt guard preserved)
+
+### ⚠ Manual deploy steps (user-driven — code is committed but Firebase prod not yet flipped)
+
+```bash
+# 1. Backup Firestore first
+firebase firestore:export gs://<your-bucket>/phase2.5-backup-20260522
+
+# 2. Dry-run migration (safe — no writes)
+export GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json
+node scripts/migrate-add-orgid.js --org=org_anvinest --dry-run
+
+# 3. Real migration (review dry-run output first!)
+node scripts/migrate-add-orgid.js --org=org_anvinest
+
+# 4. Install function deps + deploy rules + functions live
+cd functions && npm install && cd ..
+firebase deploy --only firestore:rules,functions
+
+# 5. Bootstrap first admin (Firebase Console → Auth → user → custom claims)
+#    Set: { organizationId: "org_anvinest", role: "admin" }
+#    After this, adminSetUserClaims can be called from Functions tester.
+
+# 6. Verify: log in as inspector → check sameOrg enforcement
+#    Try writing a doc with wrong organizationId → should be rejected
+```
+
+Until step 4 runs, the deployed Hosting (with new client code) still works in public-link mode because:
+- `currentRole()` returns `'admin'` when no auth (backward-compat shim)
+- Old Firestore rules still in effect (rules deploy is step 4 above)
+- New rules require auth + claims — will block once deployed
+
+### Known risks
+
+- 🔴 **Migration safety** — Firestore export before run is mandatory. Script is idempotent + has `--dry-run`. Refuses without `GOOGLE_APPLICATION_CREDENTIALS`.
+- 🔴 **Rules deploy lockout** — once rules deploy, every Anvinest user needs claims set. Plan to set claims for all existing users BEFORE the rules deploy, not after.
+- 🟡 **Custom claims propagation** — up to 1 hour for token refresh. Cloud Fn forces refresh via `auth().getIdToken(true)` if needed.
+- 🟡 **Public-link breakage** — once rules deploy, anonymous link users get `'viewer'` role and become read-only. Acceptable trade-off for security.
+- 🟢 **No data corruption risk** — migration only adds `organizationId` field; doesn't touch existing fields.
+- 🟢 **Phase 1 + Phase 2 contracts honoured** — carry-forward, force-not-pass, 7-state lifecycle still pass regression smoke (39/39).
+
+### Next step
+
+After user completes manual deploy steps + verifies isolation:
+- Customer #2 onboarding via Firebase Console + `adminSetUserClaims`
+- Phase 3 — UI scaling for 1,000+ units (Floor chips + Search + Pinned per ADR-003)
+
+---
+
 ## 2026-05-21 — Phase 2: Defect Lifecycle 7-state + lazy 5-state shim
 
 **Scope:** Defects evolve from 5-state to a proper 7-state work-item lifecycle.

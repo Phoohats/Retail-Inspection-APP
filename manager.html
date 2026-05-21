@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Manager Controls — Retail Inspection</title>
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260521-superseded-fail">
+<link rel="stylesheet" href="assets/css/base.css?v=20260522-org-isolation">
 <link rel="stylesheet" href="assets/css/components.css?v=20260518-bottomnav">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260521-superseded-fail">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260522-org-isolation">
 
 <!-- Firebase SDKs -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -351,14 +351,14 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="src/config/firebase.js?v=20260521-superseded-fail"></script>
-<script src="src/data/firestore.js?v=20260521-superseded-fail"></script>
-<script src="src/data/firestore-units.js?v=20260521-superseded-fail"></script>
-<script src="src/data/firestore-defects.js?v=20260521-superseded-fail"></script>
-<script src="src/data/firestore-inspections.js?v=20260521-superseded-fail"></script>
-<script src="src/data/firestore-finals.js?v=20260521-superseded-fail"></script>
-<script src="src/data/defect-lifecycle.js?v=20260521-superseded-fail"></script>
-<script src="assets/js/anvinest-branding.js?v=20260521-superseded-fail"></script>
+<script src="src/config/firebase.js?v=20260522-org-isolation"></script>
+<script src="src/data/firestore.js?v=20260522-org-isolation"></script>
+<script src="src/data/firestore-units.js?v=20260522-org-isolation"></script>
+<script src="src/data/firestore-defects.js?v=20260522-org-isolation"></script>
+<script src="src/data/firestore-inspections.js?v=20260522-org-isolation"></script>
+<script src="src/data/firestore-finals.js?v=20260522-org-isolation"></script>
+<script src="src/data/defect-lifecycle.js?v=20260522-org-isolation"></script>
+<script src="assets/js/anvinest-branding.js?v=20260522-org-isolation"></script>
 
 <script>
 let allInspections = [];
@@ -488,8 +488,30 @@ function renderAuditLogs() {
     </div>`).join('');
 }
 
+// Phase 2.5 — read role from Firebase Auth custom claims. Falls back to
+// 'admin' so existing public-link users keep working before the rules
+// cut-over. Identical to the helper in inspect.html.
+function currentRole() {
+  try {
+    if (typeof firebase !== 'undefined' && firebase.auth) {
+      const u = firebase.auth().currentUser;
+      if (u && u.stsTokenManager && u.stsTokenManager.claims
+          && u.stsTokenManager.claims.role) return u.stsTokenManager.claims.role;
+    }
+  } catch (_) { /* swallow */ }
+  return 'admin';
+}
+
 // ── ARCHIVE UNIT ──────────────────────────────────────────────
 async function handleArchiveUnit() {
+  // Phase 2.5 (2026-05-22) — role gate: manager+ only. Belt-and-suspenders
+  // with the Firestore rule; if the user got here without manager role
+  // (e.g. via shared link) the rule will reject server-side anyway.
+  const _role = (typeof currentRole === 'function') ? currentRole() : 'admin';
+  if (['manager', 'admin'].indexOf(_role) === -1) {
+    showToast('ต้องเป็น manager ขึ้นไปจึงจะ archive ห้องได้', 'error');
+    return;
+  }
   const unitId = document.getElementById('archiveUnitId').value.trim();
   const reason = document.getElementById('archiveReason').value.trim();
   if (!unitId) { showToast('กรุณาใส่ Unit ID', 'error'); return; }
@@ -799,6 +821,6 @@ function showToast(msg, type = 'default') {
   renderPreview();
 })();
 </script>
-<script src="assets/js/anvinest-nav.js?v=20260521-superseded-fail"></script>
+<script src="assets/js/anvinest-nav.js?v=20260522-org-isolation"></script>
 </body>
 </html>

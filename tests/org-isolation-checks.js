@@ -1,0 +1,152 @@
+// Phase 2.5 — Multi-tenancy + Audit Baseline
+// Static + functional checks for org isolation, role gates, audit Cloud Fn,
+// migration script signature. Loads via vm sandbox + grep over rules + fn.
+//
+// Run: node tests/org-isolation-checks.js
+
+'use strict';
+
+const fs   = require('fs');
+const path = require('path');
+const vm   = require('vm');
+
+const root = path.resolve(__dirname, '..');
+
+let pass = 0, fail = 0;
+function check(label, condition, detail) {
+  if (condition) { console.log('PASS:', label); pass++; }
+  else           { console.error('FAIL:', label, detail != null ? '— ' + JSON.stringify(detail) : ''); fail++; }
+}
+
+// ────────── load files ──────────
+const rules        = fs.readFileSync(path.join(root, 'firestore.rules'), 'utf8');
+const fnIndex      = fs.readFileSync(path.join(root, 'functions/index.js'), 'utf8');
+const migrateFile  = path.join(root, 'scripts/migrate-add-orgid.js');
+const migrate      = fs.existsSync(migrateFile)
+  ? fs.readFileSync(migrateFile, 'utf8') : '';
+const inspectHtml  = fs.readFileSync(path.join(root, 'inspect.html'), 'utf8');
+const managerHtml  = fs.readFileSync(path.join(root, 'manager.html'), 'utf8');
+const firestoreJs  = fs.readFileSync(path.join(root, 'src/data/firestore.js'), 'utf8');
+
+// ────────── Phase 2.5.1 — rules enforce orgId ──────────
+check('2.5.1 rules has sameOrg() helper',
+  /function\s+sameOrg\s*\(/.test(rules));
+check('2.5.1 rules has callerOrg() helper',
+  /function\s+callerOrg\s*\(/.test(rules));
+check('2.5.1 units rule references organizationId',
+  /match\s+\/units\/\{[\s\S]{0,800}?organizationId/.test(rules));
+check('2.5.1 inspections rule references organizationId',
+  /match\s+\/inspections\/\{[\s\S]{0,800}?organizationId/.test(rules));
+check('2.5.1 defects rule references organizationId',
+  /match\s+\/defects\/\{[\s\S]{0,800}?organizationId/.test(rules));
+check('2.5.1 auditLogs rule references organizationId (via sameOrg)',
+  /match\s+\/auditLogs\/\{[\s\S]{0,400}?sameOrg/.test(rules));
+
+// ────────── Phase 2.5.2 — role gates on destructive ops ──────────
+check('2.5.2 rules check role for unlock/manager pathway',
+  /isManager\(\)/.test(rules));
+check('2.5.2 rules check role for admin',
+  /isAdmin\(\)/.test(rules));
+check('2.5.2 auditLogs create blocked client-side (only Cloud Fn)',
+  /match\s+\/auditLogs\/\{[\s\S]{0,300}?allow\s+create\s*:\s*if\s+false/.test(rules));
+check('2.5.2 auditLogs update/delete blocked',
+  /match\s+\/auditLogs\/\{[\s\S]{0,400}?allow\s+update,\s*delete\s*:\s*if\s+false/.test(rules));
+
+// ────────── Phase 2.5.3 — schema additive (normalize) ──────────
+check('2.5.3 _normalizeUnit injects organizationId default',
+  /function\s+_normalizeUnit[\s\S]{0,800}?organizationId:\s*unit\.organizationId/.test(firestoreJs));
+check('2.5.3 _normalizeInspection injects organizationId default',
+  /function\s+_normalizeInspection[\s\S]{0,1500}?organizationId:\s*insp\.organizationId/.test(firestoreJs));
+check('2.5.3 _currentOrgId() helper exists',
+  /function\s+_currentOrgId\s*\(/.test(firestoreJs));
+check('2.5.3 _normalizeDefect or createDefectFromItem carries organizationId',
+  /organizationId/.test(fs.readFileSync(path.join(root, 'src/data/firestore-defects.js'), 'utf8')));
+
+// ────────── Phase 2.5.4 — Cloud Functions ──────────
+check('2.5.4 cloudFn_appendAuditLog defined',
+  /exports\.cloudFn_appendAuditLog\s*=/.test(fnIndex));
+check('2.5.4 cloudFn_appendAuditLog whitelists event_type',
+  /cloudFn_appendAuditLog[\s\S]{0,1500}?(ALLOWED_AUDIT_EVENTS|allowedEvents|whitelist)/.test(fnIndex));
+check('2.5.4 cloudFn_appendAuditLog injects organizationId from token',
+  /cloudFn_appendAuditLog[\s\S]{0,1500}?organizationId/.test(fnIndex));
+check('2.5.4 adminSetUserClaims defined',
+  /exports\.adminSetUserClaims\s*=/.test(fnIndex));
+check('2.5.4 adminSetUserClaims rejects non-admin caller',
+  /adminSetUserClaims[\s\S]{0,800}?(role[\s\S]{0,15}[!=]==?\s*['"]admin['"]|assertRole[\s\S]{0,50}admin)/.test(fnIndex));
+
+// ────────── Phase 2.5.5 — Migration script ──────────
+check('2.5.5 scripts/migrate-add-orgid.js exists',
+  migrate.length > 0);
+check('2.5.5 migration validates --org argument shape',
+  /\^org_\[a-z0-9_-\]\{2,32\}\$/.test(migrate));
+check('2.5.5 migration supports --dry-run',
+  /dry-?run/i.test(migrate));
+check('2.5.5 migration iterates the 5 expected collections',
+  ['units','inspections','defects','auditLogs','projects']
+    .every(c => migrate.indexOf(c) !== -1),
+  ['units','inspections','defects','auditLogs','projects']
+    .filter(c => migrate.indexOf(c) === -1));
+check('2.5.5 migration is idempotent (skips docs already with organizationId)',
+  /(if\s+\([^)]{0,80}organizationId|already.*migrated|skip)/i.test(migrate));
+
+// ────────── Phase 2.5.6 — UI role gates ──────────
+check('2.5.6 inspect.html has currentRole() / claims read',
+  /currentRole|getIdTokenResult|customClaims/.test(inspectHtml));
+check('2.5.6 inspect.html gates forcePass button by role',
+  /forcePassBtn[\s\S]{0,400}?(canForcePass|currentRole|role\s*===|isInspector|hasRole)/.test(inspectHtml));
+check('2.5.6 manager.html gates archive form by role',
+  /handleArchiveUnit[\s\S]{0,800}?(currentRole|isManager|role\s*===)/.test(managerHtml)
+  || /archiveUnitId[\s\S]{0,400}?(currentRole|isManager)/.test(managerHtml));
+
+// ────────── Phase 2.5.7 — functional: _currentOrgId behavior ──────────
+function loadCtx() {
+  const context = {
+    console, window: {},
+    localStorage: (function () {
+      const store = new Map();
+      return {
+        getItem(k) { return store.has(k) ? store.get(k) : null; },
+        setItem(k, v) { store.set(k, String(v)); },
+        removeItem(k) { store.delete(k); },
+        clear() { store.clear(); }
+      };
+    })(),
+    USE_FIREBASE: false, db: null, auth: null, firebase: null,
+    setTimeout, clearTimeout
+  };
+  vm.createContext(context);
+  ['firestore.js','firestore-units.js','firestore-defects.js',
+   'firestore-inspections.js','firestore-finals.js',
+   'round-lifecycle.js','defect-lifecycle.js'].forEach(function (mod) {
+    vm.runInContext(
+      fs.readFileSync(path.join(root, 'src/data', mod), 'utf8'),
+      context, { filename: 'src/data/' + mod }
+    );
+  });
+  return context;
+}
+
+{
+  const ctx = loadCtx();
+  // saveInspection of a fresh draft → organizationId is present (default '')
+  (async function () {
+    const saved = await ctx.saveInspection({
+      id: 'i1', unitId: 'u1', projectId: 'p1',
+      templateId: 't', templateVersionId: 'tv',
+      round: 1, inspectionType: 'initial',
+      workflowStatus: 'draft', isFinal: false,
+      items: [], inspectedBy: 'q', inspectedByUid: 'u-q',
+      inspectedAt: '2026-05-22'
+    });
+    check('2.5.7 saveInspection result includes organizationId field',
+      'organizationId' in saved, Object.keys(saved).slice(0, 12));
+
+    const unit = ctx._normalizeUnit({ id: 'u2', unitNumber: 'A', projectName: 'P' });
+    check('2.5.7 _normalizeUnit emits organizationId on normalized doc',
+      'organizationId' in unit, Object.keys(unit).slice(0, 12));
+
+    // ────────── Summary ──────────
+    console.log('\n' + (pass + fail) + ' checks — ' + pass + ' passed, ' + fail + ' failed');
+    if (fail > 0) process.exit(1);
+  })();
+}

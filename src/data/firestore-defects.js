@@ -28,6 +28,9 @@ async function createDefectFromItem(inspection, item, opts = {}) {
   const id = item.linkedDefectId || _deterministicDefectId(inspection, item);
   const data = {
     id,
+    // Phase 2.5 — propagate organizationId from the parent inspection
+    organizationId: inspection.organizationId
+      || (typeof _currentOrgId === 'function' ? _currentOrgId() : '') || '',
     unitId: inspection.unitId,
     projectId: inspection.projectId,
     inspectionId: inspection.id,
@@ -138,6 +141,9 @@ async function carryForwardOpenDefects(prevInspId, newInspId, newRound, prevDefe
     const newId = `defect_${newInspId}_${prev.itemId}_r${newRound}`;
     const data = {
       id: newId,
+      // Phase 2.5 — carry organizationId from source defect
+      organizationId: prev.organizationId
+        || (typeof _currentOrgId === 'function' ? _currentOrgId() : '') || '',
       unitId: prev.unitId,
       projectId: prev.projectId,
       inspectionId: newInspId,

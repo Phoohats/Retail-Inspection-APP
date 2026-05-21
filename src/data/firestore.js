@@ -387,6 +387,9 @@ function _normalizeUnit(unit) {
   const projectId = unit.projectId || _projectIdFromName(projectName);
   return {
     id: unit.id,
+    // Phase 2.5 — every doc carries the tenant's organizationId. Default
+    // to the current caller's claim so new docs are stamped automatically.
+    organizationId: unit.organizationId || _currentOrgId() || '',
     projectId,
     projectName,
     project: projectName,
@@ -415,6 +418,8 @@ function _normalizeInspection(insp) {
   const createdAt = insp.createdAt || _now();
   return {
     id: insp.id || null,
+    // Phase 2.5 — tenant scope
+    organizationId: insp.organizationId || _currentOrgId() || '',
     unitId,
     roomId: unitId,
     projectId: insp.projectId || DEFAULT_PROJECT_ID,
@@ -609,6 +614,55 @@ function _toIso(value) {
 function _currentUid() {
   if (typeof PUBLIC_USER_ID !== 'undefined' && PUBLIC_USER_ID) return PUBLIC_USER_ID;
   return auth && auth.currentUser ? auth.currentUser.uid : 'local-user';
+}
+
+// Phase 2.5 (2026-05-22) — read organizationId from the signed-in
+// user's Firebase Auth custom claims. Falls back to the LOCAL_ORG_ID
+// constant (cached after first read) so single-tenant rendering keeps
+// working before the claim is set. Returns '' when no auth + no cache
+// — callers that need a real value must surface the error to the user
+// (Phase 7 will tighten this further).
+let _cachedOrgId = '';
+function _currentOrgId() {
+  if (_cachedOrgId) return _cachedOrgId;
+  try {
+    if (auth && auth.currentUser) {
+      // Synchronous cache via the last decoded token if we have it.
+      const ru = auth.currentUser;
+      const claims = (ru && ru.stsTokenManager && ru.stsTokenManager.claims) ||
+                     (ru && ru.reloadUserInfo && ru.reloadUserInfo.customAttributes
+                       ? JSON.parse(ru.reloadUserInfo.customAttributes)
+                       : null);
+      if (claims && claims.organizationId) {
+        _cachedOrgId = claims.organizationId;
+        return _cachedOrgId;
+      }
+    }
+  } catch (_) { /* swallow */ }
+  // Local fallback for single-tenant + offline mode
+  if (typeof window !== 'undefined' && window.localStorage) {
+    const cached = window.localStorage.getItem('inspect_current_org_id');
+    if (cached) { _cachedOrgId = cached; return cached; }
+  }
+  return '';
+}
+
+// Async refresher — call once after sign-in to get the latest claim.
+async function _refreshCurrentOrgId() {
+  try {
+    if (auth && auth.currentUser && typeof auth.currentUser.getIdTokenResult === 'function') {
+      const res = await auth.currentUser.getIdTokenResult();
+      const orgId = res && res.claims && res.claims.organizationId;
+      if (orgId) {
+        _cachedOrgId = orgId;
+        if (typeof window !== 'undefined' && window.localStorage) {
+          window.localStorage.setItem('inspect_current_org_id', orgId);
+        }
+        return orgId;
+      }
+    }
+  } catch (_) { /* swallow */ }
+  return _currentOrgId();
 }
 
 function _today() { return new Date().toISOString().split('T')[0]; }

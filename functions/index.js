@@ -322,3 +322,78 @@ exports.cloudFn_unlockInspection = onCall(async (request) => {
   });
   return { success: true, inspectionId };
 });
+
+// ────────────────────────────────────────────────────────────────
+// Phase 2.5 (2026-05-22) — write-only audit log + admin claim setter
+// ────────────────────────────────────────────────────────────────
+
+const ALLOWED_AUDIT_EVENTS = [
+  "inspection_created", "inspection_submitted", "inspection_signed",
+  "round_created", "defect_created", "defect_status_changed",
+  "force_pass_used", "inspection_unlocked", "inspection_force_closed_not_pass",
+  "unit_archived", "sign_off_executed", "pdf_generated"
+];
+
+const ALLOWED_ROLES = ["admin", "manager", "inspector", "contractor", "viewer"];
+const ORG_ID_REGEX  = /^org_[a-z0-9_-]{2,32}$/;
+
+// Write-only audit log entry point. Clients cannot create auditLogs docs
+// directly (Firestore rule blocks it); they go through this function so
+// the actor + organizationId are stamped from the verified auth token.
+exports.cloudFn_appendAuditLog = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "Sign in required.");
+  }
+  const token = request.auth.token || {};
+  const organizationId = token.organizationId;
+  if (!organizationId) {
+    throw new HttpsError("permission-denied", "Missing organizationId claim.");
+  }
+  const data = request.data || {};
+  if (!ALLOWED_AUDIT_EVENTS.includes(data.event_type)) {
+    throw new HttpsError("invalid-argument", "Unknown event_type.");
+  }
+  await db.collection("auditLogs").add({
+    organizationId,
+    event_type:    data.event_type,
+    actor_user_id: request.auth.uid,
+    actor_role:    token.role || "viewer",
+    project_id:    data.project_id    || null,
+    room_id:       data.room_id       || null,
+    inspection_id: data.inspection_id || null,
+    defect_id:     data.defect_id     || null,
+    old_value:     data.old_value     || null,
+    new_value:     data.new_value     || null,
+    reason:        data.reason        || "",
+    created_at:    FieldValue.serverTimestamp()
+  });
+  return { ok: true };
+});
+
+// Admin-only claim setter. Bootstrap: first admin gets claims set via
+// Firebase Console (Auth → user → custom claims). After that, only an
+// existing admin can promote / re-org / demote other users.
+exports.adminSetUserClaims = onCall(async (request) => {
+  if (!request.auth || (request.auth.token && request.auth.token.role) !== "admin") {
+    throw new HttpsError("permission-denied", "Admin only.");
+  }
+  const { uid, organizationId, role } = request.data || {};
+  if (!uid || typeof uid !== "string") {
+    throw new HttpsError("invalid-argument", "uid is required.");
+  }
+  if (!ORG_ID_REGEX.test(organizationId || "")) {
+    throw new HttpsError("invalid-argument", "Bad organizationId.");
+  }
+  if (!ALLOWED_ROLES.includes(role)) {
+    throw new HttpsError("invalid-argument", "Bad role.");
+  }
+  await admin.auth().setCustomUserClaims(uid, { organizationId, role });
+  // Mirror into users/{uid} for UI display + future "live" role lookups.
+  await db.collection("users").doc(uid).set({
+    organizationId,
+    role,
+    updatedBy: request.auth.uid,
+    updatedAt: FieldValue.serverTimestamp()
+  }, { merge: true });
+  return { ok: true, claims: { organizationId, role } };
+});

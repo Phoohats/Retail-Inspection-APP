@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Retail Unit Inspection - Anvinest Retail</title>
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260521-superseded-fail">
+<link rel="stylesheet" href="assets/css/base.css?v=20260522-org-isolation">
 <link rel="stylesheet" href="assets/css/components.css?v=20260518-bottomnav">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260521-superseded-fail">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260522-org-isolation">
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -667,22 +667,22 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260521-superseded-fail"></script>
-<script src="src/data/firestore.js?v=20260521-superseded-fail"></script>
-<script src="src/data/firestore-units.js?v=20260521-superseded-fail"></script>
-<script src="src/data/firestore-defects.js?v=20260521-superseded-fail"></script>
-<script src="src/data/firestore-inspections.js?v=20260521-superseded-fail"></script>
-<script src="src/data/firestore-finals.js?v=20260521-superseded-fail"></script>
-<script src="src/data/round-lifecycle.js?v=20260521-superseded-fail"></script>
-<script src="src/data/defect-lifecycle.js?v=20260521-superseded-fail"></script>
-<script src="src/data/storage.js?v=20260521-superseded-fail"></script>
-<script src="src/data/checklist-template.js?v=20260521-superseded-fail"></script>
-<script src="src/print/pdfFonts.js?v=20260521-superseded-fail"></script>
-<script src="src/print/pdfImages.js?v=20260521-superseded-fail"></script>
-<script src="src/print/signatureAdapter.js?v=20260521-superseded-fail"></script>
-<script src="src/print/pdfDocDef.js?v=20260521-superseded-fail"></script>
-<script src="src/print/pdfReport.js?v=20260521-superseded-fail"></script>
-<script src="src/print/pdfShare.js?v=20260521-superseded-fail"></script>
+<script src="src/config/firebase.js?v=20260522-org-isolation"></script>
+<script src="src/data/firestore.js?v=20260522-org-isolation"></script>
+<script src="src/data/firestore-units.js?v=20260522-org-isolation"></script>
+<script src="src/data/firestore-defects.js?v=20260522-org-isolation"></script>
+<script src="src/data/firestore-inspections.js?v=20260522-org-isolation"></script>
+<script src="src/data/firestore-finals.js?v=20260522-org-isolation"></script>
+<script src="src/data/round-lifecycle.js?v=20260522-org-isolation"></script>
+<script src="src/data/defect-lifecycle.js?v=20260522-org-isolation"></script>
+<script src="src/data/storage.js?v=20260522-org-isolation"></script>
+<script src="src/data/checklist-template.js?v=20260522-org-isolation"></script>
+<script src="src/print/pdfFonts.js?v=20260522-org-isolation"></script>
+<script src="src/print/pdfImages.js?v=20260522-org-isolation"></script>
+<script src="src/print/signatureAdapter.js?v=20260522-org-isolation"></script>
+<script src="src/print/pdfDocDef.js?v=20260522-org-isolation"></script>
+<script src="src/print/pdfReport.js?v=20260522-org-isolation"></script>
+<script src="src/print/pdfShare.js?v=20260522-org-isolation"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -1491,13 +1491,42 @@ function updateProgress() {
   // an interim follow-up. Plain "🤝 Sign" otherwise.
   const signLbl = document.querySelector('#signOffBtn .btn-lbl-always');
   if (signLbl) signLbl.textContent = inspection.isFinal ? ' Sign Final Handover' : ' Sign';
+  // Phase 2.5 (2026-05-22) — role gate for destructive ops. Hide the
+  // button if the user's role cannot perform the action. Defense in
+  // depth: Firestore rules also block, but hiding the button avoids
+  // server-rejected surprises.
+  const _role = currentRole();
+  const canUnlock = ['manager', 'admin'].indexOf(_role) !== -1;
+  const canForcePass = ['inspector', 'manager', 'admin'].indexOf(_role) !== -1;
+
   const unlockBtn = document.getElementById('unlockEditBtn');
-  if (unlockBtn) unlockBtn.style.display = (isSubmitted || isFinal) ? '' : 'none';
+  if (unlockBtn) unlockBtn.style.display = ((isSubmitted || isFinal) && canUnlock) ? '' : 'none';
   // Force Pass button: only in draft mode when there are still pending/fail items
   const hasIssues = isDraft && (!allDone || inspection.items.some(i => (i.result||'pending') === 'fail'));
   const fpBtn = document.getElementById('forcePassBtn');
-  if (fpBtn) fpBtn.style.display = hasIssues ? '' : 'none';
+  if (fpBtn) fpBtn.style.display = (hasIssues && canForcePass) ? '' : 'none';
   updateStickyPrimary();
+}
+
+// Phase 2.5 — read the cached role from Firebase Auth custom claims.
+// Returns 'admin' as a fallback in single-tenant (claims missing) mode
+// so existing public-link users keep working before Phase 2.5 deploys.
+// After the rules cut-over, no-auth users have role 'viewer' and most
+// actions become read-only.
+function currentRole() {
+  try {
+    if (typeof firebase !== 'undefined' && firebase.auth) {
+      const u = firebase.auth().currentUser;
+      if (u && u.stsTokenManager && u.stsTokenManager.claims
+          && u.stsTokenManager.claims.role) {
+        return u.stsTokenManager.claims.role;
+      }
+    }
+  } catch (_) { /* swallow */ }
+  // Public-link backward-compat — single-tenant Anvinest still uses
+  // 'admin' until claims are issued. Phase 2.5 deploy flips this to
+  // 'viewer' once auth is enforced.
+  return 'admin';
 }
 
 // Drives the single primary action button in the mobile sticky bar so the
@@ -3848,7 +3877,7 @@ function escapeHtml(value) {
   }[ch]));
 }
 </script>
-<script src="assets/js/anvinest-branding.js?v=20260521-superseded-fail"></script>
-<script src="assets/js/anvinest-nav.js?v=20260521-superseded-fail"></script>
+<script src="assets/js/anvinest-branding.js?v=20260522-org-isolation"></script>
+<script src="assets/js/anvinest-nav.js?v=20260522-org-isolation"></script>
 </body>
 </html>
