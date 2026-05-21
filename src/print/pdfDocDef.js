@@ -456,8 +456,33 @@
         // 2026-05-20: result banner — colored block under the divider
         // making the verdict obvious at a glance. Hides on pending /
         // unknown so unprinted drafts don't show a misleading badge.
+        // 2026-05-21: superseded override — if this round has been
+        // replaced by a newer round (unit.currentRound > insp.round),
+        // force the banner to a red "ไม่ผ่าน — ตรวจรอบถัดไปแล้ว"
+        // regardless of the round's own overallResult. Reason: a R1
+        // with overallResult=conditional_pass that already has an R2
+        // running is, in practice, a fail — the inspector judged it
+        // wasn't ready and started over.
         (function () {
+          const inspRound = Number(insp.round) || 1;
+          const unitRound = Number(u.currentRound) || 0;
+          const isSuperseded = unitRound > inspRound;
           const r = insp.overallResult || insp.overallStatus;
+          if (isSuperseded) {
+            const banner = {
+              table: {
+                widths: ['*'],
+                body: [[
+                  { text: '✕ ไม่ผ่าน — ตรวจในรอบที่ ' + (unitRound) + ' แล้ว',
+                    bold: true, fontSize: 12, color: '#991b1b', fillColor: '#fee2e2',
+                    margin: [10, 6, 10, 6], border: [false, false, false, false] }
+                ]]
+              },
+              layout: 'noBorders',
+              margin: [0, 0, 0, 12]
+            };
+            return banner;
+          }
           if (!r || r === 'pending') return { text: '', margin: [0, 0, 0, 0] };
           const palette = r === 'fail'
             ? { bg: '#fee2e2', fg: '#991b1b', label: '✕ ไม่ผ่าน — ต้องตรวจรอบถัดไป' }
@@ -498,12 +523,20 @@
                 { text: 'ขั้นตอน', fillColor: PAL.topInfoFill, bold: true, color: PAL.topInfoText },
                 { text: _stageLabel(insp.handoverStage), color: PAL.bodyText },
                 { text: 'ผลรวม', fillColor: PAL.topInfoFill, bold: true, color: PAL.topInfoText },
-                {
-                  text: _resultLabel(insp.overallResult || 'pending'),
-                  color: _resultColor(insp.overallResult || 'pending'),
-                  fillColor: _resultFill(insp.overallResult || 'pending'),
-                  bold: true
-                }
+                (function () {
+                  // 2026-05-21: superseded round shows FAIL in the
+                  // ผลรวม cell too — matches the banner override above.
+                  const inspRoundLocal = Number(insp.round) || 1;
+                  const unitRoundLocal = Number(u.currentRound) || 0;
+                  const isSupersededLocal = unitRoundLocal > inspRoundLocal;
+                  const effective = isSupersededLocal ? 'fail' : (insp.overallResult || 'pending');
+                  return {
+                    text: _resultLabel(effective),
+                    color: _resultColor(effective),
+                    fillColor: _resultFill(effective),
+                    bold: true
+                  };
+                })()
               ]
             ]
           },

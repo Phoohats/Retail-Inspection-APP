@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Dashboard — Retail Inspection</title>
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260521-defect-7state">
+<link rel="stylesheet" href="assets/css/base.css?v=20260521-superseded-fail">
 <link rel="stylesheet" href="assets/css/components.css?v=20260518-bottomnav">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260521-defect-7state">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260521-superseded-fail">
 
 <!-- Firebase SDKs -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -264,15 +264,15 @@
 </nav>
 
 <!-- SCRIPTS -->
-<script src="src/config/firebase.js?v=20260521-defect-7state"></script>
-<script src="src/data/firestore.js?v=20260521-defect-7state"></script>
-<script src="src/data/firestore-units.js?v=20260521-defect-7state"></script>
-<script src="src/data/firestore-defects.js?v=20260521-defect-7state"></script>
-<script src="src/data/firestore-inspections.js?v=20260521-defect-7state"></script>
-<script src="src/data/firestore-finals.js?v=20260521-defect-7state"></script>
-<script src="src/data/round-lifecycle.js?v=20260521-defect-7state"></script>
-<script src="src/data/defect-lifecycle.js?v=20260521-defect-7state"></script>
-<script src="src/data/checklist-template.js?v=20260521-defect-7state"></script>
+<script src="src/config/firebase.js?v=20260521-superseded-fail"></script>
+<script src="src/data/firestore.js?v=20260521-superseded-fail"></script>
+<script src="src/data/firestore-units.js?v=20260521-superseded-fail"></script>
+<script src="src/data/firestore-defects.js?v=20260521-superseded-fail"></script>
+<script src="src/data/firestore-inspections.js?v=20260521-superseded-fail"></script>
+<script src="src/data/firestore-finals.js?v=20260521-superseded-fail"></script>
+<script src="src/data/round-lifecycle.js?v=20260521-superseded-fail"></script>
+<script src="src/data/defect-lifecycle.js?v=20260521-superseded-fail"></script>
+<script src="src/data/checklist-template.js?v=20260521-superseded-fail"></script>
 
 <script>
 let allRooms = [];
@@ -608,6 +608,14 @@ function exportExcel() {
     const unit = roomList.find(function(r) { return r.id === (insp.unitId || insp.roomId); })
                || allRooms.find(function(r) { return r.id === (insp.unitId || insp.roomId); })
                || {};
+    // 2026-05-21: superseded round → effective result = fail in Excel.
+    // Mirrors the PDF banner + ผลรวม cell override. unit.currentRound
+    // > insp.round means a later round exists, so this round is by
+    // definition not the final word — show as fail in exports.
+    const _inspRound = Number(insp.round) || 1;
+    const _unitRound = Number(unit.currentRound) || 0;
+    const _isSuperseded = _unitRound > _inspRound;
+    const _effectiveResult = _isSuperseded ? 'fail' : (insp.overallResult || 'pending');
     const items = insp.items || [];
     if (items.length === 0) {
       no += 1;
@@ -623,7 +631,7 @@ function exportExcel() {
         '<td>' + escapeHtml(excelDateValue(insp.inspectedAt)) + '</td>' +
         '<td>' + escapeHtml(String(insp.round || '')) + '</td>' +
         '<td colspan="9" style="color:#94a3b8;font-style:italic">ยังไม่มีรายการตรวจ</td>' +
-        '<td>' + (resultLabel[insp.overallResult] || insp.overallResult || '') + '</td>' +
+        '<td>' + (resultLabel[_effectiveResult] || _effectiveResult || '') + (_isSuperseded ? ' (ตรวจรอบที่ ' + _unitRound + ' แล้ว)' : '') + '</td>' +
         '<td>' + (insp.isFinal ? 'เสร็จสิ้น' : (insp.workflowStatus || '')) + '</td>' +
         '</tr>'
       );
@@ -653,7 +661,7 @@ function exportExcel() {
         '<td>' + (item.forcedPass ? 'ใช่' : '') + '</td>' +
         '<td>' + escapeHtml(item.forcePassReason || '') + '</td>' +
         '<td>' + photos.map(excelPhotoLink).join('<br>') + '</td>' +
-        '<td>' + (resultLabel[insp.overallResult] || insp.overallResult || '') + '</td>' +
+        '<td>' + (resultLabel[_effectiveResult] || _effectiveResult || '') + (_isSuperseded ? ' (ตรวจรอบที่ ' + _unitRound + ' แล้ว)' : '') + '</td>' +
         '<td>' + (insp.isFinal ? 'เสร็จสิ้น' : (insp.workflowStatus || '')) + '</td>' +
         '</tr>'
       );
@@ -715,7 +723,7 @@ function showToast(msg, type = 'default') {
 }
 </script>
 
-<script src="assets/js/anvinest-branding.js?v=20260521-defect-7state"></script>
-<script src="assets/js/anvinest-nav.js?v=20260521-defect-7state"></script>
+<script src="assets/js/anvinest-branding.js?v=20260521-superseded-fail"></script>
+<script src="assets/js/anvinest-nav.js?v=20260521-superseded-fail"></script>
 </body>
 </html>
