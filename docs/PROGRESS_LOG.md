@@ -1,5 +1,74 @@
 # Retail Inspection App - Progress Log
 
+## 2026-05-20 — UX fixes from in-room testing: global filter chips · sign-off-as-fail flow · PDF round label
+
+Three fixes surfaced from real inspector workflow after the ADR-001 ship.
+Single commit; no schema change; backward compatible.
+
+### Fix 1 — Filter chips now span all categories (was per-category AND)
+
+**Symptom:** Inspector tapped `Pending 44` while the active category tab
+was `ประตู / หน้าต่าง` (which was already 100 % pass) → checklist showed
+"แสดง 0 จาก 7 รายการ · กรอง pending". User expected to see the 44 pending
+items from every category, not 0 from this one.
+
+**Trace:** `renderChecklist(catId)` AND-combined the category filter
+(`i.category === catId`) with the result filter (`_passFilter`). Result
+chip was a per-category lens, not a global one.
+
+**Fix:** When `_checklistFilter !== 'all'`, branch into a new
+`_renderChecklistFilteredAll()` that walks every category + custom
+items, renders a section per category that has at least one match,
+hides empty sections. Result chip becomes the global filter the user
+already thinks it is. Category tabs become hint-only in that mode.
+
+### Fix 2 — Sign-off as "ไม่ผ่าน" no longer says "ยืนยันการรับมอบ"
+
+**Symptom:** Sign-off dialog let the inspector pick `ownerAcceptedResult
+= ไม่ผ่าน` and then tap a button labeled `🤝 ยืนยันการรับมอบ` ("Confirm
+handover acceptance") — semantically opposite. After signing, inspector
+landed back on the index page and had to navigate to the room and tap
+Start Next Round manually.
+
+**Fix:**
+- New `onAcceptedResultChange()` flips the confirm button into a danger
+  style with label `📝 ลงนาม (ไม่ผ่าน) + เริ่ม Round ถัดไป` when fail is
+  selected. Pass / conditional_pass keep the original `🤝 ยืนยันการรับมอบ`
+  text.
+- Inline yellow warning banner under the select explains what will
+  happen (round locks as fail · auto-redirect to next round).
+- `confirmSignOff` success path branches on `acceptedResult`: fail →
+  trigger `startNextRound(UNIT_ID)` and redirect to the new R2; others →
+  existing redirect to index. On failure, falls back to staying on the
+  current round so the inspector can manually start the next round.
+
+**Schema:** none. `sign.ownerAcceptedResult` field already exists.
+
+### Fix 3 — PDF report header now shows the inspection round + result banner
+
+**Symptom:** PDF report didn't mention which round it covered. A
+3-round handover produced 3 nearly identical PDFs that only differed by
+content — no way to tell at a glance that "this is the Final report".
+
+**Fix in `src/print/pdfDocDef.js`:**
+- Brand header stack adds a bold round line: `รอบที่ N` (color = brand
+  primary) or `รอบที่ N — Final` (color = green) when `insp.isFinal`.
+- New result banner block appears under the divider: red
+  "✕ ไม่ผ่าน — ต้องตรวจรอบถัดไป", amber "⚠ ผ่านมีเงื่อนไข — มี defect
+  ค้าง", green "✓ ผ่าน — รับมอบสมบูรณ์" depending on
+  `insp.overallResult`. Hides on pending so unprinted drafts don't show
+  a misleading badge.
+
+Existing `pdfDocDef.js` palette + 3-segment divider untouched per Phase 1
+locked decision #8.
+
+### Cache + verification
+
+- Cache key `v=20260520-force-not-pass` → `v=20260520-quick-fixes` across 5 HTML pages
+- `npm run check` — 320+ assertions pass, 0 fail (3 known-risk hold)
+
+---
+
 ## 2026-05-20 — ADR-001 Force-Not-Pass flow + remove pass/fail/N/A undo toast
 
 Two UX issues from in-room inspector workflow surfaced after Phase 1 ship:

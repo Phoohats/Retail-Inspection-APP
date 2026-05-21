@@ -416,7 +416,18 @@
               stack: [
                 _logoNode(brand.logoDataUrl, 180, 54),
                 { text: brand.subtitle, fontSize: 8, color: '#888', characterSpacing: 1.2, margin: [2, 4, 0, 0] },
-                { text: 'รายงานการตรวจรับมอบห้อง · Inspection Report', fontSize: 10, color: '#555', margin: [2, 6, 0, 0] }
+                { text: 'รายงานการตรวจรับมอบห้อง · Inspection Report', fontSize: 10, color: '#555', margin: [2, 6, 0, 0] },
+                // 2026-05-20: round label per ADR-001 follow-up — inspector
+                // knows which inspection round this report covers. Format
+                // is "Round N" for follow-ups, "Round N — Final" once the
+                // inspection has been promoted to Final.
+                {
+                  text: 'รอบที่ ' + (Number(insp.round) || 1) + (insp.isFinal ? ' — Final' : ''),
+                  fontSize: 11,
+                  bold: true,
+                  color: insp.isFinal ? '#15803d' : brand.primary,
+                  margin: [2, 6, 0, 0]
+                }
               ]
             },
             // Doc number block
@@ -442,6 +453,30 @@
           ],
           margin: [0, 0, 0, 14]
         },
+        // 2026-05-20: result banner — colored block under the divider
+        // making the verdict obvious at a glance. Hides on pending /
+        // unknown so unprinted drafts don't show a misleading badge.
+        (function () {
+          const r = insp.overallResult || insp.overallStatus;
+          if (!r || r === 'pending') return { text: '', margin: [0, 0, 0, 0] };
+          const palette = r === 'fail'
+            ? { bg: '#fee2e2', fg: '#991b1b', label: '✕ ไม่ผ่าน — ต้องตรวจรอบถัดไป' }
+            : r === 'conditional_pass'
+              ? { bg: '#fef3c7', fg: '#92400e', label: '⚠ ผ่านมีเงื่อนไข — มี defect ค้าง' }
+              : { bg: '#dcfce7', fg: '#15803d', label: '✓ ผ่าน — รับมอบสมบูรณ์' };
+          const banner = {
+            table: {
+              widths: ['*'],
+              body: [[
+                { text: palette.label, bold: true, fontSize: 12, color: palette.fg, fillColor: palette.bg,
+                  margin: [10, 6, 10, 6], border: [false, false, false, false] }
+              ]]
+            },
+            layout: 'noBorders',
+            margin: [0, 0, 0, 12]
+          };
+          return banner;
+        })(),
         // ── Unit info (top-info palette) ──
         {
           table: {

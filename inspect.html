@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Retail Unit Inspection - Anvinest Retail</title>
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260520-force-not-pass">
+<link rel="stylesheet" href="assets/css/base.css?v=20260520-quick-fixes">
 <link rel="stylesheet" href="assets/css/components.css?v=20260518-bottomnav">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260520-force-not-pass">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260520-quick-fixes">
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -472,12 +472,21 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
       <input class="form-input" id="soOwnerOrg" placeholder="หน่วยงาน / บริษัท ผู้รับมอบ" style="margin-bottom:8px">
       <div style="margin-bottom:8px">
         <label class="form-label" style="font-size:11px">ผลที่ยอมรับ *</label>
-        <select class="form-select" id="soAcceptedResult">
+        <select class="form-select" id="soAcceptedResult" onchange="onAcceptedResultChange()">
           <option value="">— เลือกผลที่ยอมรับ —</option>
           <option value="pass">✅ ผ่าน — รับมอบห้องปกติ</option>
           <option value="conditional_pass">⚠️ ผ่านมีเงื่อนไข — รับโดยมีเงื่อนไข</option>
           <option value="fail">❌ ไม่ผ่าน (บันทึกปัญหา)</option>
         </select>
+        <!-- 2026-05-20: warning banner shown when ownerAcceptedResult=fail —
+             tells the inspector that "ยืนยันการรับมอบ" with a fail verdict
+             will lock R as fail and redirect to start the next round. -->
+        <div id="soFailWarning" style="display:none;margin-top:10px;padding:10px 12px;background:#fef3c7;border:1px solid #fcd34d;border-radius:8px;font-size:12px;line-height:1.5">
+          <strong style="color:#92400e">⚠ การลงนามแบบ "ไม่ผ่าน"</strong><br>
+          <span style="color:#78350f">
+            Round นี้จะถูก lock เป็น <strong>fail</strong> · หลังลงนามสำเร็จ ระบบจะนำคุณไปเริ่ม <strong>Round ตรวจถัดไป</strong> อัตโนมัติ
+          </span>
+        </div>
       </div>
       <button id="sigSignBtn" class="btn btn-outline" style="width:100%;justify-content:center" onclick="openSigPad('owner')">✏️ แตะเพื่อเซ็นชื่อผู้รับมอบ</button>
       <div id="sigPreviewWrap" class="sig-preview-wrap">
@@ -497,6 +506,9 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
     <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap">
       <button class="btn btn-outline btn-sm" onclick="closeSignOff()">ยกเลิก</button>
       <button class="btn btn-success" id="signOffConfirmBtn" onclick="confirmSignOff()">🤝 ยืนยันการรับมอบ</button>
+      <!-- 2026-05-20: alternate label rendered by onAcceptedResultChange()
+           when ownerAcceptedResult=fail. Same button id so the existing
+           submit handler works unchanged. -->
     </div>
   </div>
 </div>
@@ -655,21 +667,21 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260520-force-not-pass"></script>
-<script src="src/data/firestore.js?v=20260520-force-not-pass"></script>
-<script src="src/data/firestore-units.js?v=20260520-force-not-pass"></script>
-<script src="src/data/firestore-defects.js?v=20260520-force-not-pass"></script>
-<script src="src/data/firestore-inspections.js?v=20260520-force-not-pass"></script>
-<script src="src/data/firestore-finals.js?v=20260520-force-not-pass"></script>
-<script src="src/data/round-lifecycle.js?v=20260520-force-not-pass"></script>
-<script src="src/data/storage.js?v=20260520-force-not-pass"></script>
-<script src="src/data/checklist-template.js?v=20260520-force-not-pass"></script>
-<script src="src/print/pdfFonts.js?v=20260520-force-not-pass"></script>
-<script src="src/print/pdfImages.js?v=20260520-force-not-pass"></script>
-<script src="src/print/signatureAdapter.js?v=20260520-force-not-pass"></script>
-<script src="src/print/pdfDocDef.js?v=20260520-force-not-pass"></script>
-<script src="src/print/pdfReport.js?v=20260520-force-not-pass"></script>
-<script src="src/print/pdfShare.js?v=20260520-force-not-pass"></script>
+<script src="src/config/firebase.js?v=20260520-quick-fixes"></script>
+<script src="src/data/firestore.js?v=20260520-quick-fixes"></script>
+<script src="src/data/firestore-units.js?v=20260520-quick-fixes"></script>
+<script src="src/data/firestore-defects.js?v=20260520-quick-fixes"></script>
+<script src="src/data/firestore-inspections.js?v=20260520-quick-fixes"></script>
+<script src="src/data/firestore-finals.js?v=20260520-quick-fixes"></script>
+<script src="src/data/round-lifecycle.js?v=20260520-quick-fixes"></script>
+<script src="src/data/storage.js?v=20260520-quick-fixes"></script>
+<script src="src/data/checklist-template.js?v=20260520-quick-fixes"></script>
+<script src="src/print/pdfFonts.js?v=20260520-quick-fixes"></script>
+<script src="src/print/pdfImages.js?v=20260520-quick-fixes"></script>
+<script src="src/print/signatureAdapter.js?v=20260520-quick-fixes"></script>
+<script src="src/print/pdfDocDef.js?v=20260520-quick-fixes"></script>
+<script src="src/print/pdfReport.js?v=20260520-quick-fixes"></script>
+<script src="src/print/pdfShare.js?v=20260520-quick-fixes"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -2123,6 +2135,13 @@ function renderChecklist(catId) {
   catId = catId || activeCatId; // default to current tab
   // Update chip counts (across all items, not just current category)
   _updateChipCounts();
+  // 2026-05-20: when a result-filter chip is active (Pending/Fail/Pass),
+  // render across ALL categories — user mental model is that result
+  // chips are a global filter, not per-category. Category tabs become
+  // hint-only ("which category am I focused on") in that mode.
+  if (_checklistFilter !== 'all') {
+    return _renderChecklistFilteredAll();
+  }
   if (catId === '__custom__') {
     const items = inspection.items.filter(i => i.isCustom).filter(_passSearch).filter(_passFilter);
     document.getElementById('checklistArea').innerHTML = `
@@ -2162,6 +2181,45 @@ function renderChecklist(catId) {
       ${filterNote}
       ${emptyMsg}
     </section>`;
+}
+
+// 2026-05-20: aggregate-by-category renderer used when a result-filter
+// chip is active (Pending/Fail/Pass). Walks every category + custom
+// items, renders sections that have at least one match. Empty
+// categories are hidden so the inspector only sees relevant work.
+function _renderChecklistFilteredAll() {
+  const sections = [];
+  CHECKLIST_TEMPLATE.forEach(function (cat) {
+    const allItems = inspection.items.filter(function (i) { return i.category === cat.id; });
+    const items = allItems.filter(_passSearch).filter(_passFilter);
+    if (items.length === 0) return;
+    sections.push(
+      '<section class="check-section">'
+      + '<div class="check-head"><span>' + (cat.icon || '') + ' ' + escapeHtml(cat.name) + '</span>'
+      + '<span>' + items.length + ' items</span></div>'
+      + items.map(renderItem).join('')
+      + '</section>'
+    );
+  });
+  // Custom items as one extra section
+  const customItems = inspection.items.filter(function (i) { return i.isCustom; })
+                                       .filter(_passSearch).filter(_passFilter);
+  if (customItems.length) {
+    sections.push(
+      '<section class="check-section">'
+      + '<div class="check-head"><span>➕ รายการกำหนดเอง</span>'
+      + '<span>' + customItems.length + ' รายการ</span></div>'
+      + customItems.map(renderItem).join('')
+      + '</section>'
+    );
+  }
+  const note = '<div class="checklist-filter-note">กรอง <strong>' + escapeHtml(_checklistFilter) + '</strong> · ทุก category'
+    + (_checklistQuery ? ' · ค้น "' + escapeHtml(_checklistQuery) + '"' : '')
+    + '</div>';
+  const body = sections.length
+    ? note + sections.join('')
+    : note + '<div class="empty-state" style="padding:18px"><h3>ไม่มี item ที่ตรงกับเงื่อนไข</h3><p style="font-size:12px;color:var(--text-muted);margin-top:6px">ลองกด <strong>ทั้งหมด</strong> เพื่อดูทุกรายการ</p></div>';
+  document.getElementById('checklistArea').innerHTML = body;
 }
 
 function renderItem(item) {
@@ -2978,12 +3036,52 @@ async function confirmSignOff() {
     if (refreshed) inspection = refreshed;
     updateProgress();
     closeSignOff();
-    showToast('ลงนามรับมอบเรียบร้อย — เอกสารถูกล็อก', 'success');
-    setTimeout(() => location.href = 'index.html', 1400);
+    // 2026-05-20: if signed as "fail", offer to start the next round
+    // immediately — saves the inspector a separate trip to the tab strip.
+    // Pass verdicts continue to the room list as before.
+    if (acceptedResult === 'fail') {
+      showToast('ลงนาม Not Pass เรียบร้อย — กำลังเปิด Round ตรวจถัดไป', 'success');
+      setTimeout(async () => {
+        try {
+          const result = await startNextRound(UNIT_ID);
+          location.href = 'inspect.html?unitId=' + encodeURIComponent(UNIT_ID)
+            + '&inspectionId=' + encodeURIComponent(result.newInspection.id);
+        } catch (e) {
+          console.warn('auto Start Next Round failed:', e && e.message);
+          // Fallback: just stay on this round so user can manually start
+          showToast('เริ่ม Round ถัดไปอัตโนมัติไม่ได้ — กดปุ่ม Start Next Round เอง', 'default');
+        }
+      }, 900);
+    } else {
+      showToast('ลงนามรับมอบเรียบร้อย — เอกสารถูกล็อก', 'success');
+      setTimeout(() => location.href = 'index.html', 1400);
+    }
   } catch (e) {
     showToast('Sign-off failed: ' + e.message, 'error');
     btn.disabled = false;
     btn.textContent = 'ยืนยันการรับมอบ';
+  }
+}
+
+// 2026-05-20: switch the confirm button label + warning visibility
+// based on the ownerAcceptedResult selection — closes the semantic
+// clash where "ไม่ผ่าน" + "ยืนยันการรับมอบ" said two opposite things.
+function onAcceptedResultChange() {
+  const sel  = document.getElementById('soAcceptedResult');
+  const warn = document.getElementById('soFailWarning');
+  const btn  = document.getElementById('signOffConfirmBtn');
+  if (!sel || !warn || !btn) return;
+  const v = sel.value;
+  if (v === 'fail') {
+    warn.style.display = '';
+    btn.classList.remove('btn-success');
+    btn.classList.add('btn-danger');
+    btn.innerHTML = '📝 ลงนาม (ไม่ผ่าน) + เริ่ม Round ถัดไป';
+  } else {
+    warn.style.display = 'none';
+    btn.classList.remove('btn-danger');
+    btn.classList.add('btn-success');
+    btn.innerHTML = '🤝 ยืนยันการรับมอบ';
   }
 }
 
@@ -3749,7 +3847,7 @@ function escapeHtml(value) {
   }[ch]));
 }
 </script>
-<script src="assets/js/anvinest-branding.js?v=20260520-force-not-pass"></script>
-<script src="assets/js/anvinest-nav.js?v=20260520-force-not-pass"></script>
+<script src="assets/js/anvinest-branding.js?v=20260520-quick-fixes"></script>
+<script src="assets/js/anvinest-nav.js?v=20260520-quick-fixes"></script>
 </body>
 </html>
