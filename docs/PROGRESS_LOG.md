@@ -1,5 +1,65 @@
 # Retail Inspection App - Progress Log
 
+## 2026-05-22 (Late Evening) — Phase 11.1 follow-up after /scrutinize review
+
+Acted on the /scrutinize findings from the initial Phase 11.1 ship.
+Closed the four findings flagged as fix-worthy; deferred the rest to
+Phase 11.2.
+
+### Closed
+
+1. **Cross-file state race** — `_harness.mjs` now scopes `projectId`
+   to `process.pid` so concurrent test-file workers each get their own
+   emulator namespace. Pre-fix the 4 files happened to seed identical
+   docs so collisions were no-ops, but a future seed-edit could cause
+   silent multi-core flakes.
+2. **Audit-log coverage gap** — added `tests/rules/audit-logs.test.mjs`
+   (10 tests). Locks down what would have been the worst-case leak: a
+   cross-tenant manager/admin reading another org's audit trail. Covers
+   read matrix (guest / inspector / manager / admin × same / cross-org
+   / no-claim), all writes denied (cloudFn-only), and a regression test
+   for the empty-org claim trap.
+3. **`npm run check` did not run rule tests** — added `check:all` script
+   that chains `check` + `check:rules`. Kept `check` fast for non-rule
+   workflows (avoids the ~30 s emulator startup + Java requirement) so
+   the routine dev loop is unchanged.
+4. **Live smoke** — confirmed deployed rules are enforcing on
+   `retail-inspection-app-9783d`: unauthenticated read of
+   `inspections/anything`, write of `organizationId: ''`, and read of
+   `config/branding` all return HTTP 403 `PERMISSION_DENIED`. Combined
+   with the deploy log's `released rules firestore.rules`, confidence
+   is high that the empty-org fix is live. Caveat: a true
+   authenticated-no-claim test against production needs a service
+   account to mint a custom token — not done now because the existing
+   admin scripts already cover it implicitly (a no-claim user cannot
+   sign in through the normal LINE flow without admin approval first).
+
+### Test result after follow-up
+
+```
+ℹ tests 66   ℹ pass 66   ℹ fail 0
+```
+
+(was 56/56 before — added 10 audit-log tests.)
+
+### Convention note added
+
+`_harness.mjs` now documents the `_*.mjs` vs `*.test.mjs` naming so a
+future contributor doesn't accidentally name a helper file something
+that the explicit `--test` argument list will treat as a test.
+
+### Deferred to Phase 11.2
+
+- **units / projects / photos / projectMembers tests** — shared helpers
+  (`sameOrg`, `creatingInOwnOrg`) cover these transitively, but no
+  per-collection regression yet.
+- **`isContractor` dead helper** — keep until Phase 3 contractor work
+  decides wire-or-delete.
+- **Live smoke for authenticated no-claim caller** — requires service
+  account; folded into the broader Phase 11.2 hardening pass.
+
+---
+
 ## 2026-05-22 (Evening) — Phase 11.1: Firestore rule unit tests + empty-org claim trap fixed
 
 First slice of **Phase 11 — Production Hardening**. Set up the Firebase
