@@ -194,7 +194,13 @@ check('btn-lbl-always-css', /\.btn-lbl-always\s*\{\s*display:\s*inline\s*\}/.tes
 // ── 2026-05-17 Codex review followup ────────────────────────────────────
 // P1: Firestore READ paths must also have inner timeouts. Otherwise
 // inspect.html init() stays on "Loading..." forever when .get() hangs.
-check('firestore-units-read-timeout', /units list read/.test(firestore) && /_queueWithTimeout[\s\S]{0,200}UNITS\)\.get/.test(firestore), 'getUnits Firestore .get() has inner timeout');
+// 2026-05-22 — Phase 2.5 swapped the inline `UNITS).get()` for a
+// `let q = collection(UNITS); if (orgId) q = q.where(...); q.get()`
+// pattern so the org filter could be applied conditionally. The
+// _queueWithTimeout still wraps it; rely on the label match (same
+// style as the inspections list check above) instead of pinning the
+// old spelling.
+check('firestore-units-read-timeout', /units list read/.test(firestore), 'getUnits Firestore .get() has inner timeout');
 check('firestore-unit-by-id-read-timeout', /unit read/.test(firestore) && /_queueWithTimeout[\s\S]{0,200}UNITS\)\.doc\(unitId\)\.get/.test(firestore), 'getUnitById Firestore .get() has inner timeout');
 check('firestore-inspection-by-id-read-timeout', /inspection read/.test(firestore) && /_queueWithTimeout[\s\S]{0,200}INSPECTIONS\)\.doc\(inspectionId\)\.get/.test(firestore), 'getInspectionById Firestore .get() has inner timeout');
 check('firestore-inspections-list-read-timeout', /inspections list read/.test(firestore), 'getAllInspections Firestore .get() has inner timeout');

@@ -1,5 +1,56 @@
 # Retail Inspection App - Progress Log
 
+## 2026-05-22 (Late Night +1) — Phase 11.1 production smoke verification
+
+`scripts/verify-rules-live.sh` + `npm run verify:rules:live` — 13-probe
+production smoke that exercises every attack vector the Phase 11.1
+follow-up series locked down. Designed to run after any redeploy of
+firestore.rules / storage.rules / functions to catch a botched
+release before users hit it.
+
+### Coverage (13 probes)
+
+| Layer | Probe | Expected | Result |
+|---|---|---|---|
+| Hosting | main page loads | 200 | ✅ |
+| Firestore | anon read `inspections/<id>` | 403 PERMISSION_DENIED | ✅ |
+| Firestore | anon read `units/<id>` | 403 PERMISSION_DENIED | ✅ |
+| Firestore | anon read `auditLogs/<id>` | 403 PERMISSION_DENIED | ✅ |
+| Firestore | anon write `organizationId=''` | 403 PERMISSION_DENIED | ✅ |
+| Storage | anon read inspection photo | 403 | ✅ |
+| Storage | anon read signature image | 403 | ✅ |
+| Functions | anon → `cloudFn_signOffInspection` | 401 unauthenticated | ✅ |
+| Functions | anon → `cloudFn_overrideResult` | 401 unauthenticated | ✅ |
+| Functions | anon → `cloudFn_unlockInspection` | 401 unauthenticated | ✅ |
+| Functions | anon → `cloudFn_submitInspection` | 401 unauthenticated | ✅ |
+| Functions | anon → `cloudFn_archiveUnit` | 401 unauthenticated | ✅ |
+| Functions | anon → `cloudFn_waiveDefect` | 401 unauthenticated | ✅ |
+
+**13 / 13 passed.** Confirms the Phase 11.1 follow-up series fully
+landed on production — every "looks defensive, fails open" v3.1
+public-link-mode leftover is now hard-denied at the edge.
+
+### Side cleanup
+
+`tests/photo-queue-checks.js` had a stale regex from before the Phase
+2.5 cut-over — the `getUnits` units-list-read check pinned the old
+`UNITS).get()` spelling, but Phase 2.5 swapped that for a
+`let q = collection(UNITS); if (orgId) q = q.where(...); q.get()`
+pattern. Static check failed (1 / 146 since yesterday). Loosened the
+regex to match the label only (same style as the inspections list
+check). `npm run check` is now 146 / 146 clean.
+
+### What's NOT in this smoke
+
+- **Authenticated happy-path** — requires a service account to mint a
+  custom token. Out of scope for the 30-min smoke budget. Deferred to
+  Phase 12 (proper monitoring with synthetic uptime checks).
+- **UI-level smoke** — does the Anvinest login still complete in iOS
+  LINE WebView? Needs manual exercise on a real device or browser
+  automation. Deferred.
+
+---
+
 ## 2026-05-22 (Late Night) — Phase 11.1 follow-up #4: Cloud Functions auth + org-isolation lockdown
 
 Third (and biggest) security finding closed: every state-mutating
