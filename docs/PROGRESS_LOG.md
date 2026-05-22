@@ -1,5 +1,71 @@
 # Retail Inspection App - Progress Log
 
+## 2026-05-22 (Late Night +2) — Phase 11.1 follow-up #5: threat-model + audit-checklist artifacts
+
+Closed the Phase 11.1 series by capturing the lessons-learned as
+reusable artifacts. The four security findings + patches were the
+"what"; this commit is the "how do we not let this happen again."
+
+### `docs/THREAT_MODEL.md` (project-specific, 1-pager)
+
+Lists the assets (inspection records, defects, audit logs, photos,
+signatures, PII, claims), the adversaries (anonymous URL holder
+through compromised-client and stale-claim insider), the mitigations
+in place (regression-tested at 150 tests + 13 live probes), accepted
+residual risks (Storage CDN token cache, cross-tenant template reads,
+1h token TTL, etc.), and the open gaps tracked for Phase 12+ (no
+monitoring, no rate-limit, no idle-timeout, no App Check).
+
+Designed to be re-walked quarterly OR after any rule/helper edit OR
+after any incident — the doc says so explicitly in the "How this doc
+gets updated" section.
+
+### Personal-vault playbook: `Multi-tenant Migration Audit Checklist`
+
+Distilled the four Phase 11.1 findings into a 9-step reusable
+checklist. The core insight — three layers (Firestore, Storage,
+Functions) each had a "looks defensive, fails open" sentinel
+(`!= null`, `return true`, `return "admin"`), and the original
+Phase 2.5 migration commit caught only one. Whenever the next
+project graduates from public-link mode → tenanted auth, that
+playbook is the audit-side companion to the existing Firestore
+Phase 2.5 Query Checklist (which was the operational-side companion).
+
+The checklist explicitly names the "permissive sentinel" anti-pattern
+and bans:
+- helpers that return `true` literally
+- defaults of `"admin"` (or anything more privileged than `"viewer"`)
+- `if (!auth) return ...` branches that return anything other than an error
+- per-resource ID trusted without doc-level org check
+- auto-created docs without `organizationId`
+- test suites that only cover the happy path
+
+### Both artifacts cross-link
+
+- The vault playbook references `docs/THREAT_MODEL.md` as a worked
+  example of step 9 ("document the threat model + decisions").
+- `docs/THREAT_MODEL.md` references the vault playbook as the
+  process this doc came from.
+- The four Failure pages and the Firestore Rule Unit Test Playbook
+  all cross-link bidirectionally.
+
+### Phase 11.1 series — final state
+
+| Follow-up | Theme | Tests added | Commit |
+|---|---|---|---|
+| ship | empty-org Firestore trap | 56 | `b9fcdc5` |
+| #1 | state race + auditLogs | +10 → 66 | `c298d10` |
+| #2 | tenant collections (units/projects/members/photos) | +44 → 110 | `1b0022f` |
+| #3 | storage.rules lockdown + checklist + dead helper | +25 → 135 | `87346e6` |
+| #4 | Cloud Functions auth + tenant check + 15 CF tests | +15 → 150 | `a3ee499` |
+| #5a | live smoke (13 probes) | +13 probes | `1a2cc68` |
+| #5b | threat model + audit playbook | docs-only | (this commit) |
+
+Patches deployed live: 3 (firestore.rules, storage.rules, functions).
+Regression suite: 150 tests + 13 smoke probes.
+
+---
+
 ## 2026-05-22 (Late Night +1) — Phase 11.1 production smoke verification
 
 `scripts/verify-rules-live.sh` + `npm run verify:rules:live` — 13-probe
