@@ -26,11 +26,25 @@ async function createDefectFromItem(inspection, item, opts = {}) {
   // partial submit failure cannot create duplicate defect docs.
   const timeoutMs = Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : 15000;
   const id = item.linkedDefectId || _deterministicDefectId(inspection, item);
+  // 2026-05-22 — Resolve organizationId with an awaited refresh as a
+  // last resort. On iOS LINE WebView the synchronous helper can return
+  // '' because Firebase SDK doesn't expose claims on stsTokenManager
+  // until the token is force-refreshed. Without the await, the Phase
+  // 2.5 rule `creatingInOwnOrg()` rejects every new defect with
+  // "Missing or insufficient permissions" even for valid admins.
+  let orgId = inspection.organizationId
+    || (typeof _currentOrgId === 'function' ? _currentOrgId() : '') || '';
+  if (!orgId && typeof _refreshCurrentOrgId === 'function') {
+    try { orgId = await _refreshCurrentOrgId() || ''; } catch (_) { /* swallow */ }
+  }
+  if (!orgId && USE_FIREBASE && db) {
+    const err = new Error('Cannot create defect: organizationId is empty. Please sign in again.');
+    err.code = 'missing-org';
+    throw err;
+  }
   const data = {
     id,
-    // Phase 2.5 — propagate organizationId from the parent inspection
-    organizationId: inspection.organizationId
-      || (typeof _currentOrgId === 'function' ? _currentOrgId() : '') || '',
+    organizationId: orgId,
     unitId: inspection.unitId,
     projectId: inspection.projectId,
     inspectionId: inspection.id,
@@ -85,7 +99,17 @@ async function createDefectFromItem(inspection, item, opts = {}) {
 async function getDefects(filters = {}) {
   if (USE_FIREBASE && db) {
     try {
+      if (typeof _awaitAuthSettled === 'function') await _awaitAuthSettled();
+      // 2026-05-22 — Phase 2.5 rules require org filter for collection
+      // queries; without this, rule analyzer rejects the query and the
+      // defects page sits empty even when data exists. Await refresh
+      // on cold cache.
+      let orgId = (typeof _currentOrgId === 'function' ? _currentOrgId() : '') || '';
+      if (!orgId && typeof _refreshCurrentOrgId === 'function') {
+        try { orgId = await _refreshCurrentOrgId() || ''; } catch (_) { /* swallow */ }
+      }
       let q = db.collection(COLLECTIONS.DEFECTS);
+      if (orgId) q = q.where('organizationId', '==', orgId);
       if (filters.unitId) q = q.where('unitId', '==', filters.unitId);
       if (filters.projectId) q = q.where('projectId', '==', filters.projectId);
       if (filters.inspectionId) q = q.where('inspectionId', '==', filters.inspectionId);

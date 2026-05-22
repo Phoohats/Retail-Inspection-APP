@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Retail Unit Inspection - Anvinest Retail</title>
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260522-syntax-fix">
+<link rel="stylesheet" href="assets/css/base.css?v=20260522-listener-fix">
 <link rel="stylesheet" href="assets/css/components.css?v=20260518-bottomnav">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260522-rules-logo">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260522-listener-fix">
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -668,22 +668,22 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260522-syntax-fix"></script>
-<script src="src/data/firestore.js?v=20260522-syntax-fix"></script>
-<script src="src/data/firestore-units.js?v=20260522-syntax-fix"></script>
-<script src="src/data/firestore-defects.js?v=20260522-syntax-fix"></script>
-<script src="src/data/firestore-inspections.js?v=20260522-syntax-fix"></script>
-<script src="src/data/firestore-finals.js?v=20260522-syntax-fix"></script>
-<script src="src/data/round-lifecycle.js?v=20260522-syntax-fix"></script>
-<script src="src/data/defect-lifecycle.js?v=20260522-syntax-fix"></script>
-<script src="src/data/storage.js?v=20260522-syntax-fix"></script>
-<script src="src/data/checklist-template.js?v=20260522-syntax-fix"></script>
-<script src="src/print/pdfFonts.js?v=20260522-syntax-fix"></script>
-<script src="src/print/pdfImages.js?v=20260522-syntax-fix"></script>
-<script src="src/print/signatureAdapter.js?v=20260522-syntax-fix"></script>
-<script src="src/print/pdfDocDef.js?v=20260522-syntax-fix"></script>
-<script src="src/print/pdfReport.js?v=20260522-syntax-fix"></script>
-<script src="src/print/pdfShare.js?v=20260522-syntax-fix"></script>
+<script src="src/config/firebase.js?v=20260522-listener-fix"></script>
+<script src="src/data/firestore.js?v=20260522-listener-fix"></script>
+<script src="src/data/firestore-units.js?v=20260522-listener-fix"></script>
+<script src="src/data/firestore-defects.js?v=20260522-listener-fix"></script>
+<script src="src/data/firestore-inspections.js?v=20260522-listener-fix"></script>
+<script src="src/data/firestore-finals.js?v=20260522-listener-fix"></script>
+<script src="src/data/round-lifecycle.js?v=20260522-listener-fix"></script>
+<script src="src/data/defect-lifecycle.js?v=20260522-listener-fix"></script>
+<script src="src/data/storage.js?v=20260522-listener-fix"></script>
+<script src="src/data/checklist-template.js?v=20260522-listener-fix"></script>
+<script src="src/print/pdfFonts.js?v=20260522-listener-fix"></script>
+<script src="src/print/pdfImages.js?v=20260522-listener-fix"></script>
+<script src="src/print/signatureAdapter.js?v=20260522-listener-fix"></script>
+<script src="src/print/pdfDocDef.js?v=20260522-listener-fix"></script>
+<script src="src/print/pdfReport.js?v=20260522-listener-fix"></script>
+<script src="src/print/pdfShare.js?v=20260522-listener-fix"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -853,6 +853,17 @@ async function init() {
   }
   updateStatusBar();
   if (!UNIT_ID) return showToast('Missing unit id', 'error');
+
+  // 2026-05-22 — Pre-warm the org claim BEFORE any write happens. On
+  // iOS LINE WebView the synchronous `_currentOrgId()` reads from a
+  // private SDK field (stsTokenManager.claims) that isn't reliably
+  // populated. Awaiting `_refreshCurrentOrgId()` here primes the cache
+  // + localStorage so every downstream `saveInspection` /
+  // `createDefectFromItem` write gets the right organizationId and
+  // doesn't get rejected by the Phase 2.5 rule `creatingInOwnOrg()`.
+  if (typeof _refreshCurrentOrgId === 'function') {
+    try { await _refreshCurrentOrgId(); } catch (_) { /* swallow */ }
+  }
 
   // Visible progress for cold opens — getRoomById has an 8 s inner cap
   // now, but cellular cold-start can still feel like a hang without
@@ -3869,8 +3880,8 @@ function escapeHtml(value) {
   }[ch]));
 }
 </script>
-<script src="assets/js/anvinest-branding.js?v=20260522-syntax-fix"></script>
-<script src="assets/js/anvinest-auth.js?v=20260522-syntax-fix"></script>
-<script src="assets/js/anvinest-nav.js?v=20260522-rules-logo"></script>
+<script src="assets/js/anvinest-branding.js?v=20260522-listener-fix"></script>
+<script src="assets/js/anvinest-auth.js?v=20260522-listener-fix"></script>
+<script src="assets/js/anvinest-nav.js?v=20260522-listener-fix"></script>
 </body>
 </html>

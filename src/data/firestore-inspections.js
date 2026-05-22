@@ -24,11 +24,15 @@ async function getInspection(unitId) {
 async function getInspectionHistory(unitId) {
   if (USE_FIREBASE && db) {
     try {
+      if (typeof _awaitAuthSettled === 'function') await _awaitAuthSettled();
+      let orgId = (typeof _currentOrgId === 'function' ? _currentOrgId() : '') || '';
+      if (!orgId && typeof _refreshCurrentOrgId === 'function') {
+        try { orgId = await _refreshCurrentOrgId() || ''; } catch (_) {}
+      }
+      let q = db.collection(COLLECTIONS.INSPECTIONS).where('unitId', '==', unitId);
+      if (orgId) q = q.where('organizationId', '==', orgId);
       const snap = await _queueWithTimeout(
-        db.collection(COLLECTIONS.INSPECTIONS)
-          .where('unitId', '==', unitId)
-          .orderBy('round', 'desc')
-          .get(),
+        q.orderBy('round', 'desc').get(),
         8000,
         'inspection history read'
       );
@@ -182,8 +186,17 @@ async function getInspectionById(inspectionId) {
 async function getAllInspections() {
   if (USE_FIREBASE && db) {
     try {
+      if (typeof _awaitAuthSettled === 'function') await _awaitAuthSettled();
+      // 2026-05-22 — org filter required by Phase 2.5 rules. Await
+      // refresh if cold cache (see getUnits comment).
+      let orgId = (typeof _currentOrgId === 'function' ? _currentOrgId() : '') || '';
+      if (!orgId && typeof _refreshCurrentOrgId === 'function') {
+        try { orgId = await _refreshCurrentOrgId() || ''; } catch (_) { /* swallow */ }
+      }
+      let q = db.collection(COLLECTIONS.INSPECTIONS);
+      if (orgId) q = q.where('organizationId', '==', orgId);
       const snap = await _queueWithTimeout(
-        db.collection(COLLECTIONS.INSPECTIONS).orderBy('updatedAt', 'desc').get(),
+        q.orderBy('updatedAt', 'desc').get(),
         10000,
         'inspections list read'
       );

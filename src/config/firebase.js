@@ -44,6 +44,17 @@ if (USE_FIREBASE) {
       console.warn("Firestore settings skipped:", settingsErr.message);
     }
     storage = firebase.storage();
+    // 2026-05-22 — CRITICAL: assign the local `auth` variable so the
+    // helpers in firestore.js (`_currentOrgId`, `_refreshCurrentOrgId`,
+    // `_awaitAuthSettled`) actually have something to read from. Without
+    // this, `auth` stayed null and every helper short-circuited as
+    // "no auth available" → queries fired without waiting for Firebase
+    // Auth to restore from IndexedDB → Phase 2.5 rules rejected as
+    // unauthenticated.
+    if (typeof firebase.auth === 'function') {
+      try { auth = firebase.auth(); }
+      catch (authErr) { console.warn("Firebase Auth init skipped:", authErr.message); }
+    }
 
     if (FIREBASE_WEBVIEW_UA) {
       console.info("Firestore persistence skipped for iOS/in-app WebView; using long-polling transport.");

@@ -507,6 +507,68 @@ exports.cloudFn_revokeUserAccess = onCall(async (request) => {
   return { ok: true, uid };
 });
 
+// Admin-only — list pending + active users for the manager.html panel.
+//
+// Phase 2.5+ (2026-05-22): the client used to run two direct Firestore
+// queries against /users — `where('pendingApproval','==',true)` and
+// `where('organizationId','==',callerOrg)`. The rule split into
+// allow get/list kept failing the list query with "Missing or insufficient
+// permissions" even with a fresh ID token containing role=admin.
+// Rather than fight the static analyzer further, we move the queries
+// server-side. Admin SDK bypasses rules entirely and we sanitise the
+// payload before returning to the client (no internal-only fields leak).
+exports.cloudFn_listUsers = onCall(async (request) => {
+  if (!request.auth || (request.auth.token && request.auth.token.role) !== "admin") {
+    throw new HttpsError("permission-denied", "Admin only.");
+  }
+  const adminOrg = request.auth.token.organizationId;
+  if (!adminOrg) throw new HttpsError("permission-denied", "Admin missing organizationId.");
+
+  function _sanitize(uid, d) {
+    return {
+      uid,
+      email: d.email || "",
+      displayName: d.displayName || "",
+      role: d.role || "",
+      organizationId: d.organizationId || "",
+      expiresAt: Number(d.expiresAt || 0),
+      requestedAt: d.requestedAt && d.requestedAt.toMillis ? d.requestedAt.toMillis() : null,
+      lastSeenAt: d.lastSeenAt && d.lastSeenAt.toMillis ? d.lastSeenAt.toMillis() : null,
+      pendingApproval: d.pendingApproval === true,
+      revoked: d.revoked === true
+    };
+  }
+
+  // Run both queries in parallel. Either can fail; surface the error
+  // for that bucket separately so the UI can still render the other.
+  const [pendingRes, activeRes] = await Promise.allSettled([
+    db.collection("users").where("pendingApproval", "==", true).get(),
+    db.collection("users").where("organizationId", "==", adminOrg).get()
+  ]);
+
+  const pending = [];
+  const active  = [];
+  if (pendingRes.status === "fulfilled") {
+    pendingRes.value.docs.forEach((doc) => {
+      pending.push(_sanitize(doc.id, doc.data()));
+    });
+  }
+  if (activeRes.status === "fulfilled") {
+    activeRes.value.docs.forEach((doc) => {
+      const d = doc.data();
+      if (d.revoked === true) return; // hide revoked from active list
+      active.push(_sanitize(doc.id, d));
+    });
+  }
+  return {
+    ok: true,
+    pending,
+    active,
+    callerOrg: adminOrg,
+    serverTimeMs: Date.now()
+  };
+});
+
 // Admin-only claim setter. Bootstrap: first admin gets claims set via
 // Firebase Console (Auth → user → custom claims). After that, only an
 // existing admin can promote / re-org / demote other users.

@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Manager Controls — Retail Inspection</title>
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260522-syntax-fix">
+<link rel="stylesheet" href="assets/css/base.css?v=20260522-listener-fix">
 <link rel="stylesheet" href="assets/css/components.css?v=20260518-bottomnav">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260522-rules-logo">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260522-listener-fix">
 
 <!-- Firebase SDKs -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -57,6 +57,36 @@
 .form-actions { display: flex; gap: 10px; margin-top: 18px; }
 .form-actions .btn { flex: 1; }
 .empty-msg { padding: 24px; text-align: center; color: var(--text-muted); font-size: 13px; }
+/* 2026-05-22 — Compact single-line user-mgmt row. Tight enough that a
+   team of 20+ stays scannable. Wraps to multi-line on tablet (<860 px). */
+.user-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px; border-bottom: 1px solid var(--gray-lt);
+  flex-wrap: wrap;
+}
+.user-row:last-child { border-bottom: none; }
+.user-row-info { flex: 1 1 220px; min-width: 0; }
+.user-row-email { font-size: 13px; font-weight: 700;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.user-row-meta  { font-size: 11px; color: var(--text-muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.user-row-role  { font-size: 12px; padding: 4px 6px; width: 110px; }
+.user-row-date  { font-size: 12px; padding: 4px 6px; width: 130px; }
+.user-row-lifetime {
+  display: inline-flex; align-items: center; gap: 3px;
+  font-size: 14px; cursor: pointer; user-select: none;
+  padding: 4px 6px; border: 1px solid var(--gray-lt); border-radius: 6px;
+}
+.user-row-lifetime input { margin: 0; }
+.user-row-lifetime:has(input:checked) {
+  background: #ecfdf5; border-color: #86efac; color: #15803d; font-weight: 700;
+}
+.user-row-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.user-row-actions .btn { padding: 5px 10px; font-size: 12px; }
+@media (max-width: 760px) {
+  .user-row-info { flex: 1 1 100%; }
+  .user-row-role, .user-row-date { width: auto; flex: 1; }
+}
 </style>
 </head>
 <body>
@@ -370,15 +400,15 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="src/config/firebase.js?v=20260522-syntax-fix"></script>
-<script src="src/data/firestore.js?v=20260522-syntax-fix"></script>
-<script src="src/data/firestore-units.js?v=20260522-syntax-fix"></script>
-<script src="src/data/firestore-defects.js?v=20260522-syntax-fix"></script>
-<script src="src/data/firestore-inspections.js?v=20260522-syntax-fix"></script>
-<script src="src/data/firestore-finals.js?v=20260522-syntax-fix"></script>
-<script src="src/data/defect-lifecycle.js?v=20260522-syntax-fix"></script>
-<script src="assets/js/anvinest-branding.js?v=20260522-syntax-fix"></script>
-<script src="assets/js/anvinest-auth.js?v=20260522-syntax-fix"></script>
+<script src="src/config/firebase.js?v=20260522-listener-fix"></script>
+<script src="src/data/firestore.js?v=20260522-listener-fix"></script>
+<script src="src/data/firestore-units.js?v=20260522-listener-fix"></script>
+<script src="src/data/firestore-defects.js?v=20260522-listener-fix"></script>
+<script src="src/data/firestore-inspections.js?v=20260522-listener-fix"></script>
+<script src="src/data/firestore-finals.js?v=20260522-listener-fix"></script>
+<script src="src/data/defect-lifecycle.js?v=20260522-listener-fix"></script>
+<script src="assets/js/anvinest-branding.js?v=20260522-listener-fix"></script>
+<script src="assets/js/anvinest-auth.js?v=20260522-listener-fix"></script>
 
 <script>
 let allInspections = [];
@@ -452,13 +482,44 @@ async function loadAndRenderUsers() {
       document.getElementById('activeUsersList').innerHTML = '';
       return;
     }
-    const fdb = firebase.firestore();
-    const pendingSnap = await fdb.collection('users').where('pendingApproval','==',true).get();
-    const activeSnap  = await fdb.collection('users').where('organizationId','==',orgId).get();
-    const pending = pendingSnap.docs.map(d => ({ id: d.id, ...d.data() }))
-      .filter(u => !u.role); // exclude any that already got approved during read
-    const active = activeSnap.docs.map(d => ({ id: d.id, ...d.data() }))
-      .filter(u => u.role && !u.revoked);
+    // 2026-05-22 — Direct Firestore queries against /users hit
+    // "Missing or insufficient permissions" even with a valid admin
+    // ID token (role + organizationId both present). Splitting the
+    // read rule into allow get + allow list did NOT fix it. Rather
+    // than fight Firestore's static analyzer further, we route the
+    // queries through cloudFn_listUsers — admin SDK bypasses rules,
+    // payload is sanitised server-side.
+    // (See PT Brain Failure-library: "users-list-rule-rejection".)
+    const listUsers = firebase.functions().httpsCallable('cloudFn_listUsers');
+    let pending = [];
+    let active = [];
+    try {
+      const res = await listUsers({});
+      pending = (res.data && res.data.pending) || [];
+      active  = (res.data && res.data.active)  || [];
+      // Mirror authoritative claims back to __anvAuth for downstream code
+      if (window.__anvAuth && res.data && res.data.callerOrg) {
+        window.__anvAuth.organizationId = res.data.callerOrg;
+      }
+    } catch (e) {
+      console.warn('cloudFn_listUsers failed:', e && e.message);
+      document.getElementById('pendingUsersList').innerHTML =
+        '<div class="empty-msg" style="padding:14px;color:#dc2626">โหลดไม่สำเร็จ: '
+        + esc(e.message || String(e)) + '</div>';
+      document.getElementById('activeUsersList').innerHTML = '';
+      return;
+    }
+    // Map Cloud Function payload field names back to the legacy shape
+    // userRow() expects (it reads `u.id`, `u.requestedAt` Date-like).
+    const _normalize = function (u) {
+      return Object.assign({}, u, {
+        id: u.uid,
+        requestedAt: u.requestedAt ? new Date(u.requestedAt) : null,
+        lastSeenAt:  u.lastSeenAt  ? new Date(u.lastSeenAt)  : null
+      });
+    };
+    pending = pending.map(_normalize);
+    active  = active.map(_normalize);
     document.getElementById('userMgmtCount').textContent =
       'รออนุมัติ ' + pending.length + ' · active ' + active.length;
     renderPendingUsers(pending);
@@ -499,9 +560,18 @@ function renderActiveUsers(users) {
 }
 
 function userRow(u, isPending) {
-  const requestedAt = u.requestedAt && u.requestedAt.toDate
-    ? u.requestedAt.toDate().toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' })
-    : '';
+  // requestedAt may be a Firestore Timestamp (legacy direct-query path)
+  // OR a plain Date (Cloud Function payload normalized via new Date()).
+  // Handle both safely.
+  let requestedAt = '';
+  if (u.requestedAt) {
+    const d = (typeof u.requestedAt.toDate === 'function')
+      ? u.requestedAt.toDate()
+      : (u.requestedAt instanceof Date ? u.requestedAt : null);
+    if (d && !isNaN(d.getTime())) {
+      requestedAt = d.toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' });
+    }
+  }
   const defaultRole = isPending ? 'inspector' : (u.role || 'inspector');
   const opts = ROLE_OPTIONS.map(r =>
     '<option value="' + r.value + '"' + (defaultRole === r.value ? ' selected' : '') + '>'
@@ -521,25 +591,28 @@ function userRow(u, isPending) {
     : '<button class="btn btn-primary btn-sm" onclick="handleUpdateRole(\'' + u.id + '\')">Update</button>'
       + '<button class="btn btn-danger btn-sm" onclick="handleRevokeUser(\'' + u.id + '\', false)">Revoke</button>';
 
-  return '<div class="insp-row" style="gap:10px;flex-wrap:wrap;align-items:flex-start">'
-    + '<div class="insp-info" style="min-width:220px;flex:1">'
-    +   '<div class="insp-unit">' + esc(u.email || u.id) + '</div>'
-    +   '<div class="insp-meta">' + esc(u.displayName || '') + (requestedAt ? ' · ขอเมื่อ ' + requestedAt : '') + '</div>'
-    +   (isPending ? '' : '<div class="insp-meta" style="margin-top:3px;color:' + (isLifetime ? '#15803d' : '#92400e') + '">' + expHumanStr + '</div>')
-    + '</div>'
-    + '<div style="display:flex;flex-direction:column;gap:6px;min-width:160px">'
-    +   '<select id="role-sel-' + u.id + '" class="form-select" style="font-size:12px;padding:6px 8px">'
-    +     opts
-    +   '</select>'
-    +   '<div style="display:flex;gap:4px;align-items:center;font-size:11px">'
-    +     '<input type="date" id="exp-date-' + u.id + '" class="form-input" style="font-size:11px;padding:4px 6px;flex:1" value="' + expDateStr + '" onchange="document.getElementById(\'exp-life-' + u.id + '\').checked=false">'
+  // 2026-05-22 — Compact single-line layout. Each row fits one
+  // horizontal line on desktop (~1200 px+); inputs are sized via flex
+  // basis so the email column gets the slack while controls stay tight.
+  // Wraps gracefully on tablet/mobile via flex-wrap.
+  return '<div class="user-row">'
+    + '<div class="user-row-info">'
+    +   '<div class="user-row-email">' + esc(u.email || u.id) + '</div>'
+    +   '<div class="user-row-meta">'
+    +     esc(u.displayName || '')
+    +     (requestedAt ? (u.displayName ? ' · ' : '') + 'ขอเมื่อ ' + requestedAt : '')
+    +     (isPending ? '' : ' · <span style="color:' + (isLifetime ? '#15803d' : '#92400e') + '">' + expHumanStr + '</span>')
     +   '</div>'
-    +   '<label style="display:flex;gap:4px;align-items:center;font-size:11px;cursor:pointer">'
-    +     '<input type="checkbox" id="exp-life-' + u.id + '"' + (isLifetime ? ' checked' : '') + ' onchange="if(this.checked) document.getElementById(\'exp-date-' + u.id + '\').value=&quot;&quot;">'
-    +     '<span>Lifetime (ไม่หมดอายุ)</span>'
-    +   '</label>'
     + '</div>'
-    + '<div class="insp-actions" style="gap:6px;flex-direction:column;align-items:stretch;min-width:90px">' + actionBtn + '</div>'
+    + '<select id="role-sel-' + u.id + '" class="form-select user-row-role">' + opts + '</select>'
+    + '<input type="date" id="exp-date-' + u.id + '" class="form-input user-row-date" value="' + expDateStr + '"'
+    +   ' onchange="document.getElementById(\'exp-life-' + u.id + '\').checked=false" title="วันที่หมดอายุ">'
+    + '<label class="user-row-lifetime" title="Lifetime — ไม่หมดอายุ">'
+    +   '<input type="checkbox" id="exp-life-' + u.id + '"' + (isLifetime ? ' checked' : '')
+    +   ' onchange="if(this.checked) document.getElementById(\'exp-date-' + u.id + '\').value=&quot;&quot;">'
+    +   '<span>∞</span>'
+    + '</label>'
+    + '<div class="user-row-actions">' + actionBtn + '</div>'
     + '</div>';
 }
 
@@ -1027,6 +1100,6 @@ function showToast(msg, type = 'default') {
   renderPreview();
 })();
 </script>
-<script src="assets/js/anvinest-nav.js?v=20260522-rules-logo"></script>
+<script src="assets/js/anvinest-nav.js?v=20260522-listener-fix"></script>
 </body>
 </html>

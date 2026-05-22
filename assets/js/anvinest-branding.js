@@ -246,7 +246,37 @@
   //      if cloud has a newer value.
   function init() {
     applyBranding();
-    _setupFirestoreSync();
+    // 2026-05-22 — Wait for Firebase Auth to restore from IndexedDB
+    // before attaching the listener. Setting up the listener pre-auth
+    // produced "Missing or insufficient permissions" errors that
+    // never recovered, because Firestore Listen RPCs don't re-auth
+    // when the auth state changes after the channel is open.
+    function _attachWhenAuthed() {
+      try {
+        if (typeof firebase === 'undefined' || !firebase.auth) {
+          _setupFirestoreSync();
+          return;
+        }
+        const auth = firebase.auth();
+        let done = false;
+        const unsub = auth.onAuthStateChanged(function () {
+          if (done) return;
+          done = true;
+          try { unsub(); } catch (_) {}
+          _setupFirestoreSync();
+        });
+        // Safety net
+        setTimeout(function () {
+          if (done) return;
+          done = true;
+          try { unsub(); } catch (_) {}
+          _setupFirestoreSync();
+        }, 3000);
+      } catch (_) {
+        _setupFirestoreSync();
+      }
+    }
+    _attachWhenAuthed();
   }
 
   if (document.readyState === 'loading') {

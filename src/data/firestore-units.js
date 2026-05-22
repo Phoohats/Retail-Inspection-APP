@@ -15,13 +15,23 @@
 async function getUnits() {
   if (USE_FIREBASE && db) {
     try {
-      // Use simple .get() (no where+orderBy) to avoid composite-index requirement.
-      // Filter and sort in JS — fine for typical retail unit counts (<500).
-      // 8 s inner cap — same reason as the write timeouts; a hung Firestore
-      // .get() in LINE WebView used to leave the index page on "Loading..."
-      // forever.
+      if (typeof _awaitAuthSettled === 'function') await _awaitAuthSettled();
+      // 2026-05-22 — Phase 2.5 rule `sameOrg(resource.data)` requires
+      // collection queries to explicitly filter by organizationId,
+      // otherwise Firestore's static analyzer rejects the entire query
+      // (silently — error is swallowed in catch, returning [] and the
+      // dashboard shows "—" forever). Adding the org filter makes the
+      // rule provable. If orgId isn't cached yet (cold page load before
+      // auth fully resolves), do an awaited refresh — better one extra
+      // round-trip than an empty UI.
+      let orgId = (typeof _currentOrgId === 'function' ? _currentOrgId() : '') || '';
+      if (!orgId && typeof _refreshCurrentOrgId === 'function') {
+        try { orgId = await _refreshCurrentOrgId() || ''; } catch (_) { /* swallow */ }
+      }
+      let q = db.collection(COLLECTIONS.UNITS);
+      if (orgId) q = q.where('organizationId', '==', orgId);
       const snap = await _queueWithTimeout(
-        db.collection(COLLECTIONS.UNITS).get(),
+        q.get(),
         8000,
         'units list read'
       );
@@ -65,15 +75,47 @@ async function getUnitById(unitId) {
   if (!unitId) return null;
   if (USE_FIREBASE && db) {
     try {
+      // 2026-05-22 — Wait for auth to fully restore before issuing
+      // doc.get(). On a cold inspect.html open, this call ran while
+      // Firebase Auth was still loading the session from IndexedDB →
+      // request sent unauthenticated → rule reject → "Unit not found".
+      if (typeof _awaitAuthSettled === 'function') await _awaitAuthSettled();
+      // Primary: direct doc lookup by docId.
       const doc = await _queueWithTimeout(
         db.collection(COLLECTIONS.UNITS).doc(unitId).get(),
         8000,
         'unit read'
       );
-      return doc.exists ? _normalizeUnit({ id: doc.id, ...doc.data() }) : null;
+      if (doc.exists) return _normalizeUnit({ id: doc.id, ...doc.data() });
+
+      // 2026-05-22 — Fallback: the URL may pass the human-readable
+      // `unitNumber` (e.g. "CODEX-COMMIT-1779106191135") rather than the
+      // generated docId (e.g. "unit_mpb5wrcr_kyfj5n"). This happens when
+      // links are shared from older versions or copy-pasted from the
+      // dashboard label. Without this fallback, the caller sees a
+      // "Unit not found" toast even though the unit clearly exists.
+      // The Phase 2.5 rule `sameOrg(resource.data)` requires the query
+      // to filter by organizationId — Firestore's static analyzer
+      // can't prove the rule holds otherwise → rejects the query.
+      const orgId = (typeof _currentOrgId === 'function' ? _currentOrgId() : '') || '';
+      let q = db.collection(COLLECTIONS.UNITS).where('unitNumber', '==', unitId);
+      if (orgId) q = q.where('organizationId', '==', orgId);
+      const byNumber = await _queueWithTimeout(
+        q.limit(1).get(),
+        8000,
+        'unit read by unitNumber'
+      );
+      if (!byNumber.empty) {
+        const d = byNumber.docs[0];
+        return _normalizeUnit({ id: d.id, ...d.data() });
+      }
+      return null;
     } catch (e) { console.warn('getUnitById:', e.message); }
   }
-  return (await getUnits()).find(u => u.id === unitId) || null;
+  const all = await getUnits();
+  return all.find(u => u.id === unitId)
+      || all.find(u => u.unitNumber === unitId)
+      || null;
 }
 
 async function saveUnit(unit) {
@@ -197,16 +239,44 @@ async function updateUnitStatus(unitId, status, extras = {}, opts = {}) {
 
 function watchUnits(callback) {
   if (USE_FIREBASE && db) {
-    // Simple collection snapshot — no composite index required.
-    // Filter isArchived and sort by unitNumber in the callback.
-    return db.collection(COLLECTIONS.UNITS)
-      .onSnapshot(snap => {
-        const units = snap.docs
-          .map(d => _normalizeUnit({ id: d.id, ...d.data() }))
-          .filter(u => !u.isArchived)
-          .sort((a, b) => String(a.unitNumber).localeCompare(String(b.unitNumber), 'th'));
-        callback(units);
-      }, err => console.warn('watchUnits:', err.message));
+    // 2026-05-22 — Phase 2.5 rules require org filter; listeners are
+    // subject to the same static analyzer as one-shot queries, AND a
+    // listener created before auth is restored stays "stuck" with the
+    // un-authed channel forever (Firebase doesn't retry the Listen RPC
+    // when auth state changes later). So we (1) wait for auth to settle
+    // and (2) inject the org filter before opening the snapshot.
+    let unsub = function () {};
+    let cancelled = false;
+    const setup = async function () {
+      try {
+        if (typeof _awaitAuthSettled === 'function') await _awaitAuthSettled();
+        if (cancelled) return;
+        let orgId = (typeof _currentOrgId === 'function' ? _currentOrgId() : '') || '';
+        if (!orgId && typeof _refreshCurrentOrgId === 'function') {
+          try { orgId = await _refreshCurrentOrgId() || ''; } catch (_) {}
+        }
+        if (cancelled) return;
+        let q = db.collection(COLLECTIONS.UNITS);
+        if (orgId) q = q.where('organizationId', '==', orgId);
+        unsub = q.onSnapshot(snap => {
+          const units = snap.docs
+            .map(d => _normalizeUnit({ id: d.id, ...d.data() }))
+            .filter(u => !u.isArchived)
+            .sort((a, b) => String(a.unitNumber).localeCompare(String(b.unitNumber), 'th'));
+          callback(units);
+        }, err => {
+          console.warn('watchUnits:', err.message);
+          // Fall back to a one-shot read so the UI isn't permanently
+          // stuck on "—" if the listener channel fails.
+          getUnits().then(callback).catch(function () { callback([]); });
+        });
+      } catch (e) {
+        console.warn('watchUnits setup failed:', e && e.message);
+        getUnits().then(callback).catch(function () { callback([]); });
+      }
+    };
+    setup();
+    return function () { cancelled = true; try { unsub(); } catch (_) {} };
   }
   getUnits().then(callback);
   return () => {};

@@ -44,11 +44,14 @@ const DEFAULT_TEMPLATE_VERSION_ID = 'local-v1';
 async function getProjects() {
   if (USE_FIREBASE && db) {
     try {
+      if (typeof _awaitAuthSettled === 'function') await _awaitAuthSettled();
+      // 2026-05-22 — Phase 2.5: org filter required for rule analyzer.
+      let orgId = _currentOrgId() || '';
+      if (!orgId) { try { orgId = await _refreshCurrentOrgId() || ''; } catch (_) {} }
+      let q = db.collection(COLLECTIONS.PROJECTS).where('isActive', '==', true);
+      if (orgId) q = q.where('organizationId', '==', orgId);
       const snap = await _queueWithTimeout(
-        db.collection(COLLECTIONS.PROJECTS)
-          .where('isActive', '==', true)
-          .orderBy('name')
-          .get(),
+        q.orderBy('name').get(),
         8000,
         'projects list read'
       );
@@ -107,7 +110,12 @@ async function setConfig(key, value) {
 async function getAuditLogs(limitCount = 50) {
   if (USE_FIREBASE && db) {
     try {
-      const snap = await db.collection('auditLogs')
+      // 2026-05-22 — Phase 2.5: org filter required.
+      let orgId = _currentOrgId() || '';
+      if (!orgId) { try { orgId = await _refreshCurrentOrgId() || ''; } catch (_) {} }
+      let q = db.collection('auditLogs');
+      if (orgId) q = q.where('organizationId', '==', orgId);
+      const snap = await q
         .orderBy('performedAt', 'desc')
         .limit(limitCount)
         .get();
@@ -647,9 +655,41 @@ function _currentOrgId() {
   return '';
 }
 
+// 2026-05-22 — Wait for Firebase Auth to restore its session from
+// IndexedDB before resolving. On cold-open of inspect.html, the page
+// init runs queries before `auth.currentUser` is populated → Firestore
+// rules reject as unauthenticated. This helper bridges that gap by
+// resolving on the first `onAuthStateChanged` fire (or after a 3 s
+// safety timeout so a permanently signed-out user doesn't hang forever).
+let _authSettledPromise = null;
+function _awaitAuthSettled() {
+  if (_authSettledPromise) return _authSettledPromise;
+  _authSettledPromise = new Promise(function (resolve) {
+    if (!auth || typeof auth.onAuthStateChanged !== 'function') return resolve();
+    let done = false;
+    const unsub = auth.onAuthStateChanged(function (u) {
+      if (done) return;
+      done = true;
+      try { unsub(); } catch (_) {}
+      resolve(u);
+    });
+    // Safety net — if auth never settles (offline, blocked, etc.), don't
+    // block forever. 3 s is generous; real restore is < 500 ms.
+    setTimeout(function () {
+      if (done) return;
+      done = true;
+      try { unsub(); } catch (_) {}
+      resolve(null);
+    }, 3000);
+  });
+  return _authSettledPromise;
+}
+
 // Async refresher — call once after sign-in to get the latest claim.
 async function _refreshCurrentOrgId() {
   try {
+    // Wait for auth restoration first — critical on cold page opens.
+    await _awaitAuthSettled();
     if (auth && auth.currentUser && typeof auth.currentUser.getIdTokenResult === 'function') {
       const res = await auth.currentUser.getIdTokenResult();
       const orgId = res && res.claims && res.claims.organizationId;

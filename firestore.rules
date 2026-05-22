@@ -23,17 +23,32 @@ service cloud.firestore {
     // isAuthed() helper now refuses expired tokens so role-gated paths
     // (Force Pass / Unlock / Archive / etc.) get blocked at the rules
     // layer once a user's access window closes.
+    // 2026-05-22 — Earlier draft of this check used
+    //   `request.auth.token.expiresAt == null || ... == 0 || ... < ...`
+    // which rejected EVERY request when the `expiresAt` custom claim
+    // was missing from the token. In Firestore Rules CEL, accessing a
+    // claim that isn't in the token causes the comparison to fail
+    // (treated as undefined, not null) → entire OR chain returns false
+    // → isAuthed() returned false for every signed-in admin → every
+    // collection rule rejected with "Missing or insufficient
+    // permissions". Switched to `keys().hasAny()` so the rule
+    // explicitly tolerates tokens without an `expiresAt` claim
+    // (lifetime by default), and only enforces the expiry comparison
+    // when the claim is present and non-zero.
     function isAuthed() {
       return request.auth != null
-        && (request.auth.token.expiresAt == null
-            || request.auth.token.expiresAt == 0
-            || request.time.toMillis() < request.auth.token.expiresAt);
+        && (
+          !(request.auth.token.keys().hasAny(['expiresAt']))
+          || request.auth.token.expiresAt == 0
+          || request.time.toMillis() < request.auth.token.expiresAt
+        );
     }
     function callerUid() { return request.auth.uid; }
-    function callerOrg() { return request.auth.token.organizationId; }
-    function callerRole() {
-      return request.auth.token.role != null ? request.auth.token.role : "viewer";
-    }
+    // 2026-05-22 — Same CEL gotcha as isAuthed(): a missing custom
+    // claim isn't null, so `.role != null ? ... : "viewer"` errored.
+    // Use `.get('key', default)` to read with an explicit default.
+    function callerOrg()  { return request.auth.token.get('organizationId', ''); }
+    function callerRole() { return request.auth.token.get('role', 'viewer'); }
     function isAdmin()     { return isAuthed() && callerRole() == "admin"; }
     function isManager()   { return isAuthed() && (callerRole() == "manager" || isAdmin()); }
     function isInspector() {

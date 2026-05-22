@@ -1,5 +1,61 @@
 # Retail Inspection App - Progress Log
 
+## 2026-05-22 (PM) — Phase 2.5 post-cutover: 8-layer org-isolation bug fixed
+
+After the cut-over earlier today, admin-page features (User Management,
+Rooms KPI, inspect page, manager submitted/final, defects list) broke in
+multiple combinations on laptop + iPhone Safari + iOS LINE WebView with
+`Missing or insufficient permissions`. Tracked down through a `/debug-mantra`
+session as a chain of **8 separate failures** layered on top of each
+other — every fix below was necessary to get the app fully working under
+Phase 2.5 rules.
+
+### Bug chain — 8 layers
+
+| # | Layer | Root cause | Fix location |
+|---|---|---|---|
+| 1 | UI | User-mgmt row stacked role+date+lifetime vertically, ate 3 lines | `manager.html` — new `.user-row` flex single-line CSS |
+| 2 | Architecture | `users.where('pendingApproval','==',true)` rejected by Firestore rule analyzer even with split `allow get`/`allow list` | Moved to Cloud Function `cloudFn_listUsers` (admin SDK bypasses rules); client calls callable |
+| 3 | Client query | `getUnits` / `getAllInspections` / `getDefects` / `getProjects` / `getAuditLogs` issued `db.collection(X).get()` with **no** `where('organizationId','==',orgId)` filter → static analyzer rejects | Added the filter to every collection query + a `_currentOrgId()` lookup with awaited `_refreshCurrentOrgId()` fallback for cold cache |
+| 4 | Firestore Indexes | New `where('organizationId','==',X) + orderBy(...)` queries required composite indexes that didn't exist → silent runtime reject | Added 7 composite indexes (units, inspections × 2, defects × 3, projects, auditLogs) to `firestore.indexes.json` + deployed |
+| 5 | Firebase init | `src/config/firebase.js` had `let auth = null;` but **never** assigned `auth = firebase.auth()` — all our helpers (`_currentOrgId`, `_refreshCurrentOrgId`, `_awaitAuthSettled`) short-circuited as "no auth available" → query fired before Firebase SDK attached a token | One-line fix in `firebase.js` + a safety try/catch |
+| 6 | Auth race | On cold open, page init fired Firestore queries **before** Firebase Auth finished restoring the user from IndexedDB → request sent unauthenticated → rule reject (even with admin claims in the eventual token) | New `_awaitAuthSettled()` helper that resolves on the first `onAuthStateChanged` fire (3 s safety timeout). Every query/listener now awaits it before issuing the request |
+| 7 | **Rules CEL** | **The killer.** `isAuthed()` checked `request.auth.token.expiresAt == null \|\| ... == 0 \|\| time < ...`. Admin bootstrap script set `{organizationId, role}` only — **no `expiresAt` claim**. CEL treats a missing custom claim as an undefined type that **fails all three comparisons silently** → `isAuthed()` returned `false` for every signed-in admin → every rule reject | `firestore.rules` — rewrote `isAuthed()` to `keys().hasAny(['expiresAt'])` style; switched `callerOrg()` + `callerRole()` to `request.auth.token.get('key', default)` so missing custom claims fall back to sensible defaults instead of breaking comparison chains |
+| 8 | Listeners | All previous fixes touched only `.get()` paths. `watchUnits()` (onSnapshot) AND `anvinest-branding.js` listener (config doc) were still set up pre-auth, without an org filter. Listener channels don't re-authenticate when auth state changes later — they stay rejected for the whole session | `watchUnits` wrapped in an async setup that awaits auth + injects org filter. `anvinest-branding.js` waits for `onAuthStateChanged` before opening its listener. Both now fall back to one-shot `.get()` on listener error so the UI never sticks on "—" |
+
+### Other fixes in the same commit
+
+- iOS LINE WebView OAuth blocked → added a UA-based detector and a Thai "open in Safari / Chrome" help modal; intercepts both the click and the post-redirect `missing initial state` error.
+- `getUnitById()` falls back to `where('unitNumber','==',id).where('organizationId','==',orgId).limit(1)` when the docId lookup misses — handles links that paste the human-readable unit number instead of the generated docId.
+- `createDefectFromItem()` now refuses to write if it can't resolve a non-empty `organizationId` (after refresh attempt) — fails fast with a clear "please sign in again" error instead of a rule-reject.
+- Compact user-mgmt row CSS so a team of 20+ stays scannable; `∞` chip replaces the "Lifetime" checkbox text; row wraps responsively under 760 px.
+
+### Verification (live)
+
+- Laptop · Rooms KPI → real numbers ✓
+- Laptop · `inspect.html?id=CODEX-COMMIT-1779106191135` (unitNumber, not docId) → loads correctly ✓
+- Laptop · Dashboard / Defects / Manager all populated ✓
+- iPhone Safari (cold open) · Rooms KPI shows real numbers ✓ (previously stuck on "—" because of bug #8 — listener path)
+- DevTools console: zero `Missing or insufficient permissions` after refresh
+
+### Cache key progression in this session
+
+`v=20260522-rules-logo` → `syntax-fix` → `org-fixes` → `org-fixes-2` → `org-fixes-3` → `org-indexes` → `auth-settle` → `auth-init` → `diag5` → **`listener-fix`** (live).
+
+### Files changed
+
+`firestore.rules` · `firestore.indexes.json` · `functions/index.js` (new `cloudFn_listUsers`) · `src/config/firebase.js` (auth assignment) · `src/data/firestore.js` (`_awaitAuthSettled` + `_refreshCurrentOrgId` rewrite + `getProjects` / `getAuditLogs` org filter) · `src/data/firestore-units.js` (`getUnits` / `getUnitById` / `watchUnits` org-aware) · `src/data/firestore-inspections.js` (`getInspectionHistory` + `getAllInspections` org-aware) · `src/data/firestore-defects.js` (`createDefectFromItem` org guard + `getDefects` filter) · `assets/js/anvinest-auth.js` (LINE WebView detection + help modal) · `assets/js/anvinest-branding.js` (auth-aware listener setup) · `inspect.html` (pre-warm orgId in init) · `manager.html` (Cloud Function call, compact row CSS) · `index.html` / `dashboard.html` / `defects.html` (cache key bumps).
+
+### Key takeaways for future work
+
+1. **CEL ≠ JavaScript.** When reading custom claims in `firestore.rules`, always use `request.auth.token.get('key', default)` or `keys().hasAny(['key'])` — direct field access fails silently when the claim is missing from the token.
+2. **Phase 2.5 query checklist** for any new collection read: (a) `await _awaitAuthSettled()`, (b) resolve `orgId` via `_currentOrgId()` with `_refreshCurrentOrgId()` fallback, (c) `where('organizationId','==',orgId)` on the query, (d) corresponding composite index in `firestore.indexes.json` if combined with `orderBy`.
+3. **Listeners need extra care.** Pre-auth `onSnapshot()` channels don't recover when auth restores later — wrap listener creation in an async setup that awaits auth, and add a one-shot fallback on listener error so the UI never permanently sticks.
+
+Filed as PT Brain entries under `07-Failure-Library/Failure - firestore-cel-missing-claim.md`, `07-Failure-Library/Failure - firestore-listener-pre-auth.md`, and `08-Personal-Playbooks/Firestore Phase 2.5 Query Checklist.md`.
+
+---
+
 ## 2026-05-22 — Phase 2.5 cut-over: LIVE in production · org isolation enforced
 
 Cut-over completed live in one session. All steps automated except the
