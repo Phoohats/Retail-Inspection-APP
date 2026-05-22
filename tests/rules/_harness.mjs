@@ -20,19 +20,41 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const RULES_PATH = resolve(__dirname, '..', '..', 'firestore.rules');
 const RULES = readFileSync(RULES_PATH, 'utf8');
 
-// Node 24's `--test` runs each test file in its own worker process. We
-// scope the projectId by `process.pid` so concurrent workers don't share
-// emulator state — without this, two files seeding the same docId race
-// each other in a way that only flakes on multi-core machines.
-const PROJECT_ID = `demo-retail-rules-test-${process.pid}`;
+// Node 24's `--test` runs each test file in its own worker process —
+// previously we scoped projectId by `process.pid` so concurrent workers
+// got their own emulator namespace. But the Storage emulator's
+// `firestore.get()` lookups in storage.rules only resolve against the
+// startup project ID (`--project demo-retail-rules-test`), so under
+// pid-scoping the storage rule queried project `demo-retail-rules-test`
+// while our test code seeded docs into project `demo-retail-rules-test-${pid}`
+// → `Null value error` in every storage allow rule.
+//
+// Trade-off: every test file must keep its seed shapes consistent for
+// any docId it shares with another file. Today all sharing is identical-
+// shape (verified manually in /scrutinize follow-up #1) — if you add a
+// seed, grep the other test files first.
+const PROJECT_ID = 'demo-retail-rules-test';
 
 let envSingleton = null;
 
 export async function getEnv() {
   if (!envSingleton) {
+    // Storage rules read here too — `firestore.get()` calls in
+    // storage.rules need both emulators wired into the same env so
+    // the cross-service lookup works at test time.
+    const STORAGE_RULES_PATH = resolve(__dirname, '..', '..', 'storage.rules');
+    let storageBlock = undefined;
+    try {
+      const STORAGE_RULES = readFileSync(STORAGE_RULES_PATH, 'utf8');
+      storageBlock = { rules: STORAGE_RULES, host: '127.0.0.1', port: 9199 };
+    } catch (_e) {
+      // storage.rules missing → skip storage harness; firestore tests
+      // still work.
+    }
     envSingleton = await initializeTestEnvironment({
       projectId: PROJECT_ID,
       firestore: { rules: RULES, host: '127.0.0.1', port: 8080 },
+      ...(storageBlock ? { storage: storageBlock } : {}),
     });
   }
   return envSingleton;
@@ -58,6 +80,17 @@ export async function asUser(uid, claims = {}) {
 export async function asGuest() {
   const e = await getEnv();
   return e.unauthenticatedContext().firestore();
+}
+
+// Storage variants — return the auth/guest context's storage handle.
+// Used by tests/rules/storage.test.mjs.
+export async function asUserStorage(uid, claimsObj = {}) {
+  const e = await getEnv();
+  return e.authenticatedContext(uid, claimsObj).storage();
+}
+export async function asGuestStorage() {
+  const e = await getEnv();
+  return e.unauthenticatedContext().storage();
 }
 
 // Seed the emulator with rules bypassed — used to plant docs that the

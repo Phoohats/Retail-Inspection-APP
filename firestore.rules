@@ -54,7 +54,11 @@ service cloud.firestore {
     function isInspector() {
       return isAuthed() && (callerRole() in ["inspector", "manager", "admin"]);
     }
-    function isContractor() { return isAuthed() && callerRole() == "contractor"; }
+    // NOTE — isContractor() was removed 2026-05-22 (Phase 11.1 follow-up).
+    // The Phase 3 contractor flow will re-introduce it with the matching
+    // defect-update rule change. Keeping a dead helper here forever just
+    // triggers a "Unused function" warning on every deploy; re-adding the
+    // function is a single-line change when Phase 3 lands.
 
     // Org-membership helpers
     // 2026-05-22 (Phase 11.1) — callerOrg() returns '' when the

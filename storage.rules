@@ -2,49 +2,96 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
 
-    // Public Link Mode: anyone with the Hosting URL can read/write evidence images.
-    function isSignedIn() {
-      return true;
-    }
+    // ────────────────────────────────────────────────────────────
+    // Phase 11.1 follow-up (2026-05-22) — Multi-tenant lockdown
+    //
+    // Previous version was a "Public Link Mode" leftover from v3.1:
+    //   isSignedIn() { return true; }
+    //   role()       { return ... ? ... : "admin"; }   // unauth → admin
+    // → anyone with a Hosting URL could read AND write photos across
+    // every tenant. Phase 2.5 locked Firestore down but did not touch
+    // Storage. This file now mirrors the Firestore rules' multi-tenant
+    // semantics:
+    //
+    //   • Caller must be signed in AND carry an `organizationId` claim.
+    //   • Caller's organizationId must match the parent doc's
+    //     organizationId — looked up at evaluation time via
+    //     firestore.get() (one extra read per request, acceptable for
+    //     photo browse cadence).
+    //   • Writers must be inspector / manager / admin.
+    //   • Hard delete is denied everywhere; lifecycle is logical-archive.
+    //
+    // Backward compat: existing photos uploaded under public mode live
+    // at `inspections/{projectId}/{unitId}/{inspectionId}/{itemId}/...`.
+    // Phase 2.5 migration stamped every inspection / defect with
+    // organizationId='org_anvinest', so existing Anvinest users (whose
+    // claims carry the same org) keep access. Anyone WITHOUT that claim
+    // is now denied — exactly the lockdown the Firestore side enforced.
+    // ────────────────────────────────────────────────────────────
 
-    function role() {
-      return request.auth != null && request.auth.token.role != null
-        ? request.auth.token.role
-        : "admin";
+    function callerOrg() {
+      return request.auth != null
+        ? request.auth.token.get('organizationId', '')
+        : '';
     }
-
+    function callerRole() {
+      return request.auth != null
+        ? request.auth.token.get('role', 'viewer')
+        : 'viewer';
+    }
+    function isAuthed() {
+      return request.auth != null && callerOrg() != '';
+    }
     function canWriteEvidence() {
-      return role() in ["admin", "manager", "inspector"];
+      return isAuthed() && callerRole() in ['admin', 'manager', 'inspector'];
     }
-
     function canWriteSignature() {
-      return role() in ["admin", "manager", "inspector"];
+      // Same write gate as evidence for now — manager/admin sign-off
+      // also handled at the inspection rule layer.
+      return isAuthed() && callerRole() in ['admin', 'manager', 'inspector'];
     }
-
     function validImage(maxBytes) {
       return request.resource != null
-        && request.resource.contentType.matches("image/.*")
+        && request.resource.contentType.matches('image/.*')
         && request.resource.size <= maxBytes;
     }
+    function inspectionInCallerOrg(inspectionId) {
+      return isAuthed()
+        && firestore.get(/databases/(default)/documents/inspections/$(inspectionId)).data.organizationId == callerOrg();
+    }
+    function defectInCallerOrg(defectId) {
+      return isAuthed()
+        && firestore.get(/databases/(default)/documents/defects/$(defectId)).data.organizationId == callerOrg();
+    }
 
+    // ─────────────────── inspection evidence photos ───────────────────
     match /inspections/{projectId}/{unitId}/{inspectionId}/{itemId}/{fileName} {
-      allow read: if isSignedIn();
-      allow write: if canWriteEvidence() && validImage(5 * 1024 * 1024);
+      allow read:   if inspectionInCallerOrg(inspectionId);
+      allow write:  if canWriteEvidence()
+                     && inspectionInCallerOrg(inspectionId)
+                     && validImage(5 * 1024 * 1024);
       allow delete: if false;
     }
 
+    // ─────────────────── defect evidence photos ───────────────────────
     match /defects/{projectId}/{unitId}/{defectId}/{fileName} {
-      allow read: if isSignedIn();
-      allow write: if canWriteEvidence() && validImage(5 * 1024 * 1024);
+      allow read:   if defectInCallerOrg(defectId);
+      allow write:  if canWriteEvidence()
+                     && defectInCallerOrg(defectId)
+                     && validImage(5 * 1024 * 1024);
       allow delete: if false;
     }
 
+    // ─────────────────── signature images ─────────────────────────────
     match /signatures/{projectId}/{unitId}/{inspectionId}/{fileName} {
-      allow read: if isSignedIn();
-      allow write: if canWriteSignature() && validImage(2 * 1024 * 1024);
+      allow read:   if inspectionInCallerOrg(inspectionId);
+      allow write:  if canWriteSignature()
+                     && inspectionInCallerOrg(inspectionId)
+                     && validImage(2 * 1024 * 1024);
       allow delete: if false;
     }
 
+    // ─────────────────── catch-all DENY ───────────────────────────────
     match /{allPaths=**} {
       allow read, write: if false;
     }

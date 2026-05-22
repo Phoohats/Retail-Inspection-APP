@@ -19,7 +19,7 @@
     "deploy:hosting": "npx -y firebase-tools@latest deploy --only hosting",
     "deploy:verify": "node scripts/verify-deploy.js",
     "deploy": "npx -y firebase-tools@latest deploy",
-    "check:rules": "npx -y firebase-tools@latest emulators:exec --only firestore --project demo-retail-rules-test \"node --test tests/rules/users.test.mjs tests/rules/inspections.test.mjs tests/rules/defects.test.mjs tests/rules/units.test.mjs tests/rules/projects.test.mjs tests/rules/project-members.test.mjs tests/rules/photos.test.mjs tests/rules/audit-logs.test.mjs tests/rules/org-isolation.test.mjs\"",
+    "check:rules": "npx -y firebase-tools@latest emulators:exec --only firestore,storage --project demo-retail-rules-test \"node --test tests/rules/users.test.mjs tests/rules/inspections.test.mjs tests/rules/defects.test.mjs tests/rules/units.test.mjs tests/rules/projects.test.mjs tests/rules/project-members.test.mjs tests/rules/photos.test.mjs tests/rules/checklist-templates.test.mjs tests/rules/audit-logs.test.mjs tests/rules/org-isolation.test.mjs tests/rules/storage.test.mjs\"",
     "check:all": "npm run check && npm run check:rules"
   },
   "devDependencies": {

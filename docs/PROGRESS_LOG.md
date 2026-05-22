@@ -1,5 +1,120 @@
 # Retail Inspection App - Progress Log
 
+## 2026-05-22 (Night) — Phase 11.1 follow-up #3: storage.rules lockdown + checklist-templates + dead-helper cleanup
+
+Triple bundle: closed the small items + uncovered (and patched + deployed)
+a second public-mode leftover from v3.1 that Phase 2.5 missed entirely.
+
+### Security finding — `storage.rules` was still in Public Link Mode
+
+Before: any URL holder could read AND write every photo/signature across
+every tenant. The function `isSignedIn() { return true; }` and the
+`role()` default `"admin"` for unauthenticated callers meant Storage
+was effectively wide open. Phase 2.5 locked Firestore but didn't touch
+this file.
+
+After: rewrote storage.rules to mirror Firestore's multi-tenant
+semantics. Caller must be signed in, must carry an `organizationId`
+claim, and the parent inspection/defect doc (looked up via
+`firestore.get()` from inside the storage rule) must share that org.
+Writes additionally require `role in [admin, manager, inspector]`.
+Hard delete denied everywhere.
+
+Trade-off accepted: one extra Firestore read per Storage operation
+(rate-limited but tolerable for photo browse cadence). Future refactor
+could encode `orgId` into the path itself to avoid the lookup, but
+that needs client + migration work.
+
+Deployed live via `npm run deploy:rules` — both firestore.rules and
+storage.rules released.
+
+### Storage test suite
+
+`tests/rules/storage.test.mjs` — 13 tests. Covers read/write/delete for
+inspection photos, defect photos, and signatures, plus a regression
+test for the Phase 11.1 empty-org claim trap on the storage side
+(no-claim caller cannot read inspection photo).
+
+**Gotcha hit during setup**: pid-scoped projectIds from follow-up #1
+broke the storage rules' `firestore.get()` lookups. The Storage
+emulator's rule engine resolves the cross-service lookup against the
+startup project (`--project demo-retail-rules-test`), but pid-scoping
+seeded our docs into `demo-retail-rules-test-${pid}`. Result: every
+`firestore.get(...).data.organizationId` evaluated to null, triggering
+a "Null value error" at the rule and denying every same-org request.
+
+Resolution: reverted to a single fixed projectId. Documented the
+trade-off in `_harness.mjs` — every test file must keep seed shapes
+consistent for any docId it shares with another file. Currently all
+sharing is identical-shape (verified manually).
+
+### Other items in this commit
+
+- `tests/rules/checklist-templates.test.mjs` — 12 tests. Closes the
+  last per-collection coverage gap. System-level read explicitly
+  verified (cross-tenant CAN read templates by design).
+- `firestore.rules` — removed `isContractor` dead helper. Phase 3
+  contractor flow will re-introduce it alongside the matching defect
+  update rule. Cleared the "Unused function" deploy warning.
+
+### Test result
+
+```
+ℹ tests 135   ℹ pass 135   ℹ fail 0
+```
+
+Up from 110 → 66 → 56 at first ship.
+
+### Live deploy summary
+
+Both rule files re-released to production via
+`firebase deploy --only firestore:rules,storage`:
+- `firestore.rules` → `cloud.firestore`
+- `storage.rules` → `firebase.storage`
+
+### ⚠️ Surfaced for Phase 11.3+ — DO NOT IGNORE
+
+Discovered while reading `functions/index.js` to plan Phase 11.2 CF
+tests. `roleFrom()` at line 10-14 defaults UNAUTHENTICATED callers to
+`role = "admin"`:
+
+```js
+function roleFrom(request) {
+  if (!request.auth) return "admin";
+  return request.auth.token.role || "viewer";
+}
+```
+
+Every `cloudFn_*` that calls `assertRole(request, ["admin", ...])`
+will let an anonymous attacker through with admin privileges. No
+downstream `organizationId` check exists either — the function
+operates on any `inspectionId` the attacker can guess.
+
+**Severity**: higher than the storage.rules finding. Storage was
+readable; Functions are MUTABLE. Anonymous attacker can:
+- `cloudFn_signOffInspection` — sign off any inspection, mark final, lock
+- `cloudFn_overrideResult` — override the result to pass/fail
+- `cloudFn_unlockInspection` — unlock any locked inspection
+- `cloudFn_archiveUnit` — archive any unit
+- `cloudFn_waiveDefect` — waive any defect
+
+CF unit tests are blocked on this — writing them now would either
+codify the broken behavior (tests pass) or fail loudly. Decision
+needed from the user before proceeding to Phase 11.2 CF tests:
+patch + redeploy functions, or scope as a separate hardening task.
+
+Concrete patch:
+```js
+function roleFrom(request) {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in required.");
+  return request.auth.token.role || "viewer";
+}
+```
+Plus a per-function org check: load the target doc, compare
+`doc.organizationId` to `request.auth.token.organizationId`.
+
+---
+
 ## 2026-05-22 (Late Evening +1) — Phase 11.1 follow-up #2: tenant-collection coverage
 
 Closed the remaining /scrutinize coverage gap. Added per-collection
