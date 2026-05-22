@@ -57,11 +57,18 @@ service cloud.firestore {
     function isContractor() { return isAuthed() && callerRole() == "contractor"; }
 
     // Org-membership helpers
+    // 2026-05-22 (Phase 11.1) — callerOrg() returns '' when the
+    // organizationId claim is missing (see .get() default above). That
+    // makes `callerOrg() != null` always true and lets a no-claim user
+    // read/write docs whose organizationId is also '' (covert channel
+    // + storage abuse). Compare against '' instead of null so missing
+    // claims are rejected at the rules layer, same way the expiresAt
+    // CEL trap was fixed earlier in this file.
     function sameOrg(doc) {
-      return isAuthed() && callerOrg() != null && doc.organizationId == callerOrg();
+      return isAuthed() && callerOrg() != '' && doc.organizationId == callerOrg();
     }
     function creatingInOwnOrg() {
-      return isAuthed() && callerOrg() != null
+      return isAuthed() && callerOrg() != ''
           && request.resource.data.organizationId == callerOrg();
     }
     // For updates: forbid org-id transfer (cannot move a doc to another org)
