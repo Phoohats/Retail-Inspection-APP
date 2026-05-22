@@ -1,5 +1,132 @@
 # Retail Inspection App - Progress Log
 
+## 2026-05-22 (Late Night) — Phase 11.1 follow-up #4: Cloud Functions auth + org-isolation lockdown
+
+Third (and biggest) security finding closed: every state-mutating
+`cloudFn_*` was bypassable without authentication. Patched the auth
+gate, added per-function tenant isolation, wired up Cloud-Function
+unit tests, and redeployed all 14 functions.
+
+### Security finding — `roleFrom()` defaulted unauth → `"admin"`
+
+The `functions/index.js:10-14` helper looked defensive but failed open
+in the worst possible way:
+
+```js
+function roleFrom(request) {
+  if (!request.auth) return "admin";
+  ...
+}
+```
+
+Any anonymous HTTP call to a callable endpoint passed `assertRole(["admin", ...])`
+and proceeded as `PUBLIC_USER_ID`. Worse, the functions did NO downstream
+tenant check — `inspectionId`/`defectId`/`unitId` from the request was
+used directly to look up + mutate Firestore. So an attacker who could
+guess any docId could:
+
+- `cloudFn_signOffInspection` — sign off any inspection across any
+  tenant, mark `isFinal: true`, lock it
+- `cloudFn_overrideResult` — rewrite `overallResult` to anything
+- `cloudFn_unlockInspection` — unlock any signed inspection
+- `cloudFn_archiveUnit` — archive any unit
+- `cloudFn_waiveDefect` — waive any defect
+- `cloudFn_submitInspection` — submit any draft inspection
+
+Higher blast radius than the parallel storage.rules finding because
+these endpoints are MUTABLE. This was the third leftover from v3.1
+public-link mode that Phase 2.5 missed; pattern-completed the audit.
+
+### Patch
+
+`functions/index.js`:
+
+- `roleFrom()` removed; folded into a hardened `assertRole()` that
+  requires (a) `request.auth` exists, (b) caller's `role` matches the
+  allow-list, (c) `organizationId` claim is non-empty. Returns
+  `{ uid, role, callerOrg }` for downstream use.
+- New helper `assertSameOrg(callerOrg, docData)` — call after loading
+  the target doc to deny cross-tenant access.
+- Patched 6 functions: `cloudFn_submitInspection`,
+  `cloudFn_signOffInspection`, `cloudFn_overrideResult`,
+  `cloudFn_waiveDefect`, `cloudFn_archiveUnit`, `cloudFn_unlockInspection`.
+- Side-fix: `cloudFn_submitInspection` now stamps
+  `organizationId: callerOrg` on every auto-created defect. Pre-fix,
+  defects created during submit had no `organizationId`, making them
+  unreadable from clients under Phase 2.5 rules (a quiet data bug
+  that piggybacked on the auth bug).
+- Audit log writes from `cloudFn_overrideResult`, `cloudFn_waiveDefect`,
+  `cloudFn_archiveUnit`, `cloudFn_unlockInspection` now also include
+  `organizationId: callerOrg` so the auditLog query rule (which uses
+  `sameOrg(resource.data)`) can return them.
+- Removed `PUBLIC_USER_ID` constant — no longer reachable.
+
+### CF unit-test infrastructure
+
+- `tests/functions/cloud-functions.test.js` — 15 tests using
+  `firebase-functions-test` against the Firestore Emulator
+  (`FIRESTORE_EMULATOR_HOST=127.0.0.1:8080`).
+- Coverage: anonymous-caller regression tests for all 3 critical
+  functions, plus cross-tenant denial, role-too-low denial, wrong-org
+  admin denial, short-reason invalid-argument, and one happy-path
+  success per function.
+- New `check:functions` script + `check:all` now chains
+  `check + check:rules + check:functions`.
+- New devDeps: `firebase-admin`, `firebase-functions`,
+  `firebase-functions-test`.
+
+### Storage harness gotcha hit (and fixed) along the way
+
+After adding the storage emulator wiring to `_harness.mjs`, 11 parallel
+test-file workers serialized against the storage emulator's
+single-threaded rule-upload endpoint. The last 2 workers in the queue
+hit Node's undici `HeadersTimeoutError` (5 min) and 28 tests failed.
+
+Fix: gated the storage block behind a check of `process.argv` — only
+the worker running `storage.test.mjs` includes the storage block in
+`initializeTestEnvironment`. Other workers stay firestore-only.
+
+### Test result
+
+```
+ℹ tests 135 (rules)   ℹ pass 135   ℹ fail 0
+ℹ tests  15 (functions) ℹ pass  15   ℹ fail 0
+```
+
+150 / 150 total across both suites. Up from 135 → 110 → 66 → 56.
+
+### Deploy summary
+
+- `firebase deploy --only firestore:rules,storage` — both already live
+  from follow-up #3 commit; re-released as a no-op.
+- `firebase deploy --only functions` — all 14 functions updated, no
+  schema migration needed. Anonymous callers now return
+  `unauthenticated` (HTTP 401-equivalent) on every callable endpoint.
+
+### Phase 11.1 follow-up series — complete
+
+Started as a 4-finding /scrutinize close-out. Ended with three real
+security patches (Firestore empty-org trap, Storage public-link mode,
+Functions unauth-as-admin), plus 150 regression tests gating all three.
+All v3.1 public-link leftovers from the multi-tenant migration are now
+accounted for.
+
+### Still deferred to Phase 11.3+
+
+- Cloud Function tests for the user-management endpoints
+  (`cloudFn_requestAccess`, `cloudFn_approveUser`,
+  `cloudFn_updateUserRole`, `cloudFn_revokeUserAccess`,
+  `cloudFn_listUsers`, `adminSetUserClaims`). These already had auth
+  checks pre-fix so they were not part of the urgent patch, but should
+  still be unit-tested in due course.
+- `cloudFn_submitInspection` happy-path tests (computed result counts,
+  auto-defect creation).
+- `cloudFn_archiveUnit` + `cloudFn_waiveDefect` happy-path tests.
+- Conflict handling for simultaneous draft edits.
+- Photo binary retry queue.
+
+---
+
 ## 2026-05-22 (Night) — Phase 11.1 follow-up #3: storage.rules lockdown + checklist-templates + dead-helper cleanup
 
 Triple bundle: closed the small items + uncovered (and patched + deployed)
@@ -72,46 +199,7 @@ Both rule files re-released to production via
 - `firestore.rules` → `cloud.firestore`
 - `storage.rules` → `firebase.storage`
 
-### ⚠️ Surfaced for Phase 11.3+ — DO NOT IGNORE
-
-Discovered while reading `functions/index.js` to plan Phase 11.2 CF
-tests. `roleFrom()` at line 10-14 defaults UNAUTHENTICATED callers to
-`role = "admin"`:
-
-```js
-function roleFrom(request) {
-  if (!request.auth) return "admin";
-  return request.auth.token.role || "viewer";
-}
-```
-
-Every `cloudFn_*` that calls `assertRole(request, ["admin", ...])`
-will let an anonymous attacker through with admin privileges. No
-downstream `organizationId` check exists either — the function
-operates on any `inspectionId` the attacker can guess.
-
-**Severity**: higher than the storage.rules finding. Storage was
-readable; Functions are MUTABLE. Anonymous attacker can:
-- `cloudFn_signOffInspection` — sign off any inspection, mark final, lock
-- `cloudFn_overrideResult` — override the result to pass/fail
-- `cloudFn_unlockInspection` — unlock any locked inspection
-- `cloudFn_archiveUnit` — archive any unit
-- `cloudFn_waiveDefect` — waive any defect
-
-CF unit tests are blocked on this — writing them now would either
-codify the broken behavior (tests pass) or fail loudly. Decision
-needed from the user before proceeding to Phase 11.2 CF tests:
-patch + redeploy functions, or scope as a separate hardening task.
-
-Concrete patch:
-```js
-function roleFrom(request) {
-  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in required.");
-  return request.auth.token.role || "viewer";
-}
-```
-Plus a per-function org check: load the target doc, compare
-`doc.organizationId` to `request.auth.token.organizationId`.
+### ⚠️ Triggered Phase 11.1 follow-up #4 — see entry above this one.
 
 ---
 

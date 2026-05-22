@@ -39,17 +39,25 @@ let envSingleton = null;
 
 export async function getEnv() {
   if (!envSingleton) {
-    // Storage rules read here too — `firestore.get()` calls in
-    // storage.rules need both emulators wired into the same env so
-    // the cross-service lookup works at test time.
-    const STORAGE_RULES_PATH = resolve(__dirname, '..', '..', 'storage.rules');
+    // Storage block opt-in: only the storage test file actually needs
+    // the storage emulator wired into its env. Including the block in
+    // every test worker serializes 11 parallel workers against the
+    // storage emulator's single-threaded rule-upload endpoint and
+    // exhausts the undici fetch timeout (HeadersTimeoutError after 5
+    // min) on the last few workers in the queue. The flag below sniffs
+    // `process.argv` — under Node 24 `--test`, each worker's argv lists
+    // its own test file path.
+    const needsStorage = process.argv.some((a) => a && a.includes('storage.test'));
     let storageBlock = undefined;
-    try {
-      const STORAGE_RULES = readFileSync(STORAGE_RULES_PATH, 'utf8');
-      storageBlock = { rules: STORAGE_RULES, host: '127.0.0.1', port: 9199 };
-    } catch (_e) {
-      // storage.rules missing → skip storage harness; firestore tests
-      // still work.
+    if (needsStorage) {
+      const STORAGE_RULES_PATH = resolve(__dirname, '..', '..', 'storage.rules');
+      try {
+        const STORAGE_RULES = readFileSync(STORAGE_RULES_PATH, 'utf8');
+        storageBlock = { rules: STORAGE_RULES, host: '127.0.0.1', port: 9199 };
+      } catch (_e) {
+        // storage.rules missing → continue without storage; tests will
+        // surface the error in their own way.
+      }
     }
     envSingleton = await initializeTestEnvironment({
       projectId: PROJECT_ID,

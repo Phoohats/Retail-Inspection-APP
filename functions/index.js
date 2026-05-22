@@ -5,19 +5,46 @@ const { onCall, HttpsError } = require("firebase-functions/v2/https");
 admin.initializeApp();
 const db = admin.firestore();
 const FieldValue = admin.firestore.FieldValue;
-const PUBLIC_USER_ID = "public-link-user";
 
-function roleFrom(request) {
-  if (!request.auth) return "admin";
-  return request.auth && request.auth.token && request.auth.token.role
-    ? request.auth.token.role
-    : "viewer";
-}
+// 2026-05-22 (Phase 11.1 follow-up #4) — Authentication is now required
+// for every state-mutating cloudFn_*. The pre-fix `roleFrom()` defaulted
+// unauthenticated callers to `"admin"` (a v3.1 public-link-mode leftover
+// that Phase 2.5 missed). That let anonymous attackers sign off
+// inspections, override results, unlock locked records, and archive
+// units. Functions are mutable so this was higher-severity than the
+// parallel storage.rules + firestore.rules empty-org claim traps.
+//
+// assertRole() now enforces:
+//   1. request.auth exists (caller is authenticated)
+//   2. The token carries a non-empty `organizationId` claim
+//   3. The caller's role is in the `allowed` list
+// and returns { uid, role, callerOrg } for downstream org-isolation
+// checks via assertSameOrg().
 
 function assertRole(request, allowed) {
-  const role = roleFrom(request);
-  if (!allowed.includes(role)) throw new HttpsError("permission-denied", "Insufficient role.");
-  return { uid: request.auth ? request.auth.uid : PUBLIC_USER_ID, role };
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "Sign in required.");
+  }
+  const token = request.auth.token || {};
+  const role = token.role || "viewer";
+  if (!allowed.includes(role)) {
+    throw new HttpsError("permission-denied", "Insufficient role.");
+  }
+  const callerOrg = token.organizationId;
+  if (!callerOrg) {
+    throw new HttpsError("permission-denied", "Missing organizationId claim.");
+  }
+  return { uid: request.auth.uid, role, callerOrg };
+}
+
+// Compare the document's organizationId to the caller's claim — call
+// this right after loading the target doc to prevent cross-tenant
+// mutation. Throws permission-denied on mismatch so the client gets a
+// consistent error code regardless of which collection the doc lives in.
+function assertSameOrg(callerOrg, docData) {
+  if (!docData || docData.organizationId !== callerOrg) {
+    throw new HttpsError("permission-denied", "Cross-tenant access denied.");
+  }
 }
 
 function actorName(request, uid) {
@@ -54,7 +81,7 @@ function computeResult(items) {
 }
 
 exports.cloudFn_submitInspection = onCall(async (request) => {
-  const { uid } = assertRole(request, ["admin", "manager", "inspector"]);
+  const { uid, callerOrg } = assertRole(request, ["admin", "manager", "inspector"]);
   const inspectionId = request.data && request.data.inspectionId;
   if (!inspectionId) throw new HttpsError("invalid-argument", "inspectionId is required.");
 
@@ -65,6 +92,7 @@ exports.cloudFn_submitInspection = onCall(async (request) => {
     const inspSnap = await tx.get(inspRef);
     if (!inspSnap.exists) throw new HttpsError("not-found", "Inspection not found.");
     const inspection = { id: inspSnap.id, ...inspSnap.data() };
+    assertSameOrg(callerOrg, inspection);
     if (inspection.isFinal) throw new HttpsError("failed-precondition", "Inspection is locked.");
     if (inspection.workflowStatus !== "draft") throw new HttpsError("failed-precondition", "Only draft inspections can be submitted.");
 
@@ -90,6 +118,7 @@ exports.cloudFn_submitInspection = onCall(async (request) => {
         fixNotes: "",
         photos: item.photos || [],
         isArchived: false,
+        organizationId: callerOrg,
         createdBy: uid,
         updatedBy: uid,
         createdAt: FieldValue.serverTimestamp(),
@@ -127,7 +156,7 @@ exports.cloudFn_submitInspection = onCall(async (request) => {
 });
 
 exports.cloudFn_signOffInspection = onCall(async (request) => {
-  const { uid } = assertRole(request, ["admin", "manager"]);
+  const { uid, callerOrg } = assertRole(request, ["admin", "manager"]);
   const {
     inspectionId,
     staffName = "",
@@ -154,6 +183,7 @@ exports.cloudFn_signOffInspection = onCall(async (request) => {
     const inspSnap = await tx.get(inspRef);
     if (!inspSnap.exists) throw new HttpsError("not-found", "Inspection not found.");
     const inspection = inspSnap.data();
+    assertSameOrg(callerOrg, inspection);
     if (inspection.workflowStatus !== "submitted") throw new HttpsError("failed-precondition", "Inspection must be submitted before sign-off.");
     if (inspection.isFinal) throw new HttpsError("failed-precondition", "Inspection is already final.");
 
@@ -202,7 +232,7 @@ exports.cloudFn_signOffInspection = onCall(async (request) => {
 });
 
 exports.cloudFn_overrideResult = onCall(async (request) => {
-  const { uid } = assertRole(request, ["admin", "manager"]);
+  const { uid, callerOrg } = assertRole(request, ["admin", "manager"]);
   const { inspectionId, newResult, reason } = request.data || {};
   if (!inspectionId || !newResult || !reason || reason.length < 10) {
     throw new HttpsError("invalid-argument", "inspectionId, newResult, and reason are required.");
@@ -212,6 +242,7 @@ exports.cloudFn_overrideResult = onCall(async (request) => {
     const snap = await tx.get(inspRef);
     if (!snap.exists) throw new HttpsError("not-found", "Inspection not found.");
     const before = snap.data();
+    assertSameOrg(callerOrg, before);
     const auditRef = db.collection("auditLogs").doc();
     tx.set(auditRef, {
       targetType: "inspection",
@@ -220,6 +251,7 @@ exports.cloudFn_overrideResult = onCall(async (request) => {
       before: { overallResult: before.overallResult, overallResultSource: before.overallResultSource },
       after: { overallResult: newResult, overallResultSource: "manager_override" },
       reason,
+      organizationId: callerOrg,
       performedBy: uid,
       performedAt: FieldValue.serverTimestamp()
     });
@@ -234,7 +266,7 @@ exports.cloudFn_overrideResult = onCall(async (request) => {
 });
 
 exports.cloudFn_waiveDefect = onCall(async (request) => {
-  const { uid } = assertRole(request, ["admin", "manager"]);
+  const { uid, callerOrg } = assertRole(request, ["admin", "manager"]);
   const { defectId, reason } = request.data || {};
   if (!defectId || !reason || reason.length < 10) throw new HttpsError("invalid-argument", "defectId and reason are required.");
   const ref = db.collection("defects").doc(defectId);
@@ -242,6 +274,7 @@ exports.cloudFn_waiveDefect = onCall(async (request) => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw new HttpsError("not-found", "Defect not found.");
     const before = snap.data();
+    assertSameOrg(callerOrg, before);
     tx.set(db.collection("auditLogs").doc(), {
       targetType: "defect",
       targetId: defectId,
@@ -249,6 +282,7 @@ exports.cloudFn_waiveDefect = onCall(async (request) => {
       before: { status: before.status },
       after: { status: "waived" },
       reason,
+      organizationId: callerOrg,
       performedBy: uid,
       performedAt: FieldValue.serverTimestamp()
     });
@@ -265,20 +299,23 @@ exports.cloudFn_waiveDefect = onCall(async (request) => {
 });
 
 exports.cloudFn_archiveUnit = onCall(async (request) => {
-  const { uid } = assertRole(request, ["admin", "manager"]);
+  const { uid, callerOrg } = assertRole(request, ["admin", "manager"]);
   const { unitId, reason } = request.data || {};
   if (!unitId || !reason || reason.length < 10) throw new HttpsError("invalid-argument", "unitId and reason are required.");
   const ref = db.collection("units").doc(unitId);
   await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw new HttpsError("not-found", "Unit not found.");
+    const before = snap.data();
+    assertSameOrg(callerOrg, before);
     tx.set(db.collection("auditLogs").doc(), {
       targetType: "unit",
       targetId: unitId,
       action: "archive_unit",
-      before: { isArchived: snap.data().isArchived || false },
+      before: { isArchived: before.isArchived || false },
       after: { isArchived: true },
       reason,
+      organizationId: callerOrg,
       performedBy: uid,
       performedAt: FieldValue.serverTimestamp()
     });
@@ -294,20 +331,23 @@ exports.cloudFn_archiveUnit = onCall(async (request) => {
 });
 
 exports.cloudFn_unlockInspection = onCall(async (request) => {
-  const { uid } = assertRole(request, ["admin"]);
+  const { uid, callerOrg } = assertRole(request, ["admin"]);
   const { inspectionId, reason } = request.data || {};
   if (!inspectionId || !reason || reason.length < 20) throw new HttpsError("invalid-argument", "inspectionId and a detailed reason are required.");
   const ref = db.collection("inspections").doc(inspectionId);
   await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw new HttpsError("not-found", "Inspection not found.");
+    const before = snap.data();
+    assertSameOrg(callerOrg, before);
     tx.set(db.collection("auditLogs").doc(), {
       targetType: "inspection",
       targetId: inspectionId,
       action: "unlock_inspection",
-      before: { isFinal: true, workflowStatus: snap.data().workflowStatus },
+      before: { isFinal: true, workflowStatus: before.workflowStatus },
       after: { isFinal: false, workflowStatus: "draft" },
       reason,
+      organizationId: callerOrg,
       performedBy: uid,
       performedAt: FieldValue.serverTimestamp()
     });

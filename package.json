@@ -20,10 +20,14 @@
     "deploy:verify": "node scripts/verify-deploy.js",
     "deploy": "npx -y firebase-tools@latest deploy",
     "check:rules": "npx -y firebase-tools@latest emulators:exec --only firestore,storage --project demo-retail-rules-test \"node --test tests/rules/users.test.mjs tests/rules/inspections.test.mjs tests/rules/defects.test.mjs tests/rules/units.test.mjs tests/rules/projects.test.mjs tests/rules/project-members.test.mjs tests/rules/photos.test.mjs tests/rules/checklist-templates.test.mjs tests/rules/audit-logs.test.mjs tests/rules/org-isolation.test.mjs tests/rules/storage.test.mjs\"",
-    "check:all": "npm run check && npm run check:rules"
+    "check:all": "npm run check && npm run check:rules && npm run check:functions",
+    "check:functions": "npx -y firebase-tools@latest emulators:exec --only firestore --project demo-retail-functions-test \"node --test tests/functions/cloud-functions.test.js\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^4.0.1",
-    "firebase": "^11.1.0"
+    "firebase": "^11.1.0",
+    "firebase-admin": "^13.10.0",
+    "firebase-functions": "^7.2.5",
+    "firebase-functions-test": "^3.5.0"
   }
 }
