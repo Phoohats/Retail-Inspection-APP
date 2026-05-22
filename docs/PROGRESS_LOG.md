@@ -1,5 +1,62 @@
 # Retail Inspection App - Progress Log
 
+## 2026-05-22 (Late Evening +1) — Phase 11.1 follow-up #2: tenant-collection coverage
+
+Closed the remaining /scrutinize coverage gap. Added per-collection
+regression tests for the four tenant collections that were only
+covered transitively through the shared `sameOrg` / `creatingInOwnOrg`
+helpers.
+
+### New test files (44 tests)
+
+- `tests/rules/units.test.mjs` — 18 tests. Read + create with required
+  keys + status=pending guard + admin-only delete + tenant-jump deny.
+  Includes the `units/{}/pii` subcollection — verifies inspectors
+  cannot see PII even in their own org, cross-tenant managers
+  cannot read PII.
+- `tests/rules/projects.test.mjs` — 11 tests. Manager-only create with
+  `createdBy=self` enforcement; inspector read but no write; delete
+  always denied.
+- `tests/rules/project-members.test.mjs` — 8 tests. Manager-only
+  create/update; delete denied.
+- `tests/rules/photos.test.mjs` — 7 tests. Read-only from clients
+  (binary writes flow through Cloud Function + Storage rules);
+  includes a no-claim regression for the Phase 11.1 empty-org trap.
+
+### Test result
+
+```
+ℹ tests 110   ℹ pass 110   ℹ fail 0
+```
+
+Up from 66 (which was up from 56 at first ship). Every collection
+gated by `firestore.rules` now has explicit per-collection coverage
+except `checklistTemplates` (system-level read, low blast radius).
+
+### Notable tests-of-tests
+
+- The PII subcollection test exercises the `get()` cross-document
+  lookup in the rule (`firestore.rules:108-109`) — the only place
+  rules do a parent-doc read. Cross-tenant manager attempting to read
+  PII is denied because the parent unit's `organizationId` doesn't
+  match the caller's claim.
+- Photos collection has a `REGRESSION: no-claim caller cannot read`
+  test that exercises the empty-org trap fix specifically for photos
+  — covering the third tenant collection in the regression matrix
+  (after inspections and auditLogs).
+
+### Still deferred to Phase 11.2 / 11.3
+
+- `checklistTemplates` + `versions` — system-level shared read; lower
+  priority. One test would round out the coverage.
+- `isContractor` dead helper — wait for Phase 3 contractor work.
+- Cloud Function unit tests (Manager Force-Pass / Unlock / Archive
+  role checks).
+- Conflict handling for simultaneous draft edits.
+- Photo binary retry queue + storage.rules tests.
+
+---
+
 ## 2026-05-22 (Late Evening) — Phase 11.1 follow-up after /scrutinize review
 
 Acted on the /scrutinize findings from the initial Phase 11.1 ship.
