@@ -1,0 +1,167 @@
+/* ============================================================
+   PiChang Platform Theme — base layer for all white-label tenants
+   Loaded AFTER components.css, BEFORE the tenant overlay
+   (anvinest-theme.css). Tenant themes override the brand palette;
+   PiChang owns the typography system, hairline borders, and the
+   "Powered by" attribution.
+
+   Created 2026-05-22 (Phase 1 of the post-Phase-11 design refresh).
+   Architectural goal: PiChang = platform (default + always loaded);
+   Anvinest = current tenant (override layer). When a new tenant
+   onboards, drop in xxx-theme.css instead of editing PiChang.
+   ============================================================ */
+
+:root {
+  /* ── Typography stack ──────────────────────────────────────── */
+  --pi-serif: "Cormorant Garamond", "Sarabun", Georgia, "Times New Roman", serif;
+  --pi-mono:  "JetBrains Mono", ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+  /* Body sans stays Inter+Sarabun per anvinest-theme — PiChang only
+     introduces serif (display) + mono (data) faces. */
+
+  /* ── PiChang-owned tokens (tenant themes may reference) ───── */
+  --pi-line-hair:  rgba(15, 78, 73, 0.06);
+  --pi-line:       rgba(15, 78, 73, 0.12);
+  --pi-gold-soft:  #FBF6EC;
+  --pi-gold-line:  #EAD4AD;
+}
+
+/* ── App header title → serif uppercase ──────────────────────
+   Existing markup keeps the Anvinest SVG arch logo on the left
+   (= tenant brand mark); PiChang upgrades only the typography of
+   the title text so the masthead reads as an editorial header
+   rather than a generic app chrome. */
+.app-header .header-title h1 {
+  font-family: var(--pi-serif) !important;
+  font-weight: 600 !important;
+  font-size: 18px !important;
+  letter-spacing: 0.14em !important;
+  text-transform: uppercase !important;
+  line-height: 1.15 !important;
+}
+.app-header .header-title p {
+  font-family: "Inter", "Sarabun", sans-serif !important;
+  font-size: 10px !important;
+  letter-spacing: 0.10em !important;
+  text-transform: uppercase !important;
+  opacity: 0.72;
+  margin-top: 3px !important;
+}
+
+/* ── Powered by footer (platform attribution) ────────────────
+   Sits at the very bottom of every page. Subtle, low-emphasis —
+   the tenant brand stays dominant. Compatible with the existing
+   sticky bottom-bar and bottom-nav on mobile (those are
+   fixed-positioned and overlay the footer when visible). */
+.pi-powered-by {
+  padding: 20px 24px 28px;
+  border-top: 1px solid var(--pi-line-hair);
+  background: var(--anv-page, #F6F8F7);
+  text-align: center;
+  font-family: "Inter", sans-serif;
+  position: relative;
+  z-index: 1;
+}
+.pi-powered-by-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  letter-spacing: 0.10em;
+  color: rgba(15, 78, 73, 0.55);
+  font-weight: 500;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.pi-mark {
+  font-family: var(--pi-serif);
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--anv-brand-2, #0F4E49);
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+.pi-mark-th {
+  font-family: "Sarabun", sans-serif;
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--anv-brand, #176A61);
+  text-transform: none;
+}
+.pi-mark-by {
+  color: var(--anv-gold, #B88A44);
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  font-size: 9px;
+}
+.pi-dot { color: var(--anv-gold, #B88A44); }
+
+/* Push footer below the mobile bottom-nav so it doesn't get hidden
+   underneath the fixed nav on phones. The bottom-nav reserves
+   ~60-70 px on mobile per components.css. */
+@media (max-width: 1079px) {
+  .pi-powered-by {
+    margin-bottom: 64px;
+  }
+}
+
+/* ── Utility classes for Phase 2 component redesigns ─────────
+   These are introduced now so the markup can adopt them
+   incrementally without a big-bang re-skin. Mostly unused in
+   Phase 1 — every existing component keeps working untouched. */
+
+.pi-mono {
+  font-family: var(--pi-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.pi-serif-num {
+  font-family: var(--pi-serif);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  font-variant-numeric: lining-nums;
+}
+
+.pi-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 2px;
+  font-family: "Inter", sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  border: 1px solid currentColor;
+  background: transparent;
+}
+.pi-pill::before {
+  content: "■";
+  font-family: monospace;
+  font-size: 8px;
+  line-height: 1;
+}
+.pi-pill.pass { color: #2D6B4F; background: rgba(45, 107, 79, 0.06); }
+.pi-pill.warn { color: #B47817; background: rgba(180, 120, 23, 0.06); }
+.pi-pill.fail { color: #9B2D24; background: rgba(155, 45, 36, 0.06); }
+.pi-pill.draft { color: var(--anv-muted, #687775); background: rgba(138, 150, 148, 0.08); }
+.pi-pill.signed {
+  color: var(--anv-brand-2, #0F4E49);
+  background: var(--pi-gold-soft);
+  border-color: var(--pi-gold-line);
+}
+.pi-pill.signed::before { color: var(--anv-gold, #B88A44); }
+
+/* ── Hairline section divider ─────────────────────────────── */
+.pi-hairline {
+  border: 0;
+  border-top: 1px solid var(--pi-line);
+  margin: 24px 0;
+}
+.pi-hairline-soft {
+  border: 0;
+  border-top: 1px solid var(--pi-line-hair);
+  margin: 16px 0;
+}
