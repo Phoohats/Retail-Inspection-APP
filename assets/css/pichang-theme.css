@@ -165,3 +165,155 @@
   border-top: 1px solid var(--pi-line-hair);
   margin: 16px 0;
 }
+
+/* ============================================================
+   PHASE 2.1 — dashboard.html visible refresh (2026-05-22)
+   Overrides existing component classes (.kpi-card, .card,
+   .recent-item, .proj-table) with the editorial / serif look
+   from mockups/pichang-dashboard.html. No HTML markup changes
+   required EXCEPT for renderRecentList which now adds a
+   .recent-{status} modifier so the left-border accent can
+   render per row.
+   ============================================================ */
+
+/* ── KPI cards: serif numbers, generous whitespace, hairline ── */
+.kpi-card {
+  border-radius: 4px !important;
+  border: 1px solid var(--pi-line) !important;
+  box-shadow: none !important;
+  padding: 22px 20px 20px !important;
+  position: relative !important;
+  overflow: hidden;
+}
+.kpi-card::before {
+  /* top accent bar — overridden per .kpi-card.{color} in anvinest-theme */
+  height: 2px !important;
+}
+.kpi-card .kpi-label {
+  font-size: 11px !important;
+  letter-spacing: 0.22em !important;
+  text-transform: uppercase !important;
+  font-weight: 700 !important;
+  color: var(--anv-muted, #687775) !important;
+  margin-bottom: 14px !important;
+}
+.kpi-card .kpi-value {
+  font-family: var(--pi-serif) !important;
+  font-weight: 500 !important;
+  font-size: 52px !important;
+  line-height: 1 !important;
+  letter-spacing: -0.02em !important;
+  margin-bottom: 6px !important;
+}
+.kpi-card .kpi-sub {
+  font-family: var(--pi-mono) !important;
+  font-size: 11px !important;
+  letter-spacing: 0.04em !important;
+  color: var(--anv-muted, #687775) !important;
+  font-weight: 500;
+  margin-top: 8px;
+}
+.kpi-card .kpi-icon {
+  opacity: 0.15 !important;
+  font-size: 32px !important;
+}
+.kpi-card .kpi-trend {
+  font-family: var(--pi-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  font-weight: 500;
+}
+
+/* ── Card surface: hairline border, no shadow ────────────────── */
+.card,
+.chart-card {
+  border-radius: 4px !important;
+  border-color: var(--pi-line) !important;
+  box-shadow: none !important;
+}
+.card-head {
+  border-bottom: 1px solid var(--pi-line-hair) !important;
+}
+.card-head h3 {
+  font-family: var(--pi-serif) !important;
+  font-weight: 600 !important;
+  font-size: 20px !important;
+  letter-spacing: 0.01em !important;
+  color: var(--anv-ink, #142321);
+}
+.chart-title {
+  font-family: var(--pi-serif) !important;
+  font-weight: 600 !important;
+  font-size: 18px !important;
+  letter-spacing: 0.01em !important;
+  color: var(--anv-brand-2, #0F4E49) !important;
+}
+
+/* ── Project summary table ───────────────────────────────────── */
+.proj-table { font-size: 13px; }
+.proj-table thead th {
+  font-family: var(--pi-mono) !important;
+  font-size: 10px !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase !important;
+  color: var(--anv-muted, #687775) !important;
+  font-weight: 600 !important;
+  background: var(--anv-page, #F6F8F7) !important;
+  border-bottom: 1px solid var(--pi-line) !important;
+  padding: 12px 14px !important;
+}
+.proj-table tbody td {
+  padding: 14px !important;
+  border-bottom: 1px solid var(--pi-line-hair) !important;
+}
+.proj-table tbody tr:hover td { background: rgba(15, 78, 73, 0.04); }
+.proj-table tbody td:first-child {
+  font-weight: 600;
+  color: var(--anv-ink);
+}
+.proj-table tbody td:not(:first-child):not(.prog-cell) {
+  font-family: var(--pi-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* ── Recent inspections list ─────────────────────────────────── */
+.recent-item {
+  padding: 14px 18px !important;
+  border-bottom: 1px solid var(--pi-line-hair) !important;
+  border-left: 3px solid transparent !important;
+  transition: background .12s, border-color .12s !important;
+}
+.recent-item:hover {
+  background: rgba(15, 78, 73, 0.04) !important;
+}
+/* Status left-border — emitted by renderRecentList as .recent-{key} */
+.recent-item.recent-pass             { border-left-color: #2D6B4F !important; }
+.recent-item.recent-fail             { border-left-color: #9B2D24 !important; }
+.recent-item.recent-pending          { border-left-color: var(--anv-muted, #8A9694) !important; }
+.recent-item.recent-conditional_pass { border-left-color: #B47817 !important; }
+
+.recent-item-unit {
+  font-family: var(--pi-serif) !important;
+  font-weight: 600 !important;
+  font-size: 17px !important;
+  letter-spacing: 0.01em;
+  color: var(--anv-ink, #142321);
+}
+.recent-item-meta {
+  font-family: var(--pi-mono) !important;
+  letter-spacing: 0.02em !important;
+  font-size: 11px !important;
+}
+.recent-item-time {
+  font-family: var(--pi-mono) !important;
+  font-size: 11px !important;
+  letter-spacing: 0.02em;
+}
+
+/* ── Dashboard filter bar refinement ─────────────────────────── */
+.dash-filter-bar {
+  border-radius: 4px !important;
+  border-color: var(--pi-line) !important;
+  box-shadow: none !important;
+}
