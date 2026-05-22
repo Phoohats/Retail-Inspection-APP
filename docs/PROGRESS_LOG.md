@@ -1,5 +1,68 @@
 # Retail Inspection App - Progress Log
 
+## 2026-05-22 (Evening) — Phase 11.1: Firestore rule unit tests + empty-org claim trap fixed
+
+First slice of **Phase 11 — Production Hardening**. Set up the Firebase
+Emulator + `@firebase/rules-unit-testing` and wrote **56 unit tests** that
+exercise every critical rule path under `firestore.rules`. The suite
+caught a second Phase 2.5-style CEL trap during initial run — a real
+production vulnerability that the static `tests/org-isolation-checks.js`
+suite could not detect.
+
+### What landed
+
+- `firebase.json` — Firestore emulator config on `127.0.0.1:8080`, UI disabled.
+- `tests/rules/` — 4 test files + `_harness.mjs` covering users, inspections,
+  defects, and cross-cutting org isolation. Uses Node 24's built-in
+  `node:test` runner — no Jest/Mocha devDep.
+- `package.json` — `@firebase/rules-unit-testing` + `firebase` as devDeps;
+  `check:rules` script wires the runner through `firebase emulators:exec`
+  so the emulator lifecycle is automatic.
+- `firestore.rules` — patched the empty-org claim trap (see below).
+- Requires Java 11+ on PATH (Temurin JDK 21 LTS installed at
+  `C:\Users\MSI01\Tools\jdk-21.0.11+10` for this dev machine).
+
+### Bug found by the new suite
+
+`callerOrg()` returns `''` when the `organizationId` custom claim is
+missing, by design (`.get('organizationId', '')`). The old guard
+`callerOrg() != null` was always true because `'' != null` is true,
+so a signed-in caller with no claim could:
+
+- create docs with `organizationId: ''` (`creatingInOwnOrg()` returned true)
+- read those docs back (`sameOrg(doc)` matched `'' == ''`)
+
+Impact was limited — no cross-tenant leak — but it allowed covert-channel
+writes and storage pollution under any compromised or pending account.
+
+**Fix:** `callerOrg() != null` → `callerOrg() != ''` in both `sameOrg()`
+and `creatingInOwnOrg()`. Same pattern as the `expiresAt` CEL trap fix
+earlier in the file.
+
+### Test result
+
+```
+ℹ tests 56   ℹ pass 56   ℹ fail 0
+```
+
+Includes explicit regression tests for the Phase 2.5 `expiresAt` and
+`organizationId` CEL traps, so future rule edits cannot silently
+re-introduce either.
+
+### Deploy
+
+`npm run deploy:rules` — released `firestore.rules` to `cloud.firestore`
+(commit `b9fcdc5`). Live.
+
+### Out of scope (deferred to Phase 11.2+)
+
+- Cloud Function unit tests (Manager Force-Pass / Unlock role check etc.)
+- Conflict handling for simultaneous edits
+- Full photo binary retry queue
+- Production deployment checklist
+
+---
+
 ## 2026-05-22 (PM) — Phase 2.5 post-cutover: 8-layer org-isolation bug fixed
 
 After the cut-over earlier today, admin-page features (User Management,
