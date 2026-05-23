@@ -1,0 +1,263 @@
+/* ============================================================
+   PiChang / Customer Branding Loader · white-label UI layer
+   ------------------------------------------------------------
+   Signed-out / unknown auth: show PiChang Inspect platform brand.
+   Signed-in: load the customer's branding from local cache first,
+   then Firestore /config/branding, so tenant logos override PiChang.
+   ============================================================ */
+
+(function () {
+  'use strict';
+
+  const STORAGE_KEY = 'anv_branding';
+  const COLLECTION  = 'config';
+  const DOC_ID      = 'branding';
+
+  const DEFAULT_LOGO_SVG_RAW = '<svg viewBox="0 0 520 160" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="PiChang Inspect by BuildFlow">'
+    + '<defs><linearGradient id="teal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2C7D7B"/><stop offset="1" stop-color="#56A7A0"/></linearGradient><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D4AF37"/><stop offset="1" stop-color="#F1CF63"/></linearGradient></defs>'
+    + '<rect width="520" height="160" fill="none"/>'
+    + '<g transform="translate(24 22)" fill="none" stroke-linecap="round" stroke-linejoin="round">'
+    + '<path d="M36 86 L36 54 L75 31 L75 6 L104 25 L104 104 L75 104 L75 53" stroke="#0D1D3D" stroke-width="10"/>'
+    + '<path d="M104 30 L136 49 L136 105 L104 105" stroke="url(#teal)" stroke-width="10"/>'
+    + '<path d="M18 102 L54 79 L92 110" stroke="#0D1D3D" stroke-width="10"/>'
+    + '<path d="M98 94 L126 121 L178 61" stroke="url(#gold)" stroke-width="13"/>'
+    + '<path d="M57 109 H68 M57 122 H68 M80 109 H91 M80 122 H91" stroke="#0D1D3D" stroke-width="5"/>'
+    + '</g>'
+    + '<g font-family="Inter, Arial, sans-serif"><text x="225" y="70" font-size="54" font-weight="800" fill="#0D1D3D" letter-spacing="-1">PiChang</text><text x="225" y="116" font-size="42" font-weight="400" fill="#2C7D7B" letter-spacing="12">Inspect</text><line x1="227" y1="137" x2="300" y2="137" stroke="#D4AF37" stroke-width="2"/><text x="314" y="143" font-size="20" font-weight="500" fill="#0D1D3D">by BuildFlow</text><line x1="448" y1="137" x2="492" y2="137" stroke="#D4AF37" stroke-width="2"/></g>'
+    + '</svg>';
+  const DEFAULT_LOGO_SVG = 'data:image/svg+xml;utf8,' + encodeURIComponent(DEFAULT_LOGO_SVG_RAW);
+
+  const DEFAULTS = Object.freeze({
+    companyNameEn: 'PiChang Inspect',
+    companyNameTh: 'พี่ช่าง Inspect',
+    subtitle: 'by BuildFlow',
+    appName: 'พี่ช่าง Inspect · Retail Inspection',
+    primary: '#2C7D7B',
+    secondary: '#0D1D3D',
+    gold: '#D4AF37',
+    logoDataUrl: '',
+    updatedAt: null,
+    updatedBy: ''
+  });
+
+  let _firestoreUnsub = null;
+  let _signedIn = false;
+  let _authSettled = false;
+
+  function _getDb() {
+    if (typeof firebase === 'undefined') return null;
+    if (!firebase.apps || !firebase.apps.length) return null;
+    try { return firebase.firestore(); } catch (_) { return null; }
+  }
+
+  function _hasSignedInUser() {
+    if (_signedIn) return true;
+    try {
+      if (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser) return true;
+    } catch (_) {}
+    return !!(window.__anvAuth && window.__anvAuth.user);
+  }
+
+  function _platformBrand() {
+    return Object.assign({}, DEFAULTS);
+  }
+
+  function readBranding(options) {
+    const opts = options || {};
+    if (!_hasSignedInUser() && !opts.allowSignedOutCache) {
+      return _platformBrand();
+    }
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return _platformBrand();
+      const parsed = JSON.parse(raw);
+      return Object.assign({}, DEFAULTS, parsed || {});
+    } catch (e) {
+      console.warn('[anv-branding] read failed:', e && e.message);
+      return _platformBrand();
+    }
+  }
+
+  function _writeLocal(data) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+    catch (e) { console.warn('[anv-branding] local write failed:', e && e.message); }
+  }
+
+  function writeBranding(next) {
+    const merged = Object.assign({}, readBranding({ allowSignedOutCache: true }), next, {
+      updatedAt: new Date().toISOString()
+    });
+    _writeLocal(merged);
+    const db = _getDb();
+    if (db) {
+      db.collection(COLLECTION).doc(DOC_ID).set(merged, { merge: true })
+        .catch(function (e) {
+          console.warn('[anv-branding] Firestore write failed (kept local):', e && e.message);
+          window.__lastBrandingError = {
+            code: (e && e.code) || 'unknown',
+            message: (e && e.message) || String(e),
+            at: new Date().toISOString()
+          };
+        });
+    }
+    try { window.dispatchEvent(new CustomEvent('anv:branding-changed', { detail: merged })); } catch (_) {}
+    return merged;
+  }
+
+  function resetBranding() {
+    try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+    const db = _getDb();
+    if (db) {
+      db.collection(COLLECTION).doc(DOC_ID).delete()
+        .catch(function (e) { console.warn('[anv-branding] Firestore delete failed:', e && e.message); });
+    }
+    const fallback = _platformBrand();
+    applyBranding(fallback);
+    return fallback;
+  }
+
+  function applyBranding(branding) {
+    const b = branding || readBranding();
+    const root = document.documentElement;
+
+    if (b.primary)   root.style.setProperty('--anv-brand', b.primary);
+    if (b.secondary) root.style.setProperty('--anv-brand-2', b.secondary);
+    if (b.gold)      root.style.setProperty('--anv-gold', b.gold);
+    if (b.primary) {
+      root.style.setProperty('--anv-brand-soft', _hexAlpha(b.primary, 0.10));
+      root.style.setProperty('--anv-brand-tint', _hexAlpha(b.primary, 0.06));
+    }
+    if (b.secondary) {
+      root.style.setProperty('--anv-shadow-sm', '0 1px 3px ' + _hexAlpha(b.secondary, 0.06));
+    }
+
+    const logoUrl = b.logoDataUrl || DEFAULT_LOGO_SVG;
+    const logoCss = _cssUrl(logoUrl);
+    _setRuntimeStylesheet(
+      '.header-logo { width: 148px !important; height: 44px !important; min-width: 118px !important; '
+      + 'background: #fff ' + logoCss + ' center / calc(100% - 16px) auto no-repeat !important; '
+      + 'border-radius: 12px !important; box-shadow: 0 8px 22px rgba(13,29,61,.18) !important; '
+      + 'border: 1px solid rgba(255,255,255,.42) !important; overflow: hidden !important; }'
+      + '.header-logo > svg { display: none !important; }'
+      + '@media (max-width: 480px) { .header-logo { width: 124px !important; height: 38px !important; } }'
+      + '.anv-drawer-logo { width: 176px !important; max-width: 100% !important; height: 54px !important; '
+      + 'background: #fff ' + logoCss + ' center / calc(100% - 18px) auto no-repeat !important; '
+      + 'border-radius: 13px !important; box-shadow: 0 12px 28px rgba(0,0,0,.20) !important; }'
+      + '.anv-drawer-logo svg, .anv-drawer-logo::before { display: none !important; }'
+    );
+
+    const subEl = document.querySelector('.anv-drawer-sub');
+    if (subEl) subEl.textContent = b.subtitle || DEFAULTS.subtitle;
+  }
+
+  function _cssUrl(url) {
+    return 'url("' + String(url || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '")';
+  }
+
+  function _setRuntimeStylesheet(css) {
+    let el = document.getElementById('anv-runtime');
+    if (!el) {
+      el = document.createElement('style');
+      el.id = 'anv-runtime';
+      document.head.appendChild(el);
+    }
+    el.textContent = css;
+  }
+
+  function _hexAlpha(hex, a) {
+    const m = /^#?([0-9a-f]{6})$/i.exec((hex || '').trim());
+    if (!m) return hex;
+    const n = parseInt(m[1], 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+
+  function _stopFirestoreSync() {
+    if (_firestoreUnsub) {
+      try { _firestoreUnsub(); } catch (_) {}
+      _firestoreUnsub = null;
+    }
+  }
+
+  function _setupFirestoreSync() {
+    const db = _getDb();
+    if (!db || !_hasSignedInUser()) return;
+    _stopFirestoreSync();
+
+    _firestoreUnsub = db.collection(COLLECTION).doc(DOC_ID).onSnapshot(
+      function (snap) {
+        if (!snap.exists) {
+          applyBranding(_platformBrand());
+          return;
+        }
+        const cloud = snap.data() || {};
+        const merged = Object.assign({}, DEFAULTS, cloud);
+        _writeLocal(merged);
+        applyBranding(merged);
+        try { window.dispatchEvent(new CustomEvent('anv:branding-changed', { detail: merged })); } catch (_) {}
+      },
+      function (err) {
+        console.warn('[anv-branding] Firestore listener error:', err && err.message);
+        window.__lastBrandingError = {
+          code: (err && err.code) || 'unknown',
+          message: (err && err.message) || String(err),
+          where: 'onSnapshot',
+          at: new Date().toISOString()
+        };
+      }
+    );
+  }
+
+  function init() {
+    // Never show a stale customer logo before auth has resolved.
+    applyBranding(_platformBrand());
+
+    function onAuthResolved(user) {
+      _authSettled = true;
+      _signedIn = !!user;
+      if (!_signedIn) {
+        _stopFirestoreSync();
+        applyBranding(_platformBrand());
+        return;
+      }
+      applyBranding(readBranding({ allowSignedOutCache: true }));
+      _setupFirestoreSync();
+    }
+
+    try {
+      if (typeof firebase !== 'undefined' && firebase.auth) {
+        firebase.auth().onAuthStateChanged(onAuthResolved);
+      } else {
+        onAuthResolved(null);
+      }
+    } catch (_) {
+      onAuthResolved(null);
+    }
+
+    setTimeout(function () {
+      if (!_authSettled) onAuthResolved(null);
+    }, 3000);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+
+  window.addEventListener('storage', function (e) {
+    if (e.key === STORAGE_KEY) applyBranding(readBranding());
+  });
+  window.addEventListener('anv:branding-changed', function (e) {
+    if (_hasSignedInUser()) applyBranding(e.detail);
+  });
+
+  window.AnvBranding = {
+    DEFAULTS: DEFAULTS,
+    DEFAULT_LOGO_SVG: DEFAULT_LOGO_SVG,
+    read: readBranding,
+    write: writeBranding,
+    reset: resetBranding,
+    apply: applyBranding,
+    isCloudReady: function () { return _getDb() !== null && _hasSignedInUser(); }
+  };
+})();

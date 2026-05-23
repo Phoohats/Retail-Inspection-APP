@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard — Retail Inspection</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/base.css?v=20260523-pichang-logo-r14">
+<link rel="stylesheet" href="assets/css/components.css?v=20260523-pichang-logo-r14">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260523-pichang-logo-r14">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260523-pichang-logo-r14">
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+<!-- Chart.js -->
+<script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"
+  onerror="window._chartBlocked=true"></script>
+
+<style>
+.charts-grid {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.chart-card {
+  background: var(--surface); border-radius: var(--radius-lg);
+  border: 1px solid var(--border); padding: 18px;
+}
+.chart-title {
+  font-size: 13px; font-weight: 700; color: var(--text-secondary);
+  margin-bottom: 14px; display: flex; align-items: center; gap: 6px;
+}
+.chart-wrap { position: relative; height: 220px; }
+
+/* project summary table */
+.proj-table td:first-child { font-weight: 600; }
+.proj-table .prog-cell { min-width: 120px; }
+
+/* recent list */
+.recent-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 14px; border-bottom: 1px solid var(--gray-lt);
+  cursor: pointer; transition: background .1s;
+}
+.recent-item:last-child { border-bottom: none; }
+.recent-item:hover { background: var(--hover); }
+.recent-item-info { flex: 1; }
+.recent-item-unit { font-size: 13px; font-weight: 700; }
+.recent-item-meta { font-size: 11px; color: var(--text-muted); }
+.recent-item-time { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+
+@media (max-width: 768px) {
+  .charts-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  #kpiGrid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .charts-grid { gap: 12px; }
+  .chart-card { padding: 14px; }
+  .chart-wrap { height: 190px; }
+  .recent-item { align-items: flex-start; padding: 12px; }
+  .recent-item-time { white-space: normal; text-align: right; max-width: 80px; }
+}
+@media (max-width: 380px) {
+  #kpiGrid { grid-template-columns: 1fr !important; }
+  .recent-item { display: block; }
+  .recent-item-time { margin-top: 4px; text-align: left; max-width: none; }
+}
+/* dashboard filter bar */
+.dash-filter-bar {
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end;
+  background: var(--surface); border-radius: var(--radius-lg);
+  border: 1px solid var(--border); padding: 12px 16px;
+  margin-bottom: 16px;
+}
+.dash-filter-bar .filter-group { min-width: 130px; }
+@media (max-width: 640px) {
+  .dash-filter-bar { padding: 12px; gap: 10px; }
+  .dash-filter-bar .filter-group { min-width: calc(50% - 8px); }
+}
+@media print {
+  .app-header, .status-bar, .bottom-nav, .btn, button,
+  .dash-filter-bar { display: none !important; }
+  body { background: #fff; }
+  .main { padding: 0; }
+  .kpi-card { break-inside: avoid; }
+  .chart-card { break-inside: avoid; page-break-inside: avoid; }
+  .card { break-inside: avoid; page-break-inside: avoid; border: 1px solid #ccc; }
+  .charts-grid { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="app-header">
+  <div class="header-left">
+    <button class="btn btn-white btn-sm" onclick="location.href='index.html'">← กลับ</button>
+    <div class="header-logo" aria-label="PiChang Inspect"></div>
+    <div class="header-title">
+      <h1>📊 Dashboard</h1>
+      <p>ภาพรวมการตรวจรับมอบห้องทั้งหมด</p>
+    </div>
+  </div>
+  <div class="header-right">
+    <button class="btn btn-white btn-sm" onclick="location.href='defects.html'">⚠️ Defects</button>
+    <button class="btn btn-white btn-sm" onclick="exportExcel()">📊 Export Excel</button>
+    <button class="btn btn-white btn-sm" onclick="window.print()">🖨️ Print PDF</button>
+    <button class="btn btn-white btn-sm" onclick="loadData()">🔄 Refresh</button>
+  </div>
+</header>
+
+<!-- STATUS BAR -->
+<div class="status-bar" id="statusBar">
+  <div class="status-dot" id="statusDot"></div>
+  <span id="statusText">กำลังโหลด...</span>
+  <span style="margin-left:auto;font-size:10px;color:var(--text-muted)" id="lastSync"></span>
+</div>
+
+<div class="main">
+
+  <!-- FILTER BAR -->
+  <div class="dash-filter-bar">
+    <div class="filter-group form-group">
+      <label class="form-label">โครงการ</label>
+      <select class="form-select" id="dashFilterProject" onchange="applyDashFilters()">
+        <option value="">ทั้งหมด</option>
+      </select>
+    </div>
+    <div class="filter-group form-group">
+      <label class="form-label">ปี</label>
+      <select class="form-select" id="dashFilterYear" onchange="applyDashFilters()">
+        <option value="">ทั้งหมด</option>
+      </select>
+    </div>
+    <button class="btn btn-ghost btn-sm" onclick="clearDashFilters()">✕ ล้าง</button>
+  </div>
+
+  <!-- KPI ROW — each card is clickable and filters index.html -->
+  <div class="kpi-grid" style="grid-template-columns:repeat(5,1fr);margin-bottom:20px" id="kpiGrid">
+    <div class="kpi-card blue" style="cursor:pointer" onclick="location.href='index.html'" title="ดูห้องทั้งหมด">
+      <div class="kpi-label">ห้องทั้งหมด</div>
+      <div class="kpi-value" id="kpiTotal">—</div>
+      <div class="kpi-sub">ห้อง</div>
+      <div class="kpi-icon">🏠</div>
+    </div>
+    <div class="kpi-card green" style="cursor:pointer" onclick="location.href='index.html?filter=pass'" title="ดูห้องที่ผ่านแล้ว">
+      <div class="kpi-label">ตรวจแล้ว/ผ่าน</div>
+      <div class="kpi-value" id="kpiPass">—</div>
+      <div class="kpi-sub">ห้อง</div>
+      <div class="kpi-icon">✅</div>
+    </div>
+    <div class="kpi-card red" style="cursor:pointer" onclick="location.href='index.html?filter=fail'" title="ดูห้องที่ไม่ผ่าน">
+      <div class="kpi-label">ไม่ผ่าน</div>
+      <div class="kpi-value" id="kpiFail">—</div>
+      <div class="kpi-sub">ห้อง</div>
+      <div class="kpi-icon">⚠️</div>
+    </div>
+    <div class="kpi-card yellow" style="cursor:pointer" onclick="location.href='index.html?filter=pending'" title="ดูห้องที่รอตรวจ">
+      <div class="kpi-label">รอตรวจ</div>
+      <div class="kpi-value" id="kpiPending">—</div>
+      <div class="kpi-sub">ห้อง</div>
+      <div class="kpi-icon">🕐</div>
+    </div>
+    <div class="kpi-card" style="--c:var(--purple);cursor:pointer" onclick="location.href='index.html?filter=conditional_pass'" title="ดูห้อง Conditional Pass">
+      <div class="kpi-label">ผ่านมีเงื่อนไข</div>
+      <div class="kpi-value" style="color:var(--purple)" id="kpiRate">—</div>
+      <div class="kpi-sub">ห้อง</div>
+      <div class="kpi-icon">📋</div>
+    </div>
+  </div>
+
+  <!-- DEFECT KPI ROW -->
+  <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:20px">
+    <div class="kpi-card red" style="cursor:pointer" onclick="location.href='defects.html?filter=open'" title="ดู Defects เปิด">
+      <div class="kpi-label">Defects เปิด</div>
+      <div class="kpi-value" id="kpiDefOpen">—</div>
+      <div class="kpi-sub">รายการ</div>
+      <div class="kpi-icon">🔴</div>
+    </div>
+    <div class="kpi-card yellow" style="cursor:pointer" onclick="location.href='defects.html?filter=in_fix'" title="ดู Defects กำลังแก้">
+      <div class="kpi-label">กำลังแก้ไข</div>
+      <div class="kpi-value" id="kpiDefInFix">—</div>
+      <div class="kpi-sub">รายการ</div>
+      <div class="kpi-icon">🔧</div>
+    </div>
+    <div class="kpi-card" style="--c:#ef4444;cursor:pointer" onclick="location.href='defects.html?filter=overdue'" title="ดู Defects เกินกำหนด">
+      <div class="kpi-label">เกินกำหนด</div>
+      <div class="kpi-value" style="color:#ef4444" id="kpiDefOverdue">—</div>
+      <div class="kpi-sub">รายการ</div>
+      <div class="kpi-icon">⏰</div>
+    </div>
+  </div>
+
+  <!-- CHARTS -->
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-title">📊 สถานะรายโครงการ</div>
+      <div class="chart-wrap"><canvas id="chartProject"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">🍩 สัดส่วนผล</div>
+      <div class="chart-wrap"><canvas id="chartDonut"></canvas></div>
+    </div>
+  </div>
+
+  <!-- PROJECT SUMMARY TABLE -->
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-head">
+      <h3>🏢 สรุปรายโครงการ</h3>
+      <span style="font-size:12px;color:var(--text-muted)" id="projCount"></span>
+    </div>
+    <div class="table-wrap">
+      <table class="proj-table">
+        <thead>
+          <tr>
+            <th>โครงการ</th>
+            <th style="text-align:center">ทั้งหมด</th>
+            <th style="text-align:center">ผ่าน</th>
+            <th style="text-align:center">ไม่ผ่าน</th>
+            <th style="text-align:center">รอตรวจ</th>
+            <th class="prog-cell">ความคืบหน้า</th>
+          </tr>
+        </thead>
+        <tbody id="projTableBody">
+          <tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text-muted)">กำลังโหลด...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- RECENT INSPECTIONS -->
+  <div class="card" style="margin-bottom:80px">
+    <div class="card-head">
+      <h3>🕐 รายการตรวจล่าสุด</h3>
+      <button class="btn btn-ghost btn-sm" onclick="location.href='index.html'">ดูทั้งหมด</button>
+    </div>
+    <div id="recentList">
+      <div style="text-align:center;padding:24px;color:var(--text-muted)">กำลังโหลด...</div>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<div id="toast"></div>
+
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav">
+  <div class="bn-inner">
+    <button class="bn-item" onclick="location.href='index.html'">
+      <span class="icon">🏠</span>ห้อง
+    </button>
+    <button class="bn-item active" onclick="location.href='dashboard.html'">
+      <span class="icon">📊</span>Dashboard
+    </button>
+    <button class="bn-item" onclick="exportExcel()">
+      <span class="icon">📥</span>Export
+    </button>
+    <button class="bn-item" onclick="location.href='manager.html'">
+      <span class="icon">🔐</span>Manager
+    </button>
+  </div>
+</nav>
+
+<!-- SCRIPTS -->
+<script src="src/config/firebase.js?v=20260523-pichang-logo-r14"></script>
+<script src="src/data/firestore.js?v=20260523-pichang-logo-r14"></script>
+<script src="src/data/firestore-units.js?v=20260523-pichang-logo-r14"></script>
+<script src="src/data/firestore-defects.js?v=20260523-pichang-logo-r14"></script>
+<script src="src/data/firestore-inspections.js?v=20260523-pichang-logo-r14"></script>
+<script src="src/data/firestore-finals.js?v=20260523-pichang-logo-r14"></script>
+<script src="src/data/round-lifecycle.js?v=20260523-pichang-logo-r14"></script>
+<script src="src/data/defect-lifecycle.js?v=20260523-pichang-logo-r14"></script>
+<script src="src/data/checklist-template.js?v=20260523-pichang-logo-r14"></script>
+
+<script>
+let allRooms = [];
+let allInspections = [];
+let allDefects = [];
+let chartProject, chartDonut;
+
+// filtered subsets used by all render functions
+let _fRooms = [];
+let _fInspections = [];
+
+// ── SAFE HTML ──────────────────────────────────────────────
+function escapeHtml(str) {
+  const map = { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' };
+  return String(str == null ? '' : str).replace(/[&<>"']/g, c => map[c]);
+}
+
+// ── INIT ───────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', async () => {
+  updateStatusBar();
+  await loadData();
+  tryBuildCharts(10);
+});
+
+function updateStatusBar() {
+  const { connected } = getFirebaseStatus();
+  document.getElementById('statusDot').className  = connected ? 'status-dot' : 'status-dot offline';
+  document.getElementById('statusText').textContent = connected
+    ? '✅ Firebase — Real-time'
+    : '⚠️ localStorage mode';
+}
+
+async function loadData() {
+  try {
+    [allRooms, allInspections, allDefects] = await Promise.all([
+      getRooms(), getAllInspections(),
+      (typeof getDefects === 'function' ? getDefects() : Promise.resolve([]))
+    ]);
+    document.getElementById('lastSync').textContent = 'อัปเดต ' + new Date().toLocaleTimeString('th-TH');
+    _populateDashFilters();
+    applyDashFilters();
+  } catch (e) {
+    showToast('โหลดข้อมูลไม่สำเร็จ: ' + e.message, 'error');
+  }
+}
+
+// ── DASHBOARD FILTERS ──────────────────────────────────────
+function _roomYearDash(r) {
+  const ts = r.updatedAt || r.createdAt || '';
+  return ts ? String(new Date(ts).getFullYear()) : '';
+}
+
+function _inspYearDash(insp) {
+  const ts = insp.submittedAt || insp.inspectedAt || insp.updatedAt || insp.createdAt || '';
+  return ts ? String(new Date(ts).getFullYear()) : '';
+}
+
+function _populateDashFilters() {
+  // Project
+  const projSel = document.getElementById('dashFilterProject');
+  const curProj = projSel.value;
+  const projects = [...new Set(allRooms.map(r => r.project).filter(Boolean))].sort();
+  projSel.innerHTML = '<option value="">ทั้งหมด</option>' +
+    projects.map(p => `<option value="${p}">${escapeHtml(p)}</option>`).join('');
+  if (curProj && projects.includes(curProj)) projSel.value = curProj;
+
+  // Year
+  const yearSel = document.getElementById('dashFilterYear');
+  const curYear = yearSel.value;
+  const years = [...new Set(allRooms.map(_roomYearDash).filter(Boolean))].sort((a, b) => b - a);
+  yearSel.innerHTML = '<option value="">ทั้งหมด</option>' +
+    years.map(y => `<option value="${y}">${y}</option>`).join('');
+  if (curYear && years.includes(curYear)) yearSel.value = curYear;
+}
+
+function applyDashFilters() {
+  const proj = document.getElementById('dashFilterProject').value;
+  const year = document.getElementById('dashFilterYear').value;
+
+  _fRooms = allRooms.filter(r => {
+    const matchP = !proj || r.project === proj;
+    const matchY = !year || _roomYearDash(r) === year;
+    return matchP && matchY;
+  });
+
+  // Match inspections to filtered room IDs
+  const roomIds = new Set(_fRooms.map(r => r.id));
+  _fInspections = allInspections.filter(insp => {
+    const uid = insp.unitId || insp.roomId;
+    // if room-based filter is active, match room; else match year directly on inspection
+    if (proj && !roomIds.has(uid)) return false;
+    if (year && _inspYearDash(insp) !== year) return false;
+    return true;
+  });
+
+  renderKPI();
+  renderDefectKPI();
+  renderProjectTable();
+  renderRecentList();
+  rebuildCharts();
+}
+
+function clearDashFilters() {
+  document.getElementById('dashFilterProject').value = '';
+  document.getElementById('dashFilterYear').value    = '';
+  applyDashFilters();
+}
+
+// ── KPI ────────────────────────────────────────────────────
+function renderKPI() {
+  const rooms = _fRooms;
+  const total    = rooms.length;
+  // pass counts both 'pass' AND 'conditional_pass' (ตรวจแล้ว)
+  const pass     = rooms.filter(r => r.status === 'pass').length;
+  const condPass = rooms.filter(r => r.status === 'conditional_pass').length;
+  const fail     = rooms.filter(r => r.status === 'fail').length;
+  const pending  = rooms.filter(r => !r.status || r.status === 'pending').length;
+  document.getElementById('kpiTotal').textContent   = total;
+  document.getElementById('kpiPass').textContent    = pass + condPass;  // ตรวจแล้ว = pass + conditional
+  document.getElementById('kpiFail').textContent    = fail;
+  document.getElementById('kpiPending').textContent = pending;
+  document.getElementById('kpiRate').textContent    = condPass;          // แสดง conditional_pass แยก
+}
+
+// ── DEFECT KPI ─────────────────────────────────────────────
+function renderDefectKPI() {
+  const today = new Date().toISOString().split('T')[0];
+  const open    = allDefects.filter(d => d.status === 'open').length;
+  const inFix   = allDefects.filter(d => d.status === 'in_fix').length;
+  const overdue = allDefects.filter(d =>
+    d.dueDate && d.dueDate < today && !['verified','waived'].includes(d.status)
+  ).length;
+  document.getElementById('kpiDefOpen').textContent   = open;
+  document.getElementById('kpiDefInFix').textContent  = inFix;
+  document.getElementById('kpiDefOverdue').textContent = overdue;
+}
+
+// ── PROJECT TABLE ──────────────────────────────────────────
+function renderProjectTable() {
+  const byProject = {};
+  _fRooms.forEach(r => {
+    const p = r.project || 'ไม่ระบุ';
+    if (!byProject[p]) byProject[p] = { total:0, pass:0, fail:0, pending:0 };
+    byProject[p].total++;
+    byProject[p][r.status || 'pending']++;
+  });
+
+  const rows = Object.entries(byProject)
+    .sort((a,b) => b[1].total - a[1].total);
+
+  document.getElementById('projCount').textContent = rows.length + ' โครงการ';
+  document.getElementById('projTableBody').innerHTML = rows.map(([proj, s]) => {
+    const pct   = Math.round((s.pass / s.total) * 100);
+    const color = pct >= 80 ? 'green' : pct >= 40 ? 'yellow' : 'red';
+    return `
+      <tr>
+        <td>${proj}</td>
+        <td style="text-align:center;font-weight:700">${s.total}</td>
+        <td style="text-align:center"><span class="badge badge-pass">${s.pass}</span></td>
+        <td style="text-align:center"><span class="badge badge-fail">${s.fail}</span></td>
+        <td style="text-align:center"><span class="badge badge-pending">${s.pending}</span></td>
+        <td class="prog-cell">
+          <div style="display:flex;align-items:center;gap:8px">
+            <div class="progress-bar" style="flex:1">
+              <div class="progress-fill ${color}" style="width:${pct}%"></div>
+            </div>
+            <span style="font-size:11px;font-weight:700;min-width:30px">${pct}%</span>
+          </div>
+        </td>
+      </tr>`;
+  }).join('') || '<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text-muted)">ยังไม่มีข้อมูล</td></tr>';
+}
+
+// ── RECENT LIST ────────────────────────────────────────────
+// 2026-05-19 bugfix: updatedAt can be a Firestore Timestamp object
+// (.toDate available) or a sentinel object ({seconds}) before server
+// resolution — not always a string. Coerce defensively so .localeCompare
+// never throws "is not a function".
+function _sortKey(v) {
+  if (!v) return '';
+  if (typeof v === 'string') return v;
+  if (typeof v.toDate === 'function') {
+    try { return v.toDate().toISOString(); } catch (_) { return ''; }
+  }
+  if (v.seconds != null) {
+    try { return new Date(v.seconds * 1000).toISOString(); } catch (_) { return ''; }
+  }
+  return String(v);
+}
+function renderRecentList() {
+  const recent = [..._fInspections]
+    .sort((a,b) => _sortKey(b.updatedAt).localeCompare(_sortKey(a.updatedAt)))
+    .slice(0, 10);
+
+  if (!recent.length) {
+    document.getElementById('recentList').innerHTML =
+      '<div class="empty-state"><div class="icon">📋</div><h3>ยังไม่มีการตรวจ</h3></div>';
+    return;
+  }
+
+  const badgeMap = { pass:'badge-pass', fail:'badge-fail', pending:'badge-pending' };
+  const lblMap   = { pass:'ผ่าน ✓', fail:'ไม่ผ่าน ✗', pending:'รอตรวจ' };
+
+  document.getElementById('recentList').innerHTML = recent.map(insp => {
+    const unit = allRooms.find(r => r.id === (insp.unitId || insp.roomId)); // always search full list for room info
+    const unitNum = escapeHtml(unit ? unit.unitNumber : (insp.unitId || insp.roomId || '—'));
+    const proj = escapeHtml(unit ? unit.project : '—');
+    const inspector = escapeHtml(insp.inspectedBy || '');
+    const st   = insp.overallResult || insp.workflowStatus || 'pending';
+    const badgeKey = ['pass','fail','pending'].includes(st) ? st : 'pending';
+    const dt   = insp.updatedAt
+      ? new Date(insp.updatedAt).toLocaleDateString('th-TH', { day:'numeric', month:'short', year:'2-digit' })
+      : '—';
+    const navId = escapeHtml(insp.unitId || insp.roomId || '');
+    // Phase 1 (2026-05-20) — round pill per locked decision #4. Uses the
+    // shared roundLabel helper so the "Final" semantics stay consistent
+    // with the inspect.html tab strip.
+    const roundTxt = typeof roundLabel === 'function'
+      ? roundLabel(insp.round, insp.isFinal)
+      : ('Round ' + (insp.round || 1));
+    const roundPill = `<span class="badge ${insp.isFinal ? 'badge-pass' : 'badge-pending'}" style="margin-left:6px;font-size:10px">${escapeHtml(roundTxt)}</span>`;
+    // Phase 2.1 (2026-05-22) — add .recent-{status} modifier so
+    // pichang-theme.css can render a left-border accent per row.
+    return `
+      <div class="recent-item recent-${badgeKey}" onclick="location.href='inspect.html?unitId=${navId}'">
+        <div>
+          <span class="badge ${badgeMap[badgeKey]}">${lblMap[badgeKey]}</span>
+        </div>
+        <div class="recent-item-info">
+          <div class="recent-item-unit">🏠 ${unitNum}${roundPill}</div>
+          <div class="recent-item-meta">${proj}${inspector ? ' · ' + inspector : ''}</div>
+        </div>
+        <div class="recent-item-time">${dt}</div>
+      </div>`;
+  }).join('');
+}
+
+// ── CHARTS ─────────────────────────────────────────────────
+function rebuildCharts() {
+  if (typeof Chart === 'undefined') return;
+
+  // Destroy old
+  if (chartProject) { chartProject.destroy(); chartProject = null; }
+  if (chartDonut)   { chartDonut.destroy();   chartDonut   = null; }
+
+  // Group by project (use filtered rooms)
+  const byProject = {};
+  _fRooms.forEach(r => {
+    const p = r.project || 'ไม่ระบุ';
+    if (!byProject[p]) byProject[p] = { pass:0, fail:0, pending:0 };
+    byProject[p][r.status || 'pending']++;
+  });
+  const labels  = Object.keys(byProject);
+  const passArr = labels.map(p => byProject[p].pass);
+  const failArr = labels.map(p => byProject[p].fail);
+  const pendArr = labels.map(p => byProject[p].pending);
+
+  chartProject = new Chart(document.getElementById('chartProject'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: 'ผ่าน',    data: passArr, backgroundColor: '#86efac', borderRadius: 4 },
+        { label: 'ไม่ผ่าน', data: failArr, backgroundColor: '#fca5a5', borderRadius: 4 },
+        { label: 'รอตรวจ',  data: pendArr, backgroundColor: '#fde68a', borderRadius: 4 },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } },
+      scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 } } }
+    }
+  });
+
+  const pass    = _fRooms.filter(r => r.status === 'pass').length;
+  const fail    = _fRooms.filter(r => r.status === 'fail').length;
+  const pending = _fRooms.filter(r => r.status === 'pending').length;
+  chartDonut = new Chart(document.getElementById('chartDonut'), {
+    type: 'doughnut',
+    data: {
+      labels: ['ผ่าน', 'ไม่ผ่าน', 'รอตรวจ'],
+      datasets: [{ data: [pass, fail, pending], backgroundColor: ['#86efac','#fca5a5','#fde68a'], borderWidth: 0 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, cutout: '68%',
+      plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } }
+    }
+  });
+}
+
+function tryBuildCharts(n) {
+  if (typeof Chart !== 'undefined') { rebuildCharts(); return; }
+  if (n > 0 && !window._chartBlocked) setTimeout(() => tryBuildCharts(n-1), 300);
+}
+
+
+function excelPhotoLink(photo, index) {
+  if (!photo) return '';
+  const url = typeof photo === 'string'
+    ? photo
+    : photo.downloadUrl || photo.url || photo.storagePath || photo.path || '';
+  if (!url) return '';
+  const safeUrl = escapeHtml(url);
+  return `<a href="${safeUrl}">Photo ${index + 1}</a>`;
+}
+
+function excelDateValue(value) {
+  if (!value) return '';
+  if (typeof value === 'string') return value.split('T')[0];
+  if (value.toDate && typeof value.toDate === 'function') return value.toDate().toISOString().split('T')[0];
+  if (value.seconds) return new Date(value.seconds * 1000).toISOString().split('T')[0];
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? String(value) : parsed.toISOString().split('T')[0];
+}
+
+function exportExcel() {
+  // Use active dashboard filter; fall back to full dataset if filter is empty
+  const inspList = (_fInspections && _fInspections.length) ? _fInspections : allInspections;
+  const roomList = (_fRooms && _fRooms.length) ? _fRooms : allRooms;
+
+  if (!inspList.length) {
+    showToast('ไม่มีข้อมูลการตรวจที่จะ Export', 'error');
+    return;
+  }
+
+  const resultLabel = {
+    pass: 'ผ่าน', fail: 'ไม่ผ่าน',
+    conditional_pass: 'ผ่านมีเงื่อนไข', na: 'N/A', pending: 'รอตรวจ'
+  };
+  const severityLabel = { critical: 'วิกฤต', major: 'สำคัญ', minor: 'เล็กน้อย' };
+  const rows = [];
+  let no = 0;
+
+  inspList.forEach(function(insp) {
+    const unit = roomList.find(function(r) { return r.id === (insp.unitId || insp.roomId); })
+               || allRooms.find(function(r) { return r.id === (insp.unitId || insp.roomId); })
+               || {};
+    // 2026-05-21: superseded round → effective result = fail in Excel.
+    // Mirrors the PDF banner + ผลรวม cell override. unit.currentRound
+    // > insp.round means a later round exists, so this round is by
+    // definition not the final word — show as fail in exports.
+    const _inspRound = Number(insp.round) || 1;
+    const _unitRound = Number(unit.currentRound) || 0;
+    const _isSuperseded = _unitRound > _inspRound;
+    const _effectiveResult = _isSuperseded ? 'fail' : (insp.overallResult || 'pending');
+    const items = insp.items || [];
+    if (items.length === 0) {
+      no += 1;
+      rows.push(
+        '<tr>' +
+        '<td>' + no + '</td>' +
+        '<td>' + escapeHtml(unit.unitNumber || '') + '</td>' +
+        '<td>' + escapeHtml(unit.project || unit.projectName || '') + '</td>' +
+        '<td>' + escapeHtml(unit.building || '') + '</td>' +
+        '<td>' + escapeHtml(String(unit.floor || '')) + '</td>' +
+        '<td>' + escapeHtml(insp.inspectedBy || '') + '</td>' +
+        '<td>' + escapeHtml(insp.ownerName || '') + '</td>' +
+        '<td>' + escapeHtml(insp.repairAssignee || '') + '</td>' +
+        '<td>' + escapeHtml(excelDateValue(insp.inspectedAt)) + '</td>' +
+        '<td>' + escapeHtml(String(insp.round || '')) + '</td>' +
+        '<td colspan="9" style="color:#94a3b8;font-style:italic">ยังไม่มีรายการตรวจ</td>' +
+        '<td>' + (resultLabel[_effectiveResult] || _effectiveResult || '') + (_isSuperseded ? ' (ตรวจรอบที่ ' + _unitRound + ' แล้ว)' : '') + '</td>' +
+        '<td>' + (insp.isFinal ? 'เสร็จสิ้น' : (insp.workflowStatus || '')) + '</td>' +
+        '</tr>'
+      );
+      return;
+    }
+    items.forEach(function(item) {
+      no += 1;
+      const photos = (item.photos || []).slice(0, 5);
+      const itemResult = item.result || item.status || 'pending';
+      rows.push(
+        '<tr>' +
+        '<td>' + no + '</td>' +
+        '<td>' + escapeHtml(unit.unitNumber || '') + '</td>' +
+        '<td>' + escapeHtml(unit.project || unit.projectName || '') + '</td>' +
+        '<td>' + escapeHtml(unit.building || '') + '</td>' +
+        '<td>' + escapeHtml(String(unit.floor || '')) + '</td>' +
+        '<td>' + escapeHtml(insp.inspectedBy || '') + '</td>' +
+        '<td>' + escapeHtml(insp.ownerName || '') + '</td>' +
+        '<td>' + escapeHtml(insp.repairAssignee || '') + '</td>' +
+        '<td>' + escapeHtml(excelDateValue(insp.inspectedAt)) + '</td>' +
+        '<td>' + escapeHtml(String(insp.round || '')) + '</td>' +
+        '<td>' + escapeHtml(item.category || '') + '</td>' +
+        '<td>' + escapeHtml(item.name || '') + '</td>' +
+        '<td>' + (item.isCustom ? 'ใช่' : '') + '</td>' +
+        '<td class="result-' + escapeHtml(itemResult) + '">' + (resultLabel[itemResult] || itemResult) + '</td>' +
+        '<td>' + (itemResult === 'fail' ? (severityLabel[item.severity] || item.severity || '') : '') + '</td>' +
+        '<td>' + escapeHtml(item.note || '') + '</td>' +
+        '<td>' + (item.forcedPass ? 'ใช่' : '') + '</td>' +
+        '<td>' + escapeHtml(item.forcePassReason || '') + '</td>' +
+        '<td>' + photos.map(excelPhotoLink).join('<br>') + '</td>' +
+        '<td>' + (resultLabel[_effectiveResult] || _effectiveResult || '') + (_isSuperseded ? ' (ตรวจรอบที่ ' + _unitRound + ' แล้ว)' : '') + '</td>' +
+        '<td>' + (insp.isFinal ? 'เสร็จสิ้น' : (insp.workflowStatus || '')) + '</td>' +
+        '</tr>'
+      );
+    });
+  });
+
+  var dateStr = new Date().toLocaleString('th-TH');
+  var filterNote = (_fInspections && _fInspections.length && _fInspections.length < allInspections.length)
+    ? ' | กรองข้อมูล: ' + inspList.length + ' จาก ' + allInspections.length + ' การตรวจ' : '';
+
+  var emptyRow = '<tr><td colspan="20" style="text-align:center;color:#94a3b8">ไม่พบข้อมูลการตรวจ</td></tr>';
+  var html = '<!DOCTYPE html>' +
+    '<html><head><meta charset="UTF-8"><style>' +
+    'body{font-family:Sarabun,Arial,sans-serif;font-size:12px}' +
+    'table{border-collapse:collapse;width:100%}' +
+    'th{background:#1e3a8a;color:#fff;font-weight:700;border:1px solid #cbd5e1;padding:6px 8px;text-align:left;white-space:nowrap}' +
+    'td{border:1px solid #cbd5e1;padding:5px 7px;vertical-align:top}' +
+    'tr:nth-child(even){background:#f8fafc}' +
+    '.title{font-size:16px;font-weight:800;color:#1e3a8a;margin-bottom:4px}' +
+    '.meta{color:#64748b;margin-bottom:10px;font-size:11px}' +
+    '.result-pass{background:#dcfce7;color:#15803d;font-weight:700}' +
+    '.result-fail{background:#fee2e2;color:#dc2626;font-weight:700}' +
+    '.result-conditional_pass{background:#fef9c3;color:#92400e;font-weight:700}' +
+    '.result-na{color:#64748b;font-weight:700}' +
+    '.result-pending{background:#fef3c7;color:#d97706;font-weight:700}' +
+    'a{color:#2563eb;text-decoration:underline}' +
+    '</style></head><body>' +
+    '<div class="title">รายงานการตรวจรับมอบห้อง — Anvinest Retail</div>' +
+    '<div class="meta">ส่งออกเมื่อ: ' + dateStr + filterNote + ' | หนึ่งแถวต่อรายการตรวจ</div>' +
+    '<table><thead><tr>' +
+    '<th>#</th><th>ห้อง/Unit</th><th>โครงการ</th><th>อาคาร</th><th>ชั้น</th>' +
+    '<th>ผู้ตรวจ</th><th>ผู้รับมอบ</th><th>ผู้รับผิดชอบแก้ไข<br>Responsible for Rectification</th><th>วันที่ตรวจ</th><th>รอบ</th>' +
+    '<th>หมวดหมู่</th><th>รายการตรวจ</th><th>Custom</th><th>ผลการตรวจ</th><th>ระดับ</th>' +
+    '<th>หมายเหตุ</th><th>Force Pass</th><th>เหตุผล Force Pass</th><th>รูปภาพ/Links</th>' +
+    '<th>ผลรวม</th><th>สถานะ</th>' +
+    '</tr></thead>' +
+    '<tbody>' + (rows.join('') || emptyRow) + '</tbody>' +
+    '</table></body></html>';
+
+  var bom = '﻿';
+  var blob = new Blob([bom + html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+  var url  = URL.createObjectURL(blob);
+  var a    = document.createElement('a');
+  a.href = url;
+  a.download = 'รายงานตรวจรับมอบ_' + new Date().toISOString().split('T')[0] + '.xls';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast('ส่งออก Excel สำเร็จ (' + no + ' รายการ)');
+}
+
+function showToast(msg, type = 'default') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className   = type === 'error' ? 'error' : type === 'success' ? 'success' : '';
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+</script>
+
+<script src="assets/js/anvinest-branding.js?v=20260523-pichang-logo-r14"></script>
+<script src="assets/js/anvinest-auth.js?v=20260523-pichang-logo-r14"></script>
+<script src="assets/js/anvinest-nav.js?v=20260523-pichang-logo-r14"></script>
+
+<!-- ─── PiChang platform attribution (Phase 1 design refresh) ─── -->
+<footer class="pi-powered-by">
+  <div class="pi-powered-by-inner">
+    <span class="pi-mark-th">พี่ช่าง</span>
+    <span class="pi-dot">·</span>
+    <span class="pi-mark">PiChang</span>
+    <span class="pi-dot">·</span>
+    <span class="pi-mark-by">by BuildFlow</span>
+  </div>
+</footer>
+</body>
+</html>
+
+

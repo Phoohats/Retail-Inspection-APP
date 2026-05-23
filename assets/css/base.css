@@ -1,5 +1,5 @@
 /* ============================================================
-   BASE — Reset + Design Tokens + Typography
+   BASE â€” Reset + Design Tokens + Typography
    ============================================================ */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -78,12 +78,12 @@ img { max-width: 100%; display: block; }
 button, input, select, textarea { font: inherit; }
 button, a, input, select, textarea { touch-action: manipulation; }
 
-/* ── SCROLLBAR ── */
+/* â”€â”€ SCROLLBAR â”€â”€ */
 ::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track { background: var(--gray-lt); }
 ::-webkit-scrollbar-thumb { background: var(--border-md); border-radius: 99px; }
 
-/* ── HEADER ── */
+/* â”€â”€ HEADER â”€â”€ */
 .app-header {
   background: linear-gradient(135deg, var(--brand) 0%, var(--blue) 100%);
   color: var(--text-on-brand);
@@ -101,16 +101,16 @@ button, a, input, select, textarea { touch-action: manipulation; }
 }
 
 .header-left  { display: flex; align-items: center; gap: 12px; }
-/* 2026-05-20 v2: arch mark only, standalone (no tile/border) — see
+/* 2026-05-20 v2: arch mark only, standalone (no tile/border) â€” see
    anvinest-theme.css for the background SVG. Sized for ~6:1 glyph
    aspect ratio so it reads as a logo, not an empty box. font-size is
-   0 so the legacy emoji 🏠 in the HTML markup stays hidden. */
-.header-logo  { width: 56px; height: 22px; display: inline-block; font-size: 0; flex-shrink: 0; }
+   0 so the legacy emoji ðŸ  in the HTML markup stays hidden. */
+.header-logo  { width: 148px; height: 44px; display: inline-block; font-size: 0; flex-shrink: 0; }
 .header-title h1 { font-size: 18px; font-weight: 700; line-height: 1.2; }
 .header-title p  { font-size: 11px; opacity: .7; margin-top: 1px; }
 .header-right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 
-/* ── STATUS BAR ── */
+/* â”€â”€ STATUS BAR â”€â”€ */
 .status-bar {
   display: flex;
   align-items: center;
@@ -126,10 +126,10 @@ button, a, input, select, textarea { touch-action: manipulation; }
 .status-dot.offline { background: var(--orange); }
 .status-dot.error   { background: var(--red); }
 
-/* ── MAIN CONTAINER ── */
+/* â”€â”€ MAIN CONTAINER â”€â”€ */
 .main { padding: 20px 24px; width: 100%; max-width: 1200px; margin: 0 auto; }
 
-/* ── SECTION TITLE ── */
+/* â”€â”€ SECTION TITLE â”€â”€ */
 .section-title {
   font-size: 13px;
   font-weight: 700;
@@ -142,7 +142,7 @@ button, a, input, select, textarea { touch-action: manipulation; }
   gap: 6px;
 }
 
-/* ── KPI GRID ── */
+/* â”€â”€ KPI GRID â”€â”€ */
 .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
 .kpi-card {
   background: var(--surface);
@@ -165,7 +165,7 @@ button, a, input, select, textarea { touch-action: manipulation; }
 .kpi-sub   { font-size: 11px; color: var(--text-muted); }
 .kpi-icon  { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 28px; opacity: .1; }
 
-/* ── TOAST ── */
+/* â”€â”€ TOAST â”€â”€ */
 #toast {
   position: fixed;
   bottom: 24px;
@@ -187,13 +187,13 @@ button, a, input, select, textarea { touch-action: manipulation; }
 #toast.success { background: var(--green); }
 #toast.error   { background: var(--red); }
 
-/* ── EMPTY STATE ── */
+/* â”€â”€ EMPTY STATE â”€â”€ */
 .empty-state { text-align: center; padding: 60px 20px; color: var(--text-muted); }
 .empty-state .icon { font-size: 48px; margin-bottom: 12px; opacity: .6; }
 .empty-state h3    { font-size: 16px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; }
 .empty-state p     { font-size: 13px; }
 
-/* ── RESPONSIVE ── */
+/* â”€â”€ RESPONSIVE â”€â”€ */
 @media (max-width: 768px) {
   .app-header { padding: 12px 16px; align-items: flex-start; }
   .header-title h1 { font-size: 15px; }
@@ -207,7 +207,7 @@ button, a, input, select, textarea { touch-action: manipulation; }
   .header-left, .header-right { width: 100%; }
   .header-right { display: grid; grid-template-columns: 1fr 1fr; }
   .header-right .btn { justify-content: center; width: 100%; }
-  .header-logo { width: 48px; height: 18px; }
+  .header-logo { width: 124px; height: 38px; }
   .status-bar { padding: 6px 14px; align-items: flex-start; }
   .main { padding: 12px 12px 86px; }
   .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
@@ -218,3 +218,4 @@ button, a, input, select, textarea { touch-action: manipulation; }
   #toast { bottom: 70px; right: 12px; left: 12px; }
   .empty-state { padding: 44px 14px; }
 }
+

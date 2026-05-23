@@ -3763,3 +3763,46 @@ After Codex review of the 2026-05-17 hangfix deploy found 4 remaining issues, ap
 - Submit-abort-on-offline-save can frustrate users in genuinely offline situations — they CAN save draft offline, but cannot Submit until network returns. This is intentional (cloud-authoritative final transition) but worth communicating in user training.
 - Read timeouts (6–10 s) plus localStorage fallback mean init() can take up to ~20 s on a cold cellular start before showing the checklist. Acceptable but worth watching.
 
+
+## 2026-05-23 - Codex - PiChang default logo / white-label branding deploy
+
+Phase: UI branding release (P-UI + P8P update workflow)
+
+Changed:
+- Installed P-UI skill into C:/Users/MSI01/.codex/skills/p-ui/SKILL.md for future Codex sessions.
+- Added ssets/img/pichang-inspect-logo.svg as the platform default logo.
+- Updated ssets/js/anvinest-branding.js so signed-out / unknown-auth state always uses PiChang Inspect defaults and does not leak stale customer branding from localStorage.
+- Signed-in users still load customer branding from local cache first, then Firestore /config/branding, so customer logo/name/colors override PiChang after login.
+- Updated app headers on index.html, dashboard.html, defects.html, inspect.html, and manager.html to use runtime logo backgrounds instead of the old inline Anvinest mark.
+- Updated Manager Brand Settings default copy/preview from Anvinest to PiChang Inspect.
+- Bumped browser cache key to =20260523-pichang-logo-r14.
+- Kept Firebase Hosting ignore hardening in irebase.json so dev folders and dependencies are not uploaded.
+
+Architecture note:
+- PiChang Inspect is now the platform fallback brand.
+- Customer branding is tenant/user context and should only appear after auth is known.
+- Future brand work should keep this separation: platform default before login, customer override after login.
+
+Backup:
+- Runtime snapshot created at $backupDir before deploy.
+
+Tests:
+- 
+pm run check:syntax: PASS.
+- 
+pm run check: PASS (146 static + PDF/runtime/workflow suites; known concurrent-edit risks remain unchanged).
+- Branding smoke: signed-out ignores stale customer localStorage; signed-in uses customer logoDataUrl.
+
+Deploy:
+- Pending in this session: Firebase Hosting deploy after this log entry.
+
+Post-deploy update:
+- 
+pm run deploy:hosting: PASS.
+- Firebase Hosting uploaded 11 new files out of 1346 served files and released successfully.
+- Live URL verified: https://retail-inspection-app-9783d.web.app
+- Live index.html contains title ระบบตรวจรับมอบห้อง — PiChang Inspect, header aria-label PiChang Inspect, and cache key =20260523-pichang-logo-r14.
+- Live logo asset verified HTTP 200: /assets/img/pichang-inspect-logo.svg.
+
+Known risks unchanged:
+- Existing smoke suite still reports known concurrent-edit risks (last-write-wins / signoff unlock race / multi-device autosave during submit). This release only changes branding/default-logo behavior and hosting ignore hygiene.

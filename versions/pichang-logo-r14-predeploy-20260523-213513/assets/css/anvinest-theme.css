@@ -1,0 +1,1207 @@
+/* ============================================================
+   Anvinest Theme — overlay over base.css + components.css
+   Loaded AFTER components.css so all rules override cleanly.
+   Created 2026-05-19 as Round 1 of brand-system rollout.
+   Hard-coded for Anvinest (single-tenant per Firebase project);
+   Round 4 will load these tokens from /config/branding instead.
+   ============================================================ */
+
+:root {
+  /* ── Anvinest brand tokens ────────────────────────────────── */
+  --anv-brand:        #176A61;   /* medium teal — primary CTA, KPI accents */
+  --anv-brand-2:      #0F4E49;   /* dark teal — header, sidebar */
+  --anv-brand-soft:   #E6F1EF;   /* tint backgrounds */
+  --anv-brand-tint:   #F0F7F5;   /* lighter tint */
+  --anv-gold:         #B88A44;   /* gold accent — sigpad border, secondary */
+  --anv-gold-soft:    #FFF9EF;
+  --anv-gold-line:    #EAD4AD;
+  --anv-ink:          #142321;
+  --anv-muted:        #687775;
+  --anv-line:         #DBE4E2;
+  --anv-line-soft:    #EAEFEE;
+  --anv-page:         #F6F8F7;
+  --anv-shadow-sm:    0 1px 3px rgba(17, 35, 32, .06);
+  --anv-shadow:       0 8px 24px rgba(17, 35, 32, .08);
+  --anv-shadow-lg:    0 18px 45px rgba(17, 35, 32, .12);
+
+  /* ── Override existing app variables ──────────────────────── */
+  --brand:            var(--anv-brand-2);
+  --blue:             var(--anv-brand);
+  --blue-lt:          var(--anv-brand-tint);
+  --blue-mid:         var(--anv-brand-soft);
+}
+
+/* ── Typography — load Inter alongside Sarabun ───────────────
+   (font-family stack updated; Sarabun stays as fallback for Thai) */
+body {
+  font-family: "Inter", "Sarabun", system-ui, -apple-system, "Segoe UI", sans-serif !important;
+  background: var(--anv-page) !important;
+  color: var(--anv-ink) !important;
+}
+
+/* ── Header ── solid teal, no gradient ────────────────────── */
+.app-header {
+  background: var(--anv-brand-2) !important;
+  color: #fff !important;
+  box-shadow: 0 2px 12px rgba(15, 78, 73, .25) !important;
+  border-bottom: 1px solid rgba(255,255,255,.06) !important;
+}
+
+/* ── Header logo: PiChang platform fallback, customer logo overrides at runtime ── */
+.header-logo {
+  background: #fff url("../img/pichang-inspect-logo.svg") center / calc(100% - 16px) auto no-repeat !important;
+  border: 1px solid rgba(255,255,255,.42) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 8px 22px rgba(13,29,61,.18) !important;
+  overflow: hidden !important;
+}
+.header-logo svg { display: none !important; }
+
+/* ── Header title — Anvinest typography (uppercase + tracking) ─ */
+.header-title h1 {
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.18em !important;
+  text-transform: uppercase !important;
+  line-height: 1.15 !important;
+}
+.header-title p {
+  font-size: 10px !important;
+  letter-spacing: 0.10em !important;
+  text-transform: uppercase !important;
+  opacity: 0.72 !important;
+  margin-top: 3px !important;
+}
+
+/* Anvinest header logo tile */
+.anv-logo-tile {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: rgba(255,255,255,.10);
+  border: 1px solid rgba(255,255,255,.20);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 6px;
+}
+.anv-logo-tile svg { width: 100%; height: 100%; display: block; }
+
+.anv-brand-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.anv-brand-text .anv-name {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  line-height: 1.1;
+  color: #fff;
+}
+.anv-brand-text .anv-sub {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,.72);
+  line-height: 1.1;
+}
+
+/* ── Header right-side buttons ─────────────────────────────── */
+.header .header-right .btn,
+.header-right .btn.btn-white {
+  background: rgba(255,255,255,.10) !important;
+  border: 1px solid rgba(255,255,255,.18) !important;
+  color: #fff !important;
+}
+.header-right .btn.btn-white:hover {
+  background: rgba(255,255,255,.20) !important;
+}
+.header-right .btn.btn-success {
+  background: var(--anv-gold) !important;
+  border-color: var(--anv-gold) !important;
+  color: #fff !important;
+  box-shadow: 0 4px 12px rgba(184,138,68,.30) !important;
+}
+.header-right .btn.btn-primary {
+  background: #fff !important;
+  border-color: #fff !important;
+  color: var(--anv-brand-2) !important;
+}
+.header-right .btn.btn-warning {
+  background: #fef3c7 !important;
+  border-color: transparent !important;
+  color: #92400e !important;
+}
+
+/* ── KPI cards — teal accent ──────────────────────────────── */
+.kpi-card {
+  border-radius: 8px !important;
+}
+
+/* 2026-05-19 (user feedback) — "รอตรวจ" (pending) card was using
+   --yellow #ca8a04 which reads brown and blends with the gold accent.
+   New: warm marigold border + soft cream background + bolder icon
+   so the pending column visually pops without disturbing layout. */
+.kpi-card.yellow {
+  background: linear-gradient(180deg, #FFFBEA 0%, #fff 65%) !important;
+}
+.kpi-card.yellow::before {
+  background: #F0BE3A !important;
+  height: 4px !important;
+}
+.kpi-card.yellow .kpi-label {
+  color: #8B6914 !important;
+}
+.kpi-card.yellow .kpi-value {
+  color: #6F510C !important;
+}
+.kpi-card.yellow .kpi-icon {
+  color: #F0BE3A !important;
+  opacity: 0.30 !important;
+  font-size: 32px !important;
+}
+
+/* Keep the other KPI tints consistent with the new palette */
+.kpi-card.green::before  { background: #16A34A !important; }
+.kpi-card.red::before    { background: #B42318 !important; }
+.kpi-card.blue::before   { background: var(--anv-brand) !important; }
+.kpi-card.gray::before   { background: var(--anv-muted) !important; }
+
+/* ── Primary buttons ────────────────────────────────────────── */
+.btn-primary {
+  background: var(--anv-brand) !important;
+  border-color: var(--anv-brand) !important;
+  color: #fff !important;
+  box-shadow: 0 6px 16px rgba(23, 106, 97, .22) !important;
+}
+.btn-primary:hover {
+  background: var(--anv-brand-2) !important;
+}
+.btn-success {
+  background: var(--anv-brand) !important;
+  border-color: var(--anv-brand) !important;
+}
+.btn-success:hover {
+  background: var(--anv-brand-2) !important;
+}
+.btn-outline {
+  border-color: var(--anv-line) !important;
+}
+.btn-outline:hover {
+  border-color: var(--anv-brand) !important;
+  color: var(--anv-brand) !important;
+}
+
+/* ── Bottom nav (mobile sticky) ─────────────────────────────── */
+.bottom-nav {
+  background: #fff !important;
+  border-top: 1px solid var(--anv-line) !important;
+}
+.bn-item {
+  color: var(--anv-muted) !important;
+}
+.bn-item.active {
+  color: var(--anv-brand) !important;
+  font-weight: 700 !important;
+}
+
+/* ── Sticky primary action ─────────────────────────────────── */
+.sticky-bar {
+  background: #fff !important;
+  border-top: 1px solid var(--anv-line) !important;
+}
+
+/* ── Tabs ──────────────────────────────────────────────────── */
+.cat-tab.active {
+  background: var(--anv-brand) !important;
+  color: #fff !important;
+  border-color: var(--anv-brand) !important;
+}
+
+/* ── Section headers / check section ───────────────────────── */
+.check-head {
+  background: var(--anv-brand-tint) !important;
+  color: var(--anv-brand-2) !important;
+  border-bottom: 1px solid var(--anv-line-soft) !important;
+}
+
+/* ── Status buttons in checklist (Pass/Fail/N/A) ───────────── */
+.status-btn {
+  border-color: var(--anv-line) !important;
+  color: var(--anv-muted) !important;
+  background: #fff !important;
+}
+.status-btn.active-pass {
+  background: #DCFCE7 !important;
+  border-color: #16A34A !important;
+  color: #166534 !important;
+}
+.status-btn.active-fail {
+  background: #FEE4E2 !important;
+  border-color: #B42318 !important;
+  color: #991B1B !important;
+}
+.status-btn.active-na {
+  background: var(--anv-line-soft) !important;
+  border-color: var(--anv-muted) !important;
+  color: var(--anv-ink) !important;
+}
+
+/* ── Sigpad — RED border → ANVINEST GOLD ──────────────────── */
+#sigPadDrawWrap {
+  border-color: var(--anv-gold) !important;
+  background: #fafafa !important;
+}
+#sigPadReleaseStrip {
+  color: var(--anv-muted) !important;
+}
+
+/* ── Status pills (NEW) — used everywhere overallResult shows ── */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.status-pill::before {
+  font-size: 11px;
+  line-height: 1;
+}
+.status-pill.pass {
+  background: #DCFCE7;
+  color: #166534;
+}
+.status-pill.pass::before { content: "✓"; }
+.status-pill.conditional {
+  background: #FEF3C7;
+  color: #92400E;
+}
+.status-pill.conditional::before { content: "⚠"; }
+.status-pill.fail {
+  background: #FEE4E2;
+  color: #991B1B;
+}
+.status-pill.fail::before { content: "✕"; }
+.status-pill.pending {
+  background: #FFFBEA;
+  color: #8B6914;
+  border: 1px solid #F0BE3A;
+}
+.status-pill.pending::before { content: "⏳"; }
+.status-pill.signed {
+  background: var(--anv-brand);
+  color: #fff;
+}
+.status-pill.signed::before { content: "🤝"; }
+
+/* ── Score grade badge (Manager / Dashboard executive view) ── */
+.score-grade {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-weight: 800;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+  background: var(--anv-brand-tint);
+  color: var(--anv-brand-2);
+  border: 1.5px solid var(--anv-brand-soft);
+}
+.score-grade.A   { background: #DCFCE7;          color: #166534;          border-color: #BBF7D0; }
+.score-grade.B   { background: var(--anv-brand-tint); color: var(--anv-brand-2); border-color: var(--anv-brand-soft); }
+.score-grade.C   { background: #FEF3C7;          color: #92400E;          border-color: #FDE68A; }
+.score-grade.D   { background: #FFEDD5;          color: #9A3412;          border-color: #FED7AA; }
+.score-grade.F   { background: #FEE4E2;          color: #991B1B;          border-color: #FECACA; }
+
+/* Side-by-side status + grade (for manager / executive view) */
+.result-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ── Unit / room card (used in index list) ─────────────────── */
+.room-card {
+  background: #fff !important;
+  border-radius: 8px !important;
+  border: 1px solid var(--anv-line) !important;
+  border-left-width: 4px !important;
+  border-left-color: var(--anv-brand) !important;
+  transition: box-shadow .15s, border-color .15s;
+}
+.room-card:hover {
+  box-shadow: var(--anv-shadow) !important;
+}
+.room-card.status-pass { border-left-color: #16A34A !important; }
+.room-card.status-fail { border-left-color: #B42318 !important; }
+.room-card.status-conditional_pass { border-left-color: #B76E00 !important; }
+.room-card.status-pending { border-left-color: var(--anv-muted) !important; }
+
+/* ── Modals / overlays — softer shadows ─────────────────────── */
+.confirm-box,
+.modal-content,
+.sheet-content {
+  box-shadow: var(--anv-shadow-lg) !important;
+  border-radius: 12px !important;
+}
+
+/* ── Badge restyle (legacy badge → status pill look) ────────── */
+.badge.badge-pass        { background: #DCFCE7 !important; color: #166534 !important; }
+.badge.badge-fail        { background: #FEE4E2 !important; color: #991B1B !important; }
+.badge.badge-pending     { background: #FFFBEA !important; color: #8B6914 !important; border: 1px solid #F0BE3A !important; }
+.badge.badge-final,
+.badge.badge-signed      { background: var(--anv-brand) !important; color: #fff !important; }
+
+/* ── Form inputs — gentler border ──────────────────────────── */
+.form-input,
+.form-select,
+.form-textarea {
+  border-color: var(--anv-line) !important;
+  border-radius: 8px !important;
+}
+.form-input:focus,
+.form-select:focus,
+.form-textarea:focus {
+  border-color: var(--anv-brand) !important;
+  outline: 2px solid rgba(23, 106, 97, .15) !important;
+  outline-offset: 0 !important;
+}
+
+/* ── Section / card surfaces ───────────────────────────────── */
+.check-section,
+.card,
+.section {
+  border-radius: 8px !important;
+  border-color: var(--anv-line) !important;
+}
+
+/* ── Manager KPI grid — 5 cols incl. Brand shortcut (2026-05-19) ── */
+.manager-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr) !important;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+@media (max-width: 980px) {
+  .manager-kpi-grid { grid-template-columns: repeat(3, 1fr) !important; }
+}
+@media (max-width: 640px) {
+  .manager-kpi-grid { grid-template-columns: repeat(2, 1fr) !important; }
+}
+.kpi-card-brand {
+  position: relative;
+  border-top: 3px solid var(--anv-gold, #B88A44) !important;
+  background: linear-gradient(180deg, var(--anv-brand-tint, #F0F7F5) 0%, #fff 60%) !important;
+  display: block;
+  padding: 14px 12px !important;
+  transition: transform .12s, box-shadow .12s;
+}
+.kpi-card-brand:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(15, 78, 73, .12);
+}
+.kpi-card-brand .kpi-label { color: var(--anv-brand-2, #0F4E49) !important; font-weight: 700; }
+.kpi-card-brand .kpi-icon  { color: var(--anv-gold, #B88A44) !important; opacity: 0.35 !important; font-size: 32px !important; }
+
+/* ── Checklist toolbar — search + filter chips (2026-05-19) ─
+   Sits above the checklist content. Sticky on scroll so user
+   doesn't lose filter context when reviewing long lists. */
+.checklist-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--anv-page, #F6F8F7);
+  padding: 10px 14px 8px;
+  margin: 0 -14px 8px;
+  border-bottom: 1px solid var(--anv-line);
+}
+.checklist-search-wrap {
+  position: relative;
+  margin-bottom: 8px;
+}
+.checklist-search-icon {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  font-size: 14px;
+  opacity: 0.55;
+  pointer-events: none;
+}
+.checklist-search-input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 38px 8px 36px;
+  border: 1.5px solid var(--anv-line);
+  border-radius: 8px;
+  background: #fff;
+  font-family: inherit;
+  font-size: 14px;
+}
+.checklist-search-input:focus {
+  outline: none;
+  border-color: var(--anv-brand, #176A61);
+  box-shadow: 0 0 0 3px rgba(23,106,97,.12);
+}
+.checklist-search-clear {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  background: var(--anv-line);
+  border: 0;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+  color: var(--anv-ink);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.checklist-search-clear:hover { background: var(--anv-muted); color: #fff; }
+
+.checklist-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+.checklist-chips::-webkit-scrollbar { display: none; }
+.checklist-chip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border: 1.5px solid var(--anv-line);
+  background: #fff;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--anv-muted);
+  cursor: pointer;
+  min-height: 32px;
+  white-space: nowrap;
+  transition: all .12s;
+}
+.checklist-chip:hover {
+  border-color: var(--anv-brand);
+  color: var(--anv-brand);
+}
+.checklist-chip.active {
+  background: var(--anv-brand);
+  color: #fff;
+  border-color: var(--anv-brand);
+}
+.checklist-chip.pending.active { background: #F0BE3A; border-color: #F0BE3A; color: #4a3508; }
+.checklist-chip.fail.active    { background: #B42318; border-color: #B42318; }
+.checklist-chip.pass.active    { background: #15803D; border-color: #15803D; }
+.checklist-chip .chip-count {
+  background: rgba(0,0,0,.10);
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  min-width: 18px;
+  text-align: center;
+}
+.checklist-chip.active .chip-count {
+  background: rgba(255,255,255,.22);
+  color: #fff;
+}
+
+.checklist-filter-note {
+  padding: 8px 14px;
+  font-size: 12px;
+  color: var(--anv-muted);
+  background: var(--anv-brand-tint);
+  border-bottom: 1px solid var(--anv-line);
+}
+
+/* ── KPI trend indicator (2026-05-19) ───────────────────────
+   Tiny "+3 จากเมื่อวาน" below each KPI value. Color shifts based
+   on polarity: positive metric going up = green, negative metric
+   going up = red, neutral (total) = grey. */
+.kpi-trend {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.kpi-trend.muted { color: var(--anv-muted); }
+.kpi-trend.up    { color: #15803d; }
+.kpi-trend.down  { color: #b91c1c; }
+
+/* ── Header touch targets (2026-05-19) ──────────────────────
+   Apple HIG asks for 44 × 44 px minimum tap area. Existing
+   .btn-sm shrinks to 40 px on mobile (≤480 px) — bump back to
+   44 px specifically for header-right buttons. */
+@media (max-width: 480px) {
+  .header-right .btn,
+  .header-right .btn-sm {
+    min-height: 44px !important;
+    padding: 6px 10px !important;
+  }
+}
+
+/* ── Header overflow menu (2026-05-19) ──────────────────────
+   Hosts secondary actions (Print, Excel, Force Pass, Back-to-Edit)
+   that used to crowd the inspect.html header. Triggered by a ⋯
+   button; menu shows below it with native click-to-dismiss.   */
+.header-overflow {
+  position: relative;
+  display: inline-block;
+}
+.header-overflow-trigger {
+  min-width: 40px;
+  min-height: 40px !important;
+  padding: 0 !important;
+  font-size: 18px !important;
+  font-weight: 700;
+  line-height: 1;
+}
+.header-overflow-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  background: #fff;
+  border: 1px solid var(--anv-line);
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(15,78,73,.18);
+  min-width: 200px;
+  padding: 6px;
+  z-index: 50;
+  display: grid;
+  gap: 2px;
+}
+.header-overflow-menu[hidden] { display: none; }
+.header-overflow-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--anv-ink);
+  text-align: left;
+  border-radius: 6px;
+  cursor: pointer;
+  min-height: 44px;
+  width: 100%;
+}
+.header-overflow-menu button:hover,
+.header-overflow-menu button:focus {
+  background: var(--anv-brand-tint);
+  color: var(--anv-brand-2);
+  outline: none;
+}
+.header-overflow-menu button:first-child { font-size: 18px; line-height: 1; }
+.header-overflow-menu button span { flex: 1; font-size: 14px; }
+
+/* ── Undo toast (2026-05-19) ────────────────────────────────
+   Appears for 6 seconds after a destructive action. Looks like
+   a normal toast but with an explicit "↶ Undo" button on the right. */
+#toast.undo-toast {
+  background: #0F172A !important;
+  color: #fff !important;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px !important;
+  max-width: 92vw;
+}
+#toast.undo-toast .undo-msg {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+#toast.undo-toast .undo-btn {
+  flex-shrink: 0;
+  background: var(--anv-gold, #B88A44);
+  color: #fff;
+  border: 0;
+  border-radius: 6px;
+  padding: 8px 14px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: filter .12s;
+  min-height: 36px;
+}
+#toast.undo-toast .undo-btn:hover { filter: brightness(1.1); }
+#toast.undo-toast .undo-btn:focus { outline: 2px solid rgba(255,255,255,.5); outline-offset: 1px; }
+
+/* ── Status bar (Firebase connection indicator) ────────────── */
+.status-bar.connected {
+  background: var(--anv-brand-soft) !important;
+  color: var(--anv-brand-2) !important;
+  border-color: var(--anv-brand-soft) !important;
+}
+.status-bar.error {
+  background: #FEE4E2 !important;
+  color: #991B1B !important;
+}
+
+
+/* ============================================================
+   ROUND 2 (2026-05-19) — Navigation drawer + Desktop sidebar
+   Injected at runtime by assets/js/anvinest-nav.js.
+   - < 1080 px: hamburger button visible, drawer hidden, slides
+                in from left when opened.
+   - ≥ 1080 px: drawer pinned permanently (sidebar), hamburger
+                hidden, body pushed right to leave room.
+   ============================================================ */
+
+/* ── Hamburger button (inside .app-header) ──────────────────── */
+.anv-menu-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .10);
+  border: 1px solid rgba(255, 255, 255, .20);
+  color: #fff;
+  font-size: 18px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0;
+  transition: background .15s;
+}
+.anv-menu-btn:hover, .anv-menu-btn:focus {
+  background: rgba(255, 255, 255, .20);
+  outline: none;
+}
+.anv-menu-btn span {
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* ── Drawer container ──────────────────────────────────────── */
+.anv-drawer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 280px;
+  max-width: 86vw;
+  background: var(--anv-brand-2);
+  color: #fff;
+  z-index: 1000;
+  transform: translateX(-100%);
+  transition: transform .25s ease;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 6px 0 24px rgba(15, 78, 73, .25);
+  overscroll-behavior: contain;
+  overflow-y: auto;
+  /* Respect iOS safe area on phones with notch */
+  padding-top: env(safe-area-inset-top, 0);
+  padding-bottom: env(safe-area-inset-bottom, 0);
+}
+.anv-drawer.active { transform: translateX(0); }
+
+/* Drawer header */
+/* 2026-05-20: stack vertically — wordmark on top, tagline beneath.
+   The close (✕) button is absolutely positioned via .anv-drawer-close
+   so it stays in the top-right corner. */
+.anv-drawer-head {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 22px 18px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, .10);
+}
+/* 2026-05-20: reshaped to host the wordmark SVG (aspect ~3.3:1).
+   Was a 44×44 square containing an arch glyph; now a wider pill that
+   shows the full wordmark. White wordmark fill renders directly on
+   the dark drawer background — no white pill tile needed inside the
+   sidebar. */
+.anv-drawer-logo {
+  width: 100%;
+  max-width: 168px;
+  height: 40px;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-shrink: 0;
+}
+.anv-drawer-logo svg { width: 100%; height: 100%; display: block; }
+/* 2026-05-22: logo is also a Home link. Keep it visually identical to
+   the static version, but show a pointer cursor + subtle hover to hint
+   it's clickable. */
+.anv-drawer-logo-link { text-decoration: none; cursor: pointer; transition: opacity .15s; }
+.anv-drawer-logo-link:hover,
+.anv-drawer-logo-link:focus-visible { opacity: 0.78; outline: none; }
+.anv-drawer-logo-link:focus-visible { box-shadow: 0 0 0 2px rgba(255,255,255,0.45); border-radius: 4px; }
+.anv-drawer-brand { flex: 1; min-width: 0; }
+/* .anv-drawer-name removed 2026-05-20 — duplicate of wordmark. */
+.anv-drawer-sub {
+  font-size: 9px;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, .72);
+  line-height: 1.2;
+  padding-left: 4px;
+  margin-top: -2px;
+}
+.anv-drawer-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .08);
+  border: 0;
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background .15s;
+}
+.anv-drawer-close:hover, .anv-drawer-close:focus {
+  background: rgba(255, 255, 255, .18);
+  outline: none;
+}
+
+/* Drawer nav list */
+.anv-nav {
+  padding: 12px 10px;
+  display: grid;
+  gap: 2px;
+}
+.anv-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: rgba(255, 255, 255, .78);
+  text-decoration: none;
+  min-height: 48px;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background .12s, color .12s;
+}
+.anv-nav-item:hover {
+  background: rgba(255, 255, 255, .08);
+  color: #fff;
+}
+.anv-nav-item.active {
+  background: rgba(255, 255, 255, .14);
+  color: #fff;
+  font-weight: 700;
+}
+.anv-nav-item.active .anv-nav-label { font-weight: 700; }
+.anv-nav-item.disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.anv-nav-item.disabled:hover { background: transparent; }
+.anv-nav-icon {
+  font-size: 20px;
+  width: 28px;
+  text-align: center;
+  flex-shrink: 0;
+}
+.anv-nav-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  min-width: 0;
+}
+.anv-nav-label {
+  font-size: 14px;
+  font-weight: 500;
+  color: inherit;
+}
+.anv-nav-sub {
+  font-size: 11px;
+  opacity: 0.72;
+  margin-top: 2px;
+  letter-spacing: 0.02em;
+}
+
+/* Footer nav section (Brand Settings etc.) — pushed to the bottom */
+.anv-drawer-spacer { flex: 1; min-height: 12px; }
+.anv-nav-footer {
+  border-top: 1px solid rgba(255, 255, 255, .10);
+  padding: 8px 10px 6px;
+}
+.anv-drawer-meta {
+  padding: 10px 22px 18px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, .35);
+}
+
+/* ── Overlay (tap outside to close) ────────────────────────── */
+.anv-drawer-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 35, 33, .55);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  z-index: 999;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s ease;
+}
+.anv-drawer-overlay.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* When drawer is open, lock body scroll on mobile */
+body.anv-drawer-open {
+  overflow: hidden;
+}
+
+/* ── Desktop sidebar mode (≥ 1080 px) ──────────────────────── */
+@media (min-width: 1080px) {
+  /* Pin the drawer permanently as a sidebar */
+  .anv-drawer {
+    transform: none !important;
+    box-shadow: none;
+    border-right: 1px solid rgba(255, 255, 255, .06);
+    width: 240px;
+    max-width: 240px;
+  }
+  /* No need for hamburger or overlay on desktop */
+  .anv-menu-btn { display: none !important; }
+  .anv-drawer-close { display: none !important; }
+  .anv-drawer-overlay { display: none !important; }
+  /* Push the rest of the page right to make room for the sidebar */
+  body { padding-left: 240px; }
+  /* Sticky header stays at the top of the content area, not the
+     full viewport, otherwise it would overlap the sidebar visually */
+  .app-header { left: 0; }
+  /* Hide the bottom-nav on desktop since the sidebar covers nav */
+  .bottom-nav { display: none !important; }
+  .main { padding-bottom: 32px !important; }
+}
+
+/* ── Mobile drawer header behaviour ──────────────────────────
+   When the drawer is opened, the .app-header's logo would overlap
+   the drawer's logo briefly. Hide the page logo while drawer is open. */
+@media (max-width: 1079px) {
+  body.anv-drawer-open .app-header { /* visually neutral */ }
+}
+
+
+/* ============================================================
+   ROUND 3 (2026-05-19) — Brand Settings UI (manager.html only)
+   ============================================================ */
+
+.anv-brand-settings {
+  border: 1px solid var(--anv-line) !important;
+  border-radius: 12px !important;
+  overflow: hidden;
+}
+
+.anv-brand-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr);
+  gap: 24px;
+  padding: 20px;
+}
+@media (max-width: 920px) {
+  .anv-brand-grid { grid-template-columns: 1fr; gap: 18px; padding: 14px; }
+}
+
+/* Form column */
+.anv-brand-form {
+  display: grid;
+  gap: 14px;
+}
+.anv-field {
+  display: grid;
+  gap: 6px;
+}
+.anv-field label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--anv-ink);
+}
+.anv-field-hint {
+  font-weight: 400;
+  color: var(--anv-muted);
+  font-size: 11px;
+}
+.anv-field .input {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1.5px solid var(--anv-line);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 14px;
+  font-family: inherit;
+}
+.anv-field .input:focus {
+  outline: none;
+  border-color: var(--anv-brand);
+  box-shadow: 0 0 0 3px rgba(23,106,97,.12);
+}
+
+/* 3-column color picker row */
+.anv-color-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+@media (max-width: 520px) {
+  .anv-color-row { grid-template-columns: 1fr; }
+}
+.anv-color-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+  border: 1.5px solid var(--anv-line);
+  border-radius: 8px;
+  background: #fff;
+}
+.anv-color-cell input[type="color"] {
+  width: 38px;
+  height: 38px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  padding: 0;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.anv-color-cell input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.anv-color-cell input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 4px; }
+.anv-color-hex {
+  flex: 1;
+  font-family: "JetBrains Mono", "Courier New", monospace;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--anv-muted);
+  letter-spacing: 0.02em;
+}
+
+/* Logo upload */
+.anv-logo-upload {
+  border: 1.5px dashed var(--anv-line);
+  border-radius: 10px;
+  background: var(--anv-brand-tint);
+  padding: 12px;
+}
+.anv-logo-current {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.anv-logo-preview {
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  background: var(--anv-brand-2);
+  background-image: url("data:image/svg+xml;utf8,<svg viewBox='0 0 64 64' xmlns='http://www.w3.org/2000/svg'><path d='M4 36 L20 18 L28 24 L36 18 L44 24 L60 36 L60 40 L4 40 Z' fill='%23fff'/><rect x='28' y='32' width='8' height='8' fill='%23fff'/></svg>");
+  background-size: 70% 70%;
+  background-position: center;
+  background-repeat: no-repeat;
+  flex-shrink: 0;
+}
+.anv-logo-meta {
+  flex: 1;
+  min-width: 160px;
+}
+.anv-logo-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--anv-ink);
+}
+.anv-logo-hint {
+  font-size: 11px;
+  color: var(--anv-muted);
+  margin-top: 2px;
+}
+
+.anv-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.anv-actions .btn { min-height: 44px; }
+
+.anv-note {
+  font-size: 12px;
+  color: var(--anv-muted);
+  padding: 10px 12px;
+  background: var(--anv-brand-tint);
+  border-radius: 8px;
+  line-height: 1.5;
+}
+.anv-note code {
+  background: rgba(0,0,0,.06);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 11px;
+}
+
+/* ── Live Preview column ──────────────────────────────────── */
+.anv-brand-preview h5 {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--anv-brand-2);
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+
+.anv-preview-card {
+  background: var(--anv-page);
+  border: 1px solid var(--anv-line);
+  border-radius: 10px;
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+.anv-preview-label {
+  padding: 8px 12px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--anv-muted);
+  background: rgba(255,255,255,.6);
+  border-bottom: 1px solid var(--anv-line);
+}
+
+/* Preview: header */
+.anv-preview-header {
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--anv-brand-2);
+  color: #fff;
+  min-height: 60px;
+  transition: background .15s;
+}
+.anv-preview-logo {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background-color: rgba(255,255,255,.10);
+  border: 1px solid rgba(255,255,255,.18);
+  background-size: 70% 70%;
+  background-position: center;
+  background-repeat: no-repeat;
+  flex-shrink: 0;
+}
+.anv-preview-text {
+  flex: 1;
+  min-width: 0;
+}
+.anv-preview-name {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.20em;
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+.anv-preview-sub {
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,.72);
+  margin-top: 3px;
+  line-height: 1.2;
+}
+
+/* Preview: sidebar (mini) */
+.anv-preview-sidebar {
+  padding: 16px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--anv-brand-2);
+  color: #fff;
+  transition: background .15s;
+}
+.anv-preview-sb-logo {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  background-color: rgba(255,255,255,.10);
+  border: 1px solid rgba(255,255,255,.26);
+  background-size: 70% 70%;
+  background-position: center;
+  background-repeat: no-repeat;
+  flex-shrink: 0;
+}
+.anv-preview-sb-text { flex: 1; min-width: 0; }
+.anv-preview-sb-name {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+.anv-preview-sb-sub {
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,.72);
+  margin-top: 3px;
+}
+
+/* Preview: button row */
+.anv-preview-buttons {
+  padding: 14px;
+  display: flex;
+  gap: 10px;
+  background: #fff;
+}
+.anv-preview-btn {
+  flex: 1;
+  min-height: 40px;
+  border-radius: 8px;
+  border: 0;
+  color: #fff;
+  font-weight: 700;
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: filter .12s;
+}
+.anv-preview-btn:hover { filter: brightness(0.92); }
+.anv-preview-btn.primary { background: var(--anv-brand); }
+.anv-preview-btn.accent  { background: var(--anv-gold); }

@@ -47,27 +47,15 @@ body {
   border-bottom: 1px solid rgba(255,255,255,.06) !important;
 }
 
-/* ── Header logo — hide the emoji 🏠, show Anvinest SVG ────
-   Uses background-image so no HTML change needed across 5 pages.
-   text-indent moves the emoji glyph off-screen. */
-/* 2026-05-20 v3: SVG moved out of CSS background-image and into the
-   HTML markup as inline <svg>, so the white fill is guaranteed by the
-   element itself rather than a data-URI encoding round-trip. The
-   theme CSS just clears the legacy tile + emoji styling. */
+/* ── Header logo: PiChang platform fallback, customer logo overrides at runtime ── */
 .header-logo {
-  background: transparent !important;
-  background-color: transparent !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background-image: none !important;
-  overflow: visible !important;
+  background: #fff url("../img/pichang-inspect-logo.svg") center / calc(100% - 16px) auto no-repeat !important;
+  border: 1px solid rgba(255,255,255,.42) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 8px 22px rgba(13,29,61,.18) !important;
+  overflow: hidden !important;
 }
-.header-logo svg {
-  width: 100% !important;
-  height: 100% !important;
-  display: block !important;
-}
-.header-logo svg path { fill: #ffffff !important; }
+.header-logo svg { display: none !important; }
 
 /* ── Header title — Anvinest typography (uppercase + tracking) ─ */
 .header-title h1 {

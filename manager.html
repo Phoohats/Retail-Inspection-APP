@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="th">
 <head>
 <meta charset="UTF-8">
@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260523-fixinvite-r12">
-<link rel="stylesheet" href="assets/css/components.css?v=20260523-fixinvite-r12">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260523-fixinvite-r12">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260523-fixinvite-r12">
+<link rel="stylesheet" href="assets/css/base.css?v=20260523-pichang-logo-r14">
+<link rel="stylesheet" href="assets/css/components.css?v=20260523-pichang-logo-r14">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260523-pichang-logo-r14">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260523-pichang-logo-r14">
 
 <!-- Firebase SDKs -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -98,7 +98,7 @@
 <header class="app-header">
   <div class="header-left">
     <button class="btn btn-white btn-sm" onclick="location.href='index.html'">← กลับ</button>
-    <div class="header-logo" aria-label="Anvinest"><svg viewBox="75 0 120 24" xmlns="http://www.w3.org/2000/svg"><path d="M163.637 20.8572L190.16 2.90527H179.216L155.214 19.4977H153.576L129.74 2.90527H103.819L77.3081 20.8572H88.24L112.242 4.26469H113.66L137.728 20.8572H163.637Z" fill="#ffffff"/></svg></div>
+    <div class="header-logo" aria-label="PiChang Inspect"></div>
     <div class="header-title">
       <h1>🔐 Manager Controls</h1>
       <p>Override · Unlock · Archive · Audit</p>
@@ -142,7 +142,7 @@
     <!-- 2026-05-19: Brand Settings shortcut — solves discoverability -->
     <a href="#brand-settings" class="kpi-card kpi-card-brand" style="text-decoration:none;color:inherit;cursor:pointer" title="ตั้งค่าตราบริษัท">
       <div class="kpi-label">ตราบริษัท</div>
-      <div class="kpi-value" style="font-size:18px;line-height:1.25;margin-top:6px" id="kpiBrandName">Anvinest</div>
+      <div class="kpi-value" style="font-size:18px;line-height:1.25;margin-top:6px" id="kpiBrandName">PiChang Inspect</div>
       <div class="kpi-icon">🎨</div>
     </a>
   </div>
@@ -289,7 +289,7 @@
       <div class="anv-brand-form">
         <div class="anv-field">
           <label for="anvFieldNameEn">ชื่อบริษัท · Display Name (EN) *</label>
-          <input type="text" id="anvFieldNameEn" class="input" placeholder="ANVINEST" maxlength="40">
+          <input type="text" id="anvFieldNameEn" class="input" placeholder="PiChang Inspect" maxlength="40">
         </div>
         <div class="anv-field">
           <label for="anvFieldNameTh">ชื่อบริษัท (TH) <span class="anv-field-hint">— optional</span></label>
@@ -297,7 +297,7 @@
         </div>
         <div class="anv-field">
           <label for="anvFieldSubtitle">คำขยายชื่อ · Tagline</label>
-          <input type="text" id="anvFieldSubtitle" class="input" placeholder="Development Partners" maxlength="60">
+          <input type="text" id="anvFieldSubtitle" class="input" placeholder="by BuildFlow" maxlength="60">
         </div>
         <div class="anv-field">
           <label for="anvFieldAppName">ชื่อแอป (subtitle ใต้โลโก้)</label>
@@ -335,7 +335,7 @@
             <div class="anv-logo-current" id="anvLogoCurrent">
               <div class="anv-logo-preview" id="anvLogoPreview"></div>
               <div class="anv-logo-meta">
-                <div class="anv-logo-name" id="anvLogoName">Default Anvinest mark</div>
+                <div class="anv-logo-name" id="anvLogoName">Default PiChang mark</div>
                 <div class="anv-logo-hint">PNG / JPG / SVG · 512 × 512 px · 1 MB max</div>
               </div>
               <button type="button" class="btn btn-ghost btn-sm" id="anvLogoChange">เลือกไฟล์</button>
@@ -346,7 +346,7 @@
 
         <div class="anv-actions">
           <button type="button" class="btn btn-primary" id="anvSaveBtn">💾 บันทึก &amp; ใช้ทันที</button>
-          <button type="button" class="btn btn-ghost" id="anvResetBtn">↺ คืนค่า Anvinest เริ่มต้น</button>
+          <button type="button" class="btn btn-ghost" id="anvResetBtn">↺ คืนค่า PiChang เริ่มต้น</button>
         </div>
 
         <p class="anv-note">
@@ -364,8 +364,8 @@
           <div class="anv-preview-header" id="anvPreviewHeader">
             <div class="anv-preview-logo" id="anvPreviewLogo"></div>
             <div class="anv-preview-text">
-              <div class="anv-preview-name" id="anvPreviewName">ANVINEST</div>
-              <div class="anv-preview-sub" id="anvPreviewSub">Development Partners</div>
+              <div class="anv-preview-name" id="anvPreviewName">PiChang Inspect</div>
+              <div class="anv-preview-sub" id="anvPreviewSub">by BuildFlow</div>
             </div>
           </div>
         </div>
@@ -375,8 +375,8 @@
           <div class="anv-preview-sidebar" id="anvPreviewSidebar">
             <div class="anv-preview-sb-logo" id="anvPreviewSbLogo"></div>
             <div class="anv-preview-sb-text">
-              <div class="anv-preview-sb-name" id="anvPreviewSbName">ANVINEST</div>
-              <div class="anv-preview-sb-sub" id="anvPreviewSbSub">Development Partners</div>
+              <div class="anv-preview-sb-name" id="anvPreviewSbName">PiChang Inspect</div>
+              <div class="anv-preview-sb-sub" id="anvPreviewSbSub">by BuildFlow</div>
             </div>
           </div>
         </div>
@@ -478,15 +478,15 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="src/config/firebase.js?v=20260523-fixinvite-r12"></script>
-<script src="src/data/firestore.js?v=20260523-fixinvite-r12"></script>
-<script src="src/data/firestore-units.js?v=20260523-fixinvite-r12"></script>
-<script src="src/data/firestore-defects.js?v=20260523-fixinvite-r12"></script>
-<script src="src/data/firestore-inspections.js?v=20260523-fixinvite-r12"></script>
-<script src="src/data/firestore-finals.js?v=20260523-fixinvite-r12"></script>
-<script src="src/data/defect-lifecycle.js?v=20260523-fixinvite-r12"></script>
-<script src="assets/js/anvinest-branding.js?v=20260523-fixinvite-r12"></script>
-<script src="assets/js/anvinest-auth.js?v=20260523-fixinvite-r12"></script>
+<script src="src/config/firebase.js?v=20260523-pichang-logo-r14"></script>
+<script src="src/data/firestore.js?v=20260523-pichang-logo-r14"></script>
+<script src="src/data/firestore-units.js?v=20260523-pichang-logo-r14"></script>
+<script src="src/data/firestore-defects.js?v=20260523-pichang-logo-r14"></script>
+<script src="src/data/firestore-inspections.js?v=20260523-pichang-logo-r14"></script>
+<script src="src/data/firestore-finals.js?v=20260523-pichang-logo-r14"></script>
+<script src="src/data/defect-lifecycle.js?v=20260523-pichang-logo-r14"></script>
+<script src="assets/js/anvinest-branding.js?v=20260523-pichang-logo-r14"></script>
+<script src="assets/js/anvinest-auth.js?v=20260523-pichang-logo-r14"></script>
 
 <script>
 let allInspections = [];
@@ -665,7 +665,7 @@ function sendInviteEmail(magicUrl, tenantName) {
     'จะ approve สิทธิ์การใช้งานให้ในไม่ช้า',
     '',
     'ขอบคุณครับ/ค่ะ',
-    'PiChang · พี่ช่าง by BuildFlow'
+    'พี่ช่าง · PiChang · by BuildFlow'
   ].join('\n');
   const mailto = 'mailto:' + encodeURIComponent(trimmed)
                + '?subject=' + encodeURIComponent(subject)
@@ -742,7 +742,7 @@ async function submitCreateTenant() {
     return;
   }
   if (!/^org_[a-z0-9_-]{2,32}$/.test(data.orgId)) {
-    errEl.textContent = 'orgId ต้องขึ้นด้วย "org_" ตามด้วย a-z 0-9 _ - รวม 6-36 ตัวอักษร — ตัวอย่าง: org_anvinest_001';
+    errEl.textContent = 'orgId ต้องขึ้นด้วย "org_" ตามด้วย a-z 0-9 _ - รวม 6-36 ตัวอักษร — ตัวอย่าง: org_pichang_001';
     return;
   }
   try {
@@ -1283,14 +1283,14 @@ function showToast(msg, type = 'default') {
     previews.hexPri.textContent  = inputs.primary.value.toUpperCase();
     previews.hexSec.textContent  = inputs.secondary.value.toUpperCase();
     previews.hexGold.textContent = inputs.gold.value.toUpperCase();
-    meta.logoName.textContent = draft.logoDataUrl ? 'Custom uploaded logo' : 'Default Anvinest mark';
+    meta.logoName.textContent = draft.logoDataUrl ? 'Custom uploaded logo' : 'Default PiChang mark';
     meta.resetBtn.style.display = draft.logoDataUrl ? '' : 'none';
     if (meta.lastSaved && draft.updatedAt) {
       meta.lastSaved.textContent = 'บันทึกล่าสุด: ' + new Date(draft.updatedAt).toLocaleString('th-TH');
     }
     // 2026-05-19: also reflect brand name in the new KPI shortcut card
     const kpiBrand = document.getElementById('kpiBrandName');
-    if (kpiBrand) kpiBrand.textContent = draft.companyNameEn || 'Anvinest';
+    if (kpiBrand) kpiBrand.textContent = draft.companyNameEn || 'PiChang Inspect';
   }
 
   function renderPreview() {
@@ -1301,10 +1301,10 @@ function showToast(msg, type = 'default') {
     previews.logo.style.backgroundColor = 'rgba(255,255,255,0.10)';
     previews.sbLogo.style.backgroundImage = 'url("' + logoUrl + '")';
     previews.sbLogo.style.backgroundColor = 'rgba(255,255,255,0.10)';
-    previews.name.textContent   = (draft.companyNameEn || 'ANVINEST').toUpperCase();
-    previews.sub.textContent    = draft.subtitle || 'Development Partners';
-    previews.sbName.textContent = (draft.companyNameEn || 'ANVINEST').toUpperCase();
-    previews.sbSub.textContent  = draft.subtitle || 'Development Partners';
+    previews.name.textContent   = (draft.companyNameEn || 'PiChang Inspect').toUpperCase();
+    previews.sub.textContent    = draft.subtitle || 'by BuildFlow';
+    previews.sbName.textContent = (draft.companyNameEn || 'PiChang Inspect').toUpperCase();
+    previews.sbSub.textContent  = draft.subtitle || 'by BuildFlow';
     previews.btnPri.style.background = draft.primary;
     previews.btnPri.style.boxShadow = '0 6px 16px ' + hexAlpha(draft.primary, 0.22);
     previews.btnAcc.style.background = draft.gold;
@@ -1356,7 +1356,7 @@ function showToast(msg, type = 'default') {
   });
   meta.resetBtn.addEventListener('click', function () {
     draft.logoDataUrl = '';
-    meta.logoName.textContent = 'Default Anvinest mark';
+    meta.logoName.textContent = 'Default PiChang mark';
     meta.resetBtn.style.display = 'none';
     inputs.logo.value = '';
     renderPreview();
@@ -1385,15 +1385,15 @@ function showToast(msg, type = 'default') {
     }, 600);
   });
 
-  // ── Reset to Anvinest defaults (clears local + cloud) ──
+  // ── Reset to PiChang Inspect defaults (clears local + cloud) ──
   $('anvResetBtn').addEventListener('click', function () {
-    if (!confirm('คืนค่า Anvinest เริ่มต้นทั้งหมด (จะลบ logo + สีที่ปรับ ทั้งบนเครื่องนี้และ cloud)?')) return;
+    if (!confirm('คืนค่า PiChang เริ่มต้นทั้งหมด (จะลบ logo + สีที่ปรับ ทั้งบนเครื่องนี้และ cloud)?')) return;
     draft = AnvBranding.reset();
     syncFormFromDraft();
     renderPreview();
     AnvBranding.apply(draft);
     if (meta.lastSaved) meta.lastSaved.textContent = 'คืนค่าเริ่มต้นแล้ว';
-    showToast('↺ คืนค่า Anvinest เริ่มต้นแล้ว — sync ไปทุกเครื่อง', 'success');
+    showToast('↺ คืนค่า PiChang เริ่มต้นแล้ว — sync ไปทุกเครื่อง', 'success');
   });
 
   // ── Sync status indicator (Round 4) ──
@@ -1435,16 +1435,20 @@ function showToast(msg, type = 'default') {
   renderPreview();
 })();
 </script>
-<script src="assets/js/anvinest-nav.js?v=20260523-fixinvite-r12"></script>
+<script src="assets/js/anvinest-nav.js?v=20260523-pichang-logo-r14"></script>
 
 <!-- ─── PiChang platform attribution (Phase 1 design refresh) ─── -->
 <footer class="pi-powered-by">
   <div class="pi-powered-by-inner">
+    <span class="pi-mark-th">พี่ช่าง</span>
+    <span class="pi-dot">·</span>
     <span class="pi-mark">PiChang</span>
     <span class="pi-dot">·</span>
-    <span class="pi-mark-th">พี่ช่าง</span>
     <span class="pi-mark-by">by BuildFlow</span>
   </div>
 </footer>
 </body>
 </html>
+
+
+

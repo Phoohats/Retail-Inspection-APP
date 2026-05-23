@@ -15,6 +15,7 @@
   /* ── Typography stack ──────────────────────────────────────── */
   --pi-serif: "Cormorant Garamond", "Sarabun", Georgia, "Times New Roman", serif;
   --pi-mono:  "JetBrains Mono", ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+  --pi-num:   "Inter", "JetBrains Mono", ui-monospace, "Sarabun", system-ui, sans-serif;
   /* Body sans stays Inter+Sarabun per anvinest-theme — PiChang only
      introduces serif (display) + mono (data) faces. */
 
@@ -71,27 +72,28 @@
   font-weight: 500;
   flex-wrap: wrap;
   justify-content: center;
+  opacity: 0.72;
 }
 .pi-mark {
-  font-family: var(--pi-serif);
-  font-weight: 600;
-  font-size: 14px;
-  color: var(--anv-brand-2, #0F4E49);
-  letter-spacing: 0.04em;
-  text-transform: none;
-}
-.pi-mark-th {
   font-family: "Sarabun", sans-serif;
   font-weight: 700;
   font-size: 12px;
+  color: var(--anv-brand-2, #0F4E49);
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+.pi-mark-th {
+  font-family: var(--pi-serif);
+  font-weight: 700;
+  font-size: 13px;
   color: var(--anv-brand, #176A61);
   text-transform: none;
 }
 .pi-mark-by {
   color: var(--anv-gold, #B88A44);
   font-weight: 700;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
+  letter-spacing: 0.10em;
+  text-transform: none;
   font-size: 9px;
 }
 .pi-dot { color: var(--anv-gold, #B88A44); }
@@ -117,9 +119,9 @@
 }
 
 .pi-serif-num {
-  font-family: var(--pi-serif);
-  font-weight: 500;
-  letter-spacing: -0.02em;
+  font-family: var(--pi-num);
+  font-weight: 700;
+  letter-spacing: 0;
   font-variant-numeric: lining-nums tabular-nums;
 }
 
@@ -225,11 +227,11 @@ input.form-input,
   margin-bottom: 14px !important;
 }
 .kpi-card .kpi-value {
-  font-family: var(--pi-serif) !important;
-  font-weight: 500 !important;
-  font-size: 52px !important;
+  font-family: var(--pi-num) !important;
+  font-weight: 750 !important;
+  font-size: 44px !important;
   line-height: 1 !important;
-  letter-spacing: -0.02em !important;
+  letter-spacing: 0 !important;
   margin-bottom: 6px !important;
 }
 /* Exempt the Brand Settings shortcut card — it displays a company
@@ -372,7 +374,9 @@ input.form-input,
   padding: 12px 14px !important;
   gap: 8px !important;
   transition: border-color .15s, background .15s, transform .15s !important;
+  min-width: 0;
 }
+.room-card * { min-width: 0; }
 .room-card:hover {
   border-color: var(--anv-brand, #176A61) !important;
   background: rgba(15, 78, 73, 0.02) !important;
@@ -395,10 +399,13 @@ input.form-input,
   flex-shrink: 0;
   white-space: nowrap;
   align-self: flex-start;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .room-unit {
-  font-family: var(--pi-serif) !important;
-  font-weight: 600 !important;
+  font-family: var(--pi-num) !important;
+  font-weight: 750 !important;
   font-size: 16px !important;
   line-height: 1.25 !important;
   letter-spacing: 0 !important;
@@ -411,9 +418,20 @@ input.form-input,
   font-size: 10px !important;
   letter-spacing: 0.04em !important;
   color: var(--anv-muted, #687775) !important;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 /* Compact action button row inside the room card */
-.action-col .btn { padding: 5px 10px !important; font-size: 11px !important; }
+.action-col {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.action-col .btn {
+  padding: 5px 10px !important;
+  font-size: 11px !important;
+  min-width: 0;
+  max-width: 100%;
+}
 
 /* Make the room grid pack denser — 4-up on wide screens, 2-up on
    tablet — so 50+ rooms don't fill the screen with whitespace. */
@@ -455,11 +473,11 @@ input.form-input,
   opacity: 0.5;
 }
 .kpi-mini-num {
-  font-family: var(--pi-serif) !important;
-  font-weight: 500 !important;
+  font-family: var(--pi-num) !important;
+  font-weight: 750 !important;
   font-size: 32px !important;
   line-height: 1 !important;
-  letter-spacing: -0.02em !important;
+  letter-spacing: 0 !important;
 }
 .kpi-mini-label {
   font-family: var(--pi-mono) !important;
@@ -735,27 +753,28 @@ body.anv-auth-open { overflow: hidden; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 14px;
   width: 100%;
-  padding: 11px 14px;
-  border: 1px solid var(--pi-line);
+  min-height: 48px;
+  padding: 0 18px;
+  border: 1.5px solid #747775;
   background: var(--paper, #fff);
-  border-radius: 4px;
+  border-radius: 999px;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--anv-ink, #142321);
+  letter-spacing: 0;
+  color: #1f1f1f;
   cursor: pointer;
   transition: border-color .12s, background .12s;
 }
 .anv-auth-google:hover {
-  border-color: var(--anv-brand, #176A61);
-  background: var(--pi-line-hair);
+  border-color: #5f6368;
+  background: #f8fafd;
 }
 .anv-auth-google .g-logo {
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
   flex-shrink: 0;
 }
 

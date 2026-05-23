@@ -292,6 +292,7 @@ test('unlock rejects short reason (< 20 chars)', async () => {
 const wrappedCreateTenant = ftest.wrap(functions.cloudFn_createTenant);
 const wrappedListTenants  = ftest.wrap(functions.cloudFn_listTenants);
 const wrappedListUsers    = ftest.wrap(functions.cloudFn_listUsers);
+const wrappedRequestAccess = ftest.wrap(functions.cloudFn_requestAccess);
 
 // Each tenant test uses its own org id so re-runs are idempotent
 // against the beforeEach cleanup (which only touches inspections /
@@ -299,6 +300,12 @@ const wrappedListUsers    = ftest.wrap(functions.cloudFn_listUsers);
 async function cleanupTenants(ids) {
   const batch = db.batch();
   for (const id of ids) batch.delete(db.collection('tenants').doc(id));
+  await batch.commit();
+}
+
+async function cleanupUsers(ids) {
+  const batch = db.batch();
+  for (const id of ids) batch.delete(db.collection('users').doc(id));
   await batch.commit();
 }
 
@@ -494,4 +501,68 @@ test('listUsers — developer sees cross-tenant members', async () => {
     batch.delete(db.collection('users').doc('lu_bob2'));
     await batch.commit();
   }
+});
+
+// ─── Magic URL onboarding — signup approval path ─────────────────────
+
+test('requestAccess stamps pendingOrgId and tenant admin sees pending signup', async () => {
+  const orgId = 'org_signup_flow';
+  const uid = 'signup_pending_user';
+  try {
+    await wrappedCreateTenant({
+      data: { orgId, name: 'Signup Flow Tenant' },
+      auth: callerDeveloperA,
+    });
+    const res = await wrappedRequestAccess({
+      data: {
+        email: 'new.user@example.test',
+        displayName: 'New User',
+        requestedOrgId: orgId,
+      },
+      auth: {
+        uid,
+        token: {
+          email: 'new.user@example.test',
+          email_verified: true,
+          name: 'New User',
+          firebase: { sign_in_provider: 'password' },
+        },
+      },
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.pendingOrgId, orgId);
+
+    const userDoc = (await db.collection('users').doc(uid).get()).data();
+    assert.equal(userDoc.pendingApproval, true);
+    assert.equal(userDoc.pendingOrgId, orgId);
+
+    const adminRes = await wrappedListUsers({
+      data: {},
+      auth: { uid: 'signup_admin', token: { role: 'admin', organizationId: orgId } },
+    });
+    assert.ok(
+      adminRes.pending.some(u => u.uid === uid && u.pendingOrgId === orgId),
+      'tenant admin should see the pending signup from the magic URL'
+    );
+  } finally {
+    await cleanupUsers([uid]);
+    await cleanupTenants([orgId]);
+  }
+});
+
+test('requestAccess blocks unverified email/password users from approval queue', async () => {
+  await expectError(
+    wrappedRequestAccess({
+      data: { email: 'unverified@example.test' },
+      auth: {
+        uid: 'signup_unverified_user',
+        token: {
+          email: 'unverified@example.test',
+          email_verified: false,
+          firebase: { sign_in_provider: 'password' },
+        },
+      },
+    }),
+    'failed-precondition'
+  );
 });

@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ระบบตรวจรับมอบห้อง — PiChang Inspect</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/base.css?v=20260523-pichang-logo-r14">
+<link rel="stylesheet" href="assets/css/components.css?v=20260523-pichang-logo-r14">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260523-pichang-logo-r14">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260523-pichang-logo-r14">
+
+<!-- Firebase v10 compat SDK -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+
+<style>
+/* ── page-specific styles ── */
+.filter-bar {
+  background: var(--surface); border-radius: var(--radius-lg);
+  border: 1px solid var(--border); padding: 12px 16px;
+  display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end;
+  margin-bottom: 16px;
+}
+.filter-bar .filter-group { min-width: 140px; }
+.filter-search { flex: 1; min-width: 200px; }
+
+.project-section { margin-bottom: 28px; }
+.project-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 12px; padding-bottom: 8px;
+  border-bottom: 2px solid var(--border);
+}
+.project-name { font-size: 15px; font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 8px; }
+.project-stats { font-size: 11px; color: var(--text-muted); }
+
+.action-col { display: flex; gap: 6px; }
+
+/* confirm overlay — defined globally in components.css */
+
+@media (max-width: 640px) {
+  .filter-bar { padding: 12px; gap: 12px; align-items: stretch; }
+  .filter-bar .filter-group,
+  .filter-search { min-width: 100%; width: 100%; }
+  .filter-bar > .btn { width: 100%; }
+  .project-header { align-items: flex-start; gap: 8px; flex-direction: column; }
+  .project-name { font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+  /* confirm-overlay mobile styles — in components.css */
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="app-header">
+  <div class="header-left">
+    <div class="header-logo" aria-label="PiChang Inspect"></div>
+    <div class="header-title">
+      <h1>ระบบตรวจรับมอบห้อง</h1>
+      <p>PiChang Inspect · by BuildFlow</p>
+    </div>
+  </div>
+  <div class="header-right">
+    <button class="btn btn-white btn-sm" onclick="location.href='dashboard.html'">📊 Dashboard</button>
+    <button class="btn btn-white btn-sm" onclick="openAddRoomModal()">＋ เพิ่มห้อง</button>
+  </div>
+</header>
+
+<!-- FIREBASE STATUS BAR -->
+<div class="status-bar" id="statusBar">
+  <div class="status-dot" id="statusDot"></div>
+  <span id="statusText">กำลังเชื่อมต่อ...</span>
+  <span style="margin-left:auto;font-size:10px;color:var(--text-muted)" id="lastSync"></span>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- KPI -->
+  <div class="kpi-grid" id="kpiGrid">
+    <div class="kpi-card blue">
+      <div class="kpi-label">ห้องทั้งหมด</div>
+      <div class="kpi-value" id="kpiTotal">—</div>
+      <div class="kpi-sub"><span id="kpiTotalTrend" class="kpi-trend"></span></div>
+      <div class="kpi-icon">🏠</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">ผ่านการตรวจ</div>
+      <div class="kpi-value" id="kpiPass">—</div>
+      <div class="kpi-sub"><span id="kpiPassTrend" class="kpi-trend"></span></div>
+      <div class="kpi-icon">✅</div>
+    </div>
+    <div class="kpi-card red">
+      <div class="kpi-label">ไม่ผ่าน / แก้ไข</div>
+      <div class="kpi-value" id="kpiFail">—</div>
+      <div class="kpi-sub"><span id="kpiFailTrend" class="kpi-trend"></span></div>
+      <div class="kpi-icon">⚠️</div>
+    </div>
+    <div class="kpi-card yellow">
+      <div class="kpi-label">รอตรวจ</div>
+      <div class="kpi-value" id="kpiPending">—</div>
+      <div class="kpi-sub"><span id="kpiPendingTrend" class="kpi-trend"></span></div>
+      <div class="kpi-icon">🕐</div>
+    </div>
+  </div>
+
+  <!-- FILTERS -->
+  <div class="filter-bar">
+    <div class="filter-group filter-search form-group">
+      <label class="form-label">ค้นหา</label>
+      <input class="form-input" id="searchInput" type="search" placeholder="หมายเลขห้อง / โครงการ..." oninput="applyFilters()">
+    </div>
+    <div class="filter-group form-group">
+      <label class="form-label">โครงการ</label>
+      <select class="form-select" id="filterProject" onchange="applyFilters()">
+        <option value="">ทั้งหมด</option>
+      </select>
+    </div>
+    <div class="filter-group form-group">
+      <label class="form-label">สถานะ</label>
+      <select class="form-select" id="filterStatus" onchange="applyFilters()">
+        <option value="">ทั้งหมด</option>
+        <option value="pending">รอตรวจ</option>
+        <option value="pass">ผ่าน ✓</option>
+        <option value="conditional_pass">ผ่านมีเงื่อนไข</option>
+        <option value="fail">ไม่ผ่าน ✗</option>
+      </select>
+    </div>
+    <div class="filter-group form-group">
+      <label class="form-label">ปี</label>
+      <select class="form-select" id="filterYear" onchange="applyFilters()">
+        <option value="">ทั้งหมด</option>
+      </select>
+    </div>
+    <button class="btn btn-ghost btn-sm" onclick="clearFilters()">✕ ล้าง</button>
+  </div>
+
+  <!-- ROOM LIST -->
+  <div id="roomContainer">
+    <div class="empty-state">
+      <div class="icon">🏗️</div>
+      <h3>กำลังโหลดข้อมูล...</h3>
+      <p>รอสักครู่</p>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- ── ADD/EDIT ROOM MODAL ── -->
+<div class="modal-overlay" id="roomModal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 id="modalTitle">＋ เพิ่มห้องใหม่</h3>
+      <button class="modal-close" onclick="closeRoomModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">หมายเลขห้อง *</label>
+          <input class="form-input" id="fUnit" placeholder="เช่น A-101, 12/302">
+        </div>
+        <div class="form-group">
+          <label class="form-label">ประเภทห้อง</label>
+          <select class="form-select" id="fType">
+            <option value="">— เลือก —</option>
+            <option value="Studio">Studio</option>
+            <option value="1BR">1 Bedroom</option>
+            <option value="2BR">2 Bedroom</option>
+            <option value="3BR">3 Bedroom</option>
+            <option value="Duplex">Duplex</option>
+            <option value="Penthouse">Penthouse</option>
+            <option value="Shop">ห้องร้านค้า</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label class="form-label">โครงการ *</label>
+          <input class="form-input" id="fProject" list="projectList" placeholder="เช่น Ideo Q Siam-Ratchathewi">
+          <datalist id="projectList"></datalist>
+        </div>
+        <div class="form-group">
+          <label class="form-label">อาคาร</label>
+          <input class="form-input" id="fBuilding" placeholder="เช่น Tower A">
+        </div>
+        <div class="form-group">
+          <label class="form-label">ชั้น</label>
+          <input class="form-input" id="fFloor" type="number" min="1" placeholder="12">
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeRoomModal()">ยกเลิก</button>
+      <button class="btn btn-primary" onclick="saveRoomForm()">💾 บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── CONFIRM DELETE ── -->
+<div class="confirm-overlay" id="confirmOverlay">
+  <div class="confirm-box">
+    <h3>⚠️ ยืนยันการลบ</h3>
+    <p id="confirmMsg">ต้องการลบห้องนี้หรือไม่? ข้อมูลการตรวจจะถูกลบทั้งหมด</p>
+    <div class="confirm-btns">
+      <button class="btn btn-ghost" onclick="closeConfirm()">ยกเลิก</button>
+      <button class="btn btn-danger" id="confirmOkBtn">ลบ</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── SCRIPTS ── -->
+<script src="src/config/firebase.js?v=20260523-pichang-logo-r14"></script>
+<script src="src/data/firestore.js?v=20260523-pichang-logo-r14"></script>
+<script src="src/data/firestore-units.js?v=20260523-pichang-logo-r14"></script>
+<script src="src/data/firestore-defects.js?v=20260523-pichang-logo-r14"></script>
+<script src="src/data/firestore-inspections.js?v=20260523-pichang-logo-r14"></script>
+<script src="src/data/firestore-finals.js?v=20260523-pichang-logo-r14"></script>
+<script src="src/data/checklist-template.js?v=20260523-pichang-logo-r14"></script>
+
+<script>
+// ── STATE ──────────────────────────────────────────────────
+let allRooms = [];
+let editingRoomId = null;
+let unsubscribeRooms = null;
+
+// ── INIT ───────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', async () => {
+  updateStatusBar();
+  // FIX #5: Apply ?filter= param from Dashboard KPI link clicks
+  const _urlFilter = new URLSearchParams(location.search).get('filter');
+  if (_urlFilter) {
+    const sel = document.getElementById('filterStatus');
+    if (sel) sel.value = _urlFilter;
+    // Show active filter banner
+    const bar = document.querySelector('.filter-bar');
+    if (bar) {
+      const filterLabels = {
+        pass: 'ผ่านแล้ว', fail: 'ไม่ผ่าน',
+        pending: 'รอตรวจ', conditional_pass: 'ผ่านมีเงื่อนไข'
+      };
+      const banner = document.createElement('div');
+      banner.style.cssText = 'width:100%;font-size:12px;color:#1d4ed8;background:#dbeafe;border-radius:6px;padding:6px 10px;display:flex;justify-content:space-between;align-items:center';
+      // Use only known label from whitelist — never interpolate raw URL param to prevent XSS
+      const _safeLabel = filterLabels[_urlFilter] || 'ไม่ระบุ';
+      banner.innerHTML = `<span>🔍 กรอง: <strong>${_safeLabel}</strong> — จาก Dashboard</span><button onclick="clearFilter()" style="font-size:11px;background:none;border:none;cursor:pointer;color:#1d4ed8">✕ ล้างตัวกรอง</button>`;
+      bar.prepend(banner);
+    }
+  }
+  await loadRooms();
+  populateProjectFilter();
+});
+
+// ── FIREBASE STATUS ────────────────────────────────────────
+function updateStatusBar() {
+  const { connected, reason } = getFirebaseStatus();
+  const dot  = document.getElementById('statusDot');
+  const text = document.getElementById('statusText');
+  if (connected) {
+    dot.className  = 'status-dot';
+    text.textContent = '✅ เชื่อมต่อ Firebase — ข้อมูลบันทึกแบบ Real-time';
+  } else if (reason === 'not_configured') {
+    dot.className  = 'status-dot offline';
+    text.innerHTML = '⚠️ Firebase ยังไม่ได้ตั้งค่า — &nbsp;<a href="src/config/firebase.js" style="color:var(--orange)">แก้ไข src/config/firebase.js</a>&nbsp;— ใช้งาน localStorage ชั่วคราว';
+  } else {
+    dot.className  = 'status-dot error';
+    text.textContent = '❌ Firebase เชื่อมต่อไม่ได้ — กำลังใช้ localStorage';
+  }
+}
+
+// ── LOAD & WATCH ROOMS ─────────────────────────────────────
+async function loadRooms() {
+  if (unsubscribeRooms) unsubscribeRooms();
+
+  // ── Phase A.2 (2026-05-22) — Mock-landing fallback ──────────
+  // Visitors arriving signed-out (or before claims propagate) used
+  // to see "กำลังโหลด..." forever because every Firestore read
+  // returns permission-denied under multi-tenant rules. Now we
+  // detect the unauthenticated state and render a sample dataset
+  // so the visitor gets a feel for the product before signing up.
+  const isSignedOut = !((window.__anvAuth && window.__anvAuth.user) || (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser));
+  if (isSignedOut) {
+    _renderMockLanding();
+    return;
+  }
+
+  if (USE_FIREBASE && db) {
+    unsubscribeRooms = watchRooms(rooms => {
+      allRooms = rooms;
+      document.getElementById('lastSync').textContent = 'อัปเดต ' + new Date().toLocaleTimeString('th-TH');
+      populateProjectFilter();
+      populateYearFilter();
+      applyFilters();
+    });
+  } else {
+    try {
+      allRooms = await getRooms();
+    } catch (e) {
+      console.error('loadRooms failed:', e);
+      showToast('โหลดข้อมูลห้องไม่สำเร็จ: ' + e.message, 'error');
+      allRooms = [];
+    }
+    populateProjectFilter();
+    populateYearFilter();
+    applyFilters();
+  }
+}
+
+// Re-load real data once auth settles (anvinest-auth.js dispatches
+// this event after onAuthStateChanged + claims fetch). Without this
+// the mock data stays on screen even after the user signs in.
+window.addEventListener('anv:auth-changed', function () {
+  // Tear down the mock-landing banner + reload from Firestore.
+  const banner = document.getElementById('mockLandingBanner');
+  if (banner) banner.remove();
+  loadRooms();
+});
+
+// ── Mock-landing renderer ──────────────────────────────────
+// Six sample units representing the typical handover-inspection
+// dataset — mixed statuses, mixed types, two projects. No real
+// Firestore docs touched. The "เพิ่มห้อง" / edit buttons are
+// hidden so a visitor doesn't try to mutate the sample.
+function _renderMockLanding() {
+  const today = new Date();
+  const dayAgo = function (d) { const t = new Date(today); t.setDate(t.getDate() - d); return t.toISOString(); };
+  allRooms = [
+    { id: 'mock-1', unitNumber: 'A-101', project: 'Phra Khanong Residence', building: 'Tower A', floor: 1,  type: '1BR',       status: 'pass',              updatedAt: dayAgo(1), inspector: 'คุณสมชาย', _mock: true },
+    { id: 'mock-2', unitNumber: 'A-102', project: 'Phra Khanong Residence', building: 'Tower A', floor: 1,  type: 'Studio',    status: 'pending',           updatedAt: dayAgo(0), _mock: true },
+    { id: 'mock-3', unitNumber: 'A-205', project: 'Phra Khanong Residence', building: 'Tower A', floor: 2,  type: '2BR',       status: 'conditional_pass',  updatedAt: dayAgo(2), inspector: 'คุณพรพิมล', _mock: true },
+    { id: 'mock-4', unitNumber: 'B-101', project: 'Sukhumvit 33',           building: 'Tower B', floor: 1,  type: '1BR',       status: 'pass',              updatedAt: dayAgo(3), inspector: 'คุณสมชาย', _mock: true },
+    { id: 'mock-5', unitNumber: 'B-312', project: 'Sukhumvit 33',           building: 'Tower B', floor: 3,  type: '2BR',       status: 'fail',              updatedAt: dayAgo(4), inspector: 'คุณนัฐพล', _mock: true },
+    { id: 'mock-6', unitNumber: 'B-PH1', project: 'Sukhumvit 33',           building: 'Tower B', floor: 30, type: 'Penthouse', status: 'pending',           updatedAt: dayAgo(0), _mock: true }
+  ];
+  // Hide mutation controls
+  document.querySelectorAll('.header-right button').forEach(function (b) {
+    if (b.textContent.includes('เพิ่มห้อง')) b.style.display = 'none';
+  });
+  // Insert sample-data banner above the main content
+  if (!document.getElementById('mockLandingBanner')) {
+    const banner = document.createElement('div');
+    banner.id = 'mockLandingBanner';
+    banner.style.cssText = [
+      'background:linear-gradient(180deg, var(--anv-gold-soft, #FBF6EC) 0%, var(--anv-page, #F6F8F7) 100%)',
+      'border:1px solid var(--anv-gold-line, #EAD4AD)',
+      'border-radius:4px',
+      'padding:14px 18px',
+      'margin:16px 24px 0',
+      'display:flex',
+      'gap:14px',
+      'align-items:center',
+      'flex-wrap:wrap'
+    ].join(';');
+    banner.innerHTML = ''
+      + '<div style="font-family:\'Cormorant Garamond\',serif;font-weight:600;font-size:20px;color:var(--anv-brand-2,#0F4E49);line-height:1.15">👋 ยินดีต้อนรับ — นี่คือตัวอย่าง</div>'
+      + '<div style="flex:1;min-width:240px;font-size:13px;color:var(--anv-ink-soft,#4A5856);line-height:1.5">'
+      +   'ข้อมูลที่แสดงด้านล่างเป็น <b>ตัวอย่าง</b> ไม่ใช่ของจริง — กดปุ่ม "🔑 Sign In" ที่มุมบนขวาเพื่อเข้าสู่ระบบจริง '
+      +   'หรือ <b>สมัครสมาชิกใหม่</b> ถ้ายังไม่มีบัญชี'
+      + '</div>'
+      + '<button class="btn btn-primary" onclick="document.getElementById(\'anvAuthBtn\') && document.getElementById(\'anvAuthBtn\').click()">'
+      +   '🔑 เข้าสู่ระบบ'
+      + '</button>';
+    const main = document.querySelector('.main');
+    if (main && main.parentNode) main.parentNode.insertBefore(banner, main);
+  }
+  populateProjectFilter();
+  populateYearFilter();
+  applyFilters();
+}
+
+// ── RENDER ─────────────────────────────────────────────────
+function applyFilters() {
+  const q       = document.getElementById('searchInput').value.toLowerCase();
+  const proj    = document.getElementById('filterProject').value;
+  const status  = document.getElementById('filterStatus').value;
+  const year    = document.getElementById('filterYear').value;
+
+  let filtered = allRooms.filter(r => {
+    const matchQ = !q || r.unitNumber.toLowerCase().includes(q) || (r.project||'').toLowerCase().includes(q);
+    const matchP = !proj   || r.project === proj;
+    const matchS = !status || r.status  === status;
+    const matchY = !year   || _roomYear(r) === year;
+    return matchQ && matchP && matchS && matchY;
+  });
+
+  renderKPI(filtered);
+  renderRooms(filtered);
+}
+
+// 2026-05-19: KPI trend — compare today's counts vs a snapshot stored
+// from yesterday's first render. Stored in localStorage so it survives
+// reloads.
+const KPI_SNAPSHOT_KEY = 'inspect_kpi_snapshot_v1';
+function _todayKey() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function _readKpiSnapshot() {
+  try { return JSON.parse(localStorage.getItem(KPI_SNAPSHOT_KEY)) || {}; }
+  catch (_) { return {}; }
+}
+function _writeKpiSnapshot(snap) {
+  try { localStorage.setItem(KPI_SNAPSHOT_KEY, JSON.stringify(snap)); }
+  catch (_) {}
+}
+function _renderTrend(elId, today, yesterday, polarity) {
+  // polarity: 'positive' = up is good (pass), 'negative' = up is bad (fail/pending), 'neutral' = total
+  const el = document.getElementById(elId);
+  if (!el) return;
+  if (yesterday == null) { el.textContent = 'ห้อง'; el.className = 'kpi-trend muted'; return; }
+  const delta = today - yesterday;
+  if (delta === 0) { el.textContent = 'ห้อง · ไม่เปลี่ยน'; el.className = 'kpi-trend muted'; return; }
+  const arrow = delta > 0 ? '▲' : '▼';
+  const sign = delta > 0 ? '+' : '';
+  let cls = 'kpi-trend';
+  if (polarity === 'positive') cls += (delta > 0 ? ' up' : ' down');
+  else if (polarity === 'negative') cls += (delta > 0 ? ' down' : ' up');
+  else cls += ' muted';
+  el.textContent = 'ห้อง · ' + arrow + ' ' + sign + delta + ' จากเมื่อวาน';
+  el.className = cls;
+}
+
+function renderKPI(rooms) {
+  const pass    = rooms.filter(r => r.status === 'pass').length;
+  const condP   = rooms.filter(r => r.status === 'conditional_pass').length;
+  const passed  = pass + condP;
+  const failed  = rooms.filter(r => r.status === 'fail').length;
+  const pending = rooms.filter(r => !r.status || r.status === 'pending').length;
+  const total   = rooms.length;
+
+  document.getElementById('kpiTotal').textContent   = total;
+  document.getElementById('kpiPass').textContent    = passed;
+  document.getElementById('kpiFail').textContent    = failed;
+  document.getElementById('kpiPending').textContent = pending;
+
+  // Compute "yesterday" snapshot. We store today's at end-of-day key,
+  // and read whichever past date is in the snapshot. If snapshot key
+  // matches today, we use the previously-saved day (which is itself
+  // yesterday because we update on each render). Otherwise update.
+  const todayKey = _todayKey();
+  const snap = _readKpiSnapshot();
+  const last = snap.last || null;  // { dateKey, total, passed, failed, pending }
+  const yesterday = (last && last.dateKey !== todayKey) ? last : null;
+
+  _renderTrend('kpiTotalTrend',   total,   yesterday && yesterday.total,   'neutral');
+  _renderTrend('kpiPassTrend',    passed,  yesterday && yesterday.passed,  'positive');
+  _renderTrend('kpiFailTrend',    failed,  yesterday && yesterday.failed,  'negative');
+  _renderTrend('kpiPendingTrend', pending, yesterday && yesterday.pending, 'negative');
+
+  // Roll the snapshot forward — if today's key is new, push the
+  // previous "today" into the "last" slot before overwriting.
+  if (!snap.today || snap.today.dateKey !== todayKey) {
+    if (snap.today) snap.last = snap.today;
+    snap.today = { dateKey: todayKey, total, passed, failed, pending };
+    _writeKpiSnapshot(snap);
+  } else {
+    // Same day — just refresh today's counts
+    snap.today = { dateKey: todayKey, total, passed, failed, pending };
+    _writeKpiSnapshot(snap);
+  }
+}
+
+function clearFilter() {
+  const sel = document.getElementById('filterStatus');
+  if (sel) sel.value = '';
+  // Remove banner
+  const banner = document.querySelector('.filter-bar [style*="dbeafe"]');
+  if (banner) banner.remove();
+  // Remove URL param without reload
+  history.replaceState({}, '', location.pathname);
+  applyFilters();
+}
+
+function renderRooms(rooms) {
+  const container = document.getElementById('roomContainer');
+  if (!rooms.length) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <div class="icon">🏠</div>
+        <h3>ยังไม่มีห้อง</h3>
+        <p>กด "+ เพิ่มห้อง" เพื่อเริ่มต้นเพิ่มรายการห้อง</p>
+      </div>`;
+    return;
+  }
+
+  // Group by project
+  const byProject = {};
+  rooms.forEach(r => {
+    const p = r.project || 'ไม่ระบุโครงการ';
+    if (!byProject[p]) byProject[p] = [];
+    byProject[p].push(r);
+  });
+
+  container.innerHTML = Object.entries(byProject).map(([proj, pRooms]) => {
+    const pass    = pRooms.filter(r => r.status === 'pass').length;
+    const fail    = pRooms.filter(r => r.status === 'fail').length;
+    const pct     = Math.round((pass / pRooms.length) * 100);
+    return `
+      <div class="project-section">
+        <div class="project-header">
+          <span class="project-name">🏢 ${proj}</span>
+          <span class="project-stats">
+            ${pass} ผ่าน / ${fail} ไม่ผ่าน / ${pRooms.length - pass - fail} รอ &nbsp;|&nbsp;
+            <strong>${pct}%</strong>
+          </span>
+        </div>
+        <div style="margin-bottom:12px">
+          <div class="progress-bar">
+            <div class="progress-fill ${pct >= 80 ? 'green' : pct >= 40 ? 'yellow' : 'red'}" style="width:${pct}%"></div>
+          </div>
+        </div>
+        <div class="rooms-grid">
+          ${pRooms.map(r => roomCard(r)).join('')}
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function roomCard(r) {
+  const statusMap = {
+    pass:    { label: 'ผ่าน ✓',     cls: 'badge-pass' },
+    fail:    { label: 'ไม่ผ่าน ✗',  cls: 'badge-fail' },
+    pending: { label: 'รอตรวจ',     cls: 'badge-pending' }
+  };
+  const s = statusMap[r.status] || statusMap.pending;
+  return `
+    <div class="room-card status-${r.status}" onclick="openInspection('${r.id}')">
+      <div class="room-card-top">
+        <div>
+          <div class="room-unit">🏠 ${r.unitNumber}</div>
+          <div class="room-project">${r.building ? r.building + ' · ' : ''}${r.type || ''}</div>
+        </div>
+        <span class="badge ${s.cls}">${s.label}</span>
+      </div>
+      ${r.floor ? `<div style="font-size:11px;color:var(--text-muted)">ชั้น ${r.floor}</div>` : ''}
+      <div class="action-col" onclick="event.stopPropagation()">
+        <button class="btn btn-outline btn-sm" onclick="openInspection('${r.id}')">🔍 ตรวจ</button>
+        <button class="btn btn-ghost btn-sm" onclick="editRoom('${r.id}')">✎ แก้ไข</button>
+        <button class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="confirmDeleteRoom('${r.id}','${r.unitNumber}')">🗑</button>
+      </div>
+    </div>`;
+}
+
+// ── NAVIGATION ─────────────────────────────────────────────
+function openInspection(roomId) {
+  location.href = `inspect.html?roomId=${roomId}`;
+}
+
+// ── ADD / EDIT ROOM MODAL ──────────────────────────────────
+function openAddRoomModal() {
+  editingRoomId = null;
+  document.getElementById('modalTitle').textContent = '＋ เพิ่มห้องใหม่';
+  ['fUnit','fProject','fBuilding','fFloor'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('fType').value = '';
+  document.getElementById('roomModal').classList.add('active');
+  document.getElementById('fUnit').focus();
+}
+
+function editRoom(id) {
+  const r = allRooms.find(r => r.id === id);
+  if (!r) return;
+  editingRoomId = id;
+  document.getElementById('modalTitle').textContent = '✎ แก้ไขข้อมูลห้อง';
+  document.getElementById('fUnit').value     = r.unitNumber  || '';
+  document.getElementById('fProject').value  = r.project     || '';
+  document.getElementById('fBuilding').value = r.building    || '';
+  document.getElementById('fFloor').value    = r.floor       || '';
+  document.getElementById('fType').value     = r.type        || '';
+  document.getElementById('roomModal').classList.add('active');
+}
+
+function closeRoomModal() {
+  document.getElementById('roomModal').classList.remove('active');
+  editingRoomId = null;
+}
+
+async function saveRoomForm() {
+  const unit    = document.getElementById('fUnit').value.trim();
+  const project = document.getElementById('fProject').value.trim();
+  if (!unit || !project) { showToast('กรุณากรอก หมายเลขห้อง และ โครงการ', 'error'); return; }
+
+  const btn = document.querySelector('#roomModal .btn-primary');
+  btn.disabled = true; btn.textContent = 'กำลังบันทึก...';
+
+  try {
+    const room = {
+      id:          editingRoomId,
+      unitNumber:  unit,
+      project,
+      building:    document.getElementById('fBuilding').value.trim(),
+      floor:       document.getElementById('fFloor').value,
+      type:        document.getElementById('fType').value,
+      status:      editingRoomId ? (allRooms.find(r => r.id === editingRoomId)?.status || 'pending') : 'pending'
+    };
+    const wasNewRoom = !editingRoomId;
+    const saved = await window.RetailData.saveRoom(room);
+    if (wasNewRoom) {
+      allRooms.unshift(saved);
+    } else {
+      const idx = allRooms.findIndex(r => r.id === editingRoomId);
+      if (idx >= 0) allRooms[idx] = saved;
+    }
+    populateProjectFilter();
+    populateYearFilter();
+    applyFilters();
+    closeRoomModal();
+    if (wasNewRoom) {
+      // Auto-navigate to the new unit's inspection page so the user
+      // immediately sees the result of their action AND can start the
+      // checklist. Previous behaviour was just a toast — easy to miss,
+      // and required user to scroll the list to find the new card.
+      showToast('✅ เพิ่มห้องใหม่แล้ว — กำลังเปิดหน้าตรวจสอบ...');
+      setTimeout(() => {
+        window.location.href = 'inspect.html?roomId=' + encodeURIComponent(saved.id);
+      }, 600);
+    } else {
+      showToast('✅ แก้ไขข้อมูลห้องแล้ว');
+    }
+  } catch (e) {
+    showToast('❌ บันทึกไม่สำเร็จ: ' + e.message, 'error');
+  } finally {
+    btn.disabled = false; btn.textContent = '💾 บันทึก';
+  }
+}
+
+// ── DELETE ─────────────────────────────────────────────────
+let _pendingDeleteId = null;
+function confirmDeleteRoom(id, unit) {
+  _pendingDeleteId = id;
+  document.getElementById('confirmMsg').textContent = `ต้องการลบห้อง "${unit}" หรือไม่? ข้อมูลการตรวจจะถูกลบทั้งหมด`;
+  document.getElementById('confirmOkBtn').onclick = async () => {
+    await deleteRoom(_pendingDeleteId);
+    allRooms = allRooms.filter(r => r.id !== _pendingDeleteId);
+    populateProjectFilter();
+    populateYearFilter();
+    applyFilters();
+    closeConfirm();
+    showToast('🗑 ลบห้องแล้ว');
+  };
+  document.getElementById('confirmOverlay').classList.add('active');
+}
+function closeConfirm() {
+  document.getElementById('confirmOverlay').classList.remove('active');
+  _pendingDeleteId = null;
+}
+
+// ── FILTERS ────────────────────────────────────────────────
+function populateProjectFilter() {
+  const sel      = document.getElementById('filterProject');
+  const datalist = document.getElementById('projectList');
+  const projects = [...new Set(allRooms.map(r => r.project).filter(Boolean))].sort();
+  const cur      = sel.value;
+  sel.innerHTML  = '<option value="">ทั้งหมด</option>' + projects.map(p => `<option value="${p}">${p}</option>`).join('');
+  if (cur) sel.value = cur;
+  datalist.innerHTML = projects.map(p => `<option value="${p}">`).join('');
+}
+
+function _roomYear(r) {
+  // Use updatedAt if the room has been inspected, else createdAt
+  const ts = r.updatedAt || r.createdAt || '';
+  return ts ? String(new Date(ts).getFullYear()) : '';
+}
+
+function populateYearFilter() {
+  const sel  = document.getElementById('filterYear');
+  const cur  = sel.value;
+  const years = [...new Set(allRooms.map(_roomYear).filter(Boolean))].sort((a, b) => b - a);
+  sel.innerHTML = '<option value="">ทั้งหมด</option>' + years.map(y => `<option value="${y}">${y}</option>`).join('');
+  if (cur && years.includes(cur)) sel.value = cur;
+}
+
+function clearFilters() {
+  document.getElementById('searchInput').value   = '';
+  document.getElementById('filterProject').value = '';
+  document.getElementById('filterStatus').value  = '';
+  document.getElementById('filterYear').value    = '';
+  applyFilters();
+}
+
+// ── TOAST ──────────────────────────────────────────────────
+function showToast(msg, type = 'default') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className   = type === 'error' ? 'error' : type === 'success' ? 'success' : '';
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// Close modals on overlay click
+document.getElementById('roomModal').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeRoomModal();
+});
+</script>
+
+<!-- BOTTOM NAV (mobile) -->
+<nav class="bottom-nav">
+  <div class="bn-inner">
+    <button class="bn-item active" onclick="location.href='index.html'">
+      <span class="icon">🏠</span>ห้อง
+    </button>
+    <button class="bn-item" onclick="openAddRoomModal()">
+      <span class="icon">➕</span>เพิ่ม
+    </button>
+    <button class="bn-item" onclick="location.href='dashboard.html'">
+      <span class="icon">📊</span>Dashboard
+    </button>
+    <button class="bn-item" onclick="location.href='manager.html'">
+      <span class="icon">🔐</span>Manager
+    </button>
+  </div>
+</nav>
+
+<script src="assets/js/anvinest-branding.js?v=20260523-pichang-logo-r14"></script>
+<script src="assets/js/anvinest-auth.js?v=20260523-pichang-logo-r14"></script>
+<script src="assets/js/anvinest-nav.js?v=20260523-pichang-logo-r14"></script>
+
+<!-- ─── PiChang platform attribution (Phase 1 design refresh) ─── -->
+<footer class="pi-powered-by">
+  <div class="pi-powered-by-inner">
+    <span class="pi-mark-th">พี่ช่าง</span>
+    <span class="pi-dot">·</span>
+    <span class="pi-mark">PiChang</span>
+    <span class="pi-dot">·</span>
+    <span class="pi-mark-by">by BuildFlow</span>
+  </div>
+</footer>
+</body>
+</html>
+
+
