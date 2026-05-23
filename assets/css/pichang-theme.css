@@ -205,6 +205,17 @@
   letter-spacing: -0.02em !important;
   margin-bottom: 6px !important;
 }
+/* Exempt the Brand Settings shortcut card — it displays a company
+   name (text), not a number, so 52 px serif overflows the card. */
+.kpi-card-brand .kpi-value {
+  font-size: 22px !important;
+  letter-spacing: 0.04em !important;
+  line-height: 1.15 !important;
+  text-transform: uppercase;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  margin-top: 8px !important;
+}
 .kpi-card .kpi-sub {
   font-family: var(--pi-mono) !important;
   font-size: 11px !important;
@@ -331,6 +342,8 @@
   border: 1px solid var(--pi-line) !important;
   border-left-width: 3px !important;
   box-shadow: none !important;
+  padding: 12px 14px !important;
+  gap: 8px !important;
   transition: border-color .15s, background .15s, transform .15s !important;
 }
 .room-card:hover {
@@ -338,18 +351,55 @@
   background: rgba(15, 78, 73, 0.02) !important;
   box-shadow: 0 8px 22px -10px rgba(15, 78, 73, 0.15) !important;
 }
+/* The top row holds the unit code (long text in some seeds) + a
+   status badge. Let the unit column shrink and the badge stay put
+   at top-right so long IDs wrap inside the card instead of pushing
+   the badge outside. */
+.room-card-top {
+  align-items: flex-start !important;
+  min-width: 0;
+  gap: 10px !important;
+}
+.room-card-top > div:first-child {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.room-card-top .badge {
+  flex-shrink: 0;
+  white-space: nowrap;
+  align-self: flex-start;
+}
 .room-unit {
   font-family: var(--pi-serif) !important;
   font-weight: 600 !important;
-  font-size: 22px !important;
-  letter-spacing: -0.005em !important;
+  font-size: 16px !important;
+  line-height: 1.25 !important;
+  letter-spacing: 0 !important;
   color: var(--anv-ink, #142321) !important;
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 .room-project {
   font-family: var(--pi-mono) !important;
-  font-size: 11px !important;
+  font-size: 10px !important;
   letter-spacing: 0.04em !important;
   color: var(--anv-muted, #687775) !important;
+}
+/* Compact action button row inside the room card */
+.action-col .btn { padding: 5px 10px !important; font-size: 11px !important; }
+
+/* Make the room grid pack denser — 4-up on wide screens, 2-up on
+   tablet — so 50+ rooms don't fill the screen with whitespace. */
+.rooms-grid {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)) !important;
+  gap: 12px !important;
+}
+@media (max-width: 640px) {
+  .rooms-grid { grid-template-columns: repeat(2, 1fr) !important; gap: 10px !important; }
+  .room-card { padding: 10px 12px !important; }
+}
+@media (max-width: 380px) {
+  .rooms-grid { grid-template-columns: 1fr !important; }
 }
 .filter-bar {
   border-radius: 4px !important;
