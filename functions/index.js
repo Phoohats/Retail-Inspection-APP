@@ -644,11 +644,19 @@ exports.cloudFn_revokeUserAccess = onCall(async (request) => {
 // server-side. Admin SDK bypasses rules entirely and we sanitise the
 // payload before returning to the client (no internal-only fields leak).
 exports.cloudFn_listUsers = onCall(async (request) => {
-  if (!request.auth || (request.auth.token && request.auth.token.role) !== "admin") {
+  // 2026-05-22 (Phase A) — Developer can list cross-tenant.
+  if (!request.auth) {
+    throw new HttpsError("permission-denied", "Sign in required.");
+  }
+  const token = request.auth.token || {};
+  const isDev = token.developer === true;
+  if (!isDev && token.role !== "admin") {
     throw new HttpsError("permission-denied", "Admin only.");
   }
-  const adminOrg = request.auth.token.organizationId;
-  if (!adminOrg) throw new HttpsError("permission-denied", "Admin missing organizationId.");
+  const adminOrg = token.organizationId;
+  if (!isDev && !adminOrg) {
+    throw new HttpsError("permission-denied", "Admin missing organizationId.");
+  }
 
   function _sanitize(uid, d) {
     return {
@@ -667,9 +675,13 @@ exports.cloudFn_listUsers = onCall(async (request) => {
 
   // Run both queries in parallel. Either can fail; surface the error
   // for that bucket separately so the UI can still render the other.
+  // Developer: list ALL users across all tenants. Admin: limit to own org.
+  const activeQuery = isDev
+    ? db.collection("users")
+    : db.collection("users").where("organizationId", "==", adminOrg);
   const [pendingRes, activeRes] = await Promise.allSettled([
     db.collection("users").where("pendingApproval", "==", true).get(),
-    db.collection("users").where("organizationId", "==", adminOrg).get()
+    activeQuery.get()
   ]);
 
   const pending = [];
@@ -690,9 +702,90 @@ exports.cloudFn_listUsers = onCall(async (request) => {
     ok: true,
     pending,
     active,
-    callerOrg: adminOrg,
+    callerOrg: adminOrg || "",
+    isDev,
     serverTimeMs: Date.now()
   };
+});
+
+// ────────────────────────────────────────────────────────────────
+// Phase A — Developer Console (2026-05-22)
+// Tenant provisioning + cross-tenant queries. All restricted to
+// callers carrying `developer: true` — admins cannot self-promote
+// their own tier or onboard a new tenant.
+// ────────────────────────────────────────────────────────────────
+
+// Developer-only — create a new tenant. The first admin then signs
+// up via the normal email/Google flow and the developer approves them
+// into this org via the existing cloudFn_approveUser path.
+exports.cloudFn_createTenant = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in required.");
+  const token = request.auth.token || {};
+  if (token.developer !== true) {
+    throw new HttpsError("permission-denied", "Developer only.");
+  }
+  const d = request.data || {};
+  const orgId = String(d.orgId || "").trim();
+  const name  = String(d.name  || "").trim();
+  if (!orgId || !ORG_ID_REGEX.test(orgId)) {
+    throw new HttpsError("invalid-argument", "orgId must match /^org_[a-z0-9_-]{2,32}$/");
+  }
+  if (!name) throw new HttpsError("invalid-argument", "Tenant name is required.");
+  const pkg = String(d.package || "starter").trim();
+  if (!["starter", "pro", "enterprise"].includes(pkg)) {
+    throw new HttpsError("invalid-argument", "Bad package.");
+  }
+  const defaultRole = String(d.defaultRole || "inspector").trim();
+  if (!ALLOWED_ROLES.includes(defaultRole)) {
+    throw new HttpsError("invalid-argument", "Bad defaultRole.");
+  }
+  const max = d.maxUsers || {};
+  const maxUsers = {
+    inspector: Math.max(0, Number(max.inspector) || 50),
+    manager:   Math.max(0, Number(max.manager)   || 5),
+    admin:     Math.max(0, Number(max.admin)     || 2),
+  };
+  const contactEmail = String(d.contactEmail || "").trim();
+
+  const ref = db.collection("tenants").doc(orgId);
+  const existing = await ref.get();
+  if (existing.exists) {
+    throw new HttpsError("already-exists",
+      "Tenant " + orgId + " already exists. Use a different orgId.");
+  }
+  await ref.set({
+    name, package: pkg, defaultRole, maxUsers, contactEmail,
+    createdBy: request.auth.uid,
+    createdAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
+  });
+  return { ok: true, orgId, name, package: pkg };
+});
+
+// Developer-only — list every tenant for the Developer Console UI.
+// Sanitised payload — no internal timestamps that callers might cache
+// to the wrong type.
+exports.cloudFn_listTenants = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in required.");
+  const token = request.auth.token || {};
+  if (token.developer !== true) {
+    throw new HttpsError("permission-denied", "Developer only.");
+  }
+  const snap = await db.collection("tenants").get();
+  const tenants = snap.docs.map((doc) => {
+    const d = doc.data() || {};
+    return {
+      orgId: doc.id,
+      name: d.name || "",
+      package: d.package || "starter",
+      defaultRole: d.defaultRole || "inspector",
+      maxUsers: d.maxUsers || {},
+      contactEmail: d.contactEmail || "",
+      createdAt: d.createdAt && d.createdAt.toMillis ? d.createdAt.toMillis() : null,
+      updatedAt: d.updatedAt && d.updatedAt.toMillis ? d.updatedAt.toMillis() : null,
+    };
+  });
+  return { ok: true, tenants };
 });
 
 // Admin-only claim setter. Bootstrap: first admin gets claims set via

@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260522-report-r7">
-<link rel="stylesheet" href="assets/css/components.css?v=20260522-report-r7">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260522-report-r7">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260522-report-r7">
+<link rel="stylesheet" href="assets/css/base.css?v=20260522-devconsole-r8">
+<link rel="stylesheet" href="assets/css/components.css?v=20260522-devconsole-r8">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260522-devconsole-r8">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260522-devconsole-r8">
 
 <!-- Firebase SDKs -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -163,6 +163,80 @@
       <span style="font-size:12px;color:var(--text-muted)" id="finalCount"></span>
     </div>
     <div id="finalList"><div class="empty-msg">กำลังโหลด...</div></div>
+  </div>
+
+  <!-- ─── DEVELOPER CONSOLE (2026-05-22) ───
+       Renders only for users carrying the developer:true custom claim.
+       Provides cross-tenant visibility: list every tenant, create new
+       ones, see ALL pending users across orgs. -->
+  <div class="card" id="devConsoleCard" style="margin-bottom:20px;display:none;border:1px solid var(--anv-gold,#B88A44)">
+    <div class="card-head" style="background:linear-gradient(180deg, var(--anv-gold-soft,#FBF6EC) 0%, var(--surface) 100%);border-bottom:1px solid var(--anv-gold-line,#EAD4AD)">
+      <h3 style="color:var(--anv-brand-2,#0F4E49)">⚙️ Developer Console
+        <span style="font-size:10px;letter-spacing:0.18em;color:var(--anv-gold,#B88A44);font-weight:700;margin-left:6px">PLATFORM</span>
+      </h3>
+      <button class="btn btn-primary btn-sm" onclick="openCreateTenantModal()">＋ สร้าง Tenant ใหม่</button>
+    </div>
+    <div style="padding:14px 18px">
+      <div style="font-size:12px;font-weight:700;color:var(--anv-brand-2,#0F4E49);margin-bottom:10px;letter-spacing:0.10em;text-transform:uppercase">🏢 Tenants ทั้งหมด</div>
+      <div id="devTenantList"><div class="empty-msg" style="padding:14px">กำลังโหลด tenants...</div></div>
+    </div>
+  </div>
+
+  <!-- ─── CREATE TENANT MODAL ─── -->
+  <div class="modal-overlay" id="createTenantModal">
+    <div class="modal-sheet" style="max-width:560px">
+      <div class="modal-title">＋ สร้าง Tenant ใหม่</div>
+      <p style="font-size:12px;color:var(--text-muted);margin:-8px 0 16px;line-height:1.5">
+        Provision a new customer organisation. The first admin then signs up via
+        Email/Google and you approve them into this org.
+      </p>
+      <div class="form-row">
+        <label>Org ID <span style="color:var(--red)">*</span>
+          <span style="font-weight:400;color:var(--text-muted);font-size:11px">— ขึ้นต้นด้วย org_ ตามด้วย a-z 0-9 _ - (2-32 ตัว)</span>
+        </label>
+        <input class="input" id="ctOrgId" placeholder="org_new_company" style="width:100%;font-family:monospace">
+      </div>
+      <div class="form-row">
+        <label>ชื่อบริษัท <span style="color:var(--red)">*</span></label>
+        <input class="input" id="ctName" placeholder="New Company Co., Ltd." style="width:100%">
+      </div>
+      <div class="form-row" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div>
+          <label>Package</label>
+          <select class="input" id="ctPackage" style="width:100%">
+            <option value="starter">Starter</option>
+            <option value="pro">Pro</option>
+            <option value="enterprise">Enterprise</option>
+          </select>
+        </div>
+        <div>
+          <label>Default Role</label>
+          <select class="input" id="ctDefaultRole" style="width:100%">
+            <option value="inspector" selected>inspector</option>
+            <option value="manager">manager</option>
+            <option value="viewer">viewer</option>
+            <option value="contractor">contractor</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <label>Max users (per role)</label>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
+          <div><input class="input" id="ctMaxInspector" type="number" value="50" placeholder="inspector" style="width:100%"><div style="font-size:10px;color:var(--text-muted);margin-top:2px">inspector</div></div>
+          <div><input class="input" id="ctMaxManager" type="number" value="5" placeholder="manager" style="width:100%"><div style="font-size:10px;color:var(--text-muted);margin-top:2px">manager</div></div>
+          <div><input class="input" id="ctMaxAdmin" type="number" value="2" placeholder="admin" style="width:100%"><div style="font-size:10px;color:var(--text-muted);margin-top:2px">admin</div></div>
+        </div>
+      </div>
+      <div class="form-row">
+        <label>Contact email (first admin)</label>
+        <input class="input" id="ctContactEmail" type="email" placeholder="admin@newcompany.com" style="width:100%">
+      </div>
+      <div id="ctErrorMsg" style="font-size:12px;color:var(--red);min-height:16px;margin-bottom:8px"></div>
+      <div class="form-actions">
+        <button class="btn btn-ghost" onclick="closeCreateTenantModal()">ยกเลิก</button>
+        <button class="btn btn-primary" onclick="submitCreateTenant()">สร้าง Tenant</button>
+      </div>
+    </div>
   </div>
 
   <!-- USER MANAGEMENT (Phase 2.5+) — Pending requests + Team members -->
@@ -403,15 +477,15 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="src/config/firebase.js?v=20260522-report-r7"></script>
-<script src="src/data/firestore.js?v=20260522-report-r7"></script>
-<script src="src/data/firestore-units.js?v=20260522-report-r7"></script>
-<script src="src/data/firestore-defects.js?v=20260522-report-r7"></script>
-<script src="src/data/firestore-inspections.js?v=20260522-report-r7"></script>
-<script src="src/data/firestore-finals.js?v=20260522-report-r7"></script>
-<script src="src/data/defect-lifecycle.js?v=20260522-report-r7"></script>
-<script src="assets/js/anvinest-branding.js?v=20260522-report-r7"></script>
-<script src="assets/js/anvinest-auth.js?v=20260522-report-r7"></script>
+<script src="src/config/firebase.js?v=20260522-devconsole-r8"></script>
+<script src="src/data/firestore.js?v=20260522-devconsole-r8"></script>
+<script src="src/data/firestore-units.js?v=20260522-devconsole-r8"></script>
+<script src="src/data/firestore-defects.js?v=20260522-devconsole-r8"></script>
+<script src="src/data/firestore-inspections.js?v=20260522-devconsole-r8"></script>
+<script src="src/data/firestore-finals.js?v=20260522-devconsole-r8"></script>
+<script src="src/data/defect-lifecycle.js?v=20260522-devconsole-r8"></script>
+<script src="assets/js/anvinest-branding.js?v=20260522-devconsole-r8"></script>
+<script src="assets/js/anvinest-auth.js?v=20260522-devconsole-r8"></script>
 
 <script>
 let allInspections = [];
@@ -443,11 +517,147 @@ async function loadAll() {
     renderSubmitted();
     renderFinal();
     renderAuditLogs();
-    if (currentRole() === 'admin') {
+    if (currentRole() === 'admin' || isDeveloper()) {
       await loadAndRenderUsers();
+    }
+    if (isDeveloper()) {
+      await loadAndRenderDeveloperConsole();
     }
   } catch (e) {
     showToast('โหลดข้อมูลไม่สำเร็จ: ' + e.message, 'error');
+  }
+}
+
+// ── Developer Console (Phase A — 2026-05-22) ──────────────────
+// Cross-tenant tooling: create / list tenants. Renders only when
+// the caller carries the `developer:true` custom claim.
+function isDeveloper() {
+  try {
+    const u = window.__anvAuth || {};
+    if (u.user && u.user.getIdTokenResult) {
+      // We don't have ready access to the parsed claims here; the
+      // anvinest-auth.js listener caches role/org but not the
+      // developer flag. Read from the most recently dispatched
+      // anv:auth-changed payload instead — stashed on window.
+    }
+    return !!(window.__anvAuthClaims && window.__anvAuthClaims.developer === true);
+  } catch (_) { return false; }
+}
+
+// Cache the latest claims when auth state changes so the dev gate
+// doesn't need an extra async token refresh.
+window.addEventListener('anv:auth-changed', function (e) {
+  window.__anvAuthClaims = (e && e.detail && e.detail.claims) || {};
+});
+
+async function loadAndRenderDeveloperConsole() {
+  const card = document.getElementById('devConsoleCard');
+  if (!card) return;
+  card.style.display = 'block';
+  try {
+    const listTenants = firebase.functions().httpsCallable('cloudFn_listTenants');
+    const res = await listTenants();
+    const tenants = (res && res.data && res.data.tenants) || [];
+    renderDevTenantList(tenants);
+  } catch (e) {
+    console.warn('cloudFn_listTenants:', e && e.message);
+    document.getElementById('devTenantList').innerHTML =
+      '<div class="empty-msg" style="padding:14px;color:var(--red)">โหลด tenants ไม่สำเร็จ: ' +
+      escapeHtml(e && e.message || 'unknown') + '</div>';
+  }
+}
+
+function renderDevTenantList(tenants) {
+  const root = document.getElementById('devTenantList');
+  if (!root) return;
+  if (!tenants.length) {
+    root.innerHTML = '<div class="empty-msg" style="padding:14px">ยังไม่มี tenant — สร้างใหม่ได้ที่ปุ่มด้านบนขวา</div>';
+    return;
+  }
+  const rows = tenants.map(function (t) {
+    const max = t.maxUsers || {};
+    const created = t.createdAt ? new Date(t.createdAt).toLocaleDateString('th-TH', { day:'numeric', month:'short', year:'2-digit' }) : '—';
+    const pkgBadge = t.package === 'enterprise' ? '#7c3aed'
+                   : t.package === 'pro' ? '#0F4E49'
+                   : '#64748b';
+    return '' +
+      '<tr>' +
+      '  <td style="font-family:monospace;font-size:12px;color:var(--anv-brand-2,#0F4E49);font-weight:600">' + escapeHtml(t.orgId) + '</td>' +
+      '  <td style="font-weight:600">' + escapeHtml(t.name || '—') + '</td>' +
+      '  <td><span style="display:inline-block;padding:2px 8px;border-radius:2px;font-size:10px;font-weight:700;letter-spacing:0.10em;text-transform:uppercase;color:#fff;background:' + pkgBadge + '">' + escapeHtml(t.package) + '</span></td>' +
+      '  <td style="font-family:monospace;font-size:11px">' + escapeHtml(t.defaultRole) + '</td>' +
+      '  <td style="font-family:monospace;font-size:11px;color:var(--text-muted)">' +
+        (max.inspector || 0) + ' / ' + (max.manager || 0) + ' / ' + (max.admin || 0) +
+      '  </td>' +
+      '  <td style="font-size:11px;color:var(--text-muted)">' + escapeHtml(t.contactEmail || '—') + '</td>' +
+      '  <td style="font-family:monospace;font-size:11px;color:var(--text-muted)">' + created + '</td>' +
+      '</tr>';
+  }).join('');
+  root.innerHTML =
+    '<table style="width:100%;border-collapse:collapse;font-size:12px">' +
+    '  <thead>' +
+    '    <tr style="text-align:left;background:var(--anv-page,#F6F8F7);border-bottom:1px solid var(--anv-line,#DBE4E2)">' +
+    '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">ORG ID</th>' +
+    '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">NAME</th>' +
+    '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">PACKAGE</th>' +
+    '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">DEFAULT ROLE</th>' +
+    '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">MAX I/M/A</th>' +
+    '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">CONTACT</th>' +
+    '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">CREATED</th>' +
+    '    </tr>' +
+    '  </thead>' +
+    '  <tbody>' + rows + '</tbody>' +
+    '</table>';
+}
+
+function openCreateTenantModal() {
+  document.getElementById('createTenantModal').classList.add('open');
+  document.getElementById('ctErrorMsg').textContent = '';
+  ['ctOrgId','ctName','ctContactEmail'].forEach(function (id) {
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('ctPackage').value = 'starter';
+  document.getElementById('ctDefaultRole').value = 'inspector';
+  document.getElementById('ctMaxInspector').value = 50;
+  document.getElementById('ctMaxManager').value = 5;
+  document.getElementById('ctMaxAdmin').value = 2;
+  setTimeout(function () { document.getElementById('ctOrgId').focus(); }, 100);
+}
+function closeCreateTenantModal() {
+  document.getElementById('createTenantModal').classList.remove('open');
+}
+
+async function submitCreateTenant() {
+  const errEl = document.getElementById('ctErrorMsg');
+  errEl.textContent = '';
+  const data = {
+    orgId: document.getElementById('ctOrgId').value.trim(),
+    name:  document.getElementById('ctName').value.trim(),
+    package: document.getElementById('ctPackage').value,
+    defaultRole: document.getElementById('ctDefaultRole').value,
+    contactEmail: document.getElementById('ctContactEmail').value.trim(),
+    maxUsers: {
+      inspector: Number(document.getElementById('ctMaxInspector').value) || 0,
+      manager:   Number(document.getElementById('ctMaxManager').value)   || 0,
+      admin:     Number(document.getElementById('ctMaxAdmin').value)     || 0,
+    }
+  };
+  if (!data.orgId || !data.name) {
+    errEl.textContent = 'orgId และ ชื่อบริษัท ต้องไม่ว่าง';
+    return;
+  }
+  if (!/^org_[a-z0-9_-]{2,32}$/.test(data.orgId)) {
+    errEl.textContent = 'orgId ผิดรูปแบบ — ต้องขึ้นด้วย org_ ตามด้วย a-z 0-9 _ - (2-32 ตัว)';
+    return;
+  }
+  try {
+    const fn = firebase.functions().httpsCallable('cloudFn_createTenant');
+    await fn(data);
+    closeCreateTenantModal();
+    showToast('✓ สร้าง tenant ' + data.orgId + ' สำเร็จ', 'success');
+    await loadAndRenderDeveloperConsole();
+  } catch (e) {
+    errEl.textContent = (e && e.message) || 'สร้างไม่สำเร็จ';
   }
 }
 
@@ -1103,7 +1313,7 @@ function showToast(msg, type = 'default') {
   renderPreview();
 })();
 </script>
-<script src="assets/js/anvinest-nav.js?v=20260522-report-r7"></script>
+<script src="assets/js/anvinest-nav.js?v=20260522-devconsole-r8"></script>
 
 <!-- ─── PiChang platform attribution (Phase 1 design refresh) ─── -->
 <footer class="pi-powered-by">
