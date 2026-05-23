@@ -49,6 +49,9 @@ after(async () => {
 const callerInspectorA   = { uid: 'alice',   token: { role: 'inspector', organizationId: 'orgA' } };
 const callerManagerA     = { uid: 'manager', token: { role: 'manager',   organizationId: 'orgA' } };
 const callerAdminA       = { uid: 'admin',   token: { role: 'admin',     organizationId: 'orgA' } };
+// Phase A — system-level developer flag. Additive; preserves home org.
+const callerDeveloperA   = { uid: 'devA',    token: { role: 'admin',     organizationId: 'orgA', developer: true } };
+const callerDeveloperBare = { uid: 'devBare', token: { developer: true } };
 const callerManagerB     = { uid: 'bob',     token: { role: 'manager',   organizationId: 'orgB' } };
 const callerNoOrg        = { uid: 'ghost',   token: { role: 'manager' } };           // pre-fix: passed
 const callerAnonymous    = null;                                                       // pre-fix: was treated as admin
@@ -279,4 +282,216 @@ test('unlock rejects short reason (< 20 chars)', async () => {
     }),
     'invalid-argument'
   );
+});
+
+// ═══════════════════════════════════════════════════════════════════════
+// Phase A — Developer Console: createTenant + listTenants + listUsers
+// (developer-aware filtering of platform owners from per-tenant lists)
+// ═══════════════════════════════════════════════════════════════════════
+
+const wrappedCreateTenant = ftest.wrap(functions.cloudFn_createTenant);
+const wrappedListTenants  = ftest.wrap(functions.cloudFn_listTenants);
+const wrappedListUsers    = ftest.wrap(functions.cloudFn_listUsers);
+
+// Each tenant test uses its own org id so re-runs are idempotent
+// against the beforeEach cleanup (which only touches inspections /
+// auditLogs / defects).
+async function cleanupTenants(ids) {
+  const batch = db.batch();
+  for (const id of ids) batch.delete(db.collection('tenants').doc(id));
+  await batch.commit();
+}
+
+// ─── createTenant ──────────────────────────────────────────────────
+
+test('REGRESSION: anonymous caller cannot create tenant', async () => {
+  await expectError(
+    wrappedCreateTenant({
+      data: { orgId: 'org_anon_attack', name: 'Bad Org' },
+      auth: callerAnonymous,
+    }),
+    'unauthenticated'
+  );
+});
+
+test('admin (non-developer) cannot create tenant', async () => {
+  await expectError(
+    wrappedCreateTenant({
+      data: { orgId: 'org_admin_attempt', name: 'Admin Org' },
+      auth: callerAdminA,
+    }),
+    'permission-denied'
+  );
+});
+
+test('developer can create tenant with all fields', async () => {
+  const orgId = 'org_dev_create_full';
+  try {
+    const res = await wrappedCreateTenant({
+      data: {
+        orgId,
+        name: 'New Corp Ltd',
+        package: 'pro',
+        defaultRole: 'manager',
+        contactEmail: 'admin@newcorp.example',
+        maxUsers: { inspector: 100, manager: 10, admin: 5 },
+      },
+      auth: callerDeveloperA,
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.orgId, orgId);
+    const doc = (await db.collection('tenants').doc(orgId).get()).data();
+    assert.equal(doc.name, 'New Corp Ltd');
+    assert.equal(doc.package, 'pro');
+    assert.equal(doc.defaultRole, 'manager');
+    assert.equal(doc.maxUsers.inspector, 100);
+    assert.equal(doc.contactEmail, 'admin@newcorp.example');
+  } finally {
+    await cleanupTenants([orgId]);
+  }
+});
+
+test('developer can create tenant with defaults (only orgId + name)', async () => {
+  const orgId = 'org_dev_minimal';
+  try {
+    const res = await wrappedCreateTenant({
+      data: { orgId, name: 'Minimal Corp' },
+      auth: callerDeveloperA,
+    });
+    assert.equal(res.ok, true);
+    const doc = (await db.collection('tenants').doc(orgId).get()).data();
+    assert.equal(doc.package, 'starter');         // default
+    assert.equal(doc.defaultRole, 'inspector');   // default
+    assert.equal(doc.maxUsers.inspector, 50);     // default
+  } finally {
+    await cleanupTenants([orgId]);
+  }
+});
+
+test('createTenant rejects malformed orgId', async () => {
+  // Must match /^org_[a-z0-9_-]{2,32}$/
+  await expectError(
+    wrappedCreateTenant({
+      data: { orgId: 'NewCorp', name: 'Bad ID' },  // no org_ prefix, uppercase
+      auth: callerDeveloperA,
+    }),
+    'invalid-argument'
+  );
+});
+
+test('createTenant rejects invalid package', async () => {
+  await expectError(
+    wrappedCreateTenant({
+      data: { orgId: 'org_bad_pkg', name: 'X', package: 'platinum' },
+      auth: callerDeveloperA,
+    }),
+    'invalid-argument'
+  );
+});
+
+test('createTenant rejects existing orgId (idempotency guard)', async () => {
+  const orgId = 'org_dev_dup';
+  try {
+    await wrappedCreateTenant({
+      data: { orgId, name: 'First' },
+      auth: callerDeveloperA,
+    });
+    await expectError(
+      wrappedCreateTenant({
+        data: { orgId, name: 'Second' },
+        auth: callerDeveloperA,
+      }),
+      'already-exists'
+    );
+  } finally {
+    await cleanupTenants([orgId]);
+  }
+});
+
+// ─── listTenants ──────────────────────────────────────────────────
+
+test('REGRESSION: anonymous caller cannot list tenants', async () => {
+  await expectError(
+    wrappedListTenants({ data: {}, auth: callerAnonymous }),
+    'unauthenticated'
+  );
+});
+
+test('admin (non-developer) cannot list tenants', async () => {
+  await expectError(
+    wrappedListTenants({ data: {}, auth: callerAdminA }),
+    'permission-denied'
+  );
+});
+
+test('developer can list tenants — returns array of sanitised entries', async () => {
+  const seedIds = ['org_listtest_a', 'org_listtest_b'];
+  try {
+    for (const id of seedIds) {
+      await wrappedCreateTenant({
+        data: { orgId: id, name: 'Seeded ' + id },
+        auth: callerDeveloperA,
+      });
+    }
+    const res = await wrappedListTenants({ data: {}, auth: callerDeveloperA });
+    assert.equal(res.ok, true);
+    const ids = res.tenants.map(t => t.orgId);
+    seedIds.forEach(id => assert.ok(ids.includes(id), 'missing ' + id));
+    // Verify sanitised payload shape
+    const sample = res.tenants.find(t => t.orgId === seedIds[0]);
+    assert.equal(typeof sample.name, 'string');
+    assert.equal(typeof sample.package, 'string');
+    assert.equal(typeof sample.createdAt, 'number');  // coerced to millis
+  } finally {
+    await cleanupTenants(seedIds);
+  }
+});
+
+// ─── listUsers — developer-aware filtering ────────────────────────
+
+test('listUsers — admin sees own-org members only', async () => {
+  // Seed two users: one orgA, one orgB
+  await db.collection('users').doc('lu_alice').set({
+    email: 'alice@orgA.test', organizationId: 'orgA',
+    role: 'inspector', pendingApproval: false,
+  });
+  await db.collection('users').doc('lu_bob').set({
+    email: 'bob@orgB.test', organizationId: 'orgB',
+    role: 'inspector', pendingApproval: false,
+  });
+  try {
+    const res = await wrappedListUsers({ data: {}, auth: callerAdminA });
+    const activeUids = res.active.map(u => u.uid);
+    assert.ok(activeUids.includes('lu_alice'),  'orgA admin should see own-org member');
+    assert.ok(!activeUids.includes('lu_bob'),    'orgA admin should NOT see orgB member');
+    assert.equal(res.isDev, false);
+  } finally {
+    const batch = db.batch();
+    batch.delete(db.collection('users').doc('lu_alice'));
+    batch.delete(db.collection('users').doc('lu_bob'));
+    await batch.commit();
+  }
+});
+
+test('listUsers — developer sees cross-tenant members', async () => {
+  await db.collection('users').doc('lu_alice2').set({
+    email: 'alice@orgA.test', organizationId: 'orgA',
+    role: 'inspector', pendingApproval: false,
+  });
+  await db.collection('users').doc('lu_bob2').set({
+    email: 'bob@orgB.test', organizationId: 'orgB',
+    role: 'inspector', pendingApproval: false,
+  });
+  try {
+    const res = await wrappedListUsers({ data: {}, auth: callerDeveloperA });
+    const uids = res.active.map(u => u.uid);
+    assert.ok(uids.includes('lu_alice2'), 'dev should see orgA member');
+    assert.ok(uids.includes('lu_bob2'),    'dev should see orgB member (cross-tenant)');
+    assert.equal(res.isDev, true);
+  } finally {
+    const batch = db.batch();
+    batch.delete(db.collection('users').doc('lu_alice2'));
+    batch.delete(db.collection('users').doc('lu_bob2'));
+    await batch.commit();
+  }
 });

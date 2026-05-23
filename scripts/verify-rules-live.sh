@@ -99,6 +99,16 @@ probe "anon → cloudFn_waiveDefect" "401" "unauthenticated|UNAUTHENTICATED" \
   -H "Content-Type: application/json" \
   -d '{"data":{"defectId":"smoke-x","reason":"smoke-probe-attempt"}}'
 
+# Phase A — Developer Console endpoints (must be unauthenticated → 401)
+probe "anon → cloudFn_createTenant" "401" "unauthenticated|UNAUTHENTICATED" \
+  -X POST "$(fn_url cloudFn_createTenant)" \
+  -H "Content-Type: application/json" \
+  -d '{"data":{"orgId":"org_smoke_attack","name":"Bad Org"}}'
+probe "anon → cloudFn_listTenants" "401" "unauthenticated|UNAUTHENTICATED" \
+  -X POST "$(fn_url cloudFn_listTenants)" \
+  -H "Content-Type: application/json" \
+  -d '{"data":{}}'
+
 echo ""
 echo "=== Summary ==="
 total=$((pass + fail))
