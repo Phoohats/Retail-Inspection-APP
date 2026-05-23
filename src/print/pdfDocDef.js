@@ -171,6 +171,61 @@
       : (s || '-');
   }
 
+  // 2026-05-22 — Format an inspection-date value as DD/MM/YY for the
+  // report header. Accepts:
+  //   • ISO date strings "YYYY-MM-DD..." (extracts without Date so the
+  //     UTC-midnight + Asia/Bangkok offset bug can't shift the day)
+  //   • Anything Date.parse() understands
+  //   • Pre-formatted display strings (returned untouched)
+  function _formatDateShort(value) {
+    if (!value) return '-';
+    const s = String(value);
+    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) return m[3] + '/' + m[2] + '/' + m[1].slice(-2);
+    const d = new Date(s);
+    if (!isNaN(d.getTime())) {
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const yy = String(d.getFullYear() % 100).padStart(2, '0');
+      return dd + '/' + mm + '/' + yy;
+    }
+    return s; // unknown shape — surface as-is
+  }
+
+  // 2026-05-22 — Pull the meter-reading note off a checklist item
+  // (e07 = electric kWh, p07 = water m³). The actual number is captured
+  // by the inspector in the item's `note` field during the on-site walk;
+  // when missing, fall back to "-" instead of leaving the cell empty.
+  function _findItemNote(items, itemId) {
+    if (!Array.isArray(items) || !itemId) return '-';
+    const item = items.find((it) => it && it.id === itemId);
+    if (!item) return '-';
+    const note = (item.note == null ? '' : String(item.note)).trim();
+    return note || '-';
+  }
+
+  // 2026-05-22 — Owner / sign-off name resolution. Mirrors the logic
+  // in _signatureSection so the header table + the signature block
+  // show the same person.
+  function _resolveOwnerName(insp) {
+    if (!insp) return '-';
+    const sign = insp.sign || {};
+    const fromCollect =
+      root.InspectionSignatures && typeof root.InspectionSignatures.collect === 'function'
+        ? (root.InspectionSignatures.collect(insp).owner || {}).name
+        : '';
+    return _esc(fromCollect || sign.ownerName || insp.ownerName || '-');
+  }
+  function _resolveStaffName(insp) {
+    if (!insp) return '-';
+    const sign = insp.sign || {};
+    const fromCollect =
+      root.InspectionSignatures && typeof root.InspectionSignatures.collect === 'function'
+        ? (root.InspectionSignatures.collect(insp).staff || {}).name
+        : '';
+    return _esc(fromCollect || sign.staffName || insp.inspectedBy || '-');
+  }
+
   // Photo cell — 80 wide × 60 tall is large enough to recognise the
   // subject but still fits 2 per row in a 170pt table cell.
   // Three states:
@@ -503,6 +558,9 @@
           return banner;
         })(),
         // ── Unit info (top-info palette) ──
+        // 2026-05-22 — Added two rows: ผู้รับมอบ/ผู้แก้ไข and
+        // เลขมิเตอร์น้ำ/เลขมิเตอร์ไฟ. The date column now uses the
+        // DD/MM/YY formatter instead of the raw ISO field.
         {
           table: {
             widths: ['22%', '28%', '22%', '28%'],
@@ -517,7 +575,19 @@
                 { text: 'ผู้ตรวจ', fillColor: PAL.topInfoFill, bold: true, color: PAL.topInfoText },
                 { text: _esc(insp.inspectedBy || '-'), color: PAL.bodyText },
                 { text: 'วันที่ตรวจ', fillColor: PAL.topInfoFill, bold: true, color: PAL.topInfoText },
-                { text: _esc(insp.inspectedAt || '-'), color: PAL.bodyText }
+                { text: _formatDateShort(insp.inspectedAt), color: PAL.bodyText }
+              ],
+              [
+                { text: 'ผู้รับมอบ', fillColor: PAL.topInfoFill, bold: true, color: PAL.topInfoText },
+                { text: _resolveOwnerName(insp), color: PAL.bodyText },
+                { text: 'ผู้แก้ไข', fillColor: PAL.topInfoFill, bold: true, color: PAL.topInfoText },
+                { text: _resolveStaffName(insp), color: PAL.bodyText }
+              ],
+              [
+                { text: 'เลขมิเตอร์น้ำ', fillColor: PAL.topInfoFill, bold: true, color: PAL.topInfoText },
+                { text: _findItemNote(items, 'p07'), color: PAL.bodyText },
+                { text: 'เลขมิเตอร์ไฟ', fillColor: PAL.topInfoFill, bold: true, color: PAL.topInfoText },
+                { text: _findItemNote(items, 'e07'), color: PAL.bodyText }
               ],
               [
                 { text: 'ขั้นตอน', fillColor: PAL.topInfoFill, bold: true, color: PAL.topInfoText },
