@@ -27,21 +27,31 @@ function assertRole(request, allowed) {
   }
   const token = request.auth.token || {};
   const role = token.role || "viewer";
-  if (!allowed.includes(role)) {
+  const isDev = token.developer === true;
+
+  // 2026-05-22 (Phase A — Developer role) — Developer is a system-level
+  // role that bypasses tenant boundaries. The flag is additive: a dev
+  // still keeps their `organizationId` + `role` claims (for default
+  // operations within their home org), but `developer: true` unlocks
+  // cross-tenant access at every rule and CF layer.
+  if (!isDev && !allowed.includes(role)) {
     throw new HttpsError("permission-denied", "Insufficient role.");
   }
   const callerOrg = token.organizationId;
-  if (!callerOrg) {
+  if (!isDev && !callerOrg) {
     throw new HttpsError("permission-denied", "Missing organizationId claim.");
   }
-  return { uid: request.auth.uid, role, callerOrg };
+  return { uid: request.auth.uid, role, callerOrg, isDev };
 }
 
 // Compare the document's organizationId to the caller's claim — call
 // this right after loading the target doc to prevent cross-tenant
 // mutation. Throws permission-denied on mismatch so the client gets a
 // consistent error code regardless of which collection the doc lives in.
-function assertSameOrg(callerOrg, docData) {
+// Developer bypass: a caller with `developer: true` can mutate docs
+// across any tenant (cross-org admin tooling).
+function assertSameOrg(callerOrg, docData, isDev = false) {
+  if (isDev) return;
   if (!docData || docData.organizationId !== callerOrg) {
     throw new HttpsError("permission-denied", "Cross-tenant access denied.");
   }
@@ -81,7 +91,7 @@ function computeResult(items) {
 }
 
 exports.cloudFn_submitInspection = onCall(async (request) => {
-  const { uid, callerOrg } = assertRole(request, ["admin", "manager", "inspector"]);
+  const { uid, callerOrg, isDev } = assertRole(request, ["admin", "manager", "inspector"]);
   const inspectionId = request.data && request.data.inspectionId;
   if (!inspectionId) throw new HttpsError("invalid-argument", "inspectionId is required.");
 
@@ -92,7 +102,7 @@ exports.cloudFn_submitInspection = onCall(async (request) => {
     const inspSnap = await tx.get(inspRef);
     if (!inspSnap.exists) throw new HttpsError("not-found", "Inspection not found.");
     const inspection = { id: inspSnap.id, ...inspSnap.data() };
-    assertSameOrg(callerOrg, inspection);
+    assertSameOrg(callerOrg, inspection, isDev);
     if (inspection.isFinal) throw new HttpsError("failed-precondition", "Inspection is locked.");
     if (inspection.workflowStatus !== "draft") throw new HttpsError("failed-precondition", "Only draft inspections can be submitted.");
 
@@ -156,7 +166,7 @@ exports.cloudFn_submitInspection = onCall(async (request) => {
 });
 
 exports.cloudFn_signOffInspection = onCall(async (request) => {
-  const { uid, callerOrg } = assertRole(request, ["admin", "manager"]);
+  const { uid, callerOrg, isDev } = assertRole(request, ["admin", "manager"]);
   const {
     inspectionId,
     staffName = "",
@@ -183,7 +193,7 @@ exports.cloudFn_signOffInspection = onCall(async (request) => {
     const inspSnap = await tx.get(inspRef);
     if (!inspSnap.exists) throw new HttpsError("not-found", "Inspection not found.");
     const inspection = inspSnap.data();
-    assertSameOrg(callerOrg, inspection);
+    assertSameOrg(callerOrg, inspection, isDev);
     if (inspection.workflowStatus !== "submitted") throw new HttpsError("failed-precondition", "Inspection must be submitted before sign-off.");
     if (inspection.isFinal) throw new HttpsError("failed-precondition", "Inspection is already final.");
 
@@ -232,7 +242,7 @@ exports.cloudFn_signOffInspection = onCall(async (request) => {
 });
 
 exports.cloudFn_overrideResult = onCall(async (request) => {
-  const { uid, callerOrg } = assertRole(request, ["admin", "manager"]);
+  const { uid, callerOrg, isDev } = assertRole(request, ["admin", "manager"]);
   const { inspectionId, newResult, reason } = request.data || {};
   if (!inspectionId || !newResult || !reason || reason.length < 10) {
     throw new HttpsError("invalid-argument", "inspectionId, newResult, and reason are required.");
@@ -242,7 +252,7 @@ exports.cloudFn_overrideResult = onCall(async (request) => {
     const snap = await tx.get(inspRef);
     if (!snap.exists) throw new HttpsError("not-found", "Inspection not found.");
     const before = snap.data();
-    assertSameOrg(callerOrg, before);
+    assertSameOrg(callerOrg, before, isDev);
     const auditRef = db.collection("auditLogs").doc();
     tx.set(auditRef, {
       targetType: "inspection",
@@ -266,7 +276,7 @@ exports.cloudFn_overrideResult = onCall(async (request) => {
 });
 
 exports.cloudFn_waiveDefect = onCall(async (request) => {
-  const { uid, callerOrg } = assertRole(request, ["admin", "manager"]);
+  const { uid, callerOrg, isDev } = assertRole(request, ["admin", "manager"]);
   const { defectId, reason } = request.data || {};
   if (!defectId || !reason || reason.length < 10) throw new HttpsError("invalid-argument", "defectId and reason are required.");
   const ref = db.collection("defects").doc(defectId);
@@ -274,7 +284,7 @@ exports.cloudFn_waiveDefect = onCall(async (request) => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw new HttpsError("not-found", "Defect not found.");
     const before = snap.data();
-    assertSameOrg(callerOrg, before);
+    assertSameOrg(callerOrg, before, isDev);
     tx.set(db.collection("auditLogs").doc(), {
       targetType: "defect",
       targetId: defectId,
@@ -299,7 +309,7 @@ exports.cloudFn_waiveDefect = onCall(async (request) => {
 });
 
 exports.cloudFn_archiveUnit = onCall(async (request) => {
-  const { uid, callerOrg } = assertRole(request, ["admin", "manager"]);
+  const { uid, callerOrg, isDev } = assertRole(request, ["admin", "manager"]);
   const { unitId, reason } = request.data || {};
   if (!unitId || !reason || reason.length < 10) throw new HttpsError("invalid-argument", "unitId and reason are required.");
   const ref = db.collection("units").doc(unitId);
@@ -307,7 +317,7 @@ exports.cloudFn_archiveUnit = onCall(async (request) => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw new HttpsError("not-found", "Unit not found.");
     const before = snap.data();
-    assertSameOrg(callerOrg, before);
+    assertSameOrg(callerOrg, before, isDev);
     tx.set(db.collection("auditLogs").doc(), {
       targetType: "unit",
       targetId: unitId,
@@ -331,7 +341,7 @@ exports.cloudFn_archiveUnit = onCall(async (request) => {
 });
 
 exports.cloudFn_unlockInspection = onCall(async (request) => {
-  const { uid, callerOrg } = assertRole(request, ["admin"]);
+  const { uid, callerOrg, isDev } = assertRole(request, ["admin"]);
   const { inspectionId, reason } = request.data || {};
   if (!inspectionId || !reason || reason.length < 20) throw new HttpsError("invalid-argument", "inspectionId and a detailed reason are required.");
   const ref = db.collection("inspections").doc(inspectionId);
@@ -339,7 +349,7 @@ exports.cloudFn_unlockInspection = onCall(async (request) => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw new HttpsError("not-found", "Inspection not found.");
     const before = snap.data();
-    assertSameOrg(callerOrg, before);
+    assertSameOrg(callerOrg, before, isDev);
     tx.set(db.collection("auditLogs").doc(), {
       targetType: "inspection",
       targetId: inspectionId,
@@ -465,25 +475,68 @@ function normalizeExpiresAt(value) {
   return n;
 }
 
-// Admin-only — approve a pending request OR change role of an existing
-// user. Sets custom claims (organizationId, role, expiresAt) + mirrors
-// to users/{uid}. expiresAt defaults to 0 = lifetime.
+// Approve a pending request OR change role of an existing user. Sets
+// custom claims (organizationId, role, expiresAt) + mirrors to
+// users/{uid}.
+//
+// 2026-05-22 (Phase A) — Three policy changes:
+//   1. Admin-scope: admin can only approve users INTO their own org.
+//      The previous `request.data.organizationId || adminOrg` allowed a
+//      compromised admin in orgA to plant users into orgB. Now the
+//      org is forced to adminOrg. Developers can still specify any org.
+//   2. Lifetime gate: only developer-flagged callers may grant
+//      expiresAt === 0 (lifetime access). Admins must set a real
+//      future-dated expiry — keeps revocation reachable via TTL.
+//   3. Package default: if the request doesn't specify a `role`,
+//      we read `tenants/{org}.defaultRole` to auto-fill. Falls back to
+//      "viewer" if no tenant doc exists. (Phase B prep.)
 exports.cloudFn_approveUser = onCall(async (request) => {
-  if (!request.auth || (request.auth.token && request.auth.token.role) !== "admin") {
+  if (!request.auth) {
+    throw new HttpsError("permission-denied", "Sign in required.");
+  }
+  const token = request.auth.token || {};
+  const isDev = token.developer === true;
+  const callerRole = token.role;
+  if (!isDev && callerRole !== "admin") {
     throw new HttpsError("permission-denied", "Admin only.");
   }
-  const adminOrg = request.auth.token.organizationId;
-  if (!adminOrg) throw new HttpsError("permission-denied", "Admin missing organizationId.");
-  const { uid, role } = request.data || {};
+  const adminOrg = token.organizationId;
+  if (!isDev && !adminOrg) {
+    throw new HttpsError("permission-denied", "Admin missing organizationId.");
+  }
+
+  const { uid } = request.data || {};
   if (!uid) throw new HttpsError("invalid-argument", "uid required.");
+
+  // ─── Org scope: admins forced to own org; devs may specify any ───
+  const organizationId = isDev
+    ? (request.data.organizationId || adminOrg || "")
+    : adminOrg;
+  if (!organizationId || !ORG_ID_REGEX.test(organizationId)) {
+    throw new HttpsError("invalid-argument", "Bad organizationId.");
+  }
+
+  // ─── Role: explicit, else fall back to tenants/{org}.defaultRole ───
+  let role = request.data.role;
+  if (!role) {
+    try {
+      const tenantSnap = await db.collection("tenants").doc(organizationId).get();
+      role = tenantSnap.exists ? (tenantSnap.data().defaultRole || "viewer") : "viewer";
+    } catch (_e) {
+      role = "viewer";
+    }
+  }
   if (!ALLOWED_ROLES.includes(role)) {
     throw new HttpsError("invalid-argument", "Bad role.");
   }
+
+  // ─── Lifetime gate: only developer can grant expiresAt=0 ───
   const expiresAt = normalizeExpiresAt(request.data.expiresAt);
-  const organizationId = request.data.organizationId || adminOrg;
-  if (!ORG_ID_REGEX.test(organizationId)) {
-    throw new HttpsError("invalid-argument", "Bad organizationId.");
+  if (expiresAt === 0 && !isDev) {
+    throw new HttpsError("permission-denied",
+      "Lifetime access (expiresAt=0) is restricted to developer role.");
   }
+
   await admin.auth().setCustomUserClaims(uid, { organizationId, role, expiresAt });
   await db.collection("users").doc(uid).set({
     organizationId, role, expiresAt,
@@ -499,7 +552,12 @@ exports.cloudFn_approveUser = onCall(async (request) => {
 // If expiresAt key is absent from the request, the existing value is
 // preserved. Pass expiresAt=0 explicitly to extend to lifetime.
 exports.cloudFn_updateUserRole = onCall(async (request) => {
-  if (!request.auth || (request.auth.token && request.auth.token.role) !== "admin") {
+  if (!request.auth) {
+    throw new HttpsError("permission-denied", "Sign in required.");
+  }
+  const callerToken = request.auth.token || {};
+  const isDev = callerToken.developer === true;
+  if (!isDev && callerToken.role !== "admin") {
     throw new HttpsError("permission-denied", "Admin only.");
   }
   const { uid, role } = request.data || {};
@@ -512,12 +570,27 @@ exports.cloudFn_updateUserRole = onCall(async (request) => {
   if (!claims.organizationId) {
     throw new HttpsError("failed-precondition", "User has no organizationId yet — use approveUser instead.");
   }
+  // Admin scope: admin can only update users in their own org.
+  if (!isDev && claims.organizationId !== callerToken.organizationId) {
+    throw new HttpsError("permission-denied",
+      "Cross-tenant role updates require developer.");
+  }
   const expiresAt = ("expiresAt" in (request.data || {}))
     ? normalizeExpiresAt(request.data.expiresAt)
     : Number(claims.expiresAt || 0);
-  await admin.auth().setCustomUserClaims(uid, {
-    organizationId: claims.organizationId, role, expiresAt
-  });
+
+  // Lifetime gate: only developer can grant or preserve lifetime.
+  if (expiresAt === 0 && !isDev) {
+    throw new HttpsError("permission-denied",
+      "Lifetime access (expiresAt=0) is restricted to developer role.");
+  }
+
+  // Preserve the developer flag (admin can't strip it; only another dev
+  // can revoke developer via a separate path).
+  const newClaims = { organizationId: claims.organizationId, role, expiresAt };
+  if (claims.developer === true) newClaims.developer = true;
+
+  await admin.auth().setCustomUserClaims(uid, newClaims);
   await db.collection("users").doc(uid).set({
     role, expiresAt,
     updatedBy: request.auth.uid,

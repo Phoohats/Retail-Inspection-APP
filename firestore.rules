@@ -54,6 +54,16 @@ service cloud.firestore {
     function isInspector() {
       return isAuthed() && (callerRole() in ["inspector", "manager", "admin"]);
     }
+    // 2026-05-22 (Phase A) — Developer is a system-level role that
+    // bypasses tenant boundaries. Set additively via the `developer`
+    // custom claim; the user can still keep their organizationId +
+    // role claims for default operations within their home org. Read
+    // with .get('developer', false) so a missing claim is treated as
+    // false (CEL trap protection — see Failure - Firestore CEL
+    // missing custom claim).
+    function isDeveloper() {
+      return isAuthed() && request.auth.token.get('developer', false) == true;
+    }
     // NOTE — isContractor() was removed 2026-05-22 (Phase 11.1 follow-up).
     // The Phase 3 contractor flow will re-introduce it with the matching
     // defect-update rule change. Keeping a dead helper here forever just
@@ -69,15 +79,23 @@ service cloud.firestore {
     // claims are rejected at the rules layer, same way the expiresAt
     // CEL trap was fixed earlier in this file.
     function sameOrg(doc) {
-      return isAuthed() && callerOrg() != '' && doc.organizationId == callerOrg();
+      return isAuthed() && (
+        isDeveloper() ||
+        (callerOrg() != '' && doc.organizationId == callerOrg())
+      );
     }
     function creatingInOwnOrg() {
-      return isAuthed() && callerOrg() != ''
-          && request.resource.data.organizationId == callerOrg();
+      return isAuthed() && (
+        isDeveloper() ||
+        (callerOrg() != '' && request.resource.data.organizationId == callerOrg())
+      );
     }
-    // For updates: forbid org-id transfer (cannot move a doc to another org)
+    // For updates: forbid org-id transfer (cannot move a doc to another
+    // org). Developer bypass — devs can re-tag a doc across tenants if
+    // the platform admin tooling needs to.
     function notChangingOrg() {
-      return resource.data.organizationId == request.resource.data.organizationId;
+      return isDeveloper() ||
+        resource.data.organizationId == request.resource.data.organizationId;
     }
 
     // ──────────────────────────── projects ────────────────────────────
@@ -181,6 +199,7 @@ service cloud.firestore {
       //     pending docs are visible to admins only.
       allow get: if isAuthed() && (
         callerUid() == uid
+        || isDeveloper()
         || (isAdmin() && sameOrg(resource.data))
         || (isAdmin() && resource.data.pendingApproval == true)
       );
@@ -191,7 +210,7 @@ service cloud.firestore {
       // makes the OR-chain unsatisfiable for list operations). The
       // manager.html Pending Approval + Active Members queries both
       // require admin role, which is gated here.
-      allow list: if isAdmin();
+      allow list: if isAdmin() || isDeveloper();
       // Writes go through Cloud Functions: cloudFn_requestAccess +
       // cloudFn_approveUser + cloudFn_updateUserRole + cloudFn_revokeUserAccess.
       // Client cannot self-assign role/organizationId.
@@ -219,6 +238,19 @@ service cloud.firestore {
       // Branding is org-scoped — fall back to read-any for system defaults
       allow read:  if isAuthed();
       allow write: if isAdmin();
+    }
+
+    // ──────────────────────────── tenants (Phase B) ───────────────────
+    // Per-tenant metadata: name, package, defaultRole, package limits.
+    // Read: admin within their own org (to see their own settings) OR
+    //       developer (cross-tenant for platform admin tooling).
+    // List + write: developer only. Tenant editing is platform business,
+    // not customer-facing — Anvinest admins don't pick their own package.
+    match /tenants/{orgId} {
+      allow get:  if isDeveloper() || (isAdmin() && callerOrg() == orgId);
+      allow list: if isDeveloper();
+      allow create, update: if isDeveloper();
+      allow delete: if false;
     }
 
     // ──────────────────────────── catch-all DENY ──────────────────────

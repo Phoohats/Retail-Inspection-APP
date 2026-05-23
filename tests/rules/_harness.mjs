@@ -121,4 +121,11 @@ export const claims = {
   noOrg:      { role: 'inspector' },          // Phase 2.5 trap: missing org claim
   noRole:     { organizationId: 'orgA' },     // missing role claim
   bare:       {},                              // signed in, no claims at all
+  // Phase A (2026-05-22) — Developer role profiles. `developer: true`
+  // is an additive flag — the user still carries their normal org +
+  // role claims. Two variants: one rooted in orgA (typical platform
+  // owner whose home tenant is Anvinest) and one with no org claim
+  // (bare developer — exercises the cross-tenant code path harder).
+  developerA: { organizationId: 'orgA', role: 'admin', developer: true },
+  developerBare: { developer: true },
 };

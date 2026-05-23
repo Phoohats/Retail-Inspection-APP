@@ -42,6 +42,13 @@ service firebase.storage {
     function isAuthed() {
       return request.auth != null && callerOrg() != '';
     }
+    // 2026-05-22 (Phase A) — Developer bypass: a caller with the
+    // `developer: true` custom claim skips per-tenant org isolation
+    // (system-level platform admin tooling). Mirrors firestore.rules.
+    function isDeveloper() {
+      return request.auth != null
+        && request.auth.token.get('developer', false) == true;
+    }
     function canWriteEvidence() {
       return isAuthed() && callerRole() in ['admin', 'manager', 'inspector'];
     }
@@ -56,12 +63,16 @@ service firebase.storage {
         && request.resource.size <= maxBytes;
     }
     function inspectionInCallerOrg(inspectionId) {
-      return isAuthed()
-        && firestore.get(/databases/(default)/documents/inspections/$(inspectionId)).data.organizationId == callerOrg();
+      return isDeveloper() || (
+        isAuthed()
+        && firestore.get(/databases/(default)/documents/inspections/$(inspectionId)).data.organizationId == callerOrg()
+      );
     }
     function defectInCallerOrg(defectId) {
-      return isAuthed()
-        && firestore.get(/databases/(default)/documents/defects/$(defectId)).data.organizationId == callerOrg();
+      return isDeveloper() || (
+        isAuthed()
+        && firestore.get(/databases/(default)/documents/defects/$(defectId)).data.organizationId == callerOrg()
+      );
     }
 
     // ─────────────────── inspection evidence photos ───────────────────
