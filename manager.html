@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260522-devconsole-r8">
-<link rel="stylesheet" href="assets/css/components.css?v=20260522-devconsole-r8">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260522-devconsole-r8">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260522-devconsole-r8">
+<link rel="stylesheet" href="assets/css/base.css?v=20260522-devbadge-r9">
+<link rel="stylesheet" href="assets/css/components.css?v=20260522-devbadge-r9">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260522-devbadge-r9">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260522-devbadge-r9">
 
 <!-- Firebase SDKs -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -477,15 +477,15 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="src/config/firebase.js?v=20260522-devconsole-r8"></script>
-<script src="src/data/firestore.js?v=20260522-devconsole-r8"></script>
-<script src="src/data/firestore-units.js?v=20260522-devconsole-r8"></script>
-<script src="src/data/firestore-defects.js?v=20260522-devconsole-r8"></script>
-<script src="src/data/firestore-inspections.js?v=20260522-devconsole-r8"></script>
-<script src="src/data/firestore-finals.js?v=20260522-devconsole-r8"></script>
-<script src="src/data/defect-lifecycle.js?v=20260522-devconsole-r8"></script>
-<script src="assets/js/anvinest-branding.js?v=20260522-devconsole-r8"></script>
-<script src="assets/js/anvinest-auth.js?v=20260522-devconsole-r8"></script>
+<script src="src/config/firebase.js?v=20260522-devbadge-r9"></script>
+<script src="src/data/firestore.js?v=20260522-devbadge-r9"></script>
+<script src="src/data/firestore-units.js?v=20260522-devbadge-r9"></script>
+<script src="src/data/firestore-defects.js?v=20260522-devbadge-r9"></script>
+<script src="src/data/firestore-inspections.js?v=20260522-devbadge-r9"></script>
+<script src="src/data/firestore-finals.js?v=20260522-devbadge-r9"></script>
+<script src="src/data/defect-lifecycle.js?v=20260522-devbadge-r9"></script>
+<script src="assets/js/anvinest-branding.js?v=20260522-devbadge-r9"></script>
+<script src="assets/js/anvinest-auth.js?v=20260522-devbadge-r9"></script>
 
 <script>
 let allInspections = [];
@@ -798,31 +798,49 @@ function userRow(u, isPending) {
     ? 'ไม่หมดอายุ'
     : ('หมดอายุ ' + new Date(currExp).toLocaleDateString('th-TH'));
 
+  // 2026-05-22 (Phase A.1) — Developer flag. When the listed user is
+  // a platform developer (`token.developer === true` upstream), lock
+  // the row so a tenant admin can't accidentally demote / revoke
+  // them. Non-dev callers never see these rows at all because
+  // cloudFn_listUsers filters them out — this guard is the
+  // belt-and-braces for dev callers viewing their own peers.
+  const isDevRow = u.developer === true;
+  const devBadge = isDevRow
+    ? ' <span style="display:inline-block;padding:1px 7px;border-radius:2px;'
+      + 'font-size:9px;font-weight:700;letter-spacing:0.16em;'
+      + 'color:#fff;background:linear-gradient(135deg,#0F4E49 0%,#B88A44 100%);'
+      + 'margin-left:6px;vertical-align:1px" title="Platform developer — system-level role">'
+      + '🛡 DEVELOPER</span>'
+    : '';
+  const lockedAttr = isDevRow ? ' disabled style="opacity:0.55;cursor:not-allowed"' : '';
+  const lockedTitle = isDevRow ? ' title="Developer accounts are managed via scripts/promote-to-developer.js"' : '';
+
   const actionBtn = isPending
-    ? '<button class="btn btn-success btn-sm" onclick="handleApproveUser(\'' + u.id + '\')">Approve</button>'
-      + '<button class="btn btn-outline btn-sm" onclick="handleRevokeUser(\'' + u.id + '\', true)">Deny</button>'
-    : '<button class="btn btn-primary btn-sm" onclick="handleUpdateRole(\'' + u.id + '\')">Update</button>'
-      + '<button class="btn btn-danger btn-sm" onclick="handleRevokeUser(\'' + u.id + '\', false)">Revoke</button>';
+    ? '<button class="btn btn-success btn-sm" onclick="handleApproveUser(\'' + u.id + '\')"' + lockedAttr + lockedTitle + '>Approve</button>'
+      + '<button class="btn btn-outline btn-sm" onclick="handleRevokeUser(\'' + u.id + '\', true)"' + lockedAttr + lockedTitle + '>Deny</button>'
+    : '<button class="btn btn-primary btn-sm" onclick="handleUpdateRole(\'' + u.id + '\')"' + lockedAttr + lockedTitle + '>Update</button>'
+      + '<button class="btn btn-danger btn-sm" onclick="handleRevokeUser(\'' + u.id + '\', false)"' + lockedAttr + lockedTitle + '>Revoke</button>';
 
   // 2026-05-22 — Compact single-line layout. Each row fits one
   // horizontal line on desktop (~1200 px+); inputs are sized via flex
   // basis so the email column gets the slack while controls stay tight.
   // Wraps gracefully on tablet/mobile via flex-wrap.
-  return '<div class="user-row">'
+  return '<div class="user-row"' + (isDevRow ? ' style="background:rgba(15,78,73,0.04);border-left:3px solid var(--anv-gold,#B88A44);padding-left:12px"' : '') + '>'
     + '<div class="user-row-info">'
-    +   '<div class="user-row-email">' + esc(u.email || u.id) + '</div>'
+    +   '<div class="user-row-email">' + esc(u.email || u.id) + devBadge + '</div>'
     +   '<div class="user-row-meta">'
     +     esc(u.displayName || '')
     +     (requestedAt ? (u.displayName ? ' · ' : '') + 'ขอเมื่อ ' + requestedAt : '')
     +     (isPending ? '' : ' · <span style="color:' + (isLifetime ? '#15803d' : '#92400e') + '">' + expHumanStr + '</span>')
+    +     (isDevRow ? ' · <span style="color:var(--anv-gold,#B88A44);font-weight:600">cross-tenant platform owner</span>' : '')
     +   '</div>'
     + '</div>'
-    + '<select id="role-sel-' + u.id + '" class="form-select user-row-role">' + opts + '</select>'
+    + '<select id="role-sel-' + u.id + '" class="form-select user-row-role"' + lockedAttr + lockedTitle + '>' + opts + '</select>'
     + '<input type="date" id="exp-date-' + u.id + '" class="form-input user-row-date" value="' + expDateStr + '"'
-    +   ' onchange="document.getElementById(\'exp-life-' + u.id + '\').checked=false" title="วันที่หมดอายุ">'
-    + '<label class="user-row-lifetime" title="Lifetime — ไม่หมดอายุ">'
+    +   (isDevRow ? lockedAttr + lockedTitle : ' onchange="document.getElementById(\'exp-life-' + u.id + '\').checked=false" title="วันที่หมดอายุ"') + '>'
+    + '<label class="user-row-lifetime" title="' + (isDevRow ? 'Developers get lifetime by default' : 'Lifetime — ไม่หมดอายุ') + '">'
     +   '<input type="checkbox" id="exp-life-' + u.id + '"' + (isLifetime ? ' checked' : '')
-    +   ' onchange="if(this.checked) document.getElementById(\'exp-date-' + u.id + '\').value=&quot;&quot;">'
+    +   (isDevRow ? lockedAttr : ' onchange="if(this.checked) document.getElementById(\'exp-date-' + u.id + '\').value=&quot;&quot;"') + '>'
     +   '<span>∞</span>'
     + '</label>'
     + '<div class="user-row-actions">' + actionBtn + '</div>'
@@ -1313,7 +1331,7 @@ function showToast(msg, type = 'default') {
   renderPreview();
 })();
 </script>
-<script src="assets/js/anvinest-nav.js?v=20260522-devconsole-r8"></script>
+<script src="assets/js/anvinest-nav.js?v=20260522-devbadge-r9"></script>
 
 <!-- ─── PiChang platform attribution (Phase 1 design refresh) ─── -->
 <footer class="pi-powered-by">

@@ -698,10 +698,48 @@ exports.cloudFn_listUsers = onCall(async (request) => {
       active.push(_sanitize(doc.id, d));
     });
   }
+
+  // 2026-05-22 (Phase A.1) — Enrich each entry with the developer
+  // flag from Firebase Auth custom claims (not stored on the user
+  // doc). Then HIDE developer accounts from non-developer callers
+  // — tenant admins shouldn't see / be able to mutate the platform
+  // owner. Developer callers see them with a flag so the UI can
+  // render a 🛡️ badge + disable the role controls.
+  const allUids = [...new Set([...active.map(u => u.uid), ...pending.map(u => u.uid)])];
+  const claimsByUid = new Map();
+  if (allUids.length > 0) {
+    try {
+      const records = await admin.auth().getUsers(
+        allUids.map((uid) => ({ uid }))
+      );
+      (records.users || []).forEach((u) => {
+        claimsByUid.set(u.uid, u.customClaims || {});
+      });
+    } catch (e) {
+      // Non-fatal — fall back to no enrichment. Behaviour matches the
+      // pre-2026-05-22 listUsers (no badge, no hiding).
+      console.warn("getUsers enrichment failed:", e && e.message);
+    }
+  }
+  function enrich(u) {
+    return {
+      ...u,
+      developer: (claimsByUid.get(u.uid) || {}).developer === true
+    };
+  }
+  const enrichedActive  = active.map(enrich);
+  const enrichedPending = pending.map(enrich);
+  const visibleActive  = isDev
+    ? enrichedActive
+    : enrichedActive.filter((u) => !u.developer);
+  const visiblePending = isDev
+    ? enrichedPending
+    : enrichedPending.filter((u) => !u.developer);
+
   return {
     ok: true,
-    pending,
-    active,
+    pending: visiblePending,
+    active: visibleActive,
     callerOrg: adminOrg || "",
     isDev,
     serverTimeMs: Date.now()
