@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260522-magicurl-r11">
-<link rel="stylesheet" href="assets/css/components.css?v=20260522-magicurl-r11">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260522-magicurl-r11">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260522-magicurl-r11">
+<link rel="stylesheet" href="assets/css/base.css?v=20260523-fixinvite-r12">
+<link rel="stylesheet" href="assets/css/components.css?v=20260523-fixinvite-r12">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260523-fixinvite-r12">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260523-fixinvite-r12">
 
 <!-- Firebase SDKs -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -478,15 +478,15 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="src/config/firebase.js?v=20260522-magicurl-r11"></script>
-<script src="src/data/firestore.js?v=20260522-magicurl-r11"></script>
-<script src="src/data/firestore-units.js?v=20260522-magicurl-r11"></script>
-<script src="src/data/firestore-defects.js?v=20260522-magicurl-r11"></script>
-<script src="src/data/firestore-inspections.js?v=20260522-magicurl-r11"></script>
-<script src="src/data/firestore-finals.js?v=20260522-magicurl-r11"></script>
-<script src="src/data/defect-lifecycle.js?v=20260522-magicurl-r11"></script>
-<script src="assets/js/anvinest-branding.js?v=20260522-magicurl-r11"></script>
-<script src="assets/js/anvinest-auth.js?v=20260522-magicurl-r11"></script>
+<script src="src/config/firebase.js?v=20260523-fixinvite-r12"></script>
+<script src="src/data/firestore.js?v=20260523-fixinvite-r12"></script>
+<script src="src/data/firestore-units.js?v=20260523-fixinvite-r12"></script>
+<script src="src/data/firestore-defects.js?v=20260523-fixinvite-r12"></script>
+<script src="src/data/firestore-inspections.js?v=20260523-fixinvite-r12"></script>
+<script src="src/data/firestore-finals.js?v=20260523-fixinvite-r12"></script>
+<script src="src/data/defect-lifecycle.js?v=20260523-fixinvite-r12"></script>
+<script src="assets/js/anvinest-branding.js?v=20260523-fixinvite-r12"></script>
+<script src="assets/js/anvinest-auth.js?v=20260523-fixinvite-r12"></script>
 
 <script>
 let allInspections = [];
@@ -564,7 +564,7 @@ async function loadAndRenderDeveloperConsole() {
     console.warn('cloudFn_listTenants:', e && e.message);
     document.getElementById('devTenantList').innerHTML =
       '<div class="empty-msg" style="padding:14px;color:var(--red)">โหลด tenants ไม่สำเร็จ: ' +
-      escapeHtml(e && e.message || 'unknown') + '</div>';
+      esc(e && e.message || 'unknown') + '</div>';
   }
 }
 
@@ -586,21 +586,26 @@ function renderDevTenantList(tenants) {
     const magicUrlEsc = magicUrl.replace(/'/g, "\\'");
     return '' +
       '<tr>' +
-      '  <td style="font-family:monospace;font-size:12px;color:var(--anv-brand-2,#0F4E49);font-weight:600">' + escapeHtml(t.orgId) + '</td>' +
-      '  <td style="font-weight:600">' + escapeHtml(t.name || '—') + '</td>' +
-      '  <td><span style="display:inline-block;padding:2px 8px;border-radius:2px;font-size:10px;font-weight:700;letter-spacing:0.10em;text-transform:uppercase;color:#fff;background:' + pkgBadge + '">' + escapeHtml(t.package) + '</span></td>' +
-      '  <td style="font-family:monospace;font-size:11px">' + escapeHtml(t.defaultRole) + '</td>' +
+      '  <td style="font-family:monospace;font-size:12px;color:var(--anv-brand-2,#0F4E49);font-weight:600">' + esc(t.orgId) + '</td>' +
+      '  <td style="font-weight:600">' + esc(t.name || '—') + '</td>' +
+      '  <td><span style="display:inline-block;padding:2px 8px;border-radius:2px;font-size:10px;font-weight:700;letter-spacing:0.10em;text-transform:uppercase;color:#fff;background:' + pkgBadge + '">' + esc(t.package) + '</span></td>' +
+      '  <td style="font-family:monospace;font-size:11px">' + esc(t.defaultRole) + '</td>' +
       '  <td style="font-family:monospace;font-size:11px;color:var(--text-muted)">' +
         (max.inspector || 0) + ' / ' + (max.manager || 0) + ' / ' + (max.admin || 0) +
       '  </td>' +
-      '  <td>' +
-        '<button class="btn btn-outline btn-sm" style="font-size:11px;padding:4px 10px"' +
+      '  <td style="white-space:nowrap">' +
+        '<button class="btn btn-outline btn-sm" style="font-size:11px;padding:4px 10px;margin-right:4px"' +
         ' onclick="copyMagicUrl(this, \'' + magicUrlEsc + '\')"' +
-        ' title="คัดลอกลิงก์ส่งให้ทีมของ ' + escapeHtml(t.name || t.orgId) + ' เพื่อสมัครเข้าระบบ">' +
-          '📋 Copy Link' +
+        ' title="คัดลอกลิงก์ส่งให้ทีมของ ' + esc(t.name || t.orgId) + '">' +
+          '📋 Copy' +
+        '</button>' +
+        '<button class="btn btn-outline btn-sm" style="font-size:11px;padding:4px 10px"' +
+        ' onclick="sendInviteEmail(\'' + magicUrlEsc + '\', \'' + esc(t.name || t.orgId).replace(/\x27/g, '\\x27') + '\')"' +
+        ' title="เปิด email client เพื่อส่ง invite พร้อมลิงก์">' +
+          '✉ Invite' +
         '</button>' +
       '  </td>' +
-      '  <td style="font-size:11px;color:var(--text-muted)">' + escapeHtml(t.contactEmail || '—') + '</td>' +
+      '  <td style="font-size:11px;color:var(--text-muted)">' + esc(t.contactEmail || '—') + '</td>' +
       '  <td style="font-family:monospace;font-size:11px;color:var(--text-muted)">' + created + '</td>' +
       '</tr>';
   }).join('');
@@ -613,7 +618,7 @@ function renderDevTenantList(tenants) {
     '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">PACKAGE</th>' +
     '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">DEFAULT ROLE</th>' +
     '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">MAX I/M/A</th>' +
-    '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">MAGIC URL</th>' +
+    '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">INVITE</th>' +
     '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">CONTACT</th>' +
     '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">CREATED</th>' +
     '    </tr>' +
@@ -624,6 +629,51 @@ function renderDevTenantList(tenants) {
     '  💡 <b>Magic URL</b> — ส่งลิงก์ใน column นี้ให้ admin ของ tenant แต่ละราย เพื่อแชร์ต่อให้ทีม. ' +
     '  เมื่อทีมเข้าผ่านลิงก์แล้วสมัครสมาชิก ระบบจะ pre-tag คำขอเข้าใช้งานเข้ากับ tenant ถูกต้อง — admin ของ tenant นั้นจะเห็น pending row โดยอัตโนมัติ.' +
     '</div>';
+}
+
+// 2026-05-22 (Phase A.3) — Send Magic URL via developer's email
+// client. Opens a `mailto:` link with a pre-filled subject + body
+// containing the magic URL + Thai instructions. Uses the dev's own
+// email account so no SMTP/SendGrid infrastructure is required for
+// the MVP. Recipient clicks the link → ?org= is captured → signs
+// up via Email/Google → pendingOrgId stamped → developer/admin
+// sees the pending row pre-tagged to the right tenant.
+function sendInviteEmail(magicUrl, tenantName) {
+  const email = window.prompt(
+    'ส่งคำเชิญสมัครเข้าระบบ ' + tenantName + ' ไปยังอีเมล:\n' +
+    '(ตัวอย่าง: someone@company.com)',
+    ''
+  );
+  if (!email) return;
+  const trimmed = String(email).trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(trimmed)) {
+    showToast('อีเมลผิดรูปแบบ', 'error');
+    return;
+  }
+  const subject = 'เชิญเข้าใช้งานระบบตรวจรับมอบห้อง — ' + tenantName;
+  const body = [
+    'สวัสดีครับ/ค่ะ',
+    '',
+    'คุณได้รับเชิญให้เข้าใช้งานระบบตรวจรับมอบห้อง (Retail Inspection) ของ ' + tenantName + '.',
+    '',
+    'กรุณาคลิกลิงก์ด้านล่างเพื่อสมัครสมาชิก — ระบบจะ pre-tag คำขอ',
+    'เข้าระบบของคุณกับ ' + tenantName + ' โดยอัตโนมัติ:',
+    '',
+    magicUrl,
+    '',
+    'หลังจากสมัครเสร็จและยืนยันอีเมลแล้ว — admin ของ ' + tenantName,
+    'จะ approve สิทธิ์การใช้งานให้ในไม่ช้า',
+    '',
+    'ขอบคุณครับ/ค่ะ',
+    'PiChang · พี่ช่าง by BuildFlow'
+  ].join('\n');
+  const mailto = 'mailto:' + encodeURIComponent(trimmed)
+               + '?subject=' + encodeURIComponent(subject)
+               + '&body=' + encodeURIComponent(body);
+  // Use location.href instead of window.open so the default mail
+  // client picks the navigation up reliably on iOS Safari (which
+  // refuses popup-style mailto: from the user-gesture handler).
+  window.location.href = mailto;
 }
 
 // Copy-link helper for the Magic URL column. Uses the modern
@@ -1385,7 +1435,7 @@ function showToast(msg, type = 'default') {
   renderPreview();
 })();
 </script>
-<script src="assets/js/anvinest-nav.js?v=20260522-magicurl-r11"></script>
+<script src="assets/js/anvinest-nav.js?v=20260523-fixinvite-r12"></script>
 
 <!-- ─── PiChang platform attribution (Phase 1 design refresh) ─── -->
 <footer class="pi-powered-by">
