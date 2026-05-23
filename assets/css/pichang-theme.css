@@ -625,3 +625,240 @@
   border-bottom-color: var(--anv-gold, #B88A44) !important;
   color: var(--anv-brand-2, #0F4E49) !important;
 }
+
+/* ============================================================
+   PHASE C — Email signup / signin / reset modal (2026-05-22)
+   Injected by assets/js/anvinest-auth.js. Three-panel modal:
+   signin / signup / reset + two "sent" confirmation panels.
+   ============================================================ */
+
+.anv-auth-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 30, 27, 0.55);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 9999;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  opacity: 0;
+  transition: opacity .18s ease;
+}
+.anv-auth-overlay.open { display: flex; opacity: 1; }
+body.anv-auth-open { overflow: hidden; }
+
+.anv-auth-box {
+  background: var(--paper, #fff);
+  border-radius: 8px;
+  width: 100%;
+  max-width: 400px;
+  padding: 28px 26px 22px;
+  border: 1px solid var(--pi-line);
+  box-shadow: 0 18px 48px -12px rgba(15, 78, 73, 0.30);
+  position: relative;
+  font-family: "Inter", "Sarabun", sans-serif;
+  max-height: 92vh;
+  overflow-y: auto;
+}
+.anv-auth-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  background: transparent;
+  border-radius: 50%;
+  color: var(--anv-muted, #687775);
+  font-size: 14px;
+  cursor: pointer;
+  transition: background .12s;
+}
+.anv-auth-close:hover { background: var(--pi-line-hair); color: var(--anv-ink); }
+
+.anv-auth-brand {
+  text-align: center;
+  margin-bottom: 22px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--pi-line-hair);
+}
+.anv-auth-eyebrow {
+  font-size: 9px;
+  letter-spacing: 0.28em;
+  color: var(--anv-gold, #B88A44);
+  font-weight: 700;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.anv-auth-title {
+  font-family: var(--pi-serif);
+  font-weight: 600;
+  font-size: 24px;
+  letter-spacing: 0.02em;
+  color: var(--anv-brand-2, #0F4E49);
+  line-height: 1.1;
+}
+
+.anv-auth-panel { display: flex; flex-direction: column; gap: 12px; }
+.anv-auth-panel[hidden] { display: none; }
+
+.anv-auth-google {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 14px;
+  border: 1px solid var(--pi-line);
+  background: var(--paper, #fff);
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--anv-ink, #142321);
+  cursor: pointer;
+  transition: border-color .12s, background .12s;
+}
+.anv-auth-google:hover {
+  border-color: var(--anv-brand, #176A61);
+  background: var(--pi-line-hair);
+}
+.anv-auth-google .g-icon {
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #4285F4 0%, #34A853 50%, #FBBC04 75%, #EA4335 100%);
+  color: #fff;
+  font-family: var(--pi-serif);
+  font-weight: 700;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.anv-auth-sep {
+  display: flex; align-items: center; gap: 10px;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--anv-muted, #687775);
+  font-weight: 600;
+  margin: 4px 0;
+}
+.anv-auth-sep::before,
+.anv-auth-sep::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--pi-line);
+}
+
+.anv-auth-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11px;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--anv-muted, #687775);
+}
+.anv-auth-label input {
+  font-family: "Inter", "Sarabun", sans-serif;
+  font-size: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--pi-line);
+  border-radius: 4px;
+  background: var(--paper, #fff);
+  color: var(--anv-ink, #142321);
+  letter-spacing: normal;
+  text-transform: none;
+  transition: border-color .12s, box-shadow .12s;
+}
+.anv-auth-label input:focus {
+  outline: none;
+  border-color: var(--anv-brand, #176A61);
+  box-shadow: 0 0 0 3px rgba(15, 78, 73, 0.12);
+}
+
+.anv-auth-msg {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--anv-muted, #687775);
+  min-height: 16px;
+}
+.anv-auth-msg.error { color: #9B2D24; }
+.anv-auth-msg.ok    { color: #2D6B4F; }
+
+.anv-auth-submit {
+  width: 100%;
+  padding: 12px 14px;
+  background: var(--anv-brand, #176A61);
+  color: #fff;
+  border: 0;
+  border-radius: 4px;
+  font-family: "Inter", sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background .12s;
+  margin-top: 4px;
+}
+.anv-auth-submit:hover { background: var(--anv-brand-2, #0F4E49); }
+
+.anv-auth-links {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--pi-line-hair);
+  text-align: center;
+}
+.anv-auth-links a {
+  font-size: 12px;
+  color: var(--anv-brand-2, #0F4E49);
+  text-decoration: none;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  transition: color .12s;
+}
+.anv-auth-links a:hover {
+  color: var(--anv-gold, #B88A44);
+  text-decoration: underline;
+}
+
+.anv-auth-hint {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--anv-muted, #687775);
+  margin: 0 0 4px 0;
+}
+
+.anv-auth-confirm {
+  text-align: center;
+  padding-top: 8px;
+}
+.anv-auth-confirm-icon {
+  font-size: 42px;
+  margin-bottom: 10px;
+}
+.anv-auth-confirm-title {
+  font-family: var(--pi-serif);
+  font-weight: 600;
+  font-size: 20px;
+  letter-spacing: 0.02em;
+  color: var(--anv-brand-2, #0F4E49);
+  margin-bottom: 10px;
+}
+.anv-auth-confirm-body {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--anv-ink-soft, #4A5856);
+  margin: 0 0 16px 0;
+}

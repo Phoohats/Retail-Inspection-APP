@@ -438,6 +438,19 @@ exports.cloudFn_requestAccess = onCall(async (request) => {
   if (token.organizationId && token.role) {
     return { ok: true, alreadyApproved: true };
   }
+  // 2026-05-22 (Phase C) — Email/password users must verify their
+  // address before requesting access. Google users carry
+  // `email_verified=true` from Google's identity layer and bypass
+  // this check; the only path that can reach here unverified is the
+  // password provider where the user hasn't clicked the verification
+  // link yet. Block requestAccess so admins don't see noisy pending
+  // requests from accounts the email-owner never confirmed.
+  const firebaseClaim = token.firebase || {};
+  const providerId = firebaseClaim.sign_in_provider || "";
+  if (providerId === "password" && token.email_verified !== true) {
+    throw new HttpsError("failed-precondition",
+      "Please verify your email address before requesting access.");
+  }
   const email = token.email || (request.data && request.data.email) || "";
   const displayName = token.name || (request.data && request.data.displayName) || "";
   // Idempotent: merge so repeated sign-ins don't reset the request time

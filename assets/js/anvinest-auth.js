@@ -1,17 +1,30 @@
 /* ============================================================
-   Anvinest Auth — Phase 2.5 (2026-05-22)
+   Anvinest Auth — Phase C (2026-05-22)
 
-   Minimum-viable Google sign-in for the org-isolation rollout.
-   Injects a Sign In / Sign Out button into every page's header,
-   listens to auth state changes, and caches { uid, email, role,
-   organizationId } so currentRole() / currentOrgId() return real
-   claims instead of the 'admin' / '' fallback.
+   Two-provider sign-in: Google (existing) + Email/Password (new).
+   Header button now opens a modal with both options. Signed-in
+   users see a profile chip and tap to sign out.
 
-   Backwards-compat: if Firebase auth is unavailable (offline /
-   public-link mode), the cached values stay empty and the legacy
-   fallbacks kick in — Phase 1 + Phase 2 features continue to work
-   for now. Once firestore.rules deploys, anonymous users become
-   read-only.
+   Email flow:
+     1. User picks "สมัครสมาชิก" tab and submits email + password.
+     2. firebase.auth().createUserWithEmailAndPassword()
+     3. user.sendEmailVerification()  ← Firebase sends the email
+     4. UI shows "เช็คอีเมล" panel.
+     5. User clicks link in email → returns to the app, verified.
+     6. onAuthStateChanged picks them up, calls cloudFn_requestAccess.
+     7. Waiting-banner shows until admin approves in manager.html.
+
+   Reset flow:
+     1. User taps "ลืมรหัสผ่าน?" link, types email.
+     2. firebase.auth().sendPasswordResetEmail(email)
+     3. Firebase sends a reset link; user follows it.
+
+   Google flow (unchanged behavior, just moved into modal):
+     signInWithPopup(new GoogleAuthProvider()) + the same in-app-
+     WebView refusal that landed in Phase 2.5.
+
+   Backwards-compat: window.__anvAuth API + the waiting-banner +
+   cloudFn_requestAccess call are unchanged.
 ============================================================ */
 (function () {
   'use strict';
@@ -19,8 +32,6 @@
 
   const auth = firebase.auth();
 
-  // Shared cache — read by inspect.html/manager.html currentRole()
-  // helpers. Updated on every auth state change.
   window.__anvAuth = {
     user: null,
     email: '',
@@ -52,24 +63,307 @@
       btn.title = 'Sign out: ' + (u.email || u.user.uid);
     } else {
       btn.textContent = '🔑 Sign In';
-      btn.title = 'Sign in with Google to enable role-gated actions';
+      btn.title = 'เข้าสู่ระบบเพื่อใช้งาน';
     }
   }
 
-  // ── In-app WebView detection ──────────────────────────────
-  // LINE / Facebook / Instagram / TikTok in-app browsers don't preserve
-  // sessionStorage across the Google OAuth redirect → both popup and
-  // redirect flows die with "missing initial state". Best UX is to
-  // refuse the flow up front and tell the user to open in Safari/Chrome.
+  // ── In-app WebView detection (Phase 2.5) ──────────────────
   function _isHostileWebView() {
     const ua = (navigator.userAgent || '').toLowerCase();
-    return /\bline\//.test(ua)        // iOS + Android LINE
-        || /\bfban|fbav\b/.test(ua)   // Facebook
+    return /\bline\//.test(ua)
+        || /\bfban|fbav\b/.test(ua)
         || /instagram/.test(ua)
         || /tiktok|musical_ly/.test(ua)
-        || /micromessenger/.test(ua); // WeChat
+        || /micromessenger/.test(ua);
   }
 
+  // ── Auth modal ────────────────────────────────────────────
+  // Single modal, three tabs/panels: signin / signup / reset.
+  function ensureModal() {
+    let modal = document.getElementById('anvAuthModal');
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.id = 'anvAuthModal';
+    modal.className = 'anv-auth-overlay';
+    modal.innerHTML = ''
+      + '<div class="anv-auth-box" role="dialog" aria-modal="true">'
+      +   '<button class="anv-auth-close" type="button" aria-label="ปิด">✕</button>'
+      +   '<div class="anv-auth-brand">'
+      +     '<div class="anv-auth-eyebrow">RETAIL · INSPECTION</div>'
+      +     '<div class="anv-auth-title" id="anvAuthTitle">เข้าสู่ระบบ</div>'
+      +   '</div>'
+
+      // ─── Sign-in panel ───
+      +   '<div class="anv-auth-panel" data-panel="signin">'
+      +     '<button class="anv-auth-google" type="button" id="anvAuthGoogle">'
+      +       '<span class="g-icon">G</span>เข้าสู่ระบบด้วย Google'
+      +     '</button>'
+      +     '<div class="anv-auth-sep"><span>หรือ</span></div>'
+      +     '<form id="anvAuthSigninForm" autocomplete="on">'
+      +       '<label class="anv-auth-label">อีเมล'
+      +         '<input type="email" name="email" required autocomplete="email" />'
+      +       '</label>'
+      +       '<label class="anv-auth-label">รหัสผ่าน'
+      +         '<input type="password" name="password" required autocomplete="current-password" minlength="8" />'
+      +       '</label>'
+      +       '<div class="anv-auth-msg" id="anvAuthSigninMsg"></div>'
+      +       '<button type="submit" class="anv-auth-submit">เข้าสู่ระบบ</button>'
+      +     '</form>'
+      +     '<div class="anv-auth-links">'
+      +       '<a href="#" data-go="signup">ยังไม่มีบัญชี? สมัครสมาชิก</a>'
+      +       '<a href="#" data-go="reset">ลืมรหัสผ่าน?</a>'
+      +     '</div>'
+      +   '</div>'
+
+      // ─── Sign-up panel ───
+      +   '<div class="anv-auth-panel" data-panel="signup" hidden>'
+      +     '<form id="anvAuthSignupForm" autocomplete="on">'
+      +       '<label class="anv-auth-label">อีเมล'
+      +         '<input type="email" name="email" required autocomplete="email" />'
+      +       '</label>'
+      +       '<label class="anv-auth-label">รหัสผ่าน (อย่างน้อย 8 ตัว)'
+      +         '<input type="password" name="password" required autocomplete="new-password" minlength="8" />'
+      +       '</label>'
+      +       '<label class="anv-auth-label">ยืนยันรหัสผ่าน'
+      +         '<input type="password" name="confirm" required autocomplete="new-password" minlength="8" />'
+      +       '</label>'
+      +       '<div class="anv-auth-msg" id="anvAuthSignupMsg"></div>'
+      +       '<button type="submit" class="anv-auth-submit">สมัครสมาชิก</button>'
+      +     '</form>'
+      +     '<div class="anv-auth-links">'
+      +       '<a href="#" data-go="signin">มีบัญชีแล้ว? เข้าสู่ระบบ</a>'
+      +     '</div>'
+      +   '</div>'
+
+      // ─── Reset panel ───
+      +   '<div class="anv-auth-panel" data-panel="reset" hidden>'
+      +     '<p class="anv-auth-hint">กรอกอีเมลที่ใช้สมัคร — เราจะส่งลิงก์รีเซ็ตรหัสผ่านไปให้</p>'
+      +     '<form id="anvAuthResetForm">'
+      +       '<label class="anv-auth-label">อีเมล'
+      +         '<input type="email" name="email" required autocomplete="email" />'
+      +       '</label>'
+      +       '<div class="anv-auth-msg" id="anvAuthResetMsg"></div>'
+      +       '<button type="submit" class="anv-auth-submit">ส่งลิงก์รีเซ็ต</button>'
+      +     '</form>'
+      +     '<div class="anv-auth-links">'
+      +       '<a href="#" data-go="signin">← กลับเข้าสู่ระบบ</a>'
+      +     '</div>'
+      +   '</div>'
+
+      // ─── Verify-sent panel ───
+      +   '<div class="anv-auth-panel anv-auth-confirm" data-panel="verify-sent" hidden>'
+      +     '<div class="anv-auth-confirm-icon">📧</div>'
+      +     '<div class="anv-auth-confirm-title">เช็คอีเมลของคุณ</div>'
+      +     '<p class="anv-auth-confirm-body">'
+      +       'เราส่งลิงก์ยืนยันอีเมลไปที่ <b id="anvAuthVerifyTarget">…</b><br>'
+      +       'คลิกลิงก์ในอีเมลแล้วกลับมาเข้าสู่ระบบอีกครั้ง'
+      +     '</p>'
+      +     '<button type="button" class="anv-auth-submit" id="anvAuthResendBtn">ส่งใหม่</button>'
+      +     '<div class="anv-auth-links">'
+      +       '<a href="#" data-go="signin">← กลับเข้าสู่ระบบ</a>'
+      +     '</div>'
+      +   '</div>'
+
+      // ─── Reset-sent panel ───
+      +   '<div class="anv-auth-panel anv-auth-confirm" data-panel="reset-sent" hidden>'
+      +     '<div class="anv-auth-confirm-icon">✉️</div>'
+      +     '<div class="anv-auth-confirm-title">ส่งลิงก์รีเซ็ตแล้ว</div>'
+      +     '<p class="anv-auth-confirm-body">'
+      +       'หากมีบัญชีนี้อยู่ในระบบ คุณจะได้รับอีเมลรีเซ็ตรหัสผ่าน<br>'
+      +       'ภายในไม่กี่นาที — กรุณาเช็คโฟลเดอร์ Spam ด้วย'
+      +     '</p>'
+      +     '<div class="anv-auth-links">'
+      +       '<a href="#" data-go="signin">← กลับเข้าสู่ระบบ</a>'
+      +     '</div>'
+      +   '</div>'
+
+      + '</div>';
+    document.body.appendChild(modal);
+
+    // ── wire events
+    modal.querySelector('.anv-auth-close').onclick = closeModal;
+    modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+    modal.querySelectorAll('[data-go]').forEach((a) => {
+      a.onclick = (e) => { e.preventDefault(); showPanel(a.dataset.go); };
+    });
+
+    modal.querySelector('#anvAuthGoogle').onclick = onGoogleClick;
+    modal.querySelector('#anvAuthSigninForm').onsubmit = onSigninSubmit;
+    modal.querySelector('#anvAuthSignupForm').onsubmit = onSignupSubmit;
+    modal.querySelector('#anvAuthResetForm').onsubmit = onResetSubmit;
+    modal.querySelector('#anvAuthResendBtn').onclick = onResendVerification;
+
+    return modal;
+  }
+
+  function openModal(panel) {
+    const modal = ensureModal();
+    modal.classList.add('open');
+    document.body.classList.add('anv-auth-open');
+    showPanel(panel || 'signin');
+  }
+  function closeModal() {
+    const modal = document.getElementById('anvAuthModal');
+    if (modal) modal.classList.remove('open');
+    document.body.classList.remove('anv-auth-open');
+  }
+  function showPanel(name) {
+    const modal = document.getElementById('anvAuthModal');
+    if (!modal) return;
+    const titles = {
+      signin: 'เข้าสู่ระบบ',
+      signup: 'สมัครสมาชิก',
+      reset:  'ลืมรหัสผ่าน',
+      'verify-sent': 'ยืนยันอีเมล',
+      'reset-sent':  'ส่งลิงก์รีเซ็ต',
+    };
+    modal.querySelector('#anvAuthTitle').textContent = titles[name] || '';
+    modal.querySelectorAll('.anv-auth-panel').forEach((p) => {
+      p.hidden = p.dataset.panel !== name;
+    });
+    // Clear messages
+    ['anvAuthSigninMsg', 'anvAuthSignupMsg', 'anvAuthResetMsg'].forEach((id) => {
+      const m = modal.querySelector('#' + id);
+      if (m) { m.textContent = ''; m.classList.remove('error', 'ok'); }
+    });
+    // Focus first input
+    const firstInput = modal.querySelector('.anv-auth-panel:not([hidden]) input');
+    if (firstInput) setTimeout(() => firstInput.focus(), 50);
+  }
+  function setMsg(id, text, kind) {
+    const m = document.getElementById(id);
+    if (!m) return;
+    m.textContent = text;
+    m.classList.remove('error', 'ok');
+    if (kind) m.classList.add(kind);
+  }
+
+  // ── Provider handlers ────────────────────────────────────
+  async function onGoogleClick(e) {
+    e && e.preventDefault();
+    if (_isHostileWebView()) {
+      closeModal();
+      _showOpenInBrowserHelp();
+      return;
+    }
+    try {
+      const provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      await auth.signInWithPopup(provider);
+      closeModal();
+    } catch (err) {
+      if (err && err.code === 'auth/popup-blocked') {
+        setMsg('anvAuthSigninMsg', 'Popup ถูกบล็อก — อนุญาต popup แล้วลองใหม่', 'error');
+      } else if (err && err.code === 'auth/popup-closed-by-user') {
+        // user cancelled — no-op
+      } else if (err && /missing initial state|sessionStorage/i.test(err.message || '')) {
+        closeModal();
+        _showOpenInBrowserHelp();
+      } else {
+        setMsg('anvAuthSigninMsg', _fbErrorTH(err), 'error');
+      }
+    }
+  }
+
+  async function onSigninSubmit(e) {
+    e.preventDefault();
+    const form = e.target;
+    const email = form.email.value.trim();
+    const pwd = form.password.value;
+    setMsg('anvAuthSigninMsg', 'กำลังเข้าสู่ระบบ…');
+    try {
+      const cred = await auth.signInWithEmailAndPassword(email, pwd);
+      if (cred.user && !cred.user.emailVerified) {
+        // Email user must verify first. Resend the verification just in
+        // case the original got lost, and bounce to the "check email"
+        // panel so they see what to do next.
+        try { await cred.user.sendEmailVerification(); } catch (_) {}
+        const target = document.getElementById('anvAuthVerifyTarget');
+        if (target) target.textContent = cred.user.email || email;
+        showPanel('verify-sent');
+        // Sign out so they don't sit in a half-authed state with no claims
+        await auth.signOut();
+        return;
+      }
+      closeModal();
+    } catch (err) {
+      setMsg('anvAuthSigninMsg', _fbErrorTH(err), 'error');
+    }
+  }
+
+  async function onSignupSubmit(e) {
+    e.preventDefault();
+    const form = e.target;
+    const email = form.email.value.trim();
+    const pwd = form.password.value;
+    const confirm = form.confirm.value;
+    if (pwd !== confirm) {
+      setMsg('anvAuthSignupMsg', 'รหัสผ่านยืนยันไม่ตรงกัน', 'error');
+      return;
+    }
+    if (pwd.length < 8) {
+      setMsg('anvAuthSignupMsg', 'รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร', 'error');
+      return;
+    }
+    setMsg('anvAuthSignupMsg', 'กำลังสมัครสมาชิก…');
+    try {
+      const cred = await auth.createUserWithEmailAndPassword(email, pwd);
+      await cred.user.sendEmailVerification();
+      const target = document.getElementById('anvAuthVerifyTarget');
+      if (target) target.textContent = email;
+      // Sign out — user must verify email before they can sign in.
+      await auth.signOut();
+      showPanel('verify-sent');
+    } catch (err) {
+      setMsg('anvAuthSignupMsg', _fbErrorTH(err), 'error');
+    }
+  }
+
+  async function onResetSubmit(e) {
+    e.preventDefault();
+    const email = e.target.email.value.trim();
+    setMsg('anvAuthResetMsg', 'กำลังส่งลิงก์…');
+    try {
+      await auth.sendPasswordResetEmail(email);
+      showPanel('reset-sent');
+    } catch (err) {
+      // Don't reveal whether the email exists — show generic success.
+      // Phase 12 (TBD): consider rate-limiting on the client too.
+      if (err && err.code === 'auth/invalid-email') {
+        setMsg('anvAuthResetMsg', 'รูปแบบอีเมลไม่ถูกต้อง', 'error');
+      } else {
+        showPanel('reset-sent');
+      }
+    }
+  }
+
+  async function onResendVerification() {
+    // The user might be signed-out at this point (we sign them out after
+    // signup). Re-prompt them to enter credentials, then re-send.
+    setMsg('anvAuthSigninMsg', 'หลังส่งใหม่ กรุณาเข้าสู่ระบบเพื่อกระตุ้นลิงก์ใหม่');
+    showPanel('signin');
+  }
+
+  function _fbErrorTH(err) {
+    if (!err) return 'เกิดข้อผิดพลาดที่ไม่ทราบสาเหตุ';
+    const code = err.code || '';
+    const map = {
+      'auth/invalid-email':              'รูปแบบอีเมลไม่ถูกต้อง',
+      'auth/user-not-found':             'ไม่พบบัญชีนี้ในระบบ',
+      'auth/wrong-password':             'รหัสผ่านไม่ถูกต้อง',
+      'auth/invalid-credential':         'อีเมลหรือรหัสผ่านไม่ถูกต้อง',
+      'auth/email-already-in-use':       'อีเมลนี้สมัครแล้ว — ลองเข้าสู่ระบบ หรือใช้ "ลืมรหัสผ่าน"',
+      'auth/weak-password':              'รหัสผ่านอ่อนเกินไป — ต้องยาวอย่างน้อย 8 ตัว',
+      'auth/too-many-requests':          'ลองพยายามมากเกินไป — กรุณารอสักครู่แล้วลองใหม่',
+      'auth/network-request-failed':     'เชื่อมต่อเครือข่ายไม่ได้ — เช็คอินเทอร์เน็ตแล้วลองใหม่',
+      'auth/popup-blocked':              'Popup ถูกบล็อก — อนุญาต popup แล้วลองใหม่',
+      'auth/operation-not-allowed':      'ผู้ดูแลยังไม่ได้เปิด provider นี้ใน Firebase Console',
+    };
+    return map[code] || (err.message || 'เกิดข้อผิดพลาด');
+  }
+
+  // ── Hostile-WebView help modal (Phase 2.5) ───────────────
   function _showOpenInBrowserHelp() {
     const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
     const url = location.href;
@@ -92,9 +386,9 @@
       +   '📋 คัดลอกลิงก์</button>'
       + (isIOS
         ? '<div style="margin-top:14px;font-size:11px;color:#64748b;line-height:1.6">'
-          + 'iOS: กดปุ่ม "..." ที่มุมขวาบน → "เปิดใน Safari"</div>'
+          + 'iOS: กดปุ่ม "..." มุมขวาบน → "เปิดใน Safari"</div>'
         : '<div style="margin-top:14px;font-size:11px;color:#64748b;line-height:1.6">'
-          + 'Android: กดปุ่ม "⋮" → "เปิดใน Chrome / เบราว์เซอร์"</div>');
+          + 'Android: กดปุ่ม "⋮" → "เปิดในเบราว์เซอร์"</div>');
     const modal = document.createElement('div');
     modal.style.cssText = 'position:fixed;inset:0;background:rgba(15,78,73,0.92);z-index:10000;'
       + 'display:flex;align-items:center;justify-content:center;padding:24px';
@@ -108,44 +402,18 @@
     document.body.appendChild(modal);
   }
 
-  // ── Click handler ─────────────────────────────────────────
+  // ── Click handler — signed-in vs signed-out ──────────────
   async function handleClick() {
     if (window.__anvAuth.user) {
-      // Already signed in → confirm sign out
       if (!confirm('ออกจากระบบ ' + window.__anvAuth.email + '?')) return;
       try { await auth.signOut(); }
       catch (e) { console.warn('signOut:', e && e.message); }
       return;
     }
-    // 2026-05-22 — Refuse to attempt Google sign-in inside LINE / FB /
-    // Instagram in-app WebViews. They strip sessionStorage between the
-    // OAuth redirect, producing the cryptic "Unable to process request
-    // due to missing initial state" error. Tell the user to open in a
-    // real browser instead.
-    if (_isHostileWebView()) {
-      _showOpenInBrowserHelp();
-      return;
-    }
-    try {
-      const provider = new firebase.auth.GoogleAuthProvider();
-      provider.setCustomParameters({ prompt: 'select_account' });
-      await auth.signInWithPopup(provider);
-      // onAuthStateChanged below picks up the rest
-    } catch (e) {
-      console.warn('signIn:', e && e.message);
-      if (e && e.code === 'auth/popup-blocked') {
-        alert('Popup ถูกบล็อก — โปรดอนุญาต popup สำหรับเว็บนี้ แล้วลองใหม่');
-      } else if (e && e.code === 'auth/popup-closed-by-user') {
-        // user cancelled — no-op
-      } else if (e && /missing initial state|sessionStorage/i.test(e.message || '')) {
-        _showOpenInBrowserHelp();
-      } else {
-        alert('Sign-in failed: ' + (e && e.message || 'unknown'));
-      }
-    }
+    openModal('signin');
   }
 
-  // ── Auth state listener ───────────────────────────────────
+  // ── Auth state listener (unchanged from Phase 2.5) ───────
   auth.onAuthStateChanged(async function (user) {
     if (!user) {
       window.__anvAuth = { user: null, email: '', organizationId: '', role: '' };
@@ -154,8 +422,22 @@
       updateButton();
       return;
     }
+    // ── Phase C — block sign-in for email-provider users whose
+    //    address isn't verified yet. Google users are pre-verified
+    //    by Google's identity layer and bypass this guard.
+    const providerId = (user.providerData && user.providerData[0]
+      && user.providerData[0].providerId) || '';
+    if (providerId === 'password' && !user.emailVerified) {
+      try {
+        await user.sendEmailVerification();
+        const target = document.getElementById('anvAuthVerifyTarget');
+        if (target) target.textContent = user.email || '';
+      } catch (_) {}
+      await auth.signOut();
+      openModal('verify-sent');
+      return;
+    }
     try {
-      // Force refresh so the latest custom claims show up
       const token = await user.getIdTokenResult(true);
       const claims = token.claims || {};
       window.__anvAuth = {
@@ -164,33 +446,23 @@
         organizationId: claims.organizationId || '',
         role: claims.role || ''
       };
-      // Cache org id for firestore.js `_currentOrgId()` synchronous reads
       if (claims.organizationId) {
         try { localStorage.setItem('inspect_current_org_id', claims.organizationId); } catch (_) {}
       }
-      // First-time sign-in without claims → call requestAccess so the
-      // admin sees a pending request in manager.html. Show waiting
-      // banner. Hide normal app UI to avoid permission-error spam.
       if (!claims.organizationId || !claims.role) {
         await triggerRequestAccess(user);
         showWaitingBanner(user);
       } else {
-        // Phase 2.5+ — expiresAt check. claims.expiresAt = 0 or
-        // missing means lifetime; non-zero past timestamp = expired.
         const exp = Number(claims.expiresAt || 0);
         if (exp > 0 && Date.now() > exp) {
-          showWaitingBanner(user, true /* expired */);
+          showWaitingBanner(user, true);
         } else {
           hideWaitingBanner();
         }
       }
-      // Tell page-specific code that auth + claims are now ready so it
-      // can re-render UI that depends on currentRole() / currentOrgId().
       try {
-        window.dispatchEvent(new CustomEvent('anv:auth-changed', {
-          detail: { claims, user }
-        }));
-      } catch (_) { /* CustomEvent not supported on IE11 — skip */ }
+        window.dispatchEvent(new CustomEvent('anv:auth-changed', { detail: { claims, user } }));
+      } catch (_) {}
     } catch (e) {
       console.warn('getIdTokenResult:', e && e.message);
       window.__anvAuth.user = user;
@@ -198,7 +470,6 @@
     updateButton();
   });
 
-  // ── Request-access call (fire-and-forget) ─────────────────
   async function triggerRequestAccess(user) {
     try {
       if (typeof firebase.functions !== 'function') return;
@@ -206,14 +477,10 @@
       await fn({ email: user.email || '', displayName: user.displayName || '' });
     } catch (e) {
       console.warn('requestAccess:', e && e.message);
-      // Non-fatal — admin can still see the user in Auth + Console
     }
   }
 
-  // ── Waiting banner ────────────────────────────────────────
-  // Shows when user is signed in but has no claims. Hides normal
-  // app UI so the user sees a polite "waiting" state instead of
-  // "Missing or insufficient permissions" toasts from every read.
+  // ── Waiting banner (unchanged from Phase 2.5) ────────────
   function showWaitingBanner(user, expired) {
     let banner = document.getElementById('anvWaitingBanner');
     if (!banner) {
