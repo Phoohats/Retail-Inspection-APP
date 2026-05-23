@@ -462,6 +462,11 @@ function _normalizeInspection(insp) {
     draftRevision: Number(insp.draftRevision || 0),
     notes: insp.notes || '',
     ownerName: insp.ownerName || '',
+    // 2026-05-22 — Contractor / person responsible for fixing defects
+    // raised by this inspection. Captured on inspect.html as
+    // "Repair Assignee" and shown on the PDF report header as
+    // "Responsible for Rectification".
+    repairAssignee: insp.repairAssignee || '',
     signedByOwner: Boolean(insp.signedByOwner),
     signedByStaff: Boolean(insp.signedByStaff),
     sign: insp.sign || {},

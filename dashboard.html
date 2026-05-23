@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260522-report-r6">
-<link rel="stylesheet" href="assets/css/components.css?v=20260522-report-r6">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260522-report-r6">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260522-report-r6">
+<link rel="stylesheet" href="assets/css/base.css?v=20260522-report-r7">
+<link rel="stylesheet" href="assets/css/components.css?v=20260522-report-r7">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260522-report-r7">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260522-report-r7">
 
 <!-- Firebase SDKs -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -269,15 +269,15 @@
 </nav>
 
 <!-- SCRIPTS -->
-<script src="src/config/firebase.js?v=20260522-report-r6"></script>
-<script src="src/data/firestore.js?v=20260522-report-r6"></script>
-<script src="src/data/firestore-units.js?v=20260522-report-r6"></script>
-<script src="src/data/firestore-defects.js?v=20260522-report-r6"></script>
-<script src="src/data/firestore-inspections.js?v=20260522-report-r6"></script>
-<script src="src/data/firestore-finals.js?v=20260522-report-r6"></script>
-<script src="src/data/round-lifecycle.js?v=20260522-report-r6"></script>
-<script src="src/data/defect-lifecycle.js?v=20260522-report-r6"></script>
-<script src="src/data/checklist-template.js?v=20260522-report-r6"></script>
+<script src="src/config/firebase.js?v=20260522-report-r7"></script>
+<script src="src/data/firestore.js?v=20260522-report-r7"></script>
+<script src="src/data/firestore-units.js?v=20260522-report-r7"></script>
+<script src="src/data/firestore-defects.js?v=20260522-report-r7"></script>
+<script src="src/data/firestore-inspections.js?v=20260522-report-r7"></script>
+<script src="src/data/firestore-finals.js?v=20260522-report-r7"></script>
+<script src="src/data/round-lifecycle.js?v=20260522-report-r7"></script>
+<script src="src/data/defect-lifecycle.js?v=20260522-report-r7"></script>
+<script src="src/data/checklist-template.js?v=20260522-report-r7"></script>
 
 <script>
 let allRooms = [];
@@ -635,6 +635,7 @@ function exportExcel() {
         '<td>' + escapeHtml(String(unit.floor || '')) + '</td>' +
         '<td>' + escapeHtml(insp.inspectedBy || '') + '</td>' +
         '<td>' + escapeHtml(insp.ownerName || '') + '</td>' +
+        '<td>' + escapeHtml(insp.repairAssignee || '') + '</td>' +
         '<td>' + escapeHtml(excelDateValue(insp.inspectedAt)) + '</td>' +
         '<td>' + escapeHtml(String(insp.round || '')) + '</td>' +
         '<td colspan="9" style="color:#94a3b8;font-style:italic">ยังไม่มีรายการตรวจ</td>' +
@@ -657,6 +658,7 @@ function exportExcel() {
         '<td>' + escapeHtml(String(unit.floor || '')) + '</td>' +
         '<td>' + escapeHtml(insp.inspectedBy || '') + '</td>' +
         '<td>' + escapeHtml(insp.ownerName || '') + '</td>' +
+        '<td>' + escapeHtml(insp.repairAssignee || '') + '</td>' +
         '<td>' + escapeHtml(excelDateValue(insp.inspectedAt)) + '</td>' +
         '<td>' + escapeHtml(String(insp.round || '')) + '</td>' +
         '<td>' + escapeHtml(item.category || '') + '</td>' +
@@ -700,7 +702,7 @@ function exportExcel() {
     '<div class="meta">ส่งออกเมื่อ: ' + dateStr + filterNote + ' | หนึ่งแถวต่อรายการตรวจ</div>' +
     '<table><thead><tr>' +
     '<th>#</th><th>ห้อง/Unit</th><th>โครงการ</th><th>อาคาร</th><th>ชั้น</th>' +
-    '<th>ผู้ตรวจ</th><th>ผู้รับมอบ</th><th>วันที่ตรวจ</th><th>รอบ</th>' +
+    '<th>ผู้ตรวจ</th><th>ผู้รับมอบ</th><th>ผู้รับผิดชอบแก้ไข<br>Responsible for Rectification</th><th>วันที่ตรวจ</th><th>รอบ</th>' +
     '<th>หมวดหมู่</th><th>รายการตรวจ</th><th>Custom</th><th>ผลการตรวจ</th><th>ระดับ</th>' +
     '<th>หมายเหตุ</th><th>Force Pass</th><th>เหตุผล Force Pass</th><th>รูปภาพ/Links</th>' +
     '<th>ผลรวม</th><th>สถานะ</th>' +
@@ -730,9 +732,9 @@ function showToast(msg, type = 'default') {
 }
 </script>
 
-<script src="assets/js/anvinest-branding.js?v=20260522-report-r6"></script>
-<script src="assets/js/anvinest-auth.js?v=20260522-report-r6"></script>
-<script src="assets/js/anvinest-nav.js?v=20260522-report-r6"></script>
+<script src="assets/js/anvinest-branding.js?v=20260522-report-r7"></script>
+<script src="assets/js/anvinest-auth.js?v=20260522-report-r7"></script>
+<script src="assets/js/anvinest-nav.js?v=20260522-report-r7"></script>
 
 <!-- ─── PiChang platform attribution (Phase 1 design refresh) ─── -->
 <footer class="pi-powered-by">

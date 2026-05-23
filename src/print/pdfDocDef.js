@@ -192,11 +192,17 @@
     return s; // unknown shape — surface as-is
   }
 
-  // 2026-05-22 — Pull the meter-reading note off a checklist item
-  // (e07 = electric kWh, p07 = water m³). The actual number is captured
-  // by the inspector in the item's `note` field during the on-site walk;
-  // when missing, fall back to "-" instead of leaving the cell empty.
-  function _findItemNote(items, itemId) {
+  // 2026-05-22 — Meter readings come primarily from the dedicated
+  // inspection-level fields (insp.electricStart / insp.waterStart)
+  // captured by the metaElec + metaWater inputs on inspect.html. We
+  // still fall back to items[e07|p07].note so reports for older
+  // inspections that recorded the meter only in the checklist item
+  // note still render the number.
+  function _meterReading(insp, items, fieldName, itemId) {
+    const v = insp && insp[fieldName];
+    if (v !== undefined && v !== null && String(v).trim() !== '') {
+      return String(v).trim();
+    }
     if (!Array.isArray(items) || !itemId) return '-';
     const item = items.find((it) => it && it.id === itemId);
     if (!item) return '-';
@@ -578,16 +584,16 @@
                 { text: _formatDateShort(insp.inspectedAt), color: PAL.bodyText }
               ],
               [
-                { text: 'ผู้รับมอบ', fillColor: PAL.topInfoFill, bold: true, color: PAL.topInfoText },
+                { text: 'ผู้รับมอบ\n(Owner)', fillColor: PAL.topInfoFill, bold: true, color: PAL.topInfoText },
                 { text: _resolveOwnerName(insp), color: PAL.bodyText },
-                { text: 'ผู้แก้ไข', fillColor: PAL.topInfoFill, bold: true, color: PAL.topInfoText },
-                { text: _resolveStaffName(insp), color: PAL.bodyText }
+                { text: 'ผู้รับผิดชอบแก้ไข\n(Responsible for Rectification)', fillColor: PAL.topInfoFill, bold: true, color: PAL.topInfoText, fontSize: 9 },
+                { text: _esc((insp && insp.repairAssignee) || '-'), color: PAL.bodyText }
               ],
               [
-                { text: 'เลขมิเตอร์น้ำ', fillColor: PAL.topInfoFill, bold: true, color: PAL.topInfoText },
-                { text: _findItemNote(items, 'p07'), color: PAL.bodyText },
-                { text: 'เลขมิเตอร์ไฟ', fillColor: PAL.topInfoFill, bold: true, color: PAL.topInfoText },
-                { text: _findItemNote(items, 'e07'), color: PAL.bodyText }
+                { text: 'เลขมิเตอร์น้ำ\n(Water meter)', fillColor: PAL.topInfoFill, bold: true, color: PAL.topInfoText },
+                { text: _meterReading(insp, items, 'waterStart', 'p07'), color: PAL.bodyText },
+                { text: 'เลขมิเตอร์ไฟ\n(Electric meter)', fillColor: PAL.topInfoFill, bold: true, color: PAL.topInfoText },
+                { text: _meterReading(insp, items, 'electricStart', 'e07'), color: PAL.bodyText }
               ],
               [
                 { text: 'ขั้นตอน', fillColor: PAL.topInfoFill, bold: true, color: PAL.topInfoText },
