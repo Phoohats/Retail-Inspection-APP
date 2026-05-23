@@ -317,3 +317,261 @@
   border-color: var(--pi-line) !important;
   box-shadow: none !important;
 }
+
+/* ============================================================
+   PHASE 2.2 — index / defects / manager / inspect (2026-05-22)
+   ============================================================ */
+
+/* ─────────────────────────────────────────────────────────────
+   INDEX.HTML — Unit list / room cards
+   Existing markup: <div class="room-card status-{pass|fail|conditional_pass|pending}">
+   ───────────────────────────────────────────────────────────── */
+.room-card {
+  border-radius: 4px !important;
+  border: 1px solid var(--pi-line) !important;
+  border-left-width: 3px !important;
+  box-shadow: none !important;
+  transition: border-color .15s, background .15s, transform .15s !important;
+}
+.room-card:hover {
+  border-color: var(--anv-brand, #176A61) !important;
+  background: rgba(15, 78, 73, 0.02) !important;
+  box-shadow: 0 8px 22px -10px rgba(15, 78, 73, 0.15) !important;
+}
+.room-unit {
+  font-family: var(--pi-serif) !important;
+  font-weight: 600 !important;
+  font-size: 22px !important;
+  letter-spacing: -0.005em !important;
+  color: var(--anv-ink, #142321) !important;
+}
+.room-project {
+  font-family: var(--pi-mono) !important;
+  font-size: 11px !important;
+  letter-spacing: 0.04em !important;
+  color: var(--anv-muted, #687775) !important;
+}
+.filter-bar {
+  border-radius: 4px !important;
+  border-color: var(--pi-line) !important;
+  box-shadow: none !important;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   DEFECTS.HTML — Defect punch list
+   ───────────────────────────────────────────────────────────── */
+
+/* Mini KPI strip (different markup than dashboard's .kpi-card) */
+.kpi-mini {
+  border-radius: 4px !important;
+  border: 1px solid var(--pi-line) !important;
+  background: var(--anv-surface, #fff) !important;
+  padding: 14px 18px !important;
+  position: relative;
+}
+.kpi-mini::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: var(--anv-brand, #176A61);
+  opacity: 0.5;
+}
+.kpi-mini-num {
+  font-family: var(--pi-serif) !important;
+  font-weight: 500 !important;
+  font-size: 32px !important;
+  line-height: 1 !important;
+  letter-spacing: -0.02em !important;
+}
+.kpi-mini-label {
+  font-family: var(--pi-mono) !important;
+  font-size: 10px !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase !important;
+  font-weight: 600 !important;
+  margin-top: 8px !important;
+}
+
+/* Defect card */
+.defect-card {
+  border-radius: 4px !important;
+  border: 1px solid var(--pi-line) !important;
+  box-shadow: none !important;
+  transition: border-color .15s, background .15s !important;
+}
+.defect-card:hover { border-color: var(--anv-brand, #176A61) !important; }
+.defect-card.critical { border-left: 3px solid #9B2D24 !important; }
+.defect-card.major    { border-left: 3px solid #B47817 !important; }
+.defect-card.minor    { border-left: 3px solid var(--anv-brand, #176A61) !important; }
+.defect-card.overdue  { border-left: 3px solid #9B2D24 !important; background: rgba(155, 45, 36, 0.025); }
+
+.defect-head:hover { background: rgba(15, 78, 73, 0.04) !important; }
+.defect-name {
+  font-family: var(--pi-serif) !important;
+  font-weight: 600 !important;
+  font-size: 16px !important;
+  letter-spacing: 0.005em !important;
+  line-height: 1.35 !important;
+}
+.defect-meta {
+  font-family: var(--pi-mono) !important;
+  font-size: 11px !important;
+  letter-spacing: 0.02em !important;
+}
+
+/* Status workflow steps */
+.status-step {
+  font-family: "Inter", sans-serif !important;
+  font-size: 10px !important;
+  letter-spacing: 0.14em !important;
+  text-transform: uppercase !important;
+  font-weight: 700 !important;
+  padding: 4px 10px !important;
+  border-radius: 2px !important;
+  border: 1px solid currentColor !important;
+  background: transparent !important;
+}
+.status-step.active {
+  background: var(--anv-brand, #176A61) !important;
+  border-color: var(--anv-brand, #176A61) !important;
+  color: #fff !important;
+}
+.status-step.done {
+  background: rgba(45, 107, 79, 0.08) !important;
+  color: #2D6B4F !important;
+  border-color: #2D6B4F !important;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   MANAGER.HTML — Submitted / Final / Audit rows
+   ───────────────────────────────────────────────────────────── */
+
+.insp-row {
+  padding: 14px 18px !important;
+  border-bottom: 1px solid var(--pi-line-hair) !important;
+  transition: background .12s !important;
+}
+.insp-row:hover { background: rgba(15, 78, 73, 0.04); }
+.insp-unit {
+  font-family: var(--pi-serif) !important;
+  font-weight: 600 !important;
+  font-size: 16px !important;
+  letter-spacing: 0.005em !important;
+  color: var(--anv-ink, #142321) !important;
+}
+.insp-meta {
+  font-family: var(--pi-mono) !important;
+  font-size: 11px !important;
+  letter-spacing: 0.02em !important;
+}
+
+.audit-row {
+  padding: 12px 18px !important;
+  border-bottom: 1px solid var(--pi-line-hair) !important;
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+}
+.audit-row:hover { background: rgba(15, 78, 73, 0.04); }
+.audit-action {
+  font-weight: 600 !important;
+  color: var(--anv-ink, #142321) !important;
+}
+.audit-meta,
+.audit-time {
+  font-family: var(--pi-mono) !important;
+  font-size: 11px !important;
+  letter-spacing: 0.02em !important;
+}
+
+.section-title {
+  font-family: var(--pi-serif) !important;
+  font-weight: 600 !important;
+  font-size: 16px !important;
+  letter-spacing: 0.02em !important;
+  text-transform: none !important;
+}
+
+.empty-msg {
+  font-family: var(--pi-mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   INSPECT.HTML — Checklist sections + items
+   ───────────────────────────────────────────────────────────── */
+
+.check-section {
+  border-radius: 4px !important;
+  border: 1px solid var(--pi-line) !important;
+  box-shadow: none !important;
+  overflow: hidden;
+}
+.check-head {
+  background: var(--anv-page, #F6F8F7) !important;
+  border-bottom: 1px solid var(--pi-line-hair) !important;
+  padding: 14px 22px !important;
+}
+.check-head h3,
+.check-head .check-title {
+  font-family: var(--pi-serif) !important;
+  font-weight: 600 !important;
+  font-size: 18px !important;
+  letter-spacing: 0.01em !important;
+  color: var(--anv-brand-2, #0F4E49) !important;
+  text-transform: none !important;
+}
+
+/* Filter chips (top of checklist) */
+.checklist-chip {
+  border-radius: 999px !important;
+  border-width: 1px !important;
+  font-size: 12px !important;
+  letter-spacing: 0.02em;
+}
+
+/* Sticky bar at bottom of inspect */
+.sticky-bar {
+  border-top: 1px solid var(--pi-line) !important;
+  box-shadow: 0 -8px 24px -8px rgba(15, 78, 73, 0.10) !important;
+}
+
+/* Unit info strip on inspect.html */
+.unit-strip { border-bottom: 1px solid var(--pi-line) !important; }
+.unit-title {
+  font-family: var(--pi-serif) !important;
+  font-weight: 600 !important;
+  font-size: 28px !important;
+  letter-spacing: -0.01em !important;
+}
+.unit-meta {
+  font-family: var(--pi-mono) !important;
+  font-size: 11px !important;
+  letter-spacing: 0.02em !important;
+}
+
+/* Round tabs (รอบ 1/2/3) */
+.round-tab {
+  border-radius: 999px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.06em !important;
+  text-transform: uppercase !important;
+}
+.round-tab.active {
+  background: var(--anv-brand, #176A61) !important;
+  color: #fff !important;
+  border-color: var(--anv-brand, #176A61) !important;
+}
+
+/* Category tabs */
+.tab {
+  font-size: 12px !important;
+  letter-spacing: 0.04em !important;
+  text-transform: none !important;
+}
+.tab.active {
+  border-bottom-color: var(--anv-gold, #B88A44) !important;
+  color: var(--anv-brand-2, #0F4E49) !important;
+}
