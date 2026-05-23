@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260522-devbadge-r9">
-<link rel="stylesheet" href="assets/css/components.css?v=20260522-devbadge-r9">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260522-devbadge-r9">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260522-devbadge-r9">
+<link rel="stylesheet" href="assets/css/base.css?v=20260522-polish-r10">
+<link rel="stylesheet" href="assets/css/components.css?v=20260522-polish-r10">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260522-polish-r10">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260522-polish-r10">
 
 <!-- Firebase SDKs -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -192,9 +192,10 @@
       </p>
       <div class="form-row">
         <label>Org ID <span style="color:var(--red)">*</span>
-          <span style="font-weight:400;color:var(--text-muted);font-size:11px">— ขึ้นต้นด้วย org_ ตามด้วย a-z 0-9 _ - (2-32 ตัว)</span>
+          <span style="font-weight:400;color:var(--text-muted);font-size:11px">— ขึ้นต้นด้วย org_ ตามด้วย a-z 0-9 _ - (2-32 ตัว, ตัวเล็กเท่านั้น)</span>
         </label>
-        <input class="input" id="ctOrgId" placeholder="org_new_company" style="width:100%;font-family:monospace">
+        <input class="input" id="ctOrgId" placeholder="org_new_company" style="width:100%;font-family:monospace"
+               oninput="this.value = this.value.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 36)">
       </div>
       <div class="form-row">
         <label>ชื่อบริษัท <span style="color:var(--red)">*</span></label>
@@ -477,15 +478,15 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="src/config/firebase.js?v=20260522-devbadge-r9"></script>
-<script src="src/data/firestore.js?v=20260522-devbadge-r9"></script>
-<script src="src/data/firestore-units.js?v=20260522-devbadge-r9"></script>
-<script src="src/data/firestore-defects.js?v=20260522-devbadge-r9"></script>
-<script src="src/data/firestore-inspections.js?v=20260522-devbadge-r9"></script>
-<script src="src/data/firestore-finals.js?v=20260522-devbadge-r9"></script>
-<script src="src/data/defect-lifecycle.js?v=20260522-devbadge-r9"></script>
-<script src="assets/js/anvinest-branding.js?v=20260522-devbadge-r9"></script>
-<script src="assets/js/anvinest-auth.js?v=20260522-devbadge-r9"></script>
+<script src="src/config/firebase.js?v=20260522-polish-r10"></script>
+<script src="src/data/firestore.js?v=20260522-polish-r10"></script>
+<script src="src/data/firestore-units.js?v=20260522-polish-r10"></script>
+<script src="src/data/firestore-defects.js?v=20260522-polish-r10"></script>
+<script src="src/data/firestore-inspections.js?v=20260522-polish-r10"></script>
+<script src="src/data/firestore-finals.js?v=20260522-polish-r10"></script>
+<script src="src/data/defect-lifecycle.js?v=20260522-polish-r10"></script>
+<script src="assets/js/anvinest-branding.js?v=20260522-polish-r10"></script>
+<script src="assets/js/anvinest-auth.js?v=20260522-polish-r10"></script>
 
 <script>
 let allInspections = [];
@@ -642,12 +643,18 @@ async function submitCreateTenant() {
       admin:     Number(document.getElementById('ctMaxAdmin').value)     || 0,
     }
   };
+  // Defense in depth: the oninput handler already normalises to
+  // lowercase + a-z0-9_- but uppercase paste can still land here if
+  // a script bypasses the listener. Force-normalise before validation.
+  data.orgId = (data.orgId || '').toLowerCase().replace(/[^a-z0-9_-]/g, '');
+  document.getElementById('ctOrgId').value = data.orgId;
+
   if (!data.orgId || !data.name) {
     errEl.textContent = 'orgId และ ชื่อบริษัท ต้องไม่ว่าง';
     return;
   }
   if (!/^org_[a-z0-9_-]{2,32}$/.test(data.orgId)) {
-    errEl.textContent = 'orgId ผิดรูปแบบ — ต้องขึ้นด้วย org_ ตามด้วย a-z 0-9 _ - (2-32 ตัว)';
+    errEl.textContent = 'orgId ต้องขึ้นด้วย "org_" ตามด้วย a-z 0-9 _ - รวม 6-36 ตัวอักษร — ตัวอย่าง: org_anvinest_001';
     return;
   }
   try {
@@ -1331,7 +1338,7 @@ function showToast(msg, type = 'default') {
   renderPreview();
 })();
 </script>
-<script src="assets/js/anvinest-nav.js?v=20260522-devbadge-r9"></script>
+<script src="assets/js/anvinest-nav.js?v=20260522-polish-r10"></script>
 
 <!-- ─── PiChang platform attribution (Phase 1 design refresh) ─── -->
 <footer class="pi-powered-by">

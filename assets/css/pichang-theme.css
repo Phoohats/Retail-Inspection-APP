@@ -120,7 +120,34 @@
   font-family: var(--pi-serif);
   font-weight: 500;
   letter-spacing: -0.02em;
-  font-variant-numeric: lining-nums;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* 2026-05-22 (Phase A.2) — Force lining + tabular numerals everywhere
+   Cormorant Garamond renders numbers. Cormorant's default is old-style
+   figures with varying heights — "1, 3, 5" sit on baseline with
+   descenders while "0, 2, 4, 6" stand tall, which reads as "drunken"
+   in KPI tiles and form inputs. lining-nums lines them all up; tabular-
+   nums gives equal-width columns so digits don't dance horizontally as
+   values change. */
+.kpi-value,
+.kpi-mini-num,
+.room-unit,
+.unit-code,
+.unit-big,
+.kpi-card .kpi-value {
+  font-variant-numeric: lining-nums tabular-nums !important;
+}
+
+/* Form inputs — tabular figures keep numbers in editable fields
+   aligned and easy to scan, especially the max-users grid in the
+   Create Tenant modal. */
+input.input,
+input.form-input,
+.modal-sheet input[type="text"],
+.modal-sheet input[type="number"],
+.modal-sheet input[type="email"] {
+  font-variant-numeric: tabular-nums;
 }
 
 .pi-pill {
@@ -726,17 +753,10 @@ body.anv-auth-open { overflow: hidden; }
   border-color: var(--anv-brand, #176A61);
   background: var(--pi-line-hair);
 }
-.anv-auth-google .g-icon {
-  width: 22px; height: 22px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #4285F4 0%, #34A853 50%, #FBBC04 75%, #EA4335 100%);
-  color: #fff;
-  font-family: var(--pi-serif);
-  font-weight: 700;
-  font-size: 13px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.anv-auth-google .g-logo {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
 }
 
 .anv-auth-sep {
