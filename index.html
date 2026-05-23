@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260522-polish-r10">
-<link rel="stylesheet" href="assets/css/components.css?v=20260522-polish-r10">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260522-polish-r10">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260522-polish-r10">
+<link rel="stylesheet" href="assets/css/base.css?v=20260522-magicurl-r11">
+<link rel="stylesheet" href="assets/css/components.css?v=20260522-magicurl-r11">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260522-magicurl-r11">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260522-magicurl-r11">
 
 <!-- Firebase v10 compat SDK -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -215,13 +215,13 @@
 </div>
 
 <!-- ── SCRIPTS ── -->
-<script src="src/config/firebase.js?v=20260522-polish-r10"></script>
-<script src="src/data/firestore.js?v=20260522-polish-r10"></script>
-<script src="src/data/firestore-units.js?v=20260522-polish-r10"></script>
-<script src="src/data/firestore-defects.js?v=20260522-polish-r10"></script>
-<script src="src/data/firestore-inspections.js?v=20260522-polish-r10"></script>
-<script src="src/data/firestore-finals.js?v=20260522-polish-r10"></script>
-<script src="src/data/checklist-template.js?v=20260522-polish-r10"></script>
+<script src="src/config/firebase.js?v=20260522-magicurl-r11"></script>
+<script src="src/data/firestore.js?v=20260522-magicurl-r11"></script>
+<script src="src/data/firestore-units.js?v=20260522-magicurl-r11"></script>
+<script src="src/data/firestore-defects.js?v=20260522-magicurl-r11"></script>
+<script src="src/data/firestore-inspections.js?v=20260522-magicurl-r11"></script>
+<script src="src/data/firestore-finals.js?v=20260522-magicurl-r11"></script>
+<script src="src/data/checklist-template.js?v=20260522-magicurl-r11"></script>
 
 <script>
 // ── STATE ──────────────────────────────────────────────────
@@ -277,6 +277,18 @@ function updateStatusBar() {
 async function loadRooms() {
   if (unsubscribeRooms) unsubscribeRooms();
 
+  // ── Phase A.2 (2026-05-22) — Mock-landing fallback ──────────
+  // Visitors arriving signed-out (or before claims propagate) used
+  // to see "กำลังโหลด..." forever because every Firestore read
+  // returns permission-denied under multi-tenant rules. Now we
+  // detect the unauthenticated state and render a sample dataset
+  // so the visitor gets a feel for the product before signing up.
+  const isSignedOut = !((window.__anvAuth && window.__anvAuth.user) || (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser));
+  if (isSignedOut) {
+    _renderMockLanding();
+    return;
+  }
+
   if (USE_FIREBASE && db) {
     unsubscribeRooms = watchRooms(rooms => {
       allRooms = rooms;
@@ -297,6 +309,68 @@ async function loadRooms() {
     populateYearFilter();
     applyFilters();
   }
+}
+
+// Re-load real data once auth settles (anvinest-auth.js dispatches
+// this event after onAuthStateChanged + claims fetch). Without this
+// the mock data stays on screen even after the user signs in.
+window.addEventListener('anv:auth-changed', function () {
+  // Tear down the mock-landing banner + reload from Firestore.
+  const banner = document.getElementById('mockLandingBanner');
+  if (banner) banner.remove();
+  loadRooms();
+});
+
+// ── Mock-landing renderer ──────────────────────────────────
+// Six sample units representing the typical handover-inspection
+// dataset — mixed statuses, mixed types, two projects. No real
+// Firestore docs touched. The "เพิ่มห้อง" / edit buttons are
+// hidden so a visitor doesn't try to mutate the sample.
+function _renderMockLanding() {
+  const today = new Date();
+  const dayAgo = function (d) { const t = new Date(today); t.setDate(t.getDate() - d); return t.toISOString(); };
+  allRooms = [
+    { id: 'mock-1', unitNumber: 'A-101', project: 'Phra Khanong Residence', building: 'Tower A', floor: 1,  type: '1BR',       status: 'pass',              updatedAt: dayAgo(1), inspector: 'คุณสมชาย', _mock: true },
+    { id: 'mock-2', unitNumber: 'A-102', project: 'Phra Khanong Residence', building: 'Tower A', floor: 1,  type: 'Studio',    status: 'pending',           updatedAt: dayAgo(0), _mock: true },
+    { id: 'mock-3', unitNumber: 'A-205', project: 'Phra Khanong Residence', building: 'Tower A', floor: 2,  type: '2BR',       status: 'conditional_pass',  updatedAt: dayAgo(2), inspector: 'คุณพรพิมล', _mock: true },
+    { id: 'mock-4', unitNumber: 'B-101', project: 'Sukhumvit 33',           building: 'Tower B', floor: 1,  type: '1BR',       status: 'pass',              updatedAt: dayAgo(3), inspector: 'คุณสมชาย', _mock: true },
+    { id: 'mock-5', unitNumber: 'B-312', project: 'Sukhumvit 33',           building: 'Tower B', floor: 3,  type: '2BR',       status: 'fail',              updatedAt: dayAgo(4), inspector: 'คุณนัฐพล', _mock: true },
+    { id: 'mock-6', unitNumber: 'B-PH1', project: 'Sukhumvit 33',           building: 'Tower B', floor: 30, type: 'Penthouse', status: 'pending',           updatedAt: dayAgo(0), _mock: true }
+  ];
+  // Hide mutation controls
+  document.querySelectorAll('.header-right button').forEach(function (b) {
+    if (b.textContent.includes('เพิ่มห้อง')) b.style.display = 'none';
+  });
+  // Insert sample-data banner above the main content
+  if (!document.getElementById('mockLandingBanner')) {
+    const banner = document.createElement('div');
+    banner.id = 'mockLandingBanner';
+    banner.style.cssText = [
+      'background:linear-gradient(180deg, var(--anv-gold-soft, #FBF6EC) 0%, var(--anv-page, #F6F8F7) 100%)',
+      'border:1px solid var(--anv-gold-line, #EAD4AD)',
+      'border-radius:4px',
+      'padding:14px 18px',
+      'margin:16px 24px 0',
+      'display:flex',
+      'gap:14px',
+      'align-items:center',
+      'flex-wrap:wrap'
+    ].join(';');
+    banner.innerHTML = ''
+      + '<div style="font-family:\'Cormorant Garamond\',serif;font-weight:600;font-size:20px;color:var(--anv-brand-2,#0F4E49);line-height:1.15">👋 ยินดีต้อนรับ — นี่คือตัวอย่าง</div>'
+      + '<div style="flex:1;min-width:240px;font-size:13px;color:var(--anv-ink-soft,#4A5856);line-height:1.5">'
+      +   'ข้อมูลที่แสดงด้านล่างเป็น <b>ตัวอย่าง</b> ไม่ใช่ของจริง — กดปุ่ม "🔑 Sign In" ที่มุมบนขวาเพื่อเข้าสู่ระบบจริง '
+      +   'หรือ <b>สมัครสมาชิกใหม่</b> ถ้ายังไม่มีบัญชี'
+      + '</div>'
+      + '<button class="btn btn-primary" onclick="document.getElementById(\'anvAuthBtn\') && document.getElementById(\'anvAuthBtn\').click()">'
+      +   '🔑 เข้าสู่ระบบ'
+      + '</button>';
+    const main = document.querySelector('.main');
+    if (main && main.parentNode) main.parentNode.insertBefore(banner, main);
+  }
+  populateProjectFilter();
+  populateYearFilter();
+  applyFilters();
 }
 
 // ── RENDER ─────────────────────────────────────────────────
@@ -641,9 +715,9 @@ document.getElementById('roomModal').addEventListener('click', e => {
   </div>
 </nav>
 
-<script src="assets/js/anvinest-branding.js?v=20260522-polish-r10"></script>
-<script src="assets/js/anvinest-auth.js?v=20260522-polish-r10"></script>
-<script src="assets/js/anvinest-nav.js?v=20260522-polish-r10"></script>
+<script src="assets/js/anvinest-branding.js?v=20260522-magicurl-r11"></script>
+<script src="assets/js/anvinest-auth.js?v=20260522-magicurl-r11"></script>
+<script src="assets/js/anvinest-nav.js?v=20260522-magicurl-r11"></script>
 
 <!-- ─── PiChang platform attribution (Phase 1 design refresh) ─── -->
 <footer class="pi-powered-by">

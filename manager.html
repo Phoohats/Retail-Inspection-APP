@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260522-polish-r10">
-<link rel="stylesheet" href="assets/css/components.css?v=20260522-polish-r10">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260522-polish-r10">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260522-polish-r10">
+<link rel="stylesheet" href="assets/css/base.css?v=20260522-magicurl-r11">
+<link rel="stylesheet" href="assets/css/components.css?v=20260522-magicurl-r11">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260522-magicurl-r11">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260522-magicurl-r11">
 
 <!-- Firebase SDKs -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -478,15 +478,15 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="src/config/firebase.js?v=20260522-polish-r10"></script>
-<script src="src/data/firestore.js?v=20260522-polish-r10"></script>
-<script src="src/data/firestore-units.js?v=20260522-polish-r10"></script>
-<script src="src/data/firestore-defects.js?v=20260522-polish-r10"></script>
-<script src="src/data/firestore-inspections.js?v=20260522-polish-r10"></script>
-<script src="src/data/firestore-finals.js?v=20260522-polish-r10"></script>
-<script src="src/data/defect-lifecycle.js?v=20260522-polish-r10"></script>
-<script src="assets/js/anvinest-branding.js?v=20260522-polish-r10"></script>
-<script src="assets/js/anvinest-auth.js?v=20260522-polish-r10"></script>
+<script src="src/config/firebase.js?v=20260522-magicurl-r11"></script>
+<script src="src/data/firestore.js?v=20260522-magicurl-r11"></script>
+<script src="src/data/firestore-units.js?v=20260522-magicurl-r11"></script>
+<script src="src/data/firestore-defects.js?v=20260522-magicurl-r11"></script>
+<script src="src/data/firestore-inspections.js?v=20260522-magicurl-r11"></script>
+<script src="src/data/firestore-finals.js?v=20260522-magicurl-r11"></script>
+<script src="src/data/defect-lifecycle.js?v=20260522-magicurl-r11"></script>
+<script src="assets/js/anvinest-branding.js?v=20260522-magicurl-r11"></script>
+<script src="assets/js/anvinest-auth.js?v=20260522-magicurl-r11"></script>
 
 <script>
 let allInspections = [];
@@ -575,12 +575,15 @@ function renderDevTenantList(tenants) {
     root.innerHTML = '<div class="empty-msg" style="padding:14px">ยังไม่มี tenant — สร้างใหม่ได้ที่ปุ่มด้านบนขวา</div>';
     return;
   }
+  const baseUrl = window.location.origin;
   const rows = tenants.map(function (t) {
     const max = t.maxUsers || {};
     const created = t.createdAt ? new Date(t.createdAt).toLocaleDateString('th-TH', { day:'numeric', month:'short', year:'2-digit' }) : '—';
     const pkgBadge = t.package === 'enterprise' ? '#7c3aed'
                    : t.package === 'pro' ? '#0F4E49'
                    : '#64748b';
+    const magicUrl = baseUrl + '/?org=' + encodeURIComponent(t.orgId);
+    const magicUrlEsc = magicUrl.replace(/'/g, "\\'");
     return '' +
       '<tr>' +
       '  <td style="font-family:monospace;font-size:12px;color:var(--anv-brand-2,#0F4E49);font-weight:600">' + escapeHtml(t.orgId) + '</td>' +
@@ -589,6 +592,13 @@ function renderDevTenantList(tenants) {
       '  <td style="font-family:monospace;font-size:11px">' + escapeHtml(t.defaultRole) + '</td>' +
       '  <td style="font-family:monospace;font-size:11px;color:var(--text-muted)">' +
         (max.inspector || 0) + ' / ' + (max.manager || 0) + ' / ' + (max.admin || 0) +
+      '  </td>' +
+      '  <td>' +
+        '<button class="btn btn-outline btn-sm" style="font-size:11px;padding:4px 10px"' +
+        ' onclick="copyMagicUrl(this, \'' + magicUrlEsc + '\')"' +
+        ' title="คัดลอกลิงก์ส่งให้ทีมของ ' + escapeHtml(t.name || t.orgId) + ' เพื่อสมัครเข้าระบบ">' +
+          '📋 Copy Link' +
+        '</button>' +
       '  </td>' +
       '  <td style="font-size:11px;color:var(--text-muted)">' + escapeHtml(t.contactEmail || '—') + '</td>' +
       '  <td style="font-family:monospace;font-size:11px;color:var(--text-muted)">' + created + '</td>' +
@@ -603,12 +613,40 @@ function renderDevTenantList(tenants) {
     '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">PACKAGE</th>' +
     '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">DEFAULT ROLE</th>' +
     '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">MAX I/M/A</th>' +
+    '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">MAGIC URL</th>' +
     '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">CONTACT</th>' +
     '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">CREATED</th>' +
     '    </tr>' +
     '  </thead>' +
     '  <tbody>' + rows + '</tbody>' +
-    '</table>';
+    '</table>' +
+    '<div style="margin-top:10px;padding:10px 14px;background:var(--anv-page,#F6F8F7);border:1px dashed var(--anv-line,#DBE4E2);border-radius:4px;font-size:11px;color:var(--text-muted);line-height:1.5">' +
+    '  💡 <b>Magic URL</b> — ส่งลิงก์ใน column นี้ให้ admin ของ tenant แต่ละราย เพื่อแชร์ต่อให้ทีม. ' +
+    '  เมื่อทีมเข้าผ่านลิงก์แล้วสมัครสมาชิก ระบบจะ pre-tag คำขอเข้าใช้งานเข้ากับ tenant ถูกต้อง — admin ของ tenant นั้นจะเห็น pending row โดยอัตโนมัติ.' +
+    '</div>';
+}
+
+// Copy-link helper for the Magic URL column. Uses the modern
+// Clipboard API; falls back to a deprecated execCommand if needed.
+function copyMagicUrl(btn, url) {
+  const flashOK = function () {
+    const orig = btn.innerHTML;
+    btn.innerHTML = '✓ Copied!';
+    btn.style.background = 'var(--anv-brand-2, #0F4E49)';
+    btn.style.color = '#fff';
+    setTimeout(function () {
+      btn.innerHTML = orig;
+      btn.style.background = '';
+      btn.style.color = '';
+    }, 1400);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(flashOK).catch(function () {
+      window.prompt('คัดลอกลิงก์นี้ (Ctrl+C):', url);
+    });
+  } else {
+    window.prompt('คัดลอกลิงก์นี้ (Ctrl+C):', url);
+  }
 }
 
 function openCreateTenantModal() {
@@ -832,6 +870,14 @@ function userRow(u, isPending) {
   // horizontal line on desktop (~1200 px+); inputs are sized via flex
   // basis so the email column gets the slack while controls stay tight.
   // Wraps gracefully on tablet/mobile via flex-wrap.
+  // 2026-05-22 (Phase A.2) — Magic-URL pendingOrgId badge on pending
+  // rows so the admin knows which tenant this person tried to join
+  // (= which `?org=` URL they came in through). Empty for direct
+  // signups that didn't hit a magic link.
+  const pendingOrgBadge = (isPending && u.pendingOrgId)
+    ? ' · <span style="color:var(--anv-brand-2,#0F4E49);font-weight:600;font-family:monospace;font-size:11px">requested: ' + esc(u.pendingOrgId) + '</span>'
+    : '';
+
   return '<div class="user-row"' + (isDevRow ? ' style="background:rgba(15,78,73,0.04);border-left:3px solid var(--anv-gold,#B88A44);padding-left:12px"' : '') + '>'
     + '<div class="user-row-info">'
     +   '<div class="user-row-email">' + esc(u.email || u.id) + devBadge + '</div>'
@@ -839,6 +885,7 @@ function userRow(u, isPending) {
     +     esc(u.displayName || '')
     +     (requestedAt ? (u.displayName ? ' · ' : '') + 'ขอเมื่อ ' + requestedAt : '')
     +     (isPending ? '' : ' · <span style="color:' + (isLifetime ? '#15803d' : '#92400e') + '">' + expHumanStr + '</span>')
+    +     pendingOrgBadge
     +     (isDevRow ? ' · <span style="color:var(--anv-gold,#B88A44);font-weight:600">cross-tenant platform owner</span>' : '')
     +   '</div>'
     + '</div>'
@@ -1338,7 +1385,7 @@ function showToast(msg, type = 'default') {
   renderPreview();
 })();
 </script>
-<script src="assets/js/anvinest-nav.js?v=20260522-polish-r10"></script>
+<script src="assets/js/anvinest-nav.js?v=20260522-magicurl-r11"></script>
 
 <!-- ─── PiChang platform attribution (Phase 1 design refresh) ─── -->
 <footer class="pi-powered-by">

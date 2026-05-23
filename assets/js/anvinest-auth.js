@@ -476,11 +476,42 @@
     updateButton();
   });
 
+  // 2026-05-22 (Phase A.2) — Magic-URL onboarding. Parse `?org=` from
+  // the landing URL on first page load and persist to localStorage so
+  // it survives the Google OAuth redirect / Email-verification round-
+  // trip. Pass it to cloudFn_requestAccess on first sign-in; the CF
+  // validates against tenants/{orgId} and stamps pendingOrgId on the
+  // user doc so the right admin sees the pending request.
+  (function _captureMagicOrg() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const org = (params.get('org') || '').toLowerCase().replace(/[^a-z0-9_-]/g, '');
+      if (org && /^org_[a-z0-9_-]{2,32}$/.test(org)) {
+        localStorage.setItem('anvInviteOrg', org);
+      }
+    } catch (_) {}
+  })();
+
+  function _readMagicOrg() {
+    try { return localStorage.getItem('anvInviteOrg') || ''; } catch (_) { return ''; }
+  }
+
   async function triggerRequestAccess(user) {
     try {
       if (typeof firebase.functions !== 'function') return;
       const fn = firebase.functions().httpsCallable('cloudFn_requestAccess');
-      await fn({ email: user.email || '', displayName: user.displayName || '' });
+      const payload = {
+        email: user.email || '',
+        displayName: user.displayName || ''
+      };
+      const magicOrg = _readMagicOrg();
+      if (magicOrg) payload.requestedOrgId = magicOrg;
+      const res = await fn(payload);
+      // Clear the marker once the CF acknowledges (whether it
+      // accepted the org or silently dropped it). Leaves the
+      // localStorage clean for the next signup on the same device.
+      try { localStorage.removeItem('anvInviteOrg'); } catch (_) {}
+      return res;
     } catch (e) {
       console.warn('requestAccess:', e && e.message);
     }

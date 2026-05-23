@@ -451,6 +451,27 @@ exports.cloudFn_requestAccess = onCall(async (request) => {
     throw new HttpsError("failed-precondition",
       "Please verify your email address before requesting access.");
   }
+  // 2026-05-22 (Phase A.2) — Magic-URL onboarding. The client may
+  // carry a `requestedOrgId` from a `?org=org_xxx` URL the tenant
+  // admin distributed to their team. Validate against the tenants
+  // collection so a malicious payload can't manufacture a fake org
+  // pending row. The value lands on the user doc as `pendingOrgId`;
+  // cloudFn_approveUser then honours it as the default org.
+  let pendingOrgId = "";
+  const requestedOrgId = (request.data && request.data.requestedOrgId) || "";
+  if (requestedOrgId) {
+    if (!ORG_ID_REGEX.test(requestedOrgId)) {
+      throw new HttpsError("invalid-argument",
+        "requestedOrgId is malformed.");
+    }
+    const tenantSnap = await db.collection("tenants").doc(requestedOrgId).get();
+    if (tenantSnap.exists) {
+      pendingOrgId = requestedOrgId;
+    }
+    // Silently drop unknown org ids — don't leak which tenants
+    // exist via error messages. Admin sees no pendingOrgId, devs
+    // assign manually.
+  }
   const email = token.email || (request.data && request.data.email) || "";
   const displayName = token.name || (request.data && request.data.displayName) || "";
   // Idempotent: merge so repeated sign-ins don't reset the request time
@@ -468,9 +489,14 @@ exports.cloudFn_requestAccess = onCall(async (request) => {
       : FieldValue.serverTimestamp(),
     lastSeenAt: FieldValue.serverTimestamp(),
     organizationId: existing.exists ? existing.data().organizationId || "" : "",
-    role: existing.exists ? existing.data().role || "" : ""
+    role: existing.exists ? existing.data().role || "" : "",
+    // 2026-05-22 (Phase A.2) — Magic-URL onboarding marker. Empty
+    // string when the user signed up without an `?org=` param.
+    // Preserved across re-signins (merge only sets when supplied);
+    // a fresh `?org=` value overrides a stale one.
+    pendingOrgId: pendingOrgId || (existing.exists ? existing.data().pendingOrgId || "" : "")
   }, { merge: true });
-  return { ok: true, uid };
+  return { ok: true, uid, pendingOrgId };
 });
 
 // Helper — validate + normalise expiresAt input.
@@ -521,12 +547,34 @@ exports.cloudFn_approveUser = onCall(async (request) => {
   const { uid } = request.data || {};
   if (!uid) throw new HttpsError("invalid-argument", "uid required.");
 
+  // 2026-05-22 (Phase A.2) — Magic-URL pendingOrgId honour. When an
+  // admin approves a user who arrived via `?org=org_xxx` URL, the
+  // tenant has already been pre-selected. The admin doesn't need
+  // (and can't) supply organizationId — it MUST equal adminOrg
+  // anyway (cross-tenant blocked above), so we lift it from the
+  // user doc when available.
+  let pendingOrgId = "";
+  try {
+    const userSnap = await db.collection("users").doc(uid).get();
+    if (userSnap.exists) {
+      pendingOrgId = userSnap.data().pendingOrgId || "";
+    }
+  } catch (_) { /* non-fatal — fall back to adminOrg */ }
+
   // ─── Org scope: admins forced to own org; devs may specify any ───
   const organizationId = isDev
-    ? (request.data.organizationId || adminOrg || "")
-    : adminOrg;
+    ? (request.data.organizationId || pendingOrgId || adminOrg || "")
+    : (pendingOrgId || adminOrg);
   if (!organizationId || !ORG_ID_REGEX.test(organizationId)) {
     throw new HttpsError("invalid-argument", "Bad organizationId.");
+  }
+  // Belt-and-braces: even for devs, if the user requested a specific
+  // org via magic URL and an admin (not dev) is approving, the org
+  // must match adminOrg. Already enforced by the listUsers filter +
+  // the `pendingOrgId || adminOrg` collapse — extra guard below.
+  if (!isDev && pendingOrgId && pendingOrgId !== adminOrg) {
+    throw new HttpsError("permission-denied",
+      "Pending request belongs to a different tenant.");
   }
 
   // ─── Role: explicit, else fall back to tenants/{org}.defaultRole ───
@@ -554,6 +602,7 @@ exports.cloudFn_approveUser = onCall(async (request) => {
   await db.collection("users").doc(uid).set({
     organizationId, role, expiresAt,
     pendingApproval: false,
+    pendingOrgId: "",  // ← Phase A.2: clear the Magic-URL marker once approved
     approvedBy: request.auth.uid,
     approvedAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp()
@@ -665,6 +714,7 @@ exports.cloudFn_listUsers = onCall(async (request) => {
       displayName: d.displayName || "",
       role: d.role || "",
       organizationId: d.organizationId || "",
+      pendingOrgId: d.pendingOrgId || "",  // ← Phase A.2 Magic URL marker
       expiresAt: Number(d.expiresAt || 0),
       requestedAt: d.requestedAt && d.requestedAt.toMillis ? d.requestedAt.toMillis() : null,
       lastSeenAt: d.lastSeenAt && d.lastSeenAt.toMillis ? d.lastSeenAt.toMillis() : null,
@@ -688,7 +738,19 @@ exports.cloudFn_listUsers = onCall(async (request) => {
   const active  = [];
   if (pendingRes.status === "fulfilled") {
     pendingRes.value.docs.forEach((doc) => {
-      pending.push(_sanitize(doc.id, doc.data()));
+      const d = doc.data();
+      const sanitised = _sanitize(doc.id, d);
+      // 2026-05-22 (Phase A.2) — Magic-URL scoping. For admins, hide
+      // pending requests that targeted a DIFFERENT tenant (the user
+      // hit the wrong magic link or had stale localStorage). Also
+      // hide pending with NO pendingOrgId at all — those are
+      // generic signups that only a developer should triage.
+      // Developer callers see everything regardless.
+      if (!isDev) {
+        if (!sanitised.pendingOrgId) return;
+        if (sanitised.pendingOrgId !== adminOrg) return;
+      }
+      pending.push(sanitised);
     });
   }
   if (activeRes.status === "fulfilled") {
