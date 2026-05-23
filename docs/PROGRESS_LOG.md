@@ -3806,3 +3806,39 @@ pm run deploy:hosting: PASS.
 
 Known risks unchanged:
 - Existing smoke suite still reports known concurrent-edit risks (last-write-wins / signoff unlock race / multi-device autosave during submit). This release only changes branding/default-logo behavior and hosting ignore hygiene.
+
+
+## 2026-05-23 - Codex - Manual company buckets + expired-claim Cloud Function guard
+
+Phase: Admin user management / security hardening
+
+Changed:
+- `functions/index.js`: added `assertActiveAuth(request)` and routed all callable auth/role gates through it, including audit log append, requestAccess, approve/update/revoke user, listUsers, tenant create/list, and adminSetUserClaims.
+- Expired custom claims (`expiresAt > 0 && Date.now() >= expiresAt`) now fail with `permission-denied` before any role or custom-claim mutation can run.
+- `cloudFn_updateUserRole` now lets `developer:true` callers move an active user to another existing tenant via `organizationId`, while normal admins remain restricted to their own tenant.
+- `cloudFn_approveUser` accepts a developer-selected `organizationId` for pending users and validates that the selected tenant exists.
+- `cloudFn_revokeUserAccess` now also checks caller expiry and blocks non-developer cross-tenant revoke attempts.
+- `manager.html`: Developer user-management rows now show a Company / tenant dropdown, so approved or pending users can be manually placed into the correct subsidiary/company bucket before Approve or Update.
+
+Architecture note:
+- Firestore rules already enforced `expiresAt`; the bug was that Cloud Functions formed a second trusted authority path and did not mirror the same expiry gate.
+- The correct architecture is one shared server-side auth helper for Functions plus per-resource tenant checks. Client UI is convenience only; rights changes must be blocked server-side.
+- "Company basket" maps to the existing `organizationId` custom claim and `tenants/{orgId}` docs. No new inspection schema was introduced.
+
+Tests:
+- `npm run check:syntax`: PASS.
+- `npm run check:functions`: PASS, 31/31 tests.
+- `npm run check`: PASS. Existing known concurrent-edit risks unchanged.
+
+Not deployed in this entry:
+- Functions/hosting deploy not run in this step.
+
+Post-deploy update (2026-05-24 Bangkok):
+- Added sidebar logo polish after user screenshot: `.anv-drawer-sub` hidden in the drawer because PiChang logo artwork already contains "by BuildFlow"; runtime drawer logo widened to 200 x 62 for cleaner spacing.
+- Bumped cache key on the five HTML entrypoints to `v=20260524-sidebar-logo-r15`.
+- `npm run check:syntax`: PASS.
+- `npm run check:functions`: PASS, 31/31.
+- `npm run check`: PASS; known concurrent-edit risks unchanged.
+- `npm run deploy:functions`: PASS. All 15 Cloud Functions updated in `us-central1`.
+- `npm run deploy:hosting`: PASS. Hosting released successfully.
+- Live verify: `https://retail-inspection-app-9783d.web.app/manager.html` returned HTTP 200 and contains `20260524-sidebar-logo-r15`.

@@ -774,6 +774,9 @@ body {
   padding-left: 4px;
   margin-top: -2px;
 }
+.anv-drawer-head .anv-drawer-sub {
+  display: none;
+}
 .anv-drawer-close {
   position: absolute;
   top: 12px;

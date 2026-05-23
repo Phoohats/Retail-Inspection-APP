@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260523-pichang-logo-r14">
-<link rel="stylesheet" href="assets/css/components.css?v=20260523-pichang-logo-r14">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260523-pichang-logo-r14">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260523-pichang-logo-r14">
+<link rel="stylesheet" href="assets/css/base.css?v=20260524-sidebar-logo-r15">
+<link rel="stylesheet" href="assets/css/components.css?v=20260524-sidebar-logo-r15">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260524-sidebar-logo-r15">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260524-sidebar-logo-r15">
 
 <!-- Firebase SDKs -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -74,6 +74,7 @@
 .user-row-meta  { font-size: 11px; color: var(--text-muted);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .user-row-role  { font-size: 12px; padding: 4px 6px; width: 110px; }
+.user-row-org   { font-size: 12px; padding: 4px 6px; width: 170px; }
 .user-row-date  { font-size: 12px; padding: 4px 6px; width: 130px; }
 .user-row-lifetime {
   display: inline-flex; align-items: center; gap: 3px;
@@ -88,7 +89,7 @@
 .user-row-actions .btn { padding: 5px 10px; font-size: 12px; }
 @media (max-width: 760px) {
   .user-row-info { flex: 1 1 100%; }
-  .user-row-role, .user-row-date { width: auto; flex: 1; }
+  .user-row-role, .user-row-org, .user-row-date { width: auto; flex: 1; }
 }
 </style>
 </head>
@@ -478,20 +479,21 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="src/config/firebase.js?v=20260523-pichang-logo-r14"></script>
-<script src="src/data/firestore.js?v=20260523-pichang-logo-r14"></script>
-<script src="src/data/firestore-units.js?v=20260523-pichang-logo-r14"></script>
-<script src="src/data/firestore-defects.js?v=20260523-pichang-logo-r14"></script>
-<script src="src/data/firestore-inspections.js?v=20260523-pichang-logo-r14"></script>
-<script src="src/data/firestore-finals.js?v=20260523-pichang-logo-r14"></script>
-<script src="src/data/defect-lifecycle.js?v=20260523-pichang-logo-r14"></script>
-<script src="assets/js/anvinest-branding.js?v=20260523-pichang-logo-r14"></script>
-<script src="assets/js/anvinest-auth.js?v=20260523-pichang-logo-r14"></script>
+<script src="src/config/firebase.js?v=20260524-sidebar-logo-r15"></script>
+<script src="src/data/firestore.js?v=20260524-sidebar-logo-r15"></script>
+<script src="src/data/firestore-units.js?v=20260524-sidebar-logo-r15"></script>
+<script src="src/data/firestore-defects.js?v=20260524-sidebar-logo-r15"></script>
+<script src="src/data/firestore-inspections.js?v=20260524-sidebar-logo-r15"></script>
+<script src="src/data/firestore-finals.js?v=20260524-sidebar-logo-r15"></script>
+<script src="src/data/defect-lifecycle.js?v=20260524-sidebar-logo-r15"></script>
+<script src="assets/js/anvinest-branding.js?v=20260524-sidebar-logo-r15"></script>
+<script src="assets/js/anvinest-auth.js?v=20260524-sidebar-logo-r15"></script>
 
 <script>
 let allInspections = [];
 let allUnits = [];
 let allAuditLogs = [];
+let allTenants = [];
 
 const RESULT_LABEL = { pass:'✅ ผ่าน', conditional_pass:'🟡 ผ่านมีเงื่อนไข', fail:'❌ ไม่ผ่าน', pending:'⏳ รอตรวจ' };
 const BADGE_MAP    = { pass:'badge-pass', conditional_pass:'badge-pending', fail:'badge-fail', pending:'badge-pending' };
@@ -518,11 +520,11 @@ async function loadAll() {
     renderSubmitted();
     renderFinal();
     renderAuditLogs();
-    if (currentRole() === 'admin' || isDeveloper()) {
-      await loadAndRenderUsers();
-    }
     if (isDeveloper()) {
       await loadAndRenderDeveloperConsole();
+    }
+    if (currentRole() === 'admin' || isDeveloper()) {
+      await loadAndRenderUsers();
     }
   } catch (e) {
     showToast('โหลดข้อมูลไม่สำเร็จ: ' + e.message, 'error');
@@ -559,6 +561,7 @@ async function loadAndRenderDeveloperConsole() {
     const listTenants = firebase.functions().httpsCallable('cloudFn_listTenants');
     const res = await listTenants();
     const tenants = (res && res.data && res.data.tenants) || [];
+    allTenants = tenants;
     renderDevTenantList(tenants);
   } catch (e) {
     console.warn('cloudFn_listTenants:', e && e.message);
@@ -845,7 +848,9 @@ async function loadAndRenderUsers() {
 // readable. Without this, the initial loadAll() runs before claims load
 // and the user-mgmt panel shows empty.
 window.addEventListener('anv:auth-changed', function (e) {
-  if (window.__anvAuth && window.__anvAuth.role === 'admin') {
+  if (isDeveloper()) {
+    loadAndRenderDeveloperConsole().then(loadAndRenderUsers);
+  } else if (window.__anvAuth && window.__anvAuth.role === 'admin') {
     loadAndRenderUsers();
   }
 });
@@ -927,6 +932,10 @@ function userRow(u, isPending) {
   const pendingOrgBadge = (isPending && u.pendingOrgId)
     ? ' · <span style="color:var(--anv-brand-2,#0F4E49);font-weight:600;font-family:monospace;font-size:11px">requested: ' + esc(u.pendingOrgId) + '</span>'
     : '';
+  const orgSelect = buildOrgSelect(u, lockedAttr, lockedTitle);
+  const orgMeta = (u.organizationId || u.pendingOrgId)
+    ? ' / ' + esc(u.organizationId || u.pendingOrgId)
+    : '';
 
   return '<div class="user-row"' + (isDevRow ? ' style="background:rgba(15,78,73,0.04);border-left:3px solid var(--anv-gold,#B88A44);padding-left:12px"' : '') + '>'
     + '<div class="user-row-info">'
@@ -935,11 +944,13 @@ function userRow(u, isPending) {
     +     esc(u.displayName || '')
     +     (requestedAt ? (u.displayName ? ' · ' : '') + 'ขอเมื่อ ' + requestedAt : '')
     +     (isPending ? '' : ' · <span style="color:' + (isLifetime ? '#15803d' : '#92400e') + '">' + expHumanStr + '</span>')
+    +     orgMeta
     +     pendingOrgBadge
     +     (isDevRow ? ' · <span style="color:var(--anv-gold,#B88A44);font-weight:600">cross-tenant platform owner</span>' : '')
     +   '</div>'
     + '</div>'
     + '<select id="role-sel-' + u.id + '" class="form-select user-row-role"' + lockedAttr + lockedTitle + '>' + opts + '</select>'
+    + orgSelect
     + '<input type="date" id="exp-date-' + u.id + '" class="form-input user-row-date" value="' + expDateStr + '"'
     +   (isDevRow ? lockedAttr + lockedTitle : ' onchange="document.getElementById(\'exp-life-' + u.id + '\').checked=false" title="วันที่หมดอายุ"') + '>'
     + '<label class="user-row-lifetime" title="' + (isDevRow ? 'Developers get lifetime by default' : 'Lifetime — ไม่หมดอายุ') + '">'
@@ -949,6 +960,24 @@ function userRow(u, isPending) {
     + '</label>'
     + '<div class="user-row-actions">' + actionBtn + '</div>'
     + '</div>';
+}
+
+function buildOrgSelect(u, lockedAttr, lockedTitle) {
+  if (!isDeveloper()) return '';
+  const currentOrg = u.organizationId || u.pendingOrgId || (window.__anvAuth && window.__anvAuth.organizationId) || '';
+  const knownOrgIds = allTenants.map(function (t) { return t.orgId; });
+  const syntheticCurrent = currentOrg && knownOrgIds.indexOf(currentOrg) === -1
+    ? [{ orgId: currentOrg, name: currentOrg }]
+    : [];
+  const tenants = syntheticCurrent.concat(allTenants);
+  if (!tenants.length) {
+    return '<input id="org-sel-' + u.id + '" class="form-input user-row-org" value="' + esc(currentOrg) + '" placeholder="org_company"' + lockedAttr + lockedTitle + '>';
+  }
+  const opts = tenants.map(function (t) {
+    const label = (t.name && t.name !== t.orgId) ? (t.name + ' / ' + t.orgId) : t.orgId;
+    return '<option value="' + esc(t.orgId) + '"' + (currentOrg === t.orgId ? ' selected' : '') + '>' + esc(label) + '</option>';
+  }).join('');
+  return '<select id="org-sel-' + u.id + '" class="form-select user-row-org"' + lockedAttr + lockedTitle + ' title="Company / tenant bucket">' + opts + '</select>';
 }
 
 // Read role + expiresAt from a row's inputs. expiresAt = 0 means lifetime
@@ -966,16 +995,18 @@ function _readUserRowInputs(uid) {
     const d = new Date(dateInput.value + 'T23:59:59');
     if (!isNaN(d.getTime())) expiresAt = d.getTime();
   }
-  return { role: role, expiresAt: expiresAt };
+  const orgInput = document.getElementById('org-sel-' + uid);
+  const organizationId = orgInput ? String(orgInput.value || '').trim() : '';
+  return { role: role, expiresAt: expiresAt, organizationId: organizationId };
 }
 
 async function handleApproveUser(uid) {
-  const { role, expiresAt } = _readUserRowInputs(uid);
+  const { role, expiresAt, organizationId } = _readUserRowInputs(uid);
   const expLabel = expiresAt === 0 ? 'ไม่หมดอายุ' : ('หมดอายุ ' + new Date(expiresAt).toLocaleDateString('th-TH'));
-  if (!confirm('Approve user นี้?\n  Role: ' + role + '\n  ' + expLabel)) return;
+  if (!confirm('Approve user?\n  Company: ' + (organizationId || '-') + '\n  Role: ' + role + '\n  ' + expLabel)) return;
   try {
     const fn = firebase.functions().httpsCallable('cloudFn_approveUser');
-    await fn({ uid: uid, role: role, expiresAt: expiresAt });
+    await fn({ uid: uid, organizationId: organizationId, role: role, expiresAt: expiresAt });
     showToast('อนุมัติเรียบร้อย — แจ้งให้ user sign-out + sign-in ใหม่', 'success');
     await loadAndRenderUsers();
   } catch (e) {
@@ -983,12 +1014,12 @@ async function handleApproveUser(uid) {
   }
 }
 async function handleUpdateRole(uid) {
-  const { role, expiresAt } = _readUserRowInputs(uid);
+  const { role, expiresAt, organizationId } = _readUserRowInputs(uid);
   const expLabel = expiresAt === 0 ? 'ไม่หมดอายุ' : ('หมดอายุ ' + new Date(expiresAt).toLocaleDateString('th-TH'));
-  if (!confirm('อัปเดต user นี้?\n  Role: ' + role + '\n  ' + expLabel)) return;
+  if (!confirm('Update user?\n  Company: ' + (organizationId || '-') + '\n  Role: ' + role + '\n  ' + expLabel)) return;
   try {
     const fn = firebase.functions().httpsCallable('cloudFn_updateUserRole');
-    await fn({ uid: uid, role: role, expiresAt: expiresAt });
+    await fn({ uid: uid, organizationId: organizationId, role: role, expiresAt: expiresAt });
     showToast('อัปเดตเรียบร้อย — user ต้อง sign-out + sign-in ใหม่', 'success');
     await loadAndRenderUsers();
   } catch (e) {
@@ -1435,7 +1466,7 @@ function showToast(msg, type = 'default') {
   renderPreview();
 })();
 </script>
-<script src="assets/js/anvinest-nav.js?v=20260523-pichang-logo-r14"></script>
+<script src="assets/js/anvinest-nav.js?v=20260524-sidebar-logo-r15"></script>
 
 <!-- ─── PiChang platform attribution (Phase 1 design refresh) ─── -->
 <footer class="pi-powered-by">

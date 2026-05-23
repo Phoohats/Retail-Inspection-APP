@@ -140,10 +140,11 @@
       + 'border: 1px solid rgba(255,255,255,.42) !important; overflow: hidden !important; }'
       + '.header-logo > svg { display: none !important; }'
       + '@media (max-width: 480px) { .header-logo { width: 124px !important; height: 38px !important; } }'
-      + '.anv-drawer-logo { width: 176px !important; max-width: 100% !important; height: 54px !important; '
-      + 'background: #fff ' + logoCss + ' center / calc(100% - 18px) auto no-repeat !important; '
+      + '.anv-drawer-logo { width: 200px !important; max-width: calc(100% - 4px) !important; height: 62px !important; '
+      + 'background: #fff ' + logoCss + ' center / calc(100% - 22px) auto no-repeat !important; '
       + 'border-radius: 13px !important; box-shadow: 0 12px 28px rgba(0,0,0,.20) !important; }'
       + '.anv-drawer-logo svg, .anv-drawer-logo::before { display: none !important; }'
+      + '.anv-drawer-head .anv-drawer-sub { display: none !important; }'
     );
 
     const subEl = document.querySelector('.anv-drawer-sub');

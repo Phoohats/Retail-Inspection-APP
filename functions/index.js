@@ -22,10 +22,7 @@ const FieldValue = admin.firestore.FieldValue;
 // checks via assertSameOrg().
 
 function assertRole(request, allowed) {
-  if (!request.auth) {
-    throw new HttpsError("unauthenticated", "Sign in required.");
-  }
-  const token = request.auth.token || {};
+  const token = assertActiveAuth(request);
   const role = token.role || "viewer";
   const isDev = token.developer === true;
 
@@ -42,6 +39,18 @@ function assertRole(request, allowed) {
     throw new HttpsError("permission-denied", "Missing organizationId claim.");
   }
   return { uid: request.auth.uid, role, callerOrg, isDev };
+}
+
+function assertActiveAuth(request) {
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "Sign in required.");
+  }
+  const token = request.auth.token || {};
+  const expiresAt = Number(token.expiresAt || 0);
+  if (Number.isFinite(expiresAt) && expiresAt > 0 && Date.now() >= expiresAt) {
+    throw new HttpsError("permission-denied", "User access expired.");
+  }
+  return token;
 }
 
 // Compare the document's organizationId to the caller's claim — call
@@ -391,10 +400,7 @@ const ORG_ID_REGEX  = /^org_[a-z0-9_-]{2,32}$/;
 // directly (Firestore rule blocks it); they go through this function so
 // the actor + organizationId are stamped from the verified auth token.
 exports.cloudFn_appendAuditLog = onCall(async (request) => {
-  if (!request.auth) {
-    throw new HttpsError("unauthenticated", "Sign in required.");
-  }
-  const token = request.auth.token || {};
+  const token = assertActiveAuth(request);
   const organizationId = token.organizationId;
   if (!organizationId) {
     throw new HttpsError("permission-denied", "Missing organizationId claim.");
@@ -429,11 +435,8 @@ exports.cloudFn_appendAuditLog = onCall(async (request) => {
 // + approve via manager.html. Server-stamps email/uid/timestamp from
 // the verified token — client cannot fabricate identity.
 exports.cloudFn_requestAccess = onCall(async (request) => {
-  if (!request.auth) {
-    throw new HttpsError("unauthenticated", "Sign in required.");
-  }
+  const token = assertActiveAuth(request);
   const uid = request.auth.uid;
-  const token = request.auth.token || {};
   // If already approved (has claims), no-op
   if (token.organizationId && token.role) {
     return { ok: true, alreadyApproved: true };
@@ -530,10 +533,7 @@ function normalizeExpiresAt(value) {
 //      we read `tenants/{org}.defaultRole` to auto-fill. Falls back to
 //      "viewer" if no tenant doc exists. (Phase B prep.)
 exports.cloudFn_approveUser = onCall(async (request) => {
-  if (!request.auth) {
-    throw new HttpsError("permission-denied", "Sign in required.");
-  }
-  const token = request.auth.token || {};
+  const token = assertActiveAuth(request);
   const isDev = token.developer === true;
   const callerRole = token.role;
   if (!isDev && callerRole !== "admin") {
@@ -562,8 +562,18 @@ exports.cloudFn_approveUser = onCall(async (request) => {
   } catch (_) { /* non-fatal — fall back to adminOrg */ }
 
   // ─── Org scope: admins forced to own org; devs may specify any ───
+  const requestedOrganizationId = isDev ? String(request.data.organizationId || "").trim() : "";
+  if (requestedOrganizationId) {
+    if (!ORG_ID_REGEX.test(requestedOrganizationId)) {
+      throw new HttpsError("invalid-argument", "Bad organizationId.");
+    }
+    const tenantSnap = await db.collection("tenants").doc(requestedOrganizationId).get();
+    if (!tenantSnap.exists) {
+      throw new HttpsError("failed-precondition", "Selected tenant does not exist.");
+    }
+  }
   const organizationId = isDev
-    ? (request.data.organizationId || pendingOrgId || adminOrg || "")
+    ? (requestedOrganizationId || pendingOrgId || adminOrg || "")
     : (pendingOrgId || adminOrg);
   if (!organizationId || !ORG_ID_REGEX.test(organizationId)) {
     throw new HttpsError("invalid-argument", "Bad organizationId.");
@@ -614,10 +624,7 @@ exports.cloudFn_approveUser = onCall(async (request) => {
 // If expiresAt key is absent from the request, the existing value is
 // preserved. Pass expiresAt=0 explicitly to extend to lifetime.
 exports.cloudFn_updateUserRole = onCall(async (request) => {
-  if (!request.auth) {
-    throw new HttpsError("permission-denied", "Sign in required.");
-  }
-  const callerToken = request.auth.token || {};
+  const callerToken = assertActiveAuth(request);
   const isDev = callerToken.developer === true;
   if (!isDev && callerToken.role !== "admin") {
     throw new HttpsError("permission-denied", "Admin only.");
@@ -647,28 +654,52 @@ exports.cloudFn_updateUserRole = onCall(async (request) => {
       "Lifetime access (expiresAt=0) is restricted to developer role.");
   }
 
+  const requestedOrganizationId = isDev ? String(request.data.organizationId || "").trim() : "";
+  let organizationId = claims.organizationId;
+  if (requestedOrganizationId && requestedOrganizationId !== claims.organizationId) {
+    if (!ORG_ID_REGEX.test(requestedOrganizationId)) {
+      throw new HttpsError("invalid-argument", "Bad organizationId.");
+    }
+    const tenantSnap = await db.collection("tenants").doc(requestedOrganizationId).get();
+    if (!tenantSnap.exists) {
+      throw new HttpsError("failed-precondition", "Selected tenant does not exist.");
+    }
+    organizationId = requestedOrganizationId;
+  }
+
   // Preserve the developer flag (admin can't strip it; only another dev
   // can revoke developer via a separate path).
-  const newClaims = { organizationId: claims.organizationId, role, expiresAt };
+  const newClaims = { organizationId, role, expiresAt };
   if (claims.developer === true) newClaims.developer = true;
 
   await admin.auth().setCustomUserClaims(uid, newClaims);
   await db.collection("users").doc(uid).set({
-    role, expiresAt,
+    organizationId, role, expiresAt,
     updatedBy: request.auth.uid,
     updatedAt: FieldValue.serverTimestamp()
   }, { merge: true });
-  return { ok: true, uid, role, expiresAt };
+  return { ok: true, uid, organizationId, role, expiresAt };
 });
 
 // Admin-only — revoke access. Clears claims + marks revoked. The
 // users/{uid} doc is kept (not deleted) for audit history.
 exports.cloudFn_revokeUserAccess = onCall(async (request) => {
-  if (!request.auth || (request.auth.token && request.auth.token.role) !== "admin") {
+  const token = assertActiveAuth(request);
+  const isDev = token.developer === true;
+  if (!isDev && token.role !== "admin") {
     throw new HttpsError("permission-denied", "Admin only.");
+  }
+  if (!isDev && !token.organizationId) {
+    throw new HttpsError("permission-denied", "Admin missing organizationId.");
   }
   const { uid, reason } = request.data || {};
   if (!uid) throw new HttpsError("invalid-argument", "uid required.");
+  const userSnap = await db.collection("users").doc(uid).get();
+  const userDoc = userSnap.exists ? (userSnap.data() || {}) : {};
+  const targetOrg = userDoc.organizationId || userDoc.pendingOrgId || "";
+  if (!isDev && (!targetOrg || targetOrg !== token.organizationId)) {
+    throw new HttpsError("permission-denied", "Cross-tenant revoke requires developer.");
+  }
   await admin.auth().setCustomUserClaims(uid, null);
   await db.collection("users").doc(uid).set({
     role: "",
@@ -694,10 +725,7 @@ exports.cloudFn_revokeUserAccess = onCall(async (request) => {
 // payload before returning to the client (no internal-only fields leak).
 exports.cloudFn_listUsers = onCall(async (request) => {
   // 2026-05-22 (Phase A) — Developer can list cross-tenant.
-  if (!request.auth) {
-    throw new HttpsError("permission-denied", "Sign in required.");
-  }
-  const token = request.auth.token || {};
+  const token = assertActiveAuth(request);
   const isDev = token.developer === true;
   if (!isDev && token.role !== "admin") {
     throw new HttpsError("permission-denied", "Admin only.");
@@ -819,8 +847,7 @@ exports.cloudFn_listUsers = onCall(async (request) => {
 // up via the normal email/Google flow and the developer approves them
 // into this org via the existing cloudFn_approveUser path.
 exports.cloudFn_createTenant = onCall(async (request) => {
-  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in required.");
-  const token = request.auth.token || {};
+  const token = assertActiveAuth(request);
   if (token.developer !== true) {
     throw new HttpsError("permission-denied", "Developer only.");
   }
@@ -866,8 +893,7 @@ exports.cloudFn_createTenant = onCall(async (request) => {
 // Sanitised payload — no internal timestamps that callers might cache
 // to the wrong type.
 exports.cloudFn_listTenants = onCall(async (request) => {
-  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in required.");
-  const token = request.auth.token || {};
+  const token = assertActiveAuth(request);
   if (token.developer !== true) {
     throw new HttpsError("permission-denied", "Developer only.");
   }
@@ -892,7 +918,8 @@ exports.cloudFn_listTenants = onCall(async (request) => {
 // Firebase Console (Auth → user → custom claims). After that, only an
 // existing admin can promote / re-org / demote other users.
 exports.adminSetUserClaims = onCall(async (request) => {
-  if (!request.auth || (request.auth.token && request.auth.token.role) !== "admin") {
+  const token = assertActiveAuth(request);
+  if (token.role !== "admin") {
     throw new HttpsError("permission-denied", "Admin only.");
   }
   const { uid, organizationId, role } = request.data || {};

@@ -39,6 +39,7 @@ const db = admin.firestore();
 // level, so it has to be required AFTER our admin is set up to point
 // at the emulator. firebase-functions-test handles the singleton dedupe.
 const functions = require('../../functions/index.js');
+const functionsAdmin = require('../../functions/node_modules/firebase-admin');
 
 after(async () => {
   ftest.cleanup();
@@ -293,6 +294,7 @@ const wrappedCreateTenant = ftest.wrap(functions.cloudFn_createTenant);
 const wrappedListTenants  = ftest.wrap(functions.cloudFn_listTenants);
 const wrappedListUsers    = ftest.wrap(functions.cloudFn_listUsers);
 const wrappedRequestAccess = ftest.wrap(functions.cloudFn_requestAccess);
+const wrappedUpdateUserRole = ftest.wrap(functions.cloudFn_updateUserRole);
 
 // Each tenant test uses its own org id so re-runs are idempotent
 // against the beforeEach cleanup (which only touches inspections /
@@ -565,4 +567,84 @@ test('requestAccess blocks unverified email/password users from approval queue',
     }),
     'failed-precondition'
   );
+});
+
+test('REGRESSION: expired admin claim cannot update user rights', async () => {
+  const originalAuth = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(functionsAdmin), 'auth');
+  let claimsWriteAttempted = false;
+  Object.defineProperty(functionsAdmin, 'auth', {
+    configurable: true,
+    value: () => {
+    return {
+      getUser: async () => ({
+        uid: 'target_expired_guard',
+        customClaims: { organizationId: 'orgA', role: 'inspector', expiresAt: Date.now() + 86400000 },
+      }),
+      setCustomUserClaims: async () => {
+        claimsWriteAttempted = true;
+      },
+    };
+    },
+  });
+  try {
+    await expectError(
+      wrappedUpdateUserRole({
+        data: { uid: 'target_expired_guard', role: 'admin', expiresAt: Date.now() + 86400000 },
+        auth: {
+          uid: 'expired_admin',
+          token: { role: 'admin', organizationId: 'orgA', expiresAt: Date.now() - 1000 },
+        },
+      }),
+      'permission-denied'
+    );
+    assert.equal(claimsWriteAttempted, false, 'expired caller must be blocked before setCustomUserClaims');
+  } finally {
+    Object.defineProperty(functionsAdmin, 'auth', originalAuth);
+  }
+});
+
+test('developer can manually move an active user into another tenant bucket', async () => {
+  const originalAuth = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(functionsAdmin), 'auth');
+  const orgId = 'org_manual_bucket';
+  const uid = 'manual_bucket_user';
+  let writtenClaims = null;
+  Object.defineProperty(functionsAdmin, 'auth', {
+    configurable: true,
+    value: () => {
+    return {
+      getUser: async () => ({
+        uid,
+        customClaims: { organizationId: 'orgA', role: 'inspector', expiresAt: Date.now() + 86400000 },
+      }),
+      setCustomUserClaims: async (_uid, claims) => {
+        writtenClaims = { uid: _uid, claims };
+      },
+    };
+    },
+  });
+  try {
+    await db.collection('tenants').doc(orgId).set({ name: 'Manual Bucket Co.' });
+    await db.collection('users').doc(uid).set({
+      email: 'bucket@example.test',
+      organizationId: 'orgA',
+      role: 'inspector',
+      pendingApproval: false,
+    });
+    const res = await wrappedUpdateUserRole({
+      data: { uid, organizationId: orgId, role: 'manager', expiresAt: Date.now() + 86400000 },
+      auth: callerDeveloperA,
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.organizationId, orgId);
+    assert.equal(writtenClaims.uid, uid);
+    assert.equal(writtenClaims.claims.organizationId, orgId);
+    assert.equal(writtenClaims.claims.role, 'manager');
+    const userDoc = (await db.collection('users').doc(uid).get()).data();
+    assert.equal(userDoc.organizationId, orgId);
+    assert.equal(userDoc.role, 'manager');
+  } finally {
+    Object.defineProperty(functionsAdmin, 'auth', originalAuth);
+    await cleanupUsers([uid]);
+    await cleanupTenants([orgId]);
+  }
 });
