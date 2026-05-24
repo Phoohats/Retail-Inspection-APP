@@ -31,6 +31,14 @@
   if (typeof firebase === 'undefined' || !firebase.auth) return;
 
   const auth = firebase.auth();
+  const TENANT_ORG_ALIASES = {
+    org_anvinest_001: 'org_anvinest'
+  };
+
+  function _canonicalOrgId(orgId) {
+    const clean = String(orgId || '').trim();
+    return TENANT_ORG_ALIASES[clean.toLowerCase()] || clean;
+  }
 
   window.__anvAuth = {
     user: null,
@@ -447,15 +455,18 @@
     try {
       const token = await user.getIdTokenResult(true);
       const claims = token.claims || {};
+      const organizationId = _canonicalOrgId(claims.organizationId || '');
       window.__anvAuth = {
         user: user,
         email: user.email || '',
-        organizationId: claims.organizationId || '',
+        organizationId: organizationId,
         role: claims.role || '',
         developer: claims.developer === true
+          || claims.role === 'developer'
+          || organizationId === 'org_builtflow'
       };
-      if (claims.organizationId) {
-        try { localStorage.setItem('inspect_current_org_id', claims.organizationId); } catch (_) {}
+      if (organizationId) {
+        try { localStorage.setItem('inspect_current_org_id', organizationId); } catch (_) {}
       }
       if (!claims.organizationId || !claims.role) {
         await triggerRequestAccess(user);
@@ -487,7 +498,7 @@
   (function _captureMagicOrg() {
     try {
       const params = new URLSearchParams(window.location.search);
-      const org = (params.get('org') || '').toLowerCase().replace(/[^a-z0-9_-]/g, '');
+      const org = _canonicalOrgId((params.get('org') || '').toLowerCase().replace(/[^a-z0-9_-]/g, ''));
       if (org && /^org_[a-z0-9_-]{2,32}$/.test(org)) {
         localStorage.setItem('anvInviteOrg', org);
       }

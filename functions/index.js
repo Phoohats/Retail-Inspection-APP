@@ -6,6 +6,12 @@ admin.initializeApp();
 const db = admin.firestore();
 const FieldValue = admin.firestore.FieldValue;
 const BUILTFLOW_ORG_ID = "org_builtflow";
+const TENANT_ORG_ALIASES = Object.freeze({
+  org_anvinest_001: "org_anvinest"
+});
+const TENANT_CANONICAL_ALIASES = Object.freeze({
+  org_anvinest: ["org_anvinest_001"]
+});
 
 // 2026-05-22 (Phase 11.1 follow-up #4) — Authentication is now required
 // for every state-mutating cloudFn_*. The pre-fix `roleFrom()` defaulted
@@ -35,7 +41,7 @@ function assertRole(request, allowed) {
   if (!isDev && !allowed.includes(role)) {
     throw new HttpsError("permission-denied", "Insufficient role.");
   }
-  const callerOrg = token.organizationId;
+  const callerOrg = canonicalOrgId(token.organizationId);
   if (!isDev && !callerOrg) {
     throw new HttpsError("permission-denied", "Missing organizationId claim.");
   }
@@ -58,6 +64,17 @@ function isPlatformAdminToken(token = {}) {
   return token.developer === true
     || token.role === "developer"
     || token.organizationId === BUILTFLOW_ORG_ID;
+}
+
+function canonicalOrgId(orgId) {
+  const clean = String(orgId || "").trim();
+  return TENANT_ORG_ALIASES[clean.toLowerCase()] || clean;
+}
+
+function orgIdsForScope(orgId) {
+  const canonical = canonicalOrgId(orgId);
+  const aliases = TENANT_CANONICAL_ALIASES[canonical] || [];
+  return [canonical].concat(aliases).filter(Boolean);
 }
 
 // Compare the document's organizationId to the caller's claim — call
@@ -468,14 +485,13 @@ exports.cloudFn_requestAccess = onCall(async (request) => {
   // pending row. The value lands on the user doc as `pendingOrgId`;
   // cloudFn_approveUser then honours it as the default org.
   let pendingOrgId = "";
-  const requestedOrgId = (request.data && request.data.requestedOrgId) || "";
+  const requestedOrgId = canonicalOrgId((request.data && request.data.requestedOrgId) || "");
   if (requestedOrgId) {
     if (!ORG_ID_REGEX.test(requestedOrgId)) {
       throw new HttpsError("invalid-argument",
         "requestedOrgId is malformed.");
     }
-    const tenantSnap = await db.collection("tenants").doc(requestedOrgId).get();
-    if (tenantSnap.exists) {
+    if (await tenantExistsForOrg(requestedOrgId)) {
       pendingOrgId = requestedOrgId;
     }
     // Silently drop unknown org ids — don't leak which tenants
@@ -524,11 +540,29 @@ function normalizeExpiresAt(value) {
   return n;
 }
 
+async function tenantExistsForOrg(organizationId) {
+  const ids = orgIdsForScope(organizationId);
+  for (const id of ids) {
+    const tenantSnap = await db.collection("tenants").doc(id).get();
+    if (tenantSnap.exists) return true;
+  }
+  return false;
+}
+
 async function assertTenantExists(organizationId) {
-  const tenantSnap = await db.collection("tenants").doc(organizationId).get();
-  if (!tenantSnap.exists) {
+  if (!(await tenantExistsForOrg(organizationId))) {
     throw new HttpsError("failed-precondition", "Selected tenant does not exist.");
   }
+  return canonicalOrgId(organizationId);
+}
+
+async function getTenantSnapshotForOrg(organizationId) {
+  const ids = orgIdsForScope(organizationId);
+  for (const id of ids) {
+    const tenantSnap = await db.collection("tenants").doc(id).get();
+    if (tenantSnap.exists) return tenantSnap;
+  }
+  return null;
 }
 
 function normalizeManagedRole(role) {
@@ -540,7 +574,7 @@ function resolveManagedAccess({ requestedRole, requestedExpiresAt, requestedOrga
   if (!ALLOWED_ROLES.includes(role)) {
     throw new HttpsError("invalid-argument", "Bad role.");
   }
-  let organizationId = requestedOrganizationId || currentOrganizationId || "";
+  let organizationId = canonicalOrgId(requestedOrganizationId || currentOrganizationId || "");
   let expiresAt = normalizeExpiresAt(requestedExpiresAt);
   const developerRole = role === "developer";
 
@@ -582,7 +616,7 @@ exports.cloudFn_approveUser = onCall(async (request) => {
   if (!isDev && callerRole !== "admin") {
     throw new HttpsError("permission-denied", "Admin only.");
   }
-  const adminOrg = token.organizationId;
+  const adminOrg = canonicalOrgId(token.organizationId);
   if (!isDev && !adminOrg) {
     throw new HttpsError("permission-denied", "Admin missing organizationId.");
   }
@@ -600,12 +634,14 @@ exports.cloudFn_approveUser = onCall(async (request) => {
   try {
     const userSnap = await db.collection("users").doc(uid).get();
     if (userSnap.exists) {
-      pendingOrgId = userSnap.data().pendingOrgId || "";
+      pendingOrgId = canonicalOrgId(userSnap.data().pendingOrgId || "");
     }
   } catch (_) { /* non-fatal — fall back to adminOrg */ }
 
   // ─── Org scope: admins forced to own org; devs may specify any ───
-  const requestedOrganizationId = isDev ? String(request.data.organizationId || "").trim() : "";
+  const requestedOrganizationId = isDev && role !== "developer"
+    ? canonicalOrgId(request.data.organizationId || "")
+    : "";
   if (requestedOrganizationId) {
     if (!ORG_ID_REGEX.test(requestedOrganizationId)) {
       throw new HttpsError("invalid-argument", "Bad organizationId.");
@@ -631,8 +667,8 @@ exports.cloudFn_approveUser = onCall(async (request) => {
   let role = request.data.role;
   if (!role) {
     try {
-      const tenantSnap = await db.collection("tenants").doc(organizationId).get();
-      role = tenantSnap.exists ? (tenantSnap.data().defaultRole || "viewer") : "viewer";
+      const tenantSnap = await getTenantSnapshotForOrg(organizationId);
+      role = tenantSnap && tenantSnap.exists ? (tenantSnap.data().defaultRole || "viewer") : "viewer";
     } catch (_e) {
       role = "viewer";
     }
@@ -686,12 +722,13 @@ exports.cloudFn_updateUserRole = onCall(async (request) => {
     throw new HttpsError("failed-precondition", "User has no organizationId yet — use approveUser instead.");
   }
   // Admin scope: admin can only update users in their own org.
-  if (!isDev && claims.organizationId !== callerToken.organizationId) {
+  const callerOrg = canonicalOrgId(callerToken.organizationId);
+  if (!isDev && canonicalOrgId(claims.organizationId) !== callerOrg) {
     throw new HttpsError("permission-denied",
       "Cross-tenant role updates require developer.");
   }
-  const requestedOrganizationId = isDev ? String(request.data.organizationId || "").trim() : "";
-  let organizationId = claims.organizationId;
+  const requestedOrganizationId = isDev ? canonicalOrgId(request.data.organizationId || "") : "";
+  let organizationId = canonicalOrgId(claims.organizationId);
   if (requestedOrganizationId && requestedOrganizationId !== claims.organizationId) {
     if (!ORG_ID_REGEX.test(requestedOrganizationId)) {
       throw new HttpsError("invalid-argument", "Bad organizationId.");
@@ -737,15 +774,16 @@ exports.cloudFn_revokeUserAccess = onCall(async (request) => {
   if (!isDev && token.role !== "admin") {
     throw new HttpsError("permission-denied", "Admin only.");
   }
-  if (!isDev && !token.organizationId) {
+  const callerOrg = canonicalOrgId(token.organizationId);
+  if (!isDev && !callerOrg) {
     throw new HttpsError("permission-denied", "Admin missing organizationId.");
   }
   const { uid, reason } = request.data || {};
   if (!uid) throw new HttpsError("invalid-argument", "uid required.");
   const userSnap = await db.collection("users").doc(uid).get();
   const userDoc = userSnap.exists ? (userSnap.data() || {}) : {};
-  const targetOrg = userDoc.organizationId || userDoc.pendingOrgId || "";
-  if (!isDev && (!targetOrg || targetOrg !== token.organizationId)) {
+  const targetOrg = canonicalOrgId(userDoc.organizationId || userDoc.pendingOrgId || "");
+  if (!isDev && (!targetOrg || targetOrg !== callerOrg)) {
     throw new HttpsError("permission-denied", "Cross-tenant revoke requires developer.");
   }
   await admin.auth().setCustomUserClaims(uid, null);
@@ -778,7 +816,7 @@ exports.cloudFn_listUsers = onCall(async (request) => {
   if (!isDev && token.role !== "admin") {
     throw new HttpsError("permission-denied", "Admin only.");
   }
-  const adminOrg = token.organizationId;
+  const adminOrg = canonicalOrgId(token.organizationId);
   if (!isDev && !adminOrg) {
     throw new HttpsError("permission-denied", "Admin missing organizationId.");
   }
@@ -802,9 +840,10 @@ exports.cloudFn_listUsers = onCall(async (request) => {
   // Run both queries in parallel. Either can fail; surface the error
   // for that bucket separately so the UI can still render the other.
   // Developer: list ALL users across all tenants. Admin: limit to own org.
+  const adminOrgScope = orgIdsForScope(adminOrg);
   const activeQuery = isDev
     ? db.collection("users")
-    : db.collection("users").where("organizationId", "==", adminOrg);
+    : db.collection("users").where("organizationId", "in", adminOrgScope);
   const [pendingRes, activeRes] = await Promise.allSettled([
     db.collection("users").where("pendingApproval", "==", true).get(),
     activeQuery.get()
@@ -824,7 +863,7 @@ exports.cloudFn_listUsers = onCall(async (request) => {
       // Developer callers see everything regardless.
       if (!isDev) {
         if (!sanitised.pendingOrgId) return;
-        if (sanitised.pendingOrgId !== adminOrg) return;
+        if (canonicalOrgId(sanitised.pendingOrgId) !== adminOrg) return;
       }
       pending.push(sanitised);
     });
@@ -950,10 +989,14 @@ exports.cloudFn_listTenants = onCall(async (request) => {
     throw new HttpsError("permission-denied", "Developer only.");
   }
   const snap = await db.collection("tenants").get();
-  const tenants = snap.docs.map((doc) => {
+  const byOrg = new Map();
+  snap.docs.forEach((doc) => {
     const d = doc.data() || {};
-    return {
-      orgId: doc.id,
+    const orgId = canonicalOrgId(doc.id);
+    const entry = {
+      orgId,
+      sourceOrgId: doc.id,
+      aliasOrgIds: orgIdsForScope(orgId).filter((id) => id !== orgId),
       name: d.name || "",
       package: d.package || "starter",
       defaultRole: d.defaultRole || "inspector",
@@ -962,7 +1005,10 @@ exports.cloudFn_listTenants = onCall(async (request) => {
       createdAt: d.createdAt && d.createdAt.toMillis ? d.createdAt.toMillis() : null,
       updatedAt: d.updatedAt && d.updatedAt.toMillis ? d.updatedAt.toMillis() : null,
     };
+    const existing = byOrg.get(orgId);
+    if (!existing || doc.id === orgId) byOrg.set(orgId, entry);
   });
+  const tenants = Array.from(byOrg.values());
   return { ok: true, tenants };
 });
 
@@ -981,6 +1027,7 @@ exports.adminSetUserClaims = onCall(async (request) => {
   }
   role = normalizeManagedRole(role);
   if (role === "developer") organizationId = BUILTFLOW_ORG_ID;
+  else organizationId = canonicalOrgId(organizationId);
   if (!ORG_ID_REGEX.test(organizationId || "")) {
     throw new HttpsError("invalid-argument", "Bad organizationId.");
   }

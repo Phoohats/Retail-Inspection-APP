@@ -15,6 +15,12 @@
   const DOC_ID      = 'branding';
   const DEV_ACTIVE_ORG_KEY = 'inspect_dev_active_org_id';
   const DEV_BRAND_ORG_KEY  = 'inspect_dev_brand_org_id';
+  const TENANT_ORG_ALIASES = {
+    org_anvinest_001: 'org_anvinest'
+  };
+  const TENANT_CANONICAL_ALIASES = {
+    org_anvinest: ['org_anvinest_001']
+  };
 
   const DEFAULT_LOGO_SVG_RAW = '<svg viewBox="0 0 520 160" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="PiChang Inspect by BuildFlow">'
     + '<defs><linearGradient id="teal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2C7D7B"/><stop offset="1" stop-color="#56A7A0"/></linearGradient><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D4AF37"/><stop offset="1" stop-color="#F1CF63"/></linearGradient></defs>'
@@ -67,18 +73,32 @@
   function _isDeveloperUser() {
     const authCache = window.__anvAuth || {};
     const claims = window.__anvAuthClaims || {};
-    return authCache.developer === true || claims.developer === true;
+    return authCache.developer === true
+      || claims.developer === true
+      || authCache.role === 'developer'
+      || claims.role === 'developer'
+      || authCache.organizationId === 'org_builtflow'
+      || claims.organizationId === 'org_builtflow';
+  }
+
+  function _canonicalOrgId(orgId) {
+    const clean = String(orgId || '').trim();
+    return TENANT_ORG_ALIASES[clean.toLowerCase()] || clean;
+  }
+
+  function _aliasOrgIds(orgId) {
+    return TENANT_CANONICAL_ALIASES[_canonicalOrgId(orgId)] || [];
   }
 
   function _currentOrgId() {
     try {
       if (_isDeveloperUser()) {
         const active = localStorage.getItem(DEV_ACTIVE_ORG_KEY) || '';
-        if (/^org_[a-z0-9_-]{2,32}$/.test(active)) return active;
+        if (/^org_[a-z0-9_-]{2,32}$/.test(active)) return _canonicalOrgId(active);
       }
       const authCache = window.__anvAuth || {};
-      if (authCache.organizationId) return authCache.organizationId;
-      return localStorage.getItem('inspect_current_org_id') || '';
+      if (authCache.organizationId) return _canonicalOrgId(authCache.organizationId);
+      return _canonicalOrgId(localStorage.getItem('inspect_current_org_id') || '');
     } catch (_) {
       return '';
     }
@@ -88,7 +108,7 @@
     try {
       if (_isDeveloperUser()) {
         const brandOrg = localStorage.getItem(DEV_BRAND_ORG_KEY) || '';
-        if (/^org_[a-z0-9_-]{2,32}$/.test(brandOrg)) return brandOrg;
+        if (/^org_[a-z0-9_-]{2,32}$/.test(brandOrg)) return _canonicalOrgId(brandOrg);
       }
     } catch (_) {}
     return _currentOrgId();
@@ -124,6 +144,12 @@
     try {
       const orgId = _brandingOrgId();
       let raw = localStorage.getItem(_storageKey(orgId));
+      if (!raw) {
+        const aliases = _aliasOrgIds(orgId);
+        for (let i = 0; i < aliases.length && !raw; i++) {
+          raw = localStorage.getItem(_storageKey(aliases[i]));
+        }
+      }
       if (!raw && _canUseLegacyAnvinestBrand(orgId)) {
         raw = localStorage.getItem(STORAGE_KEY);
       }
@@ -250,6 +276,23 @@
       .catch(function () { return null; });
   }
 
+  function _readAliasBrandingFromCloud() {
+    const db = _getDb();
+    const orgId = _brandingOrgId();
+    const aliases = _aliasOrgIds(orgId);
+    if (!db || !aliases.length) return Promise.resolve(null);
+    let chain = Promise.resolve(null);
+    aliases.forEach(function (aliasOrgId) {
+      chain = chain.then(function (found) {
+        if (found) return found;
+        return db.collection('tenants').doc(aliasOrgId).collection(COLLECTION).doc(DOC_ID).get()
+          .then(function (snap) { return snap.exists ? snap.data() || null : null; })
+          .catch(function () { return null; });
+      });
+    });
+    return chain;
+  }
+
   function _setupFirestoreSync() {
     const ref = _brandingDocRef();
     if (!ref || !_hasSignedInUser()) return;
@@ -258,9 +301,11 @@
     _firestoreUnsub = ref.onSnapshot(
       function (snap) {
         if (!snap.exists) {
-          _readLegacyBrandingFromCloud().then(function (legacy) {
-            const fallback = legacy ? Object.assign({}, DEFAULTS, legacy) : _platformBrand();
-            if (legacy) _writeLocal(fallback);
+          _readAliasBrandingFromCloud().then(function (aliasBrand) {
+            return aliasBrand || _readLegacyBrandingFromCloud();
+          }).then(function (fallbackBrand) {
+            const fallback = fallbackBrand ? Object.assign({}, DEFAULTS, fallbackBrand) : _platformBrand();
+            if (fallbackBrand) _writeLocal(fallback);
             applyBranding(fallback);
             try { window.dispatchEvent(new CustomEvent('anv:branding-changed', { detail: fallback })); } catch (_) {}
           });
@@ -325,6 +370,17 @@
     if (e.key === STORAGE_KEY || e.key === _storageKey(_brandingOrgId()) || e.key === DEV_ACTIVE_ORG_KEY || e.key === DEV_BRAND_ORG_KEY) {
       applyBranding(readBranding());
     }
+  });
+  window.addEventListener('anv:auth-changed', function (e) {
+    _authSettled = true;
+    _signedIn = !!(e && e.detail && e.detail.user);
+    if (!_signedIn) {
+      _stopFirestoreSync();
+      applyBranding(_platformBrand());
+      return;
+    }
+    applyBranding(readBranding({ allowSignedOutCache: true }));
+    _setupFirestoreSync();
   });
   window.addEventListener('anv:branding-changed', function (e) {
     if (_hasSignedInUser()) applyBranding(e.detail);

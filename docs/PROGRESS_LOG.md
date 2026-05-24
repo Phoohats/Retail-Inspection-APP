@@ -3943,3 +3943,46 @@ Deploy:
 - `npm run deploy:hosting`: PASS. Hosting released to `https://retail-inspection-app-9783d.web.app`.
 - Live verify: `manager.html` returned HTTP 200 and contains Developer role UI, Builtflow org handling, and `handleUserRoleChange()`.
 - Post-review cleanup: simplified role normalization in `resolveManagedAccess()`, reran `node --check functions/index.js` and `npm run check:functions` (PASS 35/35), then redeployed functions successfully so production matches this commit.
+
+
+## 2026-05-24 - Codex - Anvinest tenant alias, branding auth race, and Developer Use button fix
+
+Phase: Multi-tenant debug / User Management + branding
+
+Reported symptoms:
+- New user added to the Anvinest company bucket saw zero rooms / missing logs despite being in the same company.
+- Signed-in Anvinest UI still showed PiChang branding instead of Anvinest.
+- Developer Console `Use` button showed Active but did not actually switch data/branding context for Builtflow admin users.
+
+Root cause:
+- Production had a legacy/canonical Anvinest data bucket `org_anvinest`, but Developer Console also showed `org_anvinest_001`. New users could be assigned/invited into `org_anvinest_001` while historical rooms/logs/branding lived under `org_anvinest`.
+- Firestore rules and client queries compared `organizationId` literally, so alias users queried/authorized the wrong bucket.
+- The data and branding client layers only treated `developer:true` as eligible for developer active-tenant override. Builtflow admins without the explicit developer flag could see the Developer Console but the `Use` override was ignored by the actual data layer.
+- Branding subscribed before `anvinest-auth.js` finished decoding custom claims, then did not resubscribe on `anv:auth-changed`, so it could remain stuck on the platform PiChang fallback.
+
+Changed:
+- `functions/index.js`: added canonical tenant mapping `org_anvinest_001 -> org_anvinest`; requestAccess, approve/update role, revoke, listUsers, listTenants, adminSetUserClaims, and callable mutation org checks now canonicalize Anvinest aliases without lowercasing unrelated org IDs.
+- `firestore.rules`: added `canonicalOrg()` so users with legacy `org_anvinest_001` claims can read/write canonical `org_anvinest` tenant data and branding while preserving isolation for all other tenants.
+- `src/data/firestore.js`: canonicalizes client-side org IDs before queries/writes and treats Builtflow admin / role=developer as developer override users, so the Developer Console `Use` button now changes the real data bucket.
+- `assets/js/anvinest-auth.js`: canonicalizes `organizationId` into `window.__anvAuth` and localStorage so regular Anvinest users query the canonical bucket.
+- `assets/js/anvinest-branding.js`: canonicalizes branding org IDs, falls back from canonical Anvinest to the alias branding doc and legacy global branding, recognizes Builtflow admin override, and resubscribes when `anv:auth-changed` provides final claims.
+- `manager.html`: canonicalizes Developer Console active/shadow tenant IDs and bumped all five root HTML cache keys to `v=20260524-tenant-brand-r17`.
+- Tests added for alias requestAccess/listUsers, alias role update, rules-level alias reads, Builtflow active-tenant override, and branding auth resubscribe.
+
+Architecture note:
+- Canonical tenant ID for Anvinest is `org_anvinest`. `org_anvinest_001` is now treated as a compatibility alias only.
+- `Use` means: developer/Builtflow account sets the active data tenant for Rooms/Dashboard/Print QA. `Shadow` means: use a customer brand/template while keeping test data in a separate sandbox tenant.
+- Long-term cleanup should migrate any remaining `users.organizationId`, custom claims, tenant docs, and branding docs from `org_anvinest_001` to `org_anvinest`, then remove the alias map after production data is clean.
+
+Tests:
+- `npm run check:syntax`: PASS.
+- `git diff --check`: PASS, only existing Windows LF→CRLF warnings.
+- `npm run check:functions`: PASS, 37/37.
+- `npm run check:rules`: PASS, 164/164.
+- `npm run check`: PASS; existing known concurrent-edit risks unchanged.
+
+Deploy:
+- `npm run deploy:rules`: PASS. Firestore rules and storage rules released.
+- `npm run deploy:functions`: PASS. All 15 Cloud Functions updated in `us-central1`.
+- `npm run deploy:hosting`: PASS. Hosting released to `https://retail-inspection-app-9783d.web.app`.
+- Live verify: `manager.html` returned HTTP 200 with cache key `v=20260524-tenant-brand-r17`, manager canonical alias code, and branding `anv:auth-changed` resubscribe code live.

@@ -45,6 +45,14 @@ before(async () => {
       uid: 'user_orgB_dev', email: 'someone@orgb.example',
       organizationId: 'orgB', role: 'inspector', pendingApproval: false,
     });
+    await setDoc(doc(db, 'inspections/insp_anvinest_canonical'), {
+      unitId: 'u', projectId: 'p', templateId: 't', templateVersionId: 'tv',
+      round: 1, workflowStatus: 'draft', isFinal: false,
+      organizationId: 'org_anvinest', createdBy: 'anvinest',
+    });
+    await setDoc(doc(db, 'tenants/org_anvinest/config/branding'), {
+      organizationId: 'org_anvinest', companyNameEn: 'Anvinest Co.,Ltd',
+    });
   });
 });
 
@@ -149,4 +157,10 @@ test('non-developer cannot read foreign-org inspection even with admin role', as
   // admin role alone. orgA admin should still be blocked from orgB.
   const db = await asUser('alice', claims.adminA);
   await assertFails(getDoc(doc(db, 'inspections/insp_orgB_dev')));
+});
+
+test('legacy Anvinest alias claim can read canonical Anvinest data and branding', async () => {
+  const db = await asUser('anvAliasAdmin', claims.anvinestAliasAdmin);
+  await assertSucceeds(getDoc(doc(db, 'inspections/insp_anvinest_canonical')));
+  await assertSucceeds(getDoc(doc(db, 'tenants/org_anvinest/config/branding')));
 });

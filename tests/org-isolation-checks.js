@@ -83,6 +83,8 @@ check('2.5.4 functions treat Builtflow org as platform admin',
   /BUILTFLOW_ORG_ID\s*=\s*"org_builtflow"/.test(fnIndex) && /function\s+isPlatformAdminToken/.test(fnIndex));
 check('2.5.4 Developer role forces lifetime and developer claim',
   /role\s*===\s*"developer"[\s\S]{0,260}expiresAt\s*=\s*0/.test(fnIndex) && /claims\.developer\s*=\s*true/.test(fnIndex));
+check('2.5.4 Anvinest legacy tenant alias canonicalized server-side',
+  /org_anvinest_001[\s\S]{0,80}org_anvinest/.test(fnIndex) && /function\s+canonicalOrgId/.test(fnIndex));
 
 // ────────── Phase 2.5.5 — Migration script ──────────
 check('2.5.5 scripts/migrate-add-orgid.js exists',
@@ -117,6 +119,14 @@ check('2.5.6 branding engine separates active data org from brand org',
   /function\s+_brandingOrgId\s*\(/.test(brandingJs) && /templateContext/.test(brandingJs) && /renderTemplate/.test(brandingJs));
 check('2.5.6 manager UI offers Developer role with automatic lifetime handling',
   /value:\s*'developer'/.test(managerHtml) && /handleUserRoleChange/.test(managerHtml) && /org_builtflow/.test(managerHtml));
+check('2.5.6 Builtflow admin can use developer active-tenant override in data + branding layers',
+  /authCache\.organizationId\s*===\s*'org_builtflow'/.test(firestoreJs)
+    && /authCache\.organizationId\s*===\s*'org_builtflow'/.test(brandingJs));
+check('2.5.6 Anvinest alias canonicalized client-side for data + branding',
+  /org_anvinest_001[\s\S]{0,80}org_anvinest/.test(firestoreJs)
+    && /org_anvinest_001[\s\S]{0,80}org_anvinest/.test(brandingJs));
+check('2.5.6 branding resubscribes after auth claims resolve',
+  /anv:auth-changed/.test(brandingJs) && /_setupFirestoreSync\(\)/.test(brandingJs));
 
 // ────────── Phase 2.5.7 — functional: _currentOrgId behavior ──────────
 function loadCtx() {

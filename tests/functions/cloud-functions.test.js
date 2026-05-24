@@ -580,6 +580,48 @@ test('requestAccess stamps pendingOrgId and tenant admin sees pending signup', a
   }
 });
 
+test('requestAccess canonicalizes legacy Anvinest tenant alias', async () => {
+  const uid = 'signup_anvinest_alias_user';
+  try {
+    await db.collection('tenants').doc('org_anvinest_001').set({
+      name: 'Anvinest Co.,Ltd',
+      defaultRole: 'inspector',
+    });
+    const res = await wrappedRequestAccess({
+      data: {
+        email: 'alias.user@example.test',
+        displayName: 'Alias User',
+        requestedOrgId: 'org_anvinest_001',
+      },
+      auth: {
+        uid,
+        token: {
+          email: 'alias.user@example.test',
+          email_verified: true,
+          name: 'Alias User',
+          firebase: { sign_in_provider: 'password' },
+        },
+      },
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.pendingOrgId, 'org_anvinest');
+    const userDoc = (await db.collection('users').doc(uid).get()).data();
+    assert.equal(userDoc.pendingOrgId, 'org_anvinest');
+
+    const adminRes = await wrappedListUsers({
+      data: {},
+      auth: { uid: 'anv_alias_admin', token: { role: 'admin', organizationId: 'org_anvinest_001' } },
+    });
+    assert.ok(
+      adminRes.pending.some(u => u.uid === uid && u.pendingOrgId === 'org_anvinest'),
+      'alias tenant admin should see canonical Anvinest pending signup'
+    );
+  } finally {
+    await cleanupUsers([uid]);
+    await cleanupTenants(['org_anvinest_001']);
+  }
+});
+
 test('requestAccess blocks unverified email/password users from approval queue', async () => {
   await expectError(
     wrappedRequestAccess({
@@ -674,6 +716,46 @@ test('developer can manually move an active user into another tenant bucket', as
     Object.defineProperty(functionsAdmin, 'auth', originalAuth);
     await cleanupUsers([uid]);
     await cleanupTenants([orgId]);
+  }
+});
+
+test('developer moving user to Anvinest alias writes canonical Anvinest claim', async () => {
+  const originalAuth = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(functionsAdmin), 'auth');
+  const uid = 'manual_anvinest_alias_user';
+  let writtenClaims = null;
+  Object.defineProperty(functionsAdmin, 'auth', {
+    configurable: true,
+    value: () => ({
+      getUser: async () => ({
+        uid,
+        customClaims: { organizationId: 'orgA', role: 'inspector', expiresAt: Date.now() + 86400000 },
+      }),
+      setCustomUserClaims: async (_uid, claims) => {
+        writtenClaims = { uid: _uid, claims };
+      },
+    }),
+  });
+  try {
+    await db.collection('tenants').doc('org_anvinest_001').set({ name: 'Anvinest Co.,Ltd.' });
+    await db.collection('users').doc(uid).set({
+      email: 'anvinest-alias@example.test',
+      organizationId: 'orgA',
+      role: 'inspector',
+      pendingApproval: false,
+    });
+    const res = await wrappedUpdateUserRole({
+      data: { uid, organizationId: 'org_anvinest_001', role: 'manager', expiresAt: Date.now() + 86400000 },
+      auth: callerDeveloperA,
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.organizationId, 'org_anvinest');
+    assert.equal(writtenClaims.claims.organizationId, 'org_anvinest');
+    const userDoc = (await db.collection('users').doc(uid).get()).data();
+    assert.equal(userDoc.organizationId, 'org_anvinest');
+  } finally {
+    Object.defineProperty(functionsAdmin, 'auth', originalAuth);
+    await cleanupUsers([uid]);
+    await cleanupTenants(['org_anvinest_001']);
   }
 });
 

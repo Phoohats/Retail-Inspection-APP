@@ -118,6 +118,7 @@ export const claims = {
   contractorA:{ organizationId: 'orgA', role: 'contractor' },
   inspectorB: { organizationId: 'orgB', role: 'inspector' },
   adminB:     { organizationId: 'orgB', role: 'admin' },
+  anvinestAliasAdmin: { organizationId: 'org_anvinest_001', role: 'admin' },
   noOrg:      { role: 'inspector' },          // Phase 2.5 trap: missing org claim
   noRole:     { organizationId: 'orgA' },     // missing role claim
   bare:       {},                              // signed in, no claims at all

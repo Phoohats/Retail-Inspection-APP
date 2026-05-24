@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260524-tenant-brand-r16">
-<link rel="stylesheet" href="assets/css/components.css?v=20260524-tenant-brand-r16">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260524-tenant-brand-r16">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260524-tenant-brand-r16">
+<link rel="stylesheet" href="assets/css/base.css?v=20260524-tenant-brand-r17">
+<link rel="stylesheet" href="assets/css/components.css?v=20260524-tenant-brand-r17">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260524-tenant-brand-r17">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260524-tenant-brand-r17">
 
 <!-- Firebase SDKs -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -479,21 +479,30 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="src/config/firebase.js?v=20260524-tenant-brand-r16"></script>
-<script src="src/data/firestore.js?v=20260524-tenant-brand-r16"></script>
-<script src="src/data/firestore-units.js?v=20260524-tenant-brand-r16"></script>
-<script src="src/data/firestore-defects.js?v=20260524-tenant-brand-r16"></script>
-<script src="src/data/firestore-inspections.js?v=20260524-tenant-brand-r16"></script>
-<script src="src/data/firestore-finals.js?v=20260524-tenant-brand-r16"></script>
-<script src="src/data/defect-lifecycle.js?v=20260524-tenant-brand-r16"></script>
-<script src="assets/js/anvinest-branding.js?v=20260524-tenant-brand-r16"></script>
-<script src="assets/js/anvinest-auth.js?v=20260524-tenant-brand-r16"></script>
+<script src="src/config/firebase.js?v=20260524-tenant-brand-r17"></script>
+<script src="src/data/firestore.js?v=20260524-tenant-brand-r17"></script>
+<script src="src/data/firestore-units.js?v=20260524-tenant-brand-r17"></script>
+<script src="src/data/firestore-defects.js?v=20260524-tenant-brand-r17"></script>
+<script src="src/data/firestore-inspections.js?v=20260524-tenant-brand-r17"></script>
+<script src="src/data/firestore-finals.js?v=20260524-tenant-brand-r17"></script>
+<script src="src/data/defect-lifecycle.js?v=20260524-tenant-brand-r17"></script>
+<script src="assets/js/anvinest-branding.js?v=20260524-tenant-brand-r17"></script>
+<script src="assets/js/anvinest-auth.js?v=20260524-tenant-brand-r17"></script>
 
 <script>
 let allInspections = [];
 let allUnits = [];
 let allAuditLogs = [];
 let allTenants = [];
+
+const MANAGER_TENANT_ORG_ALIASES = {
+  org_anvinest_001: 'org_anvinest'
+};
+
+function canonicalOrgId(orgId) {
+  const clean = String(orgId || '').trim();
+  return MANAGER_TENANT_ORG_ALIASES[clean.toLowerCase()] || clean;
+}
 
 const RESULT_LABEL = { pass:'✅ ผ่าน', conditional_pass:'🟡 ผ่านมีเงื่อนไข', fail:'❌ ไม่ผ่าน', pending:'⏳ รอตรวจ' };
 const BADGE_MAP    = { pass:'badge-pass', conditional_pass:'badge-pending', fail:'badge-fail', pending:'badge-pending' };
@@ -584,8 +593,8 @@ function renderDevTenantList(tenants) {
   const baseUrl = window.location.origin;
   let activeOrg = '';
   let brandOrg = '';
-  try { activeOrg = localStorage.getItem('inspect_dev_active_org_id') || ''; } catch (_) {}
-  try { brandOrg = localStorage.getItem('inspect_dev_brand_org_id') || ''; } catch (_) {}
+  try { activeOrg = canonicalOrgId(localStorage.getItem('inspect_dev_active_org_id') || ''); } catch (_) {}
+  try { brandOrg = canonicalOrgId(localStorage.getItem('inspect_dev_brand_org_id') || ''); } catch (_) {}
   const rows = tenants.map(function (t) {
     const max = t.maxUsers || {};
     const created = t.createdAt ? new Date(t.createdAt).toLocaleDateString('th-TH', { day:'numeric', month:'short', year:'2-digit' }) : '—';
@@ -657,6 +666,7 @@ function renderDevTenantList(tenants) {
 }
 
 function setDeveloperActiveTenant(orgId, tenantName) {
+  orgId = canonicalOrgId(orgId);
   if (!/^org_[a-z0-9_-]{2,32}$/.test(String(orgId || ''))) {
     showToast('Tenant ID ไม่ถูกต้อง', 'error');
     return;
@@ -673,12 +683,13 @@ function setDeveloperActiveTenant(orgId, tenantName) {
 }
 
 function setDeveloperShadowTenant(brandOrgId, tenantName) {
+  brandOrgId = canonicalOrgId(brandOrgId);
   if (!/^org_[a-z0-9_-]{2,32}$/.test(String(brandOrgId || ''))) {
     showToast('Tenant ID ไม่ถูกต้อง', 'error');
     return;
   }
-  const homeOrg = (window.__anvAuth && window.__anvAuth.organizationId) || '';
-  const current = (() => { try { return localStorage.getItem('inspect_dev_active_org_id') || ''; } catch (_) { return ''; } })();
+  const homeOrg = canonicalOrgId((window.__anvAuth && window.__anvAuth.organizationId) || '');
+  const current = (() => { try { return canonicalOrgId(localStorage.getItem('inspect_dev_active_org_id') || ''); } catch (_) { return ''; } })();
   const defaultDataOrg = (/^org_[a-z0-9_-]{2,32}$/.test(homeOrg) && homeOrg !== brandOrgId)
     ? homeOrg
     : (/^org_[a-z0-9_-]{2,32}$/.test(current) && current !== brandOrgId ? current : 'org_builtflow');
@@ -688,7 +699,7 @@ function setDeveloperShadowTenant(brandOrgId, tenantName) {
     defaultDataOrg
   );
   if (!dataOrg) return;
-  const cleanDataOrg = String(dataOrg).trim().toLowerCase();
+  const cleanDataOrg = canonicalOrgId(dataOrg);
   if (!/^org_[a-z0-9_-]{2,32}$/.test(cleanDataOrg)) {
     showToast('Shadow data tenant ไม่ถูกต้อง', 'error');
     return;
@@ -1591,7 +1602,7 @@ function showToast(msg, type = 'default') {
   renderPreview();
 })();
 </script>
-<script src="assets/js/anvinest-nav.js?v=20260524-tenant-brand-r16"></script>
+<script src="assets/js/anvinest-nav.js?v=20260524-tenant-brand-r17"></script>
 
 <!-- ─── PiChang platform attribution (Phase 1 design refresh) ─── -->
 <footer class="pi-powered-by">

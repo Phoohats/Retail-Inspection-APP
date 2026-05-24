@@ -636,18 +636,32 @@ function _currentUid() {
 // — callers that need a real value must surface the error to the user
 // (Phase 7 will tighten this further).
 let _cachedOrgId = '';
+const TENANT_ORG_ALIASES = {
+  org_anvinest_001: 'org_anvinest'
+};
+
+function _canonicalOrgId(orgId) {
+  const clean = String(orgId || '').trim();
+  return TENANT_ORG_ALIASES[clean.toLowerCase()] || clean;
+}
+
 function _isDeveloperUser() {
   if (typeof window === 'undefined') return false;
   const authCache = window.__anvAuth || {};
   const claims = window.__anvAuthClaims || {};
-  return authCache.developer === true || claims.developer === true;
+  return authCache.developer === true
+    || claims.developer === true
+    || authCache.role === 'developer'
+    || claims.role === 'developer'
+    || authCache.organizationId === 'org_builtflow'
+    || claims.organizationId === 'org_builtflow';
 }
 
 function _developerOrgOverride() {
   if (typeof window === 'undefined' || !window.localStorage) return '';
   if (!_isDeveloperUser()) return '';
   const override = window.localStorage.getItem('inspect_dev_active_org_id') || '';
-  return /^org_[a-z0-9_-]{2,32}$/.test(override) ? override : '';
+  return /^org_[a-z0-9_-]{2,32}$/.test(override) ? _canonicalOrgId(override) : '';
 }
 
 function _currentOrgId() {
@@ -663,7 +677,7 @@ function _currentOrgId() {
                        ? JSON.parse(ru.reloadUserInfo.customAttributes)
                        : null);
       if (claims && claims.organizationId) {
-        _cachedOrgId = claims.organizationId;
+        _cachedOrgId = _canonicalOrgId(claims.organizationId);
         return _cachedOrgId;
       }
     }
@@ -671,7 +685,7 @@ function _currentOrgId() {
   // Local fallback for single-tenant + offline mode
   if (typeof window !== 'undefined' && window.localStorage) {
     const cached = window.localStorage.getItem('inspect_current_org_id');
-    if (cached) { _cachedOrgId = cached; return cached; }
+    if (cached) { _cachedOrgId = _canonicalOrgId(cached); return _cachedOrgId; }
   }
   return '';
 }
@@ -721,7 +735,7 @@ async function _refreshCurrentOrgId() {
     }
     if (auth && auth.currentUser && typeof auth.currentUser.getIdTokenResult === 'function') {
       const res = await auth.currentUser.getIdTokenResult();
-      const orgId = res && res.claims && res.claims.organizationId;
+      const orgId = _canonicalOrgId(res && res.claims && res.claims.organizationId);
       if (orgId) {
         _cachedOrgId = orgId;
         if (typeof window !== 'undefined' && window.localStorage) {

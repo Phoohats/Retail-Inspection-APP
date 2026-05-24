@@ -47,7 +47,10 @@ service cloud.firestore {
     // 2026-05-22 — Same CEL gotcha as isAuthed(): a missing custom
     // claim isn't null, so `.role != null ? ... : "viewer"` errored.
     // Use `.get('key', default)` to read with an explicit default.
-    function callerOrg()  { return request.auth.token.get('organizationId', ''); }
+    function canonicalOrg(orgId) {
+      return orgId == "org_anvinest_001" ? "org_anvinest" : orgId;
+    }
+    function callerOrg()  { return canonicalOrg(request.auth.token.get('organizationId', '')); }
     function callerRole() { return request.auth.token.get('role', 'viewer'); }
     function isAdmin()     { return isAuthed() && callerRole() == "admin"; }
     function isManager()   { return isAuthed() && (callerRole() == "manager" || isAdmin()); }
@@ -251,7 +254,7 @@ service cloud.firestore {
     // List + write: developer only. Tenant editing is platform business,
     // not customer-facing — Anvinest admins don't pick their own package.
     match /tenants/{orgId} {
-      allow get:  if isDeveloper() || (isAdmin() && callerOrg() == orgId);
+      allow get:  if isDeveloper() || (isAdmin() && callerOrg() == canonicalOrg(orgId));
       allow list: if isDeveloper();
       allow create, update: if isDeveloper();
       allow delete: if false;
@@ -259,8 +262,8 @@ service cloud.firestore {
       // Tenant-scoped white-label settings. This keeps customer logos,
       // colors, and report headers from leaking across tenants.
       match /config/{docId} {
-        allow read:  if isDeveloper() || (isAuthed() && callerOrg() == orgId);
-        allow write: if isDeveloper() || (isAdmin() && callerOrg() == orgId);
+        allow read:  if isDeveloper() || (isAuthed() && callerOrg() == canonicalOrg(orgId));
+        allow write: if isDeveloper() || (isAdmin() && callerOrg() == canonicalOrg(orgId));
       }
     }
 
