@@ -73,8 +73,28 @@
       companyNameEn: b.companyNameEn || 'PiChang Inspect',
       subtitle:      b.subtitle || 'by BuildFlow',
       logoDataUrl:   b.logoDataUrl || defaultLogo,
-      appName:       b.appName || 'Retail Inspection'
+      appName:       b.appName || 'Retail Inspection',
+      reportTitle:   b.reportTitle || 'Inspection Report',
+      footerText:    b.footerText || '{companyNameEn} · {subtitle}'
     };
+  }
+
+  function _templateText(template, brand, extras) {
+    const ctx = Object.assign({
+      companyNameEn: brand.companyNameEn || '',
+      subtitle: brand.subtitle || '',
+      appName: brand.appName || '',
+      reportTitle: brand.reportTitle || '',
+      documentId: '',
+      page: '',
+      pages: ''
+    }, extras || {});
+    if (root.AnvBranding && typeof root.AnvBranding.renderTemplate === 'function') {
+      return root.AnvBranding.renderTemplate(template, ctx);
+    }
+    return String(template || '').replace(/\{([a-zA-Z0-9_.-]+)\}/g, function (_, key) {
+      return ctx[key] == null ? '' : String(ctx[key]);
+    });
   }
 
   // Hex + alpha → rgba (used for header fill tints in PDF)
@@ -477,8 +497,7 @@
               width: '*',
               stack: [
                 _logoNode(brand.logoDataUrl, 180, 54),
-                { text: brand.subtitle, fontSize: 8, color: '#888', characterSpacing: 1.2, margin: [2, 4, 0, 0] },
-                { text: 'รายงานการตรวจรับมอบห้อง · Inspection Report', fontSize: 10, color: '#555', margin: [2, 6, 0, 0] },
+                { text: brand.reportTitle || 'Inspection Report', fontSize: 10, color: brand.secondary, bold: true, margin: [2, 6, 0, 0] },
                 // 2026-05-20: round label per ADR-001 follow-up — inspector
                 // knows which inspection round this report covers. Format
                 // is "Round N" for follow-ups, "Round N — Final" once the
@@ -685,18 +704,20 @@
 
       // ── Footer ── (brand-aware)
       footer: function (currentPage, pageCount) {
+        const footerText = _templateText(brand.footerText, brand, {
+          documentId: insp.id || '-',
+          page: currentPage,
+          pages: pageCount
+        });
         return {
-          margin: [32, 14, 32, 0],
-          columns: [
+          margin: [32, 8, 32, 0],
+          stack: [
+            { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 531, y2: 0, lineWidth: 0.6, lineColor: '#D8E5E2' }], margin: [0, 0, 0, 6] },
             {
-              width: '*',
-              text: brand.companyNameEn + '  ·  ' + brand.subtitle,
-              fontSize: 8, color: '#999', characterSpacing: 0.6
-            },
-            {
-              width: 'auto',
-              text: 'หน้า ' + currentPage + ' / ' + pageCount,
-              fontSize: 8, color: '#999', alignment: 'right'
+              columns: [
+                { width: '*', text: footerText, fontSize: 8, color: '#64748b', characterSpacing: 0.25 },
+                { width: 'auto', text: 'Doc ' + _esc(insp.id || '-') + ' · ' + currentPage + ' / ' + pageCount, fontSize: 8, color: '#64748b', alignment: 'right' }
+              ]
             }
           ]
         };

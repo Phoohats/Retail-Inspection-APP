@@ -3872,3 +3872,39 @@ Deploy:
 - `npm run deploy:hosting`: PASS. Hosting released successfully.
 - Live verify: `https://retail-inspection-app-9783d.web.app/manager.html` returned HTTP 200 and contains `20260524-tenant-brand-r16`, `inspect_dev_active_org_id`, and `/tenants/{orgId}/config/branding`.
 - Live verify: `https://retail-inspection-app-9783d.web.app/src/data/firestore.js?v=20260524-tenant-brand-r16` returned HTTP 200 and contains `_developerOrgOverride()`.
+
+
+## 2026-05-24 - Codex - Unified tenant templates, shadow QA mode, and export polish
+
+Phase: Flowbuilt multi-tenant template architecture / export formatting / isolation audit
+
+Changed:
+- `assets/js/anvinest-branding.js`: added tenant template fields (`reportTitle`, `footerText`, `emailFooterHtml`) plus `templateContext()` and `renderTemplate()` so UI, PDF, Excel, and future emails can render headers/footers from the same tenant-scoped branding source.
+- `assets/js/anvinest-branding.js`: added developer-only brand tenant override (`inspect_dev_brand_org_id`) separate from the active data tenant. Normal users still use one tenant for data + branding.
+- `manager.html`: added developer `Shadow` action beside `Use`. Shadow mode renders a selected client's logo/template while writing test data to a developer sandbox tenant, avoiding client-data pollution during print/export/sign-off QA.
+- `src/print/pdfDocDef.js`: footer now uses the tenant template engine instead of hard-coded company/subtitle text; PDF header is less crowded and uses `brand.reportTitle`.
+- `inspect.html`: rebuilt Excel export into a structured workbook-style HTML export with branded header, meta table, summary table, checklist table, signature table with organization column, and tenant-template footer.
+- `scripts/audit-tenant-isolation.js`: added read-only Firestore audit tool for missing/malformed/cross-tenant `organizationId` records across tenant data collections plus active users.
+- `scripts/migrate-add-orgid.js`: migration is now unassigned-only by default, includes `photos`, and requires explicit `--overwrite` before moving already-assigned records.
+- `package.json`: added `npm run audit:tenants`; syntax checks now include the audit script.
+- `docs/FLOWBUILT_TENANT_TEMPLATE_WORKFLOW.md`: documented the unified header/footer/template workflow, email developer contract, shadow testing, isolation checks, and Anvinest migration flow.
+- `tests/org-isolation-checks.js`, `tests/pdf-report-checks.js`: added regression checks for shadow branding, template footer rendering, unassigned-only migration, audit script presence, and professional Excel structure.
+
+Architecture note:
+- Correct SaaS split is: `organizationId` selects the data bucket; `/tenants/{orgId}/config/branding` selects the customer-facing template; developer Shadow mode may intentionally use a different brand tenant from the data tenant.
+- Email developers should fetch tenant branding first, then render `footerText` / `emailFooterHtml` through the same token rules used by PDF/Excel. Do not hard-code customer names in report/email footers.
+- Tenant isolation remains defense-in-depth: Firestore rules block cross-tenant reads/writes, Cloud Functions derive trusted tenant from custom claims, client queries apply global org filtering, and `scripts/audit-tenant-isolation.js` catches bad historical data.
+- Anvinest sandbox migration should run as: `node scripts/migrate-add-orgid.js --org=org_anvinest --dry-run`, then real run after backup. Existing assigned tenant records are skipped unless `--overwrite` is explicitly used.
+
+Tests:
+- `npm run check:syntax`: PASS.
+- `npm run check`: PASS; existing known concurrent-edit risks unchanged.
+- `npm run check:rules`: PASS, 161/161.
+- `npm run check:functions`: PASS, 31/31. Note: emulator output still logs expected metadata-service warnings during user enrichment, but tests pass.
+- `node scripts/audit-tenant-isolation.js --help`: PASS.
+- `node scripts/migrate-add-orgid.js --help`: PASS.
+- Live read-only audit command attempted with `--project=retail-inspection-app-9783d`; blocked because this machine/session has no Application Default Credentials or `GOOGLE_APPLICATION_CREDENTIALS` service-account path configured.
+
+Deploy:
+- `npm run deploy:hosting`: PASS. Firebase Hosting released to `https://retail-inspection-app-9783d.web.app`.
+- Firestore rules / Cloud Functions were not deployed in this entry because no rules/functions files changed.

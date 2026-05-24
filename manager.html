@@ -581,7 +581,9 @@ function renderDevTenantList(tenants) {
   }
   const baseUrl = window.location.origin;
   let activeOrg = '';
+  let brandOrg = '';
   try { activeOrg = localStorage.getItem('inspect_dev_active_org_id') || ''; } catch (_) {}
+  try { brandOrg = localStorage.getItem('inspect_dev_brand_org_id') || ''; } catch (_) {}
   const rows = tenants.map(function (t) {
     const max = t.maxUsers || {};
     const created = t.createdAt ? new Date(t.createdAt).toLocaleDateString('th-TH', { day:'numeric', month:'short', year:'2-digit' }) : '—';
@@ -590,7 +592,8 @@ function renderDevTenantList(tenants) {
                    : '#64748b';
     const magicUrl = baseUrl + '/?org=' + encodeURIComponent(t.orgId);
     const magicUrlEsc = magicUrl.replace(/'/g, "\\'");
-    const isActive = activeOrg === t.orgId;
+    const isActive = activeOrg === t.orgId && !brandOrg;
+    const isShadowBrand = brandOrg === t.orgId;
     return '' +
       '<tr>' +
       '  <td style="font-family:monospace;font-size:12px;color:var(--anv-brand-2,#0F4E49);font-weight:600">' + esc(t.orgId) + '</td>' +
@@ -605,6 +608,11 @@ function renderDevTenantList(tenants) {
         ' onclick="setDeveloperActiveTenant(\'' + esc(t.orgId).replace(/\x27/g, '\\x27') + '\', \'' + esc(t.name || t.orgId).replace(/\x27/g, '\\x27') + '\')"' +
         ' title="สลับมุมมองระบบไปยัง tenant นี้สำหรับบัญชี developer">' +
           (isActive ? '✓ Active' : 'Use') +
+        '</button>' +
+        '<button class="btn btn-outline btn-sm" style="font-size:11px;padding:4px 10px;margin-right:4px"' +
+        ' onclick="setDeveloperShadowTenant(\'' + esc(t.orgId).replace(/\x27/g, '\\x27') + '\', \'' + esc(t.name || t.orgId).replace(/\x27/g, '\\x27') + '\')"' +
+        ' title="ใช้แบรนด์ของ tenant นี้ แต่เก็บข้อมูลทดสอบใน tenant sandbox ของ developer">' +
+          (isShadowBrand ? '✓ Shadow' : 'Shadow') +
         '</button>' +
         '<button class="btn btn-outline btn-sm" style="font-size:11px;padding:4px 10px;margin-right:4px"' +
         ' onclick="copyMagicUrl(this, \'' + magicUrlEsc + '\')"' +
@@ -638,7 +646,9 @@ function renderDevTenantList(tenants) {
     '  <tbody>' + rows + '</tbody>' +
     '</table>' +
     '<div style="margin-top:10px;padding:10px 14px;background:var(--anv-page,#F6F8F7);border:1px dashed var(--anv-line,#DBE4E2);border-radius:4px;font-size:11px;color:var(--text-muted);line-height:1.5">' +
-    '  <b>Active tenant:</b> ' + esc(activeOrg || (window.__anvAuth && window.__anvAuth.organizationId) || 'home org') + ' · กด <b>Use</b> เพื่อให้หน้า Rooms / Dashboard / Print ใช้ข้อมูลและโลโก้ของ tenant นั้นสำหรับบัญชี developer.<br>' +
+    '  <b>Active tenant:</b> ' + esc(activeOrg || (window.__anvAuth && window.__anvAuth.organizationId) || 'home org') +
+    (brandOrg ? ' · <b>Shadow brand:</b> ' + esc(brandOrg) : '') +
+    ' · กด <b>Use</b> เพื่อทดสอบ tenant จริง หรือ <b>Shadow</b> เพื่อใช้โลโก้ลูกค้าแต่เก็บข้อมูลทดสอบใน tenant sandbox ของ developer.<br>' +
     '  💡 <b>Magic URL</b> — ส่งลิงก์ใน column นี้ให้ admin ของ tenant แต่ละราย เพื่อแชร์ต่อให้ทีม. ' +
     '  เมื่อทีมเข้าผ่านลิงก์แล้วสมัครสมาชิก ระบบจะ pre-tag คำขอเข้าใช้งานเข้ากับ tenant ถูกต้อง — admin ของ tenant นั้นจะเห็น pending row โดยอัตโนมัติ.' +
     '</div>';
@@ -652,10 +662,47 @@ function setDeveloperActiveTenant(orgId, tenantName) {
   try {
     localStorage.setItem('inspect_dev_active_org_id', orgId);
     localStorage.setItem('inspect_current_org_id', orgId);
+    localStorage.removeItem('inspect_dev_brand_org_id');
+    localStorage.removeItem('inspect_dev_shadow_mode');
   } catch (_) {}
   if (window.__anvAuth) window.__anvAuth.organizationId = orgId;
   showToast('สลับไปทดสอบ tenant: ' + (tenantName || orgId), 'success');
   setTimeout(function () { window.location.reload(); }, 550);
+}
+
+function setDeveloperShadowTenant(brandOrgId, tenantName) {
+  if (!/^org_[a-z0-9_-]{2,32}$/.test(String(brandOrgId || ''))) {
+    showToast('Tenant ID ไม่ถูกต้อง', 'error');
+    return;
+  }
+  const homeOrg = (window.__anvAuth && window.__anvAuth.organizationId) || '';
+  const current = (() => { try { return localStorage.getItem('inspect_dev_active_org_id') || ''; } catch (_) { return ''; } })();
+  const defaultDataOrg = (/^org_[a-z0-9_-]{2,32}$/.test(homeOrg) && homeOrg !== brandOrgId)
+    ? homeOrg
+    : (/^org_[a-z0-9_-]{2,32}$/.test(current) && current !== brandOrgId ? current : 'org_builtflow');
+  const dataOrg = window.prompt(
+    'Shadow Testing\n\nใช้โลโก้/Template ของ: ' + (tenantName || brandOrgId) +
+    '\nแต่เก็บข้อมูลทดสอบไว้ใน tenant sandbox ใด?\n\nห้ามใช้ tenant ลูกค้าจริงถ้าจะสร้างข้อมูลทดสอบ',
+    defaultDataOrg
+  );
+  if (!dataOrg) return;
+  const cleanDataOrg = String(dataOrg).trim().toLowerCase();
+  if (!/^org_[a-z0-9_-]{2,32}$/.test(cleanDataOrg)) {
+    showToast('Shadow data tenant ไม่ถูกต้อง', 'error');
+    return;
+  }
+  if (cleanDataOrg === brandOrgId && !confirm('Data tenant ตรงกับลูกค้าจริง ข้อมูลทดสอบอาจไปอยู่ใน tenant ลูกค้า ต้องการทำต่อหรือไม่?')) {
+    return;
+  }
+  try {
+    localStorage.setItem('inspect_dev_active_org_id', cleanDataOrg);
+    localStorage.setItem('inspect_current_org_id', cleanDataOrg);
+    localStorage.setItem('inspect_dev_brand_org_id', brandOrgId);
+    localStorage.setItem('inspect_dev_shadow_mode', '1');
+  } catch (_) {}
+  if (window.__anvAuth) window.__anvAuth.organizationId = cleanDataOrg;
+  showToast('Shadow mode: data=' + cleanDataOrg + ' / brand=' + brandOrgId, 'success');
+  setTimeout(function () { window.location.reload(); }, 650);
 }
 
 // 2026-05-22 (Phase A.3) — Send Magic URL via developer's email

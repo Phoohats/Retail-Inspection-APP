@@ -75,8 +75,18 @@ check('sig-docDef-fit-box', /fit:\s*\[120,\s*50\]/.test(docDef), 'pdfDocDef size
 check('sig-docDef-organization-line', docDef.includes('organization') && /fontSize:\s*8/.test(docDef), 'pdfDocDef prints signer organization under the name');
 check('inspect-diagnose-button', inspect.includes('id="diagPrintBtn"') && inspect.includes('diagnosePrintIssues'), 'inspect.html has 🔍 ตรวจ Print button wired to diagnose helper');
 check('inspect-loads-signature-adapter', inspect.includes('src/print/signatureAdapter.js'), 'inspect.html loads signatureAdapter before PDF modules');
-check('inspect-excel-signature-section', /function excelSignatureRows\(\)/.test(inspect) && /ลายเซ็น \/ Signatures/.test(inspect), 'Excel export includes signature section');
-check('inspect-excel-signature-org-column', /<th>หน่วยงาน<\/th>/.test(inspect) && /sig\.organization/.test(inspect), 'Excel export includes signer organization column');
+check('inspect-excel-signature-section',
+  /function excelSignatureRows\(\)/.test(inspect) && (inspect.includes('ลายเซ็น / Signatures') || inspect.includes('Signatures')),
+  'Excel export includes signature section');
+check('inspect-excel-signature-org-column',
+  (inspect.includes('<th>หน่วยงาน</th>') || /<th>[^<]*Organization[^<]*<\/th>/i.test(inspect)) && /sig\.organization/.test(inspect),
+  'Excel export includes signer organization column');
+check('inspect-excel-professional-layout',
+  /class="meta-table"/.test(inspect) && /class="summary"/.test(inspect) && /class="brand-line"/.test(inspect),
+  'Excel export uses structured meta, summary, and brand header sections');
+check('docDef-brand-template-footer',
+  /footerText/.test(docDef) && /_templateText/.test(docDef) && /renderTemplate/.test(docDef),
+  'PDF footer uses tenant template rendering instead of hard-coded brand text');
 
 // ── Codex review fixes ──────────────────────────────────────────────────
 // Finding 1: pdfReport must pass actual registered font to docDef so a

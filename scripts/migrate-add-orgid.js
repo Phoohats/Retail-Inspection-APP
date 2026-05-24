@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// Phase 2.5 — one-shot migration: stamp organizationId on every existing
-// doc in units / inspections / defects / auditLogs / projects.
+// Phase 2.5 - one-shot migration: stamp organizationId on existing
+// unassigned docs in units / inspections / defects / auditLogs / projects.
 //
 // Safety:
 //   - --dry-run prints intended changes, NO writes
 //   - --org must match /^org_[a-z0-9_-]{2,32}$/
-//   - Idempotent: docs that already have organizationId are skipped
+//   - Idempotent: docs that already have ANY non-empty organizationId are skipped
+//   - --overwrite is available only for a deliberate bucket move
 //   - Batched 400 writes per commit (Firestore limit is 500)
 //   - Refuses to run without service-account credentials (GOOGLE_APPLICATION_CREDENTIALS)
 //
@@ -13,20 +14,22 @@
 //   1. Export Firestore first:  firebase firestore:export gs://<bucket>/backup-YYYYMMDD
 //   2. Dry-run:                  node scripts/migrate-add-orgid.js --org=org_anvinest --dry-run
 //   3. Real run:                 node scripts/migrate-add-orgid.js --org=org_anvinest
+//   4. Deliberate reassignment:  node scripts/migrate-add-orgid.js --org=org_anvinest --overwrite
 //
 // Spec: docs/PHASE2_5_ORG_ISOLATION_SPEC.md
 
 'use strict';
 
-const COLLECTIONS = ['units', 'inspections', 'defects', 'auditLogs', 'projects', 'projectMembers'];
+const COLLECTIONS = ['units', 'inspections', 'defects', 'auditLogs', 'projects', 'projectMembers', 'photos'];
 const BATCH_SIZE  = 400;
 const ORG_REGEX   = /^org_[a-z0-9_-]{2,32}$/;
 
 function parseArgs(argv) {
-  const args = { dryRun: false, org: null };
+  const args = { dryRun: false, org: null, overwrite: false };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--dry-run') args.dryRun = true;
+    else if (a === '--overwrite') args.overwrite = true;
     else if (a.startsWith('--org=')) args.org = a.slice(6);
     else if (a === '--org' && argv[i + 1]) { args.org = argv[i + 1]; i++; }
     else if (a === '--help' || a === '-h') { printHelp(); process.exit(0); }
@@ -37,10 +40,11 @@ function parseArgs(argv) {
 
 function printHelp() {
   console.log([
-    'Usage: node scripts/migrate-add-orgid.js --org=<orgId> [--dry-run]',
+    'Usage: node scripts/migrate-add-orgid.js --org=<orgId> [--dry-run] [--overwrite]',
     '',
     '  --org=<orgId>   Required. Must match /^org_[a-z0-9_-]{2,32}$/',
     '  --dry-run       Print intended changes without writing',
+    '  --overwrite     Also reassign docs that already have another organizationId',
     '',
     'Set GOOGLE_APPLICATION_CREDENTIALS to a service-account JSON path before running.'
   ].join('\n'));
@@ -79,6 +83,7 @@ async function main() {
   console.log('Phase 2.5 org-isolation migration');
   console.log('  target org:', args.org);
   console.log('  dry-run:   ', args.dryRun);
+  console.log('  overwrite: ', args.overwrite);
   console.log('  collections:', COLLECTIONS.join(', '));
   console.log('');
 
@@ -100,7 +105,13 @@ async function main() {
     let opCount = 0;
     for (const doc of snapshot.docs) {
       const data = doc.data();
-      if (data && data.organizationId && data.organizationId === args.org) {
+      const existingOrg = data && typeof data.organizationId === 'string'
+        ? data.organizationId.trim()
+        : (data && data.organizationId ? String(data.organizationId).trim() : '');
+      if (existingOrg && !args.overwrite) {
+        skipped++; continue;
+      }
+      if (existingOrg === args.org) {
         skipped++; continue;
       }
       if (args.dryRun) {

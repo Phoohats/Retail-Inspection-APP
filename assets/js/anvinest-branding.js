@@ -14,6 +14,7 @@
   const COLLECTION  = 'config';
   const DOC_ID      = 'branding';
   const DEV_ACTIVE_ORG_KEY = 'inspect_dev_active_org_id';
+  const DEV_BRAND_ORG_KEY  = 'inspect_dev_brand_org_id';
 
   const DEFAULT_LOGO_SVG_RAW = '<svg viewBox="0 0 520 160" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="PiChang Inspect by BuildFlow">'
     + '<defs><linearGradient id="teal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2C7D7B"/><stop offset="1" stop-color="#56A7A0"/></linearGradient><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D4AF37"/><stop offset="1" stop-color="#F1CF63"/></linearGradient></defs>'
@@ -33,6 +34,9 @@
     companyNameEn: 'PiChang Inspect',
     companyNameTh: 'พี่ช่าง Inspect',
     subtitle: 'by BuildFlow',
+    reportTitle: 'Inspection Report',
+    footerText: '{companyNameEn} · {subtitle}',
+    emailFooterHtml: '<p style="margin:0;color:#64748b;font-size:12px">{companyNameEn} · {subtitle}</p>',
     appName: 'พี่ช่าง Inspect · Retail Inspection',
     primary: '#2C7D7B',
     secondary: '#0D1D3D',
@@ -80,6 +84,16 @@
     }
   }
 
+  function _brandingOrgId() {
+    try {
+      if (_isDeveloperUser()) {
+        const brandOrg = localStorage.getItem(DEV_BRAND_ORG_KEY) || '';
+        if (/^org_[a-z0-9_-]{2,32}$/.test(brandOrg)) return brandOrg;
+      }
+    } catch (_) {}
+    return _currentOrgId();
+  }
+
   function _storageKey(orgId) {
     return STORAGE_KEY + ':' + (orgId || 'platform');
   }
@@ -87,7 +101,7 @@
   function _brandingDocRef() {
     const db = _getDb();
     if (!db) return null;
-    const orgId = _currentOrgId();
+    const orgId = _brandingOrgId();
     if (orgId) {
       return db.collection('tenants').doc(orgId).collection(COLLECTION).doc(DOC_ID);
     }
@@ -108,7 +122,7 @@
       return _platformBrand();
     }
     try {
-      const orgId = _currentOrgId();
+      const orgId = _brandingOrgId();
       let raw = localStorage.getItem(_storageKey(orgId));
       if (!raw && _canUseLegacyAnvinestBrand(orgId)) {
         raw = localStorage.getItem(STORAGE_KEY);
@@ -124,7 +138,7 @@
 
   function _writeLocal(data) {
     try {
-      const orgId = _currentOrgId();
+      const orgId = _brandingOrgId();
       localStorage.setItem(_storageKey(orgId), JSON.stringify(data));
       if (!orgId) localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     }
@@ -138,7 +152,7 @@
     _writeLocal(merged);
     const ref = _brandingDocRef();
     if (ref) {
-      ref.set(Object.assign({}, merged, { organizationId: _currentOrgId() || null }), { merge: true })
+      ref.set(Object.assign({}, merged, { organizationId: _brandingOrgId() || null }), { merge: true })
         .catch(function (e) {
           console.warn('[anv-branding] Firestore write failed (kept local):', e && e.message);
           window.__lastBrandingError = {
@@ -153,7 +167,7 @@
   }
 
   function resetBranding() {
-    try { localStorage.removeItem(_storageKey(_currentOrgId())); } catch (_) {}
+    try { localStorage.removeItem(_storageKey(_brandingOrgId())); } catch (_) {}
     const ref = _brandingDocRef();
     if (ref) {
       ref.delete()
@@ -229,7 +243,7 @@
 
   function _readLegacyBrandingFromCloud() {
     const db = _getDb();
-    const orgId = _currentOrgId();
+    const orgId = _brandingOrgId();
     if (!db || !_canUseLegacyAnvinestBrand(orgId)) return Promise.resolve(null);
     return db.collection(COLLECTION).doc(DOC_ID).get()
       .then(function (snap) { return snap.exists ? snap.data() || null : null; })
@@ -308,13 +322,36 @@
   }
 
   window.addEventListener('storage', function (e) {
-    if (e.key === STORAGE_KEY || e.key === _storageKey(_currentOrgId()) || e.key === DEV_ACTIVE_ORG_KEY) {
+    if (e.key === STORAGE_KEY || e.key === _storageKey(_brandingOrgId()) || e.key === DEV_ACTIVE_ORG_KEY || e.key === DEV_BRAND_ORG_KEY) {
       applyBranding(readBranding());
     }
   });
   window.addEventListener('anv:branding-changed', function (e) {
     if (_hasSignedInUser()) applyBranding(e.detail);
   });
+
+  function templateContext(branding, extras) {
+    const b = Object.assign({}, DEFAULTS, branding || {});
+    return Object.assign({
+      companyNameEn: b.companyNameEn || '',
+      companyNameTh: b.companyNameTh || '',
+      subtitle: b.subtitle || '',
+      appName: b.appName || '',
+      reportTitle: b.reportTitle || 'Inspection Report',
+      organizationId: _brandingOrgId() || '',
+      activeOrganizationId: _currentOrgId() || '',
+      generatedAt: new Date().toISOString()
+    }, extras || {});
+  }
+
+  function renderTemplate(template, context) {
+    const source = String(template == null ? '' : template);
+    const ctx = context || templateContext(readBranding({ allowSignedOutCache: true }));
+    return source.replace(/\{([a-zA-Z0-9_.-]+)\}/g, function (_, key) {
+      const value = Object.prototype.hasOwnProperty.call(ctx, key) ? ctx[key] : '';
+      return value == null ? '' : String(value);
+    });
+  }
 
   window.AnvBranding = {
     DEFAULTS: DEFAULTS,
@@ -324,6 +361,9 @@
     reset: resetBranding,
     apply: applyBranding,
     isCloudReady: function () { return _getDb() !== null && _hasSignedInUser() && !!_currentOrgId(); },
-    currentOrgId: _currentOrgId
+    currentOrgId: _currentOrgId,
+    brandingOrgId: _brandingOrgId,
+    templateContext: templateContext,
+    renderTemplate: renderTemplate
   };
 })();

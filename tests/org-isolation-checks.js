@@ -24,9 +24,13 @@ const fnIndex      = fs.readFileSync(path.join(root, 'functions/index.js'), 'utf
 const migrateFile  = path.join(root, 'scripts/migrate-add-orgid.js');
 const migrate      = fs.existsSync(migrateFile)
   ? fs.readFileSync(migrateFile, 'utf8') : '';
+const auditFile    = path.join(root, 'scripts/audit-tenant-isolation.js');
+const audit        = fs.existsSync(auditFile)
+  ? fs.readFileSync(auditFile, 'utf8') : '';
 const inspectHtml  = fs.readFileSync(path.join(root, 'inspect.html'), 'utf8');
 const managerHtml  = fs.readFileSync(path.join(root, 'manager.html'), 'utf8');
 const firestoreJs  = fs.readFileSync(path.join(root, 'src/data/firestore.js'), 'utf8');
+const brandingJs   = fs.readFileSync(path.join(root, 'assets/js/anvinest-branding.js'), 'utf8');
 
 // ────────── Phase 2.5.1 — rules enforce orgId ──────────
 check('2.5.1 rules has sameOrg() helper',
@@ -82,12 +86,16 @@ check('2.5.5 migration validates --org argument shape',
 check('2.5.5 migration supports --dry-run',
   /dry-?run/i.test(migrate));
 check('2.5.5 migration iterates the 5 expected collections',
-  ['units','inspections','defects','auditLogs','projects']
+  ['units','inspections','defects','auditLogs','projects','photos']
     .every(c => migrate.indexOf(c) !== -1),
-  ['units','inspections','defects','auditLogs','projects']
+  ['units','inspections','defects','auditLogs','projects','photos']
     .filter(c => migrate.indexOf(c) === -1));
 check('2.5.5 migration is idempotent (skips docs already with organizationId)',
   /(if\s+\([^)]{0,80}organizationId|already.*migrated|skip)/i.test(migrate));
+check('2.5.5 migration defaults to unassigned-only and requires --overwrite for reassignment',
+  /existingOrg\s*&&\s*!args\.overwrite/.test(migrate) && /--overwrite/.test(migrate));
+check('2.5.5 tenant audit script exists and is read-only',
+  audit.length > 0 && /audit-tenant-isolation/.test(audit) && !/\.(set|update|delete)\s*\(/.test(audit));
 
 // ────────── Phase 2.5.6 — UI role gates ──────────
 check('2.5.6 inspect.html has currentRole() / claims read',
@@ -97,6 +105,10 @@ check('2.5.6 inspect.html gates forcePass button by role',
 check('2.5.6 manager.html gates archive form by role',
   /handleArchiveUnit[\s\S]{0,800}?(currentRole|isManager|role\s*===)/.test(managerHtml)
   || /archiveUnitId[\s\S]{0,400}?(currentRole|isManager)/.test(managerHtml));
+check('2.5.6 manager.html supports developer Shadow tenant testing',
+  /setDeveloperShadowTenant/.test(managerHtml) && /inspect_dev_brand_org_id/.test(managerHtml));
+check('2.5.6 branding engine separates active data org from brand org',
+  /function\s+_brandingOrgId\s*\(/.test(brandingJs) && /templateContext/.test(brandingJs) && /renderTemplate/.test(brandingJs));
 
 // ────────── Phase 2.5.7 — functional: _currentOrgId behavior ──────────
 function loadCtx() {
