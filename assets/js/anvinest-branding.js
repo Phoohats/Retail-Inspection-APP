@@ -2,8 +2,9 @@
    PiChang / Customer Branding Loader · white-label UI layer
    ------------------------------------------------------------
    Signed-out / unknown auth: show PiChang Inspect platform brand.
-   Signed-in: load the customer's branding from local cache first,
-   then Firestore /config/branding, so tenant logos override PiChang.
+   Signed-in: load the customer's branding from tenant-scoped cache first,
+   then Firestore /tenants/{orgId}/config/branding, so tenant logos
+   override PiChang without leaking one customer's logo to another.
    ============================================================ */
 
 (function () {
@@ -12,6 +13,7 @@
   const STORAGE_KEY = 'anv_branding';
   const COLLECTION  = 'config';
   const DOC_ID      = 'branding';
+  const DEV_ACTIVE_ORG_KEY = 'inspect_dev_active_org_id';
 
   const DEFAULT_LOGO_SVG_RAW = '<svg viewBox="0 0 520 160" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="PiChang Inspect by BuildFlow">'
     + '<defs><linearGradient id="teal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2C7D7B"/><stop offset="1" stop-color="#56A7A0"/></linearGradient><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D4AF37"/><stop offset="1" stop-color="#F1CF63"/></linearGradient></defs>'
@@ -58,6 +60,44 @@
     return !!(window.__anvAuth && window.__anvAuth.user);
   }
 
+  function _isDeveloperUser() {
+    const authCache = window.__anvAuth || {};
+    const claims = window.__anvAuthClaims || {};
+    return authCache.developer === true || claims.developer === true;
+  }
+
+  function _currentOrgId() {
+    try {
+      if (_isDeveloperUser()) {
+        const active = localStorage.getItem(DEV_ACTIVE_ORG_KEY) || '';
+        if (/^org_[a-z0-9_-]{2,32}$/.test(active)) return active;
+      }
+      const authCache = window.__anvAuth || {};
+      if (authCache.organizationId) return authCache.organizationId;
+      return localStorage.getItem('inspect_current_org_id') || '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function _storageKey(orgId) {
+    return STORAGE_KEY + ':' + (orgId || 'platform');
+  }
+
+  function _brandingDocRef() {
+    const db = _getDb();
+    if (!db) return null;
+    const orgId = _currentOrgId();
+    if (orgId) {
+      return db.collection('tenants').doc(orgId).collection(COLLECTION).doc(DOC_ID);
+    }
+    return db.collection(COLLECTION).doc(DOC_ID);
+  }
+
+  function _canUseLegacyAnvinestBrand(orgId) {
+    return orgId === 'org_anvinest';
+  }
+
   function _platformBrand() {
     return Object.assign({}, DEFAULTS);
   }
@@ -68,7 +108,11 @@
       return _platformBrand();
     }
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const orgId = _currentOrgId();
+      let raw = localStorage.getItem(_storageKey(orgId));
+      if (!raw && _canUseLegacyAnvinestBrand(orgId)) {
+        raw = localStorage.getItem(STORAGE_KEY);
+      }
       if (!raw) return _platformBrand();
       const parsed = JSON.parse(raw);
       return Object.assign({}, DEFAULTS, parsed || {});
@@ -79,7 +123,11 @@
   }
 
   function _writeLocal(data) {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+    try {
+      const orgId = _currentOrgId();
+      localStorage.setItem(_storageKey(orgId), JSON.stringify(data));
+      if (!orgId) localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
     catch (e) { console.warn('[anv-branding] local write failed:', e && e.message); }
   }
 
@@ -88,9 +136,9 @@
       updatedAt: new Date().toISOString()
     });
     _writeLocal(merged);
-    const db = _getDb();
-    if (db) {
-      db.collection(COLLECTION).doc(DOC_ID).set(merged, { merge: true })
+    const ref = _brandingDocRef();
+    if (ref) {
+      ref.set(Object.assign({}, merged, { organizationId: _currentOrgId() || null }), { merge: true })
         .catch(function (e) {
           console.warn('[anv-branding] Firestore write failed (kept local):', e && e.message);
           window.__lastBrandingError = {
@@ -105,10 +153,10 @@
   }
 
   function resetBranding() {
-    try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
-    const db = _getDb();
-    if (db) {
-      db.collection(COLLECTION).doc(DOC_ID).delete()
+    try { localStorage.removeItem(_storageKey(_currentOrgId())); } catch (_) {}
+    const ref = _brandingDocRef();
+    if (ref) {
+      ref.delete()
         .catch(function (e) { console.warn('[anv-branding] Firestore delete failed:', e && e.message); });
     }
     const fallback = _platformBrand();
@@ -179,15 +227,29 @@
     }
   }
 
-  function _setupFirestoreSync() {
+  function _readLegacyBrandingFromCloud() {
     const db = _getDb();
-    if (!db || !_hasSignedInUser()) return;
+    const orgId = _currentOrgId();
+    if (!db || !_canUseLegacyAnvinestBrand(orgId)) return Promise.resolve(null);
+    return db.collection(COLLECTION).doc(DOC_ID).get()
+      .then(function (snap) { return snap.exists ? snap.data() || null : null; })
+      .catch(function () { return null; });
+  }
+
+  function _setupFirestoreSync() {
+    const ref = _brandingDocRef();
+    if (!ref || !_hasSignedInUser()) return;
     _stopFirestoreSync();
 
-    _firestoreUnsub = db.collection(COLLECTION).doc(DOC_ID).onSnapshot(
+    _firestoreUnsub = ref.onSnapshot(
       function (snap) {
         if (!snap.exists) {
-          applyBranding(_platformBrand());
+          _readLegacyBrandingFromCloud().then(function (legacy) {
+            const fallback = legacy ? Object.assign({}, DEFAULTS, legacy) : _platformBrand();
+            if (legacy) _writeLocal(fallback);
+            applyBranding(fallback);
+            try { window.dispatchEvent(new CustomEvent('anv:branding-changed', { detail: fallback })); } catch (_) {}
+          });
           return;
         }
         const cloud = snap.data() || {};
@@ -246,7 +308,9 @@
   }
 
   window.addEventListener('storage', function (e) {
-    if (e.key === STORAGE_KEY) applyBranding(readBranding());
+    if (e.key === STORAGE_KEY || e.key === _storageKey(_currentOrgId()) || e.key === DEV_ACTIVE_ORG_KEY) {
+      applyBranding(readBranding());
+    }
   });
   window.addEventListener('anv:branding-changed', function (e) {
     if (_hasSignedInUser()) applyBranding(e.detail);
@@ -259,6 +323,7 @@
     write: writeBranding,
     reset: resetBranding,
     apply: applyBranding,
-    isCloudReady: function () { return _getDb() !== null && _hasSignedInUser(); }
+    isCloudReady: function () { return _getDb() !== null && _hasSignedInUser() && !!_currentOrgId(); },
+    currentOrgId: _currentOrgId
   };
 })();

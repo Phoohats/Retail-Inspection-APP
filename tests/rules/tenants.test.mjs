@@ -104,3 +104,31 @@ test('developer cannot delete a tenant (allow delete: if false)', async () => {
   const db = await asUser('devUser', claims.developerA);
   await assertFails(deleteDoc(doc(db, 'tenants/orgA')));
 });
+
+// ───────────────────── tenant-scoped branding ─────────────────────
+
+test('admin can read and write own tenant branding', async () => {
+  const db = await asUser('admin1', claims.adminA);
+  await assertSucceeds(setDoc(doc(db, 'tenants/orgA/config/branding'), {
+    companyNameEn: 'Org A',
+    primary: '#2C7D7B',
+  }));
+  await assertSucceeds(getDoc(doc(db, 'tenants/orgA/config/branding')));
+});
+
+test('admin cannot read or write foreign tenant branding', async () => {
+  const db = await asUser('admin1', claims.adminA);
+  await assertFails(getDoc(doc(db, 'tenants/orgB/config/branding')));
+  await assertFails(setDoc(doc(db, 'tenants/orgB/config/branding'), {
+    companyNameEn: 'Org B',
+  }));
+});
+
+test('developer can read and write any tenant branding', async () => {
+  const db = await asUser('devUser', claims.developerA);
+  await assertSucceeds(setDoc(doc(db, 'tenants/orgB/config/branding'), {
+    companyNameEn: 'Org B',
+    primary: '#0D1D3D',
+  }));
+  await assertSucceeds(getDoc(doc(db, 'tenants/orgB/config/branding')));
+});

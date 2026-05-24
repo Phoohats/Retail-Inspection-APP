@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260524-sidebar-logo-r15">
-<link rel="stylesheet" href="assets/css/components.css?v=20260524-sidebar-logo-r15">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260524-sidebar-logo-r15">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260524-sidebar-logo-r15">
+<link rel="stylesheet" href="assets/css/base.css?v=20260524-tenant-brand-r16">
+<link rel="stylesheet" href="assets/css/components.css?v=20260524-tenant-brand-r16">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260524-tenant-brand-r16">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260524-tenant-brand-r16">
 
 <!-- Firebase SDKs -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -352,7 +352,7 @@
 
         <p class="anv-note">
           <b id="anvSyncStatus">🔄 ตรวจการเชื่อมต่อ...</b>
-          <span id="anvSyncDesc">บันทึกจะ sync ไป Firestore <code>/config/branding</code> และทุกเครื่อง / ทุก tab จะอัปเดตอัตโนมัติ.</span>
+          <span id="anvSyncDesc">บันทึกจะ sync ไป Firestore <code>/tenants/{orgId}/config/branding</code> ของบริษัทที่กำลังใช้งาน และทุกเครื่อง / ทุก tab จะอัปเดตอัตโนมัติ.</span>
         </p>
       </div>
 
@@ -479,15 +479,15 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="src/config/firebase.js?v=20260524-sidebar-logo-r15"></script>
-<script src="src/data/firestore.js?v=20260524-sidebar-logo-r15"></script>
-<script src="src/data/firestore-units.js?v=20260524-sidebar-logo-r15"></script>
-<script src="src/data/firestore-defects.js?v=20260524-sidebar-logo-r15"></script>
-<script src="src/data/firestore-inspections.js?v=20260524-sidebar-logo-r15"></script>
-<script src="src/data/firestore-finals.js?v=20260524-sidebar-logo-r15"></script>
-<script src="src/data/defect-lifecycle.js?v=20260524-sidebar-logo-r15"></script>
-<script src="assets/js/anvinest-branding.js?v=20260524-sidebar-logo-r15"></script>
-<script src="assets/js/anvinest-auth.js?v=20260524-sidebar-logo-r15"></script>
+<script src="src/config/firebase.js?v=20260524-tenant-brand-r16"></script>
+<script src="src/data/firestore.js?v=20260524-tenant-brand-r16"></script>
+<script src="src/data/firestore-units.js?v=20260524-tenant-brand-r16"></script>
+<script src="src/data/firestore-defects.js?v=20260524-tenant-brand-r16"></script>
+<script src="src/data/firestore-inspections.js?v=20260524-tenant-brand-r16"></script>
+<script src="src/data/firestore-finals.js?v=20260524-tenant-brand-r16"></script>
+<script src="src/data/defect-lifecycle.js?v=20260524-tenant-brand-r16"></script>
+<script src="assets/js/anvinest-branding.js?v=20260524-tenant-brand-r16"></script>
+<script src="assets/js/anvinest-auth.js?v=20260524-tenant-brand-r16"></script>
 
 <script>
 let allInspections = [];
@@ -537,6 +537,7 @@ async function loadAll() {
 function isDeveloper() {
   try {
     const u = window.__anvAuth || {};
+    if (u.developer === true) return true;
     if (u.user && u.user.getIdTokenResult) {
       // We don't have ready access to the parsed claims here; the
       // anvinest-auth.js listener caches role/org but not the
@@ -579,6 +580,8 @@ function renderDevTenantList(tenants) {
     return;
   }
   const baseUrl = window.location.origin;
+  let activeOrg = '';
+  try { activeOrg = localStorage.getItem('inspect_dev_active_org_id') || ''; } catch (_) {}
   const rows = tenants.map(function (t) {
     const max = t.maxUsers || {};
     const created = t.createdAt ? new Date(t.createdAt).toLocaleDateString('th-TH', { day:'numeric', month:'short', year:'2-digit' }) : '—';
@@ -587,6 +590,7 @@ function renderDevTenantList(tenants) {
                    : '#64748b';
     const magicUrl = baseUrl + '/?org=' + encodeURIComponent(t.orgId);
     const magicUrlEsc = magicUrl.replace(/'/g, "\\'");
+    const isActive = activeOrg === t.orgId;
     return '' +
       '<tr>' +
       '  <td style="font-family:monospace;font-size:12px;color:var(--anv-brand-2,#0F4E49);font-weight:600">' + esc(t.orgId) + '</td>' +
@@ -597,6 +601,11 @@ function renderDevTenantList(tenants) {
         (max.inspector || 0) + ' / ' + (max.manager || 0) + ' / ' + (max.admin || 0) +
       '  </td>' +
       '  <td style="white-space:nowrap">' +
+        '<button class="btn btn-sm ' + (isActive ? 'btn-primary' : 'btn-outline') + '" style="font-size:11px;padding:4px 10px;margin-right:4px"' +
+        ' onclick="setDeveloperActiveTenant(\'' + esc(t.orgId).replace(/\x27/g, '\\x27') + '\', \'' + esc(t.name || t.orgId).replace(/\x27/g, '\\x27') + '\')"' +
+        ' title="สลับมุมมองระบบไปยัง tenant นี้สำหรับบัญชี developer">' +
+          (isActive ? '✓ Active' : 'Use') +
+        '</button>' +
         '<button class="btn btn-outline btn-sm" style="font-size:11px;padding:4px 10px;margin-right:4px"' +
         ' onclick="copyMagicUrl(this, \'' + magicUrlEsc + '\')"' +
         ' title="คัดลอกลิงก์ส่งให้ทีมของ ' + esc(t.name || t.orgId) + '">' +
@@ -629,9 +638,24 @@ function renderDevTenantList(tenants) {
     '  <tbody>' + rows + '</tbody>' +
     '</table>' +
     '<div style="margin-top:10px;padding:10px 14px;background:var(--anv-page,#F6F8F7);border:1px dashed var(--anv-line,#DBE4E2);border-radius:4px;font-size:11px;color:var(--text-muted);line-height:1.5">' +
+    '  <b>Active tenant:</b> ' + esc(activeOrg || (window.__anvAuth && window.__anvAuth.organizationId) || 'home org') + ' · กด <b>Use</b> เพื่อให้หน้า Rooms / Dashboard / Print ใช้ข้อมูลและโลโก้ของ tenant นั้นสำหรับบัญชี developer.<br>' +
     '  💡 <b>Magic URL</b> — ส่งลิงก์ใน column นี้ให้ admin ของ tenant แต่ละราย เพื่อแชร์ต่อให้ทีม. ' +
     '  เมื่อทีมเข้าผ่านลิงก์แล้วสมัครสมาชิก ระบบจะ pre-tag คำขอเข้าใช้งานเข้ากับ tenant ถูกต้อง — admin ของ tenant นั้นจะเห็น pending row โดยอัตโนมัติ.' +
     '</div>';
+}
+
+function setDeveloperActiveTenant(orgId, tenantName) {
+  if (!/^org_[a-z0-9_-]{2,32}$/.test(String(orgId || ''))) {
+    showToast('Tenant ID ไม่ถูกต้อง', 'error');
+    return;
+  }
+  try {
+    localStorage.setItem('inspect_dev_active_org_id', orgId);
+    localStorage.setItem('inspect_current_org_id', orgId);
+  } catch (_) {}
+  if (window.__anvAuth) window.__anvAuth.organizationId = orgId;
+  showToast('สลับไปทดสอบ tenant: ' + (tenantName || orgId), 'success');
+  setTimeout(function () { window.location.reload(); }, 550);
 }
 
 // 2026-05-22 (Phase A.3) — Send Magic URL via developer's email
@@ -1466,7 +1490,7 @@ function showToast(msg, type = 'default') {
   renderPreview();
 })();
 </script>
-<script src="assets/js/anvinest-nav.js?v=20260524-sidebar-logo-r15"></script>
+<script src="assets/js/anvinest-nav.js?v=20260524-tenant-brand-r16"></script>
 
 <!-- ─── PiChang platform attribution (Phase 1 design refresh) ─── -->
 <footer class="pi-powered-by">

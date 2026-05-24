@@ -636,7 +636,23 @@ function _currentUid() {
 // — callers that need a real value must surface the error to the user
 // (Phase 7 will tighten this further).
 let _cachedOrgId = '';
+function _isDeveloperUser() {
+  if (typeof window === 'undefined') return false;
+  const authCache = window.__anvAuth || {};
+  const claims = window.__anvAuthClaims || {};
+  return authCache.developer === true || claims.developer === true;
+}
+
+function _developerOrgOverride() {
+  if (typeof window === 'undefined' || !window.localStorage) return '';
+  if (!_isDeveloperUser()) return '';
+  const override = window.localStorage.getItem('inspect_dev_active_org_id') || '';
+  return /^org_[a-z0-9_-]{2,32}$/.test(override) ? override : '';
+}
+
 function _currentOrgId() {
+  const devOverride = _developerOrgOverride();
+  if (devOverride) return devOverride;
   if (_cachedOrgId) return _cachedOrgId;
   try {
     if (auth && auth.currentUser) {
@@ -695,6 +711,14 @@ async function _refreshCurrentOrgId() {
   try {
     // Wait for auth restoration first — critical on cold page opens.
     await _awaitAuthSettled();
+    const devOverride = _developerOrgOverride();
+    if (devOverride) {
+      _cachedOrgId = devOverride;
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem('inspect_current_org_id', devOverride);
+      }
+      return devOverride;
+    }
     if (auth && auth.currentUser && typeof auth.currentUser.getIdTokenResult === 'function') {
       const res = await auth.currentUser.getIdTokenResult();
       const orgId = res && res.claims && res.claims.organizationId;

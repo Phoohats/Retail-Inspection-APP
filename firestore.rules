@@ -237,7 +237,7 @@ service cloud.firestore {
     match /config/{docId} {
       // Branding is org-scoped — fall back to read-any for system defaults
       allow read:  if isAuthed();
-      allow write: if isAdmin();
+      allow write: if isDeveloper();
     }
 
     // ──────────────────────────── tenants (Phase B) ───────────────────
@@ -251,6 +251,13 @@ service cloud.firestore {
       allow list: if isDeveloper();
       allow create, update: if isDeveloper();
       allow delete: if false;
+
+      // Tenant-scoped white-label settings. This keeps customer logos,
+      // colors, and report headers from leaking across tenants.
+      match /config/{docId} {
+        allow read:  if isDeveloper() || (isAuthed() && callerOrg() == orgId);
+        allow write: if isDeveloper() || (isAdmin() && callerOrg() == orgId);
+      }
     }
 
     // ──────────────────────────── catch-all DENY ──────────────────────

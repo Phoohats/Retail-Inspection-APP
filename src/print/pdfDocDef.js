@@ -55,23 +55,24 @@
 
   // ── 2026-05-19 Round 5: branding tokens ───────────────────────
   // Read the current branding (from root.AnvBranding, populated
-  // from Firestore /config/branding via the loader). Fall back to
-  // Anvinest defaults so the PDF renders even if branding hasn't
+  // from tenant-scoped Firestore branding via the loader). Fall back to
+  // PiChang defaults so the PDF renders even if branding hasn't
   // loaded yet (e.g. first-time use, offline cold-start).
   // (root === globalThis in the module-load IIFE, so this works in
   //  the browser and in any vm-sandbox test fixture.)
   function _brand() {
     const b = (root.AnvBranding && root.AnvBranding.read())
       || {};
+    const defaultLogo = (root.AnvBranding && root.AnvBranding.DEFAULT_LOGO_SVG) || '';
     return {
-      primary:       b.primary   || '#176A61',
-      secondary:     b.secondary || '#0F4E49',
-      gold:          b.gold      || '#B88A44',
-      tint:          _hexAlpha(b.primary || '#176A61', 0.08),
-      soft:          _hexAlpha(b.primary || '#176A61', 0.14),
-      companyNameEn: b.companyNameEn || 'ANVINEST',
-      subtitle:      b.subtitle || 'Development Partners',
-      logoDataUrl:   b.logoDataUrl || '',
+      primary:       b.primary   || '#2C7D7B',
+      secondary:     b.secondary || '#0D1D3D',
+      gold:          b.gold      || '#D4AF37',
+      tint:          _hexAlpha(b.primary || '#2C7D7B', 0.08),
+      soft:          _hexAlpha(b.primary || '#2C7D7B', 0.14),
+      companyNameEn: b.companyNameEn || 'PiChang Inspect',
+      subtitle:      b.subtitle || 'by BuildFlow',
+      logoDataUrl:   b.logoDataUrl || defaultLogo,
       appName:       b.appName || 'Retail Inspection'
     };
   }

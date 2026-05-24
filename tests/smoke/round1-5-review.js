@@ -55,7 +55,7 @@ for (const [name, html] of PAGES) {
 
 // pdfDocDef fallback story
 check('pdfdef-fallback', 'P1',
-  /b\.primary\s*\|\|\s*['"]#176A61['"]/.test(pdfDoc),
+  /b\.primary\s*\|\|\s*['"]#2C7D7B['"]/.test(pdfDoc),
   'pdfDocDef bakes Anvinest defaults — works even when branding not loaded');
 
 // ── ENGINEER-REVIEWER LENS ────────────────────────────────────────
@@ -85,7 +85,7 @@ check('branding-listener-safe', 'P2',
 
 // Reset clears both localStorage AND Firestore
 check('branding-reset-cleans-both', 'P1',
-  /resetBranding[\s\S]{0,500}localStorage\.removeItem[\s\S]{0,400}\.doc\(DOC_ID\)\.delete/.test(branding),
+  /resetBranding[\s\S]{0,500}localStorage\.removeItem[\s\S]{0,400}ref\.delete/.test(branding),
   'reset() clears both localStorage AND deletes Firestore doc');
 
 // Drawer overlay z-index hierarchy

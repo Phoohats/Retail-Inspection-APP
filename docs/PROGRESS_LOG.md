@@ -3842,3 +3842,33 @@ Post-deploy update (2026-05-24 Bangkok):
 - `npm run deploy:functions`: PASS. All 15 Cloud Functions updated in `us-central1`.
 - `npm run deploy:hosting`: PASS. Hosting released successfully.
 - Live verify: `https://retail-inspection-app-9783d.web.app/manager.html` returned HTTP 200 and contains `20260524-sidebar-logo-r15`.
+
+
+## 2026-05-24 - Codex - Developer active tenant + tenant-scoped report branding
+
+Phase: Multi-tenant QA / white-label architecture correction
+
+Changed:
+- `assets/js/anvinest-auth.js`: cached the `developer:true` custom claim into `window.__anvAuth.developer` so front-end developer-only helpers can act without another token parse.
+- `manager.html`: added a developer-only `Use` action in the Tenant Console. Selecting a tenant stores `inspect_dev_active_org_id`, mirrors `inspect_current_org_id`, and reloads so Rooms / Dashboard / Print test that tenant's data context.
+- `src/data/firestore.js`: `_currentOrgId()` and `_refreshCurrentOrgId()` now prefer `inspect_dev_active_org_id` only for developer accounts. Normal users remain bound to their custom-claim `organizationId`.
+- `assets/js/anvinest-branding.js`: moved customer branding from global `/config/branding` to tenant-scoped `/tenants/{orgId}/config/branding`, with per-tenant localStorage keys. `org_anvinest` can still fall back to the legacy global doc for migration compatibility.
+- `firestore.rules`: added tenant-scoped branding rules. Admins can read/write only their own tenant branding; developers can read/write any tenant branding. Legacy `/config/{docId}` is now developer-write only.
+- `src/print/pdfDocDef.js`, `inspect.html`: Print/PDF/Excel fallback brand is now PiChang Inspect, not Anvinest. Customer-specific report headers come from the active tenant's branding doc.
+- Bumped all five HTML entrypoints to cache key `v=20260524-tenant-brand-r16`.
+
+Architecture note:
+- The user's developer email already has server-side cross-tenant authority through `developer:true`; the missing layer was a client-side active tenant selector for testing.
+- Branding must be tenant-scoped. A global branding document makes every report look like the same customer and is incorrect for white-label / multi-company use.
+- Correct mental model: `organizationId` selects the data bucket; `tenants/{orgId}/config/branding` selects that bucket's logo, colors, and report header.
+
+Tests:
+- `npm run check:syntax`: PASS.
+- `npm run check`: PASS; known concurrent-edit risks unchanged.
+- `npm run check:rules`: PASS, 161/161. New tenant branding rule tests passed.
+
+Deploy:
+- `npm run deploy:rules`: PASS. Firestore rules and storage rules released to `retail-inspection-app-9783d`.
+- `npm run deploy:hosting`: PASS. Hosting released successfully.
+- Live verify: `https://retail-inspection-app-9783d.web.app/manager.html` returned HTTP 200 and contains `20260524-tenant-brand-r16`, `inspect_dev_active_org_id`, and `/tenants/{orgId}/config/branding`.
+- Live verify: `https://retail-inspection-app-9783d.web.app/src/data/firestore.js?v=20260524-tenant-brand-r16` returned HTTP 200 and contains `_developerOrgOverride()`.

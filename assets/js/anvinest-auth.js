@@ -36,7 +36,8 @@
     user: null,
     email: '',
     organizationId: '',
-    role: ''
+    role: '',
+    developer: false
   };
 
   // ── UI injection ──────────────────────────────────────────
@@ -422,7 +423,7 @@
   // ── Auth state listener (unchanged from Phase 2.5) ───────
   auth.onAuthStateChanged(async function (user) {
     if (!user) {
-      window.__anvAuth = { user: null, email: '', organizationId: '', role: '' };
+      window.__anvAuth = { user: null, email: '', organizationId: '', role: '', developer: false };
       try { localStorage.removeItem('inspect_current_org_id'); } catch (_) {}
       hideWaitingBanner();
       updateButton();
@@ -450,7 +451,8 @@
         user: user,
         email: user.email || '',
         organizationId: claims.organizationId || '',
-        role: claims.role || ''
+        role: claims.role || '',
+        developer: claims.developer === true
       };
       if (claims.organizationId) {
         try { localStorage.setItem('inspect_current_org_id', claims.organizationId); } catch (_) {}
