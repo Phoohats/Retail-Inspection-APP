@@ -32,10 +32,12 @@ catch (_) {
 }
 if (!admin.apps.length) admin.initializeApp({ projectId: 'retail-inspection-app-9783d' });
 
-const ALLOWED_ROLES = ['admin', 'manager', 'inspector', 'contractor', 'viewer'];
+const ALLOWED_ROLES = ['developer', 'admin', 'manager', 'inspector', 'contractor', 'viewer'];
 const ORG_REGEX = /^org_[a-z0-9_-]{2,32}$/;
 
-const [, , email, role = 'inspector', organizationId = 'org_anvinest'] = process.argv;
+const [, , email, roleRaw = 'inspector', organizationIdRaw = 'org_anvinest'] = process.argv;
+const role = String(roleRaw || 'inspector').toLowerCase();
+const organizationId = role === 'developer' ? 'org_builtflow' : organizationIdRaw;
 
 if (!email) {
   console.error('Usage: node scripts/admin-set-claims.js <email> [role] [organizationId]');
@@ -67,9 +69,16 @@ if (!ORG_REGEX.test(organizationId)) {
     }
     throw e;
   }
-  await admin.auth().setCustomUserClaims(user.uid, { organizationId, role });
+  const claims = { organizationId, role };
+  if (role === 'developer') {
+    claims.developer = true;
+    claims.expiresAt = 0;
+  }
+  await admin.auth().setCustomUserClaims(user.uid, claims);
   await admin.firestore().collection('users').doc(user.uid).set({
     organizationId, role, email,
+    developer: role === 'developer' ? true : admin.firestore.FieldValue.delete(),
+    expiresAt: role === 'developer' ? 0 : admin.firestore.FieldValue.delete(),
     updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     updatedBy: 'admin-set-claims-script'
   }, { merge: true });

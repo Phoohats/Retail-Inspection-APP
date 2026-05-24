@@ -538,13 +538,15 @@ function isDeveloper() {
   try {
     const u = window.__anvAuth || {};
     if (u.developer === true) return true;
+    if (u.role === 'developer' || u.organizationId === 'org_builtflow') return true;
     if (u.user && u.user.getIdTokenResult) {
       // We don't have ready access to the parsed claims here; the
       // anvinest-auth.js listener caches role/org but not the
       // developer flag. Read from the most recently dispatched
       // anv:auth-changed payload instead — stashed on window.
     }
-    return !!(window.__anvAuthClaims && window.__anvAuthClaims.developer === true);
+    const claims = window.__anvAuthClaims || {};
+    return !!(claims.developer === true || claims.role === 'developer' || claims.organizationId === 'org_builtflow');
   } catch (_) { return false; }
 }
 
@@ -832,6 +834,7 @@ async function submitCreateTenant() {
 
 // ── Phase 2.5+ user management (admin only) ─────────────────
 const ROLE_OPTIONS = [
+  { value: 'developer', label: 'Developer' },
   { value: 'inspector', label: 'Inspector' },
   { value: 'manager',   label: 'Manager' },
   { value: 'admin',     label: 'Admin' },
@@ -956,14 +959,20 @@ function userRow(u, isPending) {
       requestedAt = d.toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' });
     }
   }
-  const defaultRole = isPending ? 'inspector' : (u.role || 'inspector');
-  const opts = ROLE_OPTIONS.map(r =>
+  const defaultRole = (u.developer === true || u.role === 'developer')
+    ? 'developer'
+    : (isPending ? 'inspector' : (u.role || 'inspector'));
+  const selectedDeveloperRole = defaultRole === 'developer';
+  const roleOptions = isDeveloper()
+    ? ROLE_OPTIONS
+    : ROLE_OPTIONS.filter(function (r) { return r.value !== 'developer'; });
+  const opts = roleOptions.map(r =>
     '<option value="' + r.value + '"' + (defaultRole === r.value ? ' selected' : '') + '>'
     + r.label + '</option>'
   ).join('');
   // Current expiresAt (millis). 0 = lifetime.
   const currExp = Number(u.expiresAt || 0);
-  const isLifetime = currExp === 0;
+  const isLifetime = selectedDeveloperRole || currExp === 0;
   const expDateStr = isLifetime ? '' : new Date(currExp).toISOString().split('T')[0];
   const expHumanStr = isLifetime
     ? 'ไม่หมดอายุ'
@@ -975,7 +984,7 @@ function userRow(u, isPending) {
   // them. Non-dev callers never see these rows at all because
   // cloudFn_listUsers filters them out — this guard is the
   // belt-and-braces for dev callers viewing their own peers.
-  const isDevRow = u.developer === true;
+  const isDevRow = u.developer === true || selectedDeveloperRole;
   const devBadge = isDevRow
     ? ' <span style="display:inline-block;padding:1px 7px;border-radius:2px;'
       + 'font-size:9px;font-weight:700;letter-spacing:0.16em;'
@@ -983,8 +992,11 @@ function userRow(u, isPending) {
       + 'margin-left:6px;vertical-align:1px" title="Platform developer — system-level role">'
       + '🛡 DEVELOPER</span>'
     : '';
-  const lockedAttr = isDevRow ? ' disabled style="opacity:0.55;cursor:not-allowed"' : '';
-  const lockedTitle = isDevRow ? ' title="Developer accounts are managed via scripts/promote-to-developer.js"' : '';
+  const lockedAttr = '';
+  const lockedTitle = '';
+  const developerExpiryAttr = selectedDeveloperRole
+    ? ' disabled style="opacity:0.55;cursor:not-allowed" title="Developer role is always lifetime"'
+    : '';
 
   const actionBtn = isPending
     ? '<button class="btn btn-success btn-sm" onclick="handleApproveUser(\'' + u.id + '\')"' + lockedAttr + lockedTitle + '>Approve</button>'
@@ -1003,7 +1015,10 @@ function userRow(u, isPending) {
   const pendingOrgBadge = (isPending && u.pendingOrgId)
     ? ' · <span style="color:var(--anv-brand-2,#0F4E49);font-weight:600;font-family:monospace;font-size:11px">requested: ' + esc(u.pendingOrgId) + '</span>'
     : '';
-  const orgSelect = buildOrgSelect(u, lockedAttr, lockedTitle);
+  const orgSelect = buildOrgSelect(Object.assign({}, u, {
+    role: defaultRole,
+    organizationId: selectedDeveloperRole ? 'org_builtflow' : u.organizationId
+  }), lockedAttr, lockedTitle);
   const orgMeta = (u.organizationId || u.pendingOrgId)
     ? ' / ' + esc(u.organizationId || u.pendingOrgId)
     : '';
@@ -1020,13 +1035,13 @@ function userRow(u, isPending) {
     +     (isDevRow ? ' · <span style="color:var(--anv-gold,#B88A44);font-weight:600">cross-tenant platform owner</span>' : '')
     +   '</div>'
     + '</div>'
-    + '<select id="role-sel-' + u.id + '" class="form-select user-row-role"' + lockedAttr + lockedTitle + '>' + opts + '</select>'
+    + '<select id="role-sel-' + u.id + '" class="form-select user-row-role" onchange="handleUserRoleChange(\'' + u.id + '\')"' + lockedAttr + lockedTitle + '>' + opts + '</select>'
     + orgSelect
     + '<input type="date" id="exp-date-' + u.id + '" class="form-input user-row-date" value="' + expDateStr + '"'
-    +   (isDevRow ? lockedAttr + lockedTitle : ' onchange="document.getElementById(\'exp-life-' + u.id + '\').checked=false" title="วันที่หมดอายุ"') + '>'
-    + '<label class="user-row-lifetime" title="' + (isDevRow ? 'Developers get lifetime by default' : 'Lifetime — ไม่หมดอายุ') + '">'
-    +   '<input type="checkbox" id="exp-life-' + u.id + '"' + (isLifetime ? ' checked' : '')
-    +   (isDevRow ? lockedAttr : ' onchange="if(this.checked) document.getElementById(\'exp-date-' + u.id + '\').value=&quot;&quot;"') + '>'
+    +   (developerExpiryAttr || ' onchange="document.getElementById(\'exp-life-' + u.id + '\').checked=false" title="วันที่หมดอายุ"') + '>'
+    + '<label class="user-row-lifetime" title="' + (selectedDeveloperRole ? 'Developer role is always lifetime' : 'Lifetime — ไม่หมดอายุ') + '">'
+    +   '<input type="checkbox" id="exp-life-' + u.id + '"' + ((isLifetime || selectedDeveloperRole) ? ' checked' : '')
+    +   (selectedDeveloperRole ? ' disabled' : ' onchange="if(this.checked) document.getElementById(\'exp-date-' + u.id + '\').value=&quot;&quot;"') + '>'
     +   '<span>∞</span>'
     + '</label>'
     + '<div class="user-row-actions">' + actionBtn + '</div>'
@@ -1035,7 +1050,9 @@ function userRow(u, isPending) {
 
 function buildOrgSelect(u, lockedAttr, lockedTitle) {
   if (!isDeveloper()) return '';
-  const currentOrg = u.organizationId || u.pendingOrgId || (window.__anvAuth && window.__anvAuth.organizationId) || '';
+  const currentOrg = (u.role === 'developer')
+    ? 'org_builtflow'
+    : (u.organizationId || u.pendingOrgId || (window.__anvAuth && window.__anvAuth.organizationId) || '');
   const knownOrgIds = allTenants.map(function (t) { return t.orgId; });
   const syntheticCurrent = currentOrg && knownOrgIds.indexOf(currentOrg) === -1
     ? [{ orgId: currentOrg, name: currentOrg }]
@@ -1049,6 +1066,40 @@ function buildOrgSelect(u, lockedAttr, lockedTitle) {
     return '<option value="' + esc(t.orgId) + '"' + (currentOrg === t.orgId ? ' selected' : '') + '>' + esc(label) + '</option>';
   }).join('');
   return '<select id="org-sel-' + u.id + '" class="form-select user-row-org"' + lockedAttr + lockedTitle + ' title="Company / tenant bucket">' + opts + '</select>';
+}
+
+function handleUserRoleChange(uid) {
+  const roleEl = document.getElementById('role-sel-' + uid);
+  const dateEl = document.getElementById('exp-date-' + uid);
+  const lifeEl = document.getElementById('exp-life-' + uid);
+  const orgEl = document.getElementById('org-sel-' + uid);
+  const isDevRole = roleEl && roleEl.value === 'developer';
+  if (isDevRole) {
+    if (dateEl) {
+      dateEl.value = '';
+      dateEl.disabled = true;
+      dateEl.style.opacity = '0.55';
+      dateEl.style.cursor = 'not-allowed';
+      dateEl.title = 'Developer role is always lifetime';
+    }
+    if (lifeEl) {
+      lifeEl.checked = true;
+      lifeEl.disabled = true;
+    }
+    if (orgEl) {
+      const hasBuiltflow = Array.from(orgEl.options || []).some(function (o) { return o.value === 'org_builtflow'; });
+      if (hasBuiltflow) orgEl.value = 'org_builtflow';
+    }
+    showToast('Developer role = Builtflow + Lifetime อัตโนมัติ', 'success');
+  } else {
+    if (dateEl) {
+      dateEl.disabled = false;
+      dateEl.style.opacity = '';
+      dateEl.style.cursor = '';
+      dateEl.title = 'วันที่หมดอายุ';
+    }
+    if (lifeEl) lifeEl.disabled = false;
+  }
 }
 
 // Read role + expiresAt from a row's inputs. expiresAt = 0 means lifetime
@@ -1067,7 +1118,10 @@ function _readUserRowInputs(uid) {
     if (!isNaN(d.getTime())) expiresAt = d.getTime();
   }
   const orgInput = document.getElementById('org-sel-' + uid);
-  const organizationId = orgInput ? String(orgInput.value || '').trim() : '';
+  const organizationId = role === 'developer'
+    ? 'org_builtflow'
+    : (orgInput ? String(orgInput.value || '').trim() : '');
+  if (role === 'developer') expiresAt = 0;
   return { role: role, expiresAt: expiresAt, organizationId: organizationId };
 }
 

@@ -51,6 +51,8 @@ check('2.5.2 rules check role for unlock/manager pathway',
   /isManager\(\)/.test(rules));
 check('2.5.2 rules check role for admin',
   /isAdmin\(\)/.test(rules));
+check('2.5.2 Builtflow org is platform admin in rules',
+  /callerOrg\(\)\s*==\s*"org_builtflow"/.test(rules) && /callerRole\(\)\s*==\s*"developer"/.test(rules));
 check('2.5.2 auditLogs create blocked client-side (only Cloud Fn)',
   /match\s+\/auditLogs\/\{[\s\S]{0,300}?allow\s+create\s*:\s*if\s+false/.test(rules));
 check('2.5.2 auditLogs update/delete blocked',
@@ -77,6 +79,10 @@ check('2.5.4 adminSetUserClaims defined',
   /exports\.adminSetUserClaims\s*=/.test(fnIndex));
 check('2.5.4 adminSetUserClaims rejects non-admin caller',
   /adminSetUserClaims[\s\S]{0,800}?(role[\s\S]{0,15}[!=]==?\s*['"]admin['"]|assertRole[\s\S]{0,50}admin)/.test(fnIndex));
+check('2.5.4 functions treat Builtflow org as platform admin',
+  /BUILTFLOW_ORG_ID\s*=\s*"org_builtflow"/.test(fnIndex) && /function\s+isPlatformAdminToken/.test(fnIndex));
+check('2.5.4 Developer role forces lifetime and developer claim',
+  /role\s*===\s*"developer"[\s\S]{0,260}expiresAt\s*=\s*0/.test(fnIndex) && /claims\.developer\s*=\s*true/.test(fnIndex));
 
 // ────────── Phase 2.5.5 — Migration script ──────────
 check('2.5.5 scripts/migrate-add-orgid.js exists',
@@ -109,6 +115,8 @@ check('2.5.6 manager.html supports developer Shadow tenant testing',
   /setDeveloperShadowTenant/.test(managerHtml) && /inspect_dev_brand_org_id/.test(managerHtml));
 check('2.5.6 branding engine separates active data org from brand org',
   /function\s+_brandingOrgId\s*\(/.test(brandingJs) && /templateContext/.test(brandingJs) && /renderTemplate/.test(brandingJs));
+check('2.5.6 manager UI offers Developer role with automatic lifetime handling',
+  /value:\s*'developer'/.test(managerHtml) && /handleUserRoleChange/.test(managerHtml) && /org_builtflow/.test(managerHtml));
 
 // ────────── Phase 2.5.7 — functional: _currentOrgId behavior ──────────
 function loadCtx() {

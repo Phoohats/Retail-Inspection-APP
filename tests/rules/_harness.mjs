@@ -128,4 +128,6 @@ export const claims = {
   // (bare developer — exercises the cross-tenant code path harder).
   developerA: { organizationId: 'orgA', role: 'admin', developer: true },
   developerBare: { developer: true },
+  builtflowAdmin: { organizationId: 'org_builtflow', role: 'admin' },
+  developerRole: { organizationId: 'org_builtflow', role: 'developer', expiresAt: 0 },
 };

@@ -55,6 +55,16 @@ test('developer can read inspection in a foreign org', async () => {
   await assertSucceeds(getDoc(doc(db, 'inspections/insp_orgB_dev')));
 });
 
+test('Builtflow org member can read inspection in a foreign org', async () => {
+  const db = await asUser('builtflowAdmin', claims.builtflowAdmin);
+  await assertSucceeds(getDoc(doc(db, 'inspections/insp_orgB_dev')));
+});
+
+test('role=developer can read inspection in a foreign org', async () => {
+  const db = await asUser('developerRole', claims.developerRole);
+  await assertSucceeds(getDoc(doc(db, 'inspections/insp_orgB_dev')));
+});
+
 test('developer can read defect in a foreign org', async () => {
   const db = await asUser('devUser', claims.developerA);
   await assertSucceeds(getDoc(doc(db, 'defects/def_orgB_dev')));

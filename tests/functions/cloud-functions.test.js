@@ -53,6 +53,8 @@ const callerAdminA       = { uid: 'admin',   token: { role: 'admin',     organiz
 // Phase A — system-level developer flag. Additive; preserves home org.
 const callerDeveloperA   = { uid: 'devA',    token: { role: 'admin',     organizationId: 'orgA', developer: true } };
 const callerDeveloperBare = { uid: 'devBare', token: { developer: true } };
+const callerBuiltflowAdmin = { uid: 'builtflowAdmin', token: { role: 'admin', organizationId: 'org_builtflow' } };
+const callerDeveloperRole = { uid: 'developerRole', token: { role: 'developer', organizationId: 'org_builtflow', expiresAt: 0 } };
 const callerManagerB     = { uid: 'bob',     token: { role: 'manager',   organizationId: 'orgB' } };
 const callerNoOrg        = { uid: 'ghost',   token: { role: 'manager' } };           // pre-fix: passed
 const callerAnonymous    = null;                                                       // pre-fix: was treated as admin
@@ -294,6 +296,7 @@ const wrappedCreateTenant = ftest.wrap(functions.cloudFn_createTenant);
 const wrappedListTenants  = ftest.wrap(functions.cloudFn_listTenants);
 const wrappedListUsers    = ftest.wrap(functions.cloudFn_listUsers);
 const wrappedRequestAccess = ftest.wrap(functions.cloudFn_requestAccess);
+const wrappedApproveUser = ftest.wrap(functions.cloudFn_approveUser);
 const wrappedUpdateUserRole = ftest.wrap(functions.cloudFn_updateUserRole);
 
 // Each tenant test uses its own org id so re-runs are idempotent
@@ -398,6 +401,16 @@ test('createTenant rejects invalid package', async () => {
   );
 });
 
+test('createTenant rejects developer as tenant defaultRole', async () => {
+  await expectError(
+    wrappedCreateTenant({
+      data: { orgId: 'org_bad_default_role', name: 'X', defaultRole: 'developer' },
+      auth: callerDeveloperA,
+    }),
+    'invalid-argument'
+  );
+});
+
 test('createTenant rejects existing orgId (idempotency guard)', async () => {
   const orgId = 'org_dev_dup';
   try {
@@ -431,6 +444,21 @@ test('admin (non-developer) cannot list tenants', async () => {
     wrappedListTenants({ data: {}, auth: callerAdminA }),
     'permission-denied'
   );
+});
+
+test('Builtflow admin can list tenants without developer flag', async () => {
+  const orgId = 'org_builtflow_list_test';
+  try {
+    await wrappedCreateTenant({
+      data: { orgId, name: 'Builtflow Visible Tenant' },
+      auth: callerDeveloperA,
+    });
+    const res = await wrappedListTenants({ data: {}, auth: callerBuiltflowAdmin });
+    assert.equal(res.ok, true);
+    assert.ok(res.tenants.some((t) => t.orgId === orgId));
+  } finally {
+    await cleanupTenants([orgId]);
+  }
 });
 
 test('developer can list tenants — returns array of sanitised entries', async () => {
@@ -646,5 +674,91 @@ test('developer can manually move an active user into another tenant bucket', as
     Object.defineProperty(functionsAdmin, 'auth', originalAuth);
     await cleanupUsers([uid]);
     await cleanupTenants([orgId]);
+  }
+});
+
+test('non-platform admin cannot assign Developer role', async () => {
+  const originalAuth = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(functionsAdmin), 'auth');
+  const uid = 'blocked_developer_role';
+  Object.defineProperty(functionsAdmin, 'auth', {
+    configurable: true,
+    value: () => ({
+      getUser: async () => ({
+        uid,
+        customClaims: { organizationId: 'orgA', role: 'inspector', expiresAt: Date.now() + 86400000 },
+      }),
+      setCustomUserClaims: async () => {
+        assert.fail('setCustomUserClaims must not run for blocked developer-role assignment');
+      },
+    }),
+  });
+  try {
+    await db.collection('users').doc(uid).set({
+      email: 'blocked-dev@example.test',
+      organizationId: 'orgA',
+      role: 'inspector',
+      pendingApproval: false,
+    });
+    await db.collection('tenants').doc('org_builtflow').set({ name: 'Builtflow Co.,Ltd.' });
+    await expectError(
+      wrappedUpdateUserRole({
+        data: { uid, role: 'developer', expiresAt: Date.now() + 86400000 },
+        auth: callerAdminA,
+      }),
+      'permission-denied'
+    );
+  } finally {
+    Object.defineProperty(functionsAdmin, 'auth', originalAuth);
+    await cleanupUsers([uid]);
+  }
+});
+
+test('platform admin assigning Developer role forces Builtflow + lifetime + developer claim', async () => {
+  const originalAuth = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(functionsAdmin), 'auth');
+  const uid = 'developer_lifetime_user';
+  let writtenClaims = null;
+  Object.defineProperty(functionsAdmin, 'auth', {
+    configurable: true,
+    value: () => ({
+      getUser: async () => ({
+        uid,
+        customClaims: { organizationId: 'orgA', role: 'inspector', expiresAt: Date.now() + 86400000 },
+      }),
+      setCustomUserClaims: async (_uid, claims) => {
+        writtenClaims = { uid: _uid, claims };
+      },
+    }),
+  });
+  try {
+    await db.collection('tenants').doc('org_builtflow').set({ name: 'Builtflow Co.,Ltd.' });
+    await db.collection('users').doc(uid).set({
+      email: 'dev-lifetime@example.test',
+      organizationId: 'orgA',
+      role: 'inspector',
+      pendingApproval: false,
+    });
+    const res = await wrappedUpdateUserRole({
+      data: { uid, organizationId: 'orgA', role: 'developer', expiresAt: Date.now() + 86400000 },
+      auth: callerBuiltflowAdmin,
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.organizationId, 'org_builtflow');
+    assert.equal(res.role, 'developer');
+    assert.equal(res.expiresAt, 0);
+    assert.deepEqual(writtenClaims.claims, {
+      organizationId: 'org_builtflow',
+      role: 'developer',
+      expiresAt: 0,
+      developer: true,
+    });
+    const userDoc = (await db.collection('users').doc(uid).get()).data();
+    assert.equal(userDoc.organizationId, 'org_builtflow');
+    assert.equal(userDoc.role, 'developer');
+    assert.equal(userDoc.expiresAt, 0);
+    assert.equal(userDoc.developer, true);
+  } finally {
+    Object.defineProperty(functionsAdmin, 'auth', originalAuth);
+    await cleanupUsers([uid]);
+    await cleanupTenants(['org_builtflow']);
   }
 });

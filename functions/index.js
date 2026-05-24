@@ -5,6 +5,7 @@ const { onCall, HttpsError } = require("firebase-functions/v2/https");
 admin.initializeApp();
 const db = admin.firestore();
 const FieldValue = admin.firestore.FieldValue;
+const BUILTFLOW_ORG_ID = "org_builtflow";
 
 // 2026-05-22 (Phase 11.1 follow-up #4) — Authentication is now required
 // for every state-mutating cloudFn_*. The pre-fix `roleFrom()` defaulted
@@ -24,7 +25,7 @@ const FieldValue = admin.firestore.FieldValue;
 function assertRole(request, allowed) {
   const token = assertActiveAuth(request);
   const role = token.role || "viewer";
-  const isDev = token.developer === true;
+  const isDev = isPlatformAdminToken(token);
 
   // 2026-05-22 (Phase A — Developer role) — Developer is a system-level
   // role that bypasses tenant boundaries. The flag is additive: a dev
@@ -51,6 +52,12 @@ function assertActiveAuth(request) {
     throw new HttpsError("permission-denied", "User access expired.");
   }
   return token;
+}
+
+function isPlatformAdminToken(token = {}) {
+  return token.developer === true
+    || token.role === "developer"
+    || token.organizationId === BUILTFLOW_ORG_ID;
 }
 
 // Compare the document's organizationId to the caller's claim — call
@@ -393,7 +400,7 @@ const ALLOWED_AUDIT_EVENTS = [
   "unit_archived", "sign_off_executed", "pdf_generated"
 ];
 
-const ALLOWED_ROLES = ["admin", "manager", "inspector", "contractor", "viewer"];
+const ALLOWED_ROLES = ["developer", "admin", "manager", "inspector", "contractor", "viewer"];
 const ORG_ID_REGEX  = /^org_[a-z0-9_-]{2,32}$/;
 
 // Write-only audit log entry point. Clients cannot create auditLogs docs
@@ -517,6 +524,42 @@ function normalizeExpiresAt(value) {
   return n;
 }
 
+async function assertTenantExists(organizationId) {
+  const tenantSnap = await db.collection("tenants").doc(organizationId).get();
+  if (!tenantSnap.exists) {
+    throw new HttpsError("failed-precondition", "Selected tenant does not exist.");
+  }
+}
+
+function normalizeManagedRole(role) {
+  return String(role || "").trim().toLowerCase();
+}
+
+function resolveManagedAccess({ requestedRole, requestedExpiresAt, requestedOrganizationId, currentOrganizationId, isPlatformAdmin }) {
+  const role = normalizeManagedRole(requestedRole);
+  if (!ALLOWED_ROLES.includes(role)) {
+    throw new HttpsError("invalid-argument", "Bad role.");
+  }
+  let organizationId = requestedOrganizationId || currentOrganizationId || "";
+  let expiresAt = normalizeExpiresAt(requestedExpiresAt);
+  const developerRole = role === "developer";
+
+  if (developerRole) {
+    if (!isPlatformAdmin) {
+      throw new HttpsError("permission-denied", "Developer role is restricted to Builtflow platform admins.");
+    }
+    organizationId = BUILTFLOW_ORG_ID;
+    expiresAt = 0;
+  } else if (expiresAt === 0 && !isPlatformAdmin) {
+    throw new HttpsError("permission-denied",
+      "Lifetime access (expiresAt=0) is restricted to Builtflow platform admins.");
+  }
+
+  const claims = { organizationId, role, expiresAt };
+  if (developerRole) claims.developer = true;
+  return { organizationId, role, expiresAt, claims, developerRole };
+}
+
 // Approve a pending request OR change role of an existing user. Sets
 // custom claims (organizationId, role, expiresAt) + mirrors to
 // users/{uid}.
@@ -534,7 +577,7 @@ function normalizeExpiresAt(value) {
 //      "viewer" if no tenant doc exists. (Phase B prep.)
 exports.cloudFn_approveUser = onCall(async (request) => {
   const token = assertActiveAuth(request);
-  const isDev = token.developer === true;
+  const isDev = isPlatformAdminToken(token);
   const callerRole = token.role;
   if (!isDev && callerRole !== "admin") {
     throw new HttpsError("permission-denied", "Admin only.");
@@ -567,12 +610,9 @@ exports.cloudFn_approveUser = onCall(async (request) => {
     if (!ORG_ID_REGEX.test(requestedOrganizationId)) {
       throw new HttpsError("invalid-argument", "Bad organizationId.");
     }
-    const tenantSnap = await db.collection("tenants").doc(requestedOrganizationId).get();
-    if (!tenantSnap.exists) {
-      throw new HttpsError("failed-precondition", "Selected tenant does not exist.");
-    }
+    await assertTenantExists(requestedOrganizationId);
   }
-  const organizationId = isDev
+  let organizationId = isDev
     ? (requestedOrganizationId || pendingOrgId || adminOrg || "")
     : (pendingOrgId || adminOrg);
   if (!organizationId || !ORG_ID_REGEX.test(organizationId)) {
@@ -602,22 +642,27 @@ exports.cloudFn_approveUser = onCall(async (request) => {
   }
 
   // ─── Lifetime gate: only developer can grant expiresAt=0 ───
-  const expiresAt = normalizeExpiresAt(request.data.expiresAt);
-  if (expiresAt === 0 && !isDev) {
-    throw new HttpsError("permission-denied",
-      "Lifetime access (expiresAt=0) is restricted to developer role.");
-  }
+  const access = resolveManagedAccess({
+    requestedRole: role,
+    requestedExpiresAt: request.data.expiresAt,
+    requestedOrganizationId: role === "developer" ? BUILTFLOW_ORG_ID : organizationId,
+    currentOrganizationId: organizationId,
+    isPlatformAdmin: isDev
+  });
+  organizationId = access.organizationId;
+  await assertTenantExists(organizationId);
 
-  await admin.auth().setCustomUserClaims(uid, { organizationId, role, expiresAt });
+  await admin.auth().setCustomUserClaims(uid, access.claims);
   await db.collection("users").doc(uid).set({
-    organizationId, role, expiresAt,
+    organizationId, role: access.role, expiresAt: access.expiresAt,
+    developer: access.developerRole ? true : FieldValue.delete(),
     pendingApproval: false,
     pendingOrgId: "",  // ← Phase A.2: clear the Magic-URL marker once approved
     approvedBy: request.auth.uid,
     approvedAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp()
   }, { merge: true });
-  return { ok: true, uid, claims: { organizationId, role, expiresAt } };
+  return { ok: true, uid, claims: access.claims };
 });
 
 // Admin-only — change role and/or expiry of an existing user.
@@ -625,11 +670,12 @@ exports.cloudFn_approveUser = onCall(async (request) => {
 // preserved. Pass expiresAt=0 explicitly to extend to lifetime.
 exports.cloudFn_updateUserRole = onCall(async (request) => {
   const callerToken = assertActiveAuth(request);
-  const isDev = callerToken.developer === true;
+  const isDev = isPlatformAdminToken(callerToken);
   if (!isDev && callerToken.role !== "admin") {
     throw new HttpsError("permission-denied", "Admin only.");
   }
-  const { uid, role } = request.data || {};
+  const { uid } = request.data || {};
+  const role = normalizeManagedRole(request.data && request.data.role);
   if (!uid) throw new HttpsError("invalid-argument", "uid required.");
   if (!ALLOWED_ROLES.includes(role)) {
     throw new HttpsError("invalid-argument", "Bad role.");
@@ -644,48 +690,50 @@ exports.cloudFn_updateUserRole = onCall(async (request) => {
     throw new HttpsError("permission-denied",
       "Cross-tenant role updates require developer.");
   }
-  const expiresAt = ("expiresAt" in (request.data || {}))
-    ? normalizeExpiresAt(request.data.expiresAt)
-    : Number(claims.expiresAt || 0);
-
-  // Lifetime gate: only developer can grant or preserve lifetime.
-  if (expiresAt === 0 && !isDev) {
-    throw new HttpsError("permission-denied",
-      "Lifetime access (expiresAt=0) is restricted to developer role.");
-  }
-
   const requestedOrganizationId = isDev ? String(request.data.organizationId || "").trim() : "";
   let organizationId = claims.organizationId;
   if (requestedOrganizationId && requestedOrganizationId !== claims.organizationId) {
     if (!ORG_ID_REGEX.test(requestedOrganizationId)) {
       throw new HttpsError("invalid-argument", "Bad organizationId.");
     }
-    const tenantSnap = await db.collection("tenants").doc(requestedOrganizationId).get();
-    if (!tenantSnap.exists) {
-      throw new HttpsError("failed-precondition", "Selected tenant does not exist.");
-    }
+    await assertTenantExists(requestedOrganizationId);
     organizationId = requestedOrganizationId;
   }
+  const requestedExpiresAt = ("expiresAt" in (request.data || {}))
+    ? request.data.expiresAt
+    : Number(claims.expiresAt || 0);
+  const access = resolveManagedAccess({
+    requestedRole: role,
+    requestedExpiresAt,
+    requestedOrganizationId: role === "developer" ? BUILTFLOW_ORG_ID : organizationId,
+    currentOrganizationId: organizationId,
+    isPlatformAdmin: isDev
+  });
+  await assertTenantExists(access.organizationId);
 
   // Preserve the developer flag (admin can't strip it; only another dev
   // can revoke developer via a separate path).
-  const newClaims = { organizationId, role, expiresAt };
-  if (claims.developer === true) newClaims.developer = true;
+  const newClaims = access.claims;
+  if (claims.developer === true && !isDev) newClaims.developer = true;
+  if (claims.developer === true && role !== "developer" && isDev) delete newClaims.developer;
 
   await admin.auth().setCustomUserClaims(uid, newClaims);
   await db.collection("users").doc(uid).set({
-    organizationId, role, expiresAt,
+    organizationId: access.organizationId,
+    role: access.role,
+    expiresAt: access.expiresAt,
+    developer: access.developerRole ? true : FieldValue.delete(),
     updatedBy: request.auth.uid,
     updatedAt: FieldValue.serverTimestamp()
   }, { merge: true });
-  return { ok: true, uid, organizationId, role, expiresAt };
+  return { ok: true, uid, organizationId: access.organizationId, role: access.role, expiresAt: access.expiresAt };
 });
 
 // Admin-only — revoke access. Clears claims + marks revoked. The
 // users/{uid} doc is kept (not deleted) for audit history.
 exports.cloudFn_revokeUserAccess = onCall(async (request) => {
   const token = assertActiveAuth(request);
-  const isDev = token.developer === true;
+  const isDev = isPlatformAdminToken(token);
   if (!isDev && token.role !== "admin") {
     throw new HttpsError("permission-denied", "Admin only.");
   }
@@ -726,7 +774,7 @@ exports.cloudFn_revokeUserAccess = onCall(async (request) => {
 exports.cloudFn_listUsers = onCall(async (request) => {
   // 2026-05-22 (Phase A) — Developer can list cross-tenant.
   const token = assertActiveAuth(request);
-  const isDev = token.developer === true;
+  const isDev = isPlatformAdminToken(token);
   if (!isDev && token.role !== "admin") {
     throw new HttpsError("permission-denied", "Admin only.");
   }
@@ -812,9 +860,10 @@ exports.cloudFn_listUsers = onCall(async (request) => {
     }
   }
   function enrich(u) {
+    const claimSet = claimsByUid.get(u.uid) || {};
     return {
       ...u,
-      developer: (claimsByUid.get(u.uid) || {}).developer === true
+      developer: claimSet.developer === true || claimSet.role === "developer" || u.role === "developer"
     };
   }
   const enrichedActive  = active.map(enrich);
@@ -848,7 +897,7 @@ exports.cloudFn_listUsers = onCall(async (request) => {
 // into this org via the existing cloudFn_approveUser path.
 exports.cloudFn_createTenant = onCall(async (request) => {
   const token = assertActiveAuth(request);
-  if (token.developer !== true) {
+  if (!isPlatformAdminToken(token)) {
     throw new HttpsError("permission-denied", "Developer only.");
   }
   const d = request.data || {};
@@ -865,6 +914,9 @@ exports.cloudFn_createTenant = onCall(async (request) => {
   const defaultRole = String(d.defaultRole || "inspector").trim();
   if (!ALLOWED_ROLES.includes(defaultRole)) {
     throw new HttpsError("invalid-argument", "Bad defaultRole.");
+  }
+  if (defaultRole === "developer") {
+    throw new HttpsError("invalid-argument", "Tenant defaultRole cannot be developer.");
   }
   const max = d.maxUsers || {};
   const maxUsers = {
@@ -894,7 +946,7 @@ exports.cloudFn_createTenant = onCall(async (request) => {
 // to the wrong type.
 exports.cloudFn_listTenants = onCall(async (request) => {
   const token = assertActiveAuth(request);
-  if (token.developer !== true) {
+  if (!isPlatformAdminToken(token)) {
     throw new HttpsError("permission-denied", "Developer only.");
   }
   const snap = await db.collection("tenants").get();
@@ -919,26 +971,45 @@ exports.cloudFn_listTenants = onCall(async (request) => {
 // existing admin can promote / re-org / demote other users.
 exports.adminSetUserClaims = onCall(async (request) => {
   const token = assertActiveAuth(request);
-  if (token.role !== "admin") {
+  const isPlatformAdmin = isPlatformAdminToken(token);
+  if (!isPlatformAdmin && token.role !== "admin") {
     throw new HttpsError("permission-denied", "Admin only.");
   }
-  const { uid, organizationId, role } = request.data || {};
+  let { uid, organizationId, role } = request.data || {};
   if (!uid || typeof uid !== "string") {
     throw new HttpsError("invalid-argument", "uid is required.");
   }
+  role = normalizeManagedRole(role);
+  if (role === "developer") organizationId = BUILTFLOW_ORG_ID;
   if (!ORG_ID_REGEX.test(organizationId || "")) {
     throw new HttpsError("invalid-argument", "Bad organizationId.");
+  }
+  if (!isPlatformAdmin && organizationId !== token.organizationId) {
+    throw new HttpsError("permission-denied", "Cross-tenant claim changes require Builtflow platform admin.");
   }
   if (!ALLOWED_ROLES.includes(role)) {
     throw new HttpsError("invalid-argument", "Bad role.");
   }
-  await admin.auth().setCustomUserClaims(uid, { organizationId, role });
+  await assertTenantExists(organizationId);
+  const requestedExpiresAt = request.data && "expiresAt" in request.data
+    ? request.data.expiresAt
+    : (role === "developer" ? 0 : Date.now() + 365 * 24 * 60 * 60 * 1000);
+  const access = resolveManagedAccess({
+    requestedRole: role,
+    requestedExpiresAt,
+    requestedOrganizationId: organizationId,
+    currentOrganizationId: organizationId,
+    isPlatformAdmin
+  });
+  await admin.auth().setCustomUserClaims(uid, access.claims);
   // Mirror into users/{uid} for UI display + future "live" role lookups.
   await db.collection("users").doc(uid).set({
-    organizationId,
-    role,
+    organizationId: access.organizationId,
+    role: access.role,
+    expiresAt: access.expiresAt,
+    developer: access.developerRole ? true : FieldValue.delete(),
     updatedBy: request.auth.uid,
     updatedAt: FieldValue.serverTimestamp()
   }, { merge: true });
-  return { ok: true, claims: { organizationId, role } };
+  return { ok: true, claims: access.claims };
 });

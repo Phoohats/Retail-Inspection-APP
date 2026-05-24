@@ -3908,3 +3908,38 @@ Tests:
 Deploy:
 - `npm run deploy:hosting`: PASS. Firebase Hosting released to `https://retail-inspection-app-9783d.web.app`.
 - Firestore rules / Cloud Functions were not deployed in this entry because no rules/functions files changed.
+
+
+## 2026-05-24 - Codex - Builtflow platform admin + Developer lifetime access
+
+Phase: Multi-tenant User Management access control
+
+Changed:
+- `functions/index.js`: added `BUILTFLOW_ORG_ID` and `isPlatformAdminToken()` so users in `org_builtflow`, users with `role=developer`, or users with `developer:true` are treated as platform admins. Regular tenant admins remain scoped to their own `organizationId`.
+- `functions/index.js`: centralized User Management role/expiry/org normalization in `resolveManagedAccess()`. Selecting `Developer` now requires platform-admin authority, forces `organizationId=org_builtflow`, sets `expiresAt=0`, and writes `developer:true` into custom claims.
+- `functions/index.js`: updated approve/update/revoke/list/create-tenant/list-tenant/adminSetUserClaims flows to use the platform-admin helper. Tenant `defaultRole=developer` is explicitly rejected so new tenants cannot accidentally grant platform access by default.
+- `firestore.rules`: `isDeveloper()` now also recognizes `role=developer` and `organizationId=org_builtflow`, preserving strict regular-tenant isolation while letting Builtflow manage all tenant buckets.
+- `manager.html`: added `Developer` as a platform-admin-only role option. When selected, the UI auto-selects Builtflow, blanks/disables expiry date, checks/disables lifetime, and prevents manual expiry.
+- `scripts/admin-set-claims.js`: Developer role now forces Builtflow + lifetime + developer claim.
+- `scripts/patch-developer-lifetime.js`: added Admin SDK patch tool to find existing developer users and normalize them to Builtflow + lifetime. Dry-run by default; use `npm run patch:developers -- --apply` after Application Default Credentials or service-account credentials are available.
+- Tests updated for Builtflow platform access, `role=developer` rules access, non-platform denial of Developer assignment, Developer lifetime forcing, and tenant defaultRole guard.
+
+Architecture note:
+- Regular companies are isolated by defense-in-depth: Firestore rules check `organizationId`, Cloud Functions derive authority from trusted custom claims, and the Manager UI hides cross-tenant/Developer controls from non-platform users.
+- Builtflow is now the explicit platform-owner tenant. Any Builtflow account can support/test all tenants; this should be used only for internal developer/admin accounts.
+- Developer is a system role, not a tenant role. It must not be used as a tenant default role and must always be lifetime.
+
+Tests:
+- `npm run check:syntax`: PASS.
+- `git diff --check`: PASS, only existing Windows LF→CRLF warnings.
+- `npm run check:functions`: PASS, 35/35.
+- `npm run check:rules`: PASS, 163/163.
+- `npm run check`: PASS; existing known concurrent-edit risks unchanged.
+- `npm run patch:developers`: BLOCKED on this machine/session because Admin SDK has no Application Default Credentials or `GOOGLE_APPLICATION_CREDENTIALS` service-account path. The patch script is ready; run dry-run/apply after credentials are configured.
+
+Deploy:
+- `npm run deploy:rules`: PASS. Firestore rules and storage rules released.
+- `npm run deploy:functions`: PASS. All 15 Cloud Functions updated in `us-central1`.
+- `npm run deploy:hosting`: PASS. Hosting released to `https://retail-inspection-app-9783d.web.app`.
+- Live verify: `manager.html` returned HTTP 200 and contains Developer role UI, Builtflow org handling, and `handleUserRoleChange()`.
+- Post-review cleanup: simplified role normalization in `resolveManagedAccess()`, reran `node --check functions/index.js` and `npm run check:functions` (PASS 35/35), then redeployed functions successfully so production matches this commit.

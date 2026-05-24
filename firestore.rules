@@ -62,7 +62,11 @@ service cloud.firestore {
     // false (CEL trap protection — see Failure - Firestore CEL
     // missing custom claim).
     function isDeveloper() {
-      return isAuthed() && request.auth.token.get('developer', false) == true;
+      return isAuthed() && (
+        request.auth.token.get('developer', false) == true
+        || callerRole() == "developer"
+        || callerOrg() == "org_builtflow"
+      );
     }
     // NOTE — isContractor() was removed 2026-05-22 (Phase 11.1 follow-up).
     // The Phase 3 contractor flow will re-introduce it with the matching
