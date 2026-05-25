@@ -15,6 +15,8 @@ const docDef = read('src/print/pdfDocDef.js');
 const report = read('src/print/pdfReport.js');
 const share = read('src/print/pdfShare.js');
 const inspect = read('inspect.html');
+const excelExport = read('src/export/inspectionExcel.js');
+const inspectAndExcel = inspect + '\n' + excelExport;
 
 const results = [];
 function check(id, cond, msg) { results.push({ id, ok: Boolean(cond), msg }); }
@@ -78,13 +80,13 @@ check('sig-docDef-organization-line', docDef.includes('organization') && /fontSi
 check('inspect-diagnose-button', inspect.includes('id="diagPrintBtn"') && inspect.includes('diagnosePrintIssues'), 'inspect.html has 🔍 ตรวจ Print button wired to diagnose helper');
 check('inspect-loads-signature-adapter', inspect.includes('src/print/signatureAdapter.js'), 'inspect.html loads signatureAdapter before PDF modules');
 check('inspect-excel-signature-section',
-  /function excelSignatureRows\(\)/.test(inspect) && (inspect.includes('ลายเซ็น / Signatures') || inspect.includes('Signatures')),
+  /function excelSignatureRows\(\)/.test(inspectAndExcel) && (inspectAndExcel.includes('ลายเซ็น / Signatures') || inspectAndExcel.includes('Signatures')),
   'Excel export includes signature section');
 check('inspect-excel-signature-org-column',
-  (inspect.includes('<th>หน่วยงาน</th>') || /<th>[^<]*Organization[^<]*<\/th>/i.test(inspect)) && /sig\.organization/.test(inspect),
+  (inspectAndExcel.includes('<th>หน่วยงาน</th>') || /<th>[^<]*Organization[^<]*<\/th>/i.test(inspectAndExcel)) && /sig\.organization/.test(inspectAndExcel),
   'Excel export includes signer organization column');
 check('inspect-excel-professional-layout',
-  /class="meta-table"/.test(inspect) && /class="summary"/.test(inspect) && /class="brand-line"/.test(inspect),
+  /class="meta-table"/.test(inspectAndExcel) && /class="summary"/.test(inspectAndExcel) && /class="brand-line"/.test(inspectAndExcel),
   'Excel export uses structured meta, summary, and brand header sections');
 check('docDef-brand-template-footer',
   /footerText/.test(docDef) && /_templateText/.test(docDef) && /renderTemplate/.test(docDef),
@@ -192,6 +194,7 @@ check('inspect-script-signatures', inspect.includes('src/print/signatureAdapter.
 check('inspect-script-docDef', inspect.includes('src/print/pdfDocDef.js'), 'inspect.html loads pdfDocDef');
 check('inspect-script-report', inspect.includes('src/print/pdfReport.js'), 'inspect.html loads pdfReport');
 check('inspect-script-share', inspect.includes('src/print/pdfShare.js'), 'inspect.html loads pdfShare');
+check('inspect-loads-excel-export', inspect.includes('src/export/inspectionExcel.js'), 'inspect.html loads extracted Excel export module');
 
 // Readiness guard — kills the P1 collectMeta null-deref
 check('inspect-readiness-guard', /async function printOrShare\(\)[\s\S]{0,400}!inspection\s*\|\|\s*!currentUnit/.test(inspect), 'printOrShare guards against null inspection/currentUnit (P1 fix)');

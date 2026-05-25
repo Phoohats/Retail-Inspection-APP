@@ -4090,3 +4090,35 @@ Architecture notes / next operator:
 - Public QR read is document-level get-only. It exposes the full submitted/signed inspection document to anyone who has the inspection document ID. If a stricter tokenized public report is required later, add a dedicated `publicInspectionViews/{token}` mirror document or Cloud Function instead of exposing the source document directly.
 - PDF logo race is handled client-side by waiting for branding and normalizing logo URLs. If `AnvBranding` later exposes an explicit ready promise, replace the short polling loop with that promise.
 - `submitInspection()` still returns a summary object, not the full saved inspection. Consumers that need `repairAssignee` should re-read by `inspectionId` after submit, which is the current UI pattern.
+
+## 2026-05-25 - Codex - Inspect Excel export module split
+
+Phase: Code cleanup / modularization slice 1
+
+Changed:
+- Backup created before edits: `versions/retail_module_split_20260525_211330_before.zip`.
+- Extracted `exportThisInspection()` from `inspect.html` into new classic-script module `src/export/inspectionExcel.js`.
+- Added `inspect.html` script wiring for `src/export/inspectionExcel.js` before the main inline inspection script, preserving the existing `onclick="exportThisInspection()"` UI behavior.
+- Updated `package.json` so `npm run check:syntax` validates `src/export/inspectionExcel.js`.
+- Updated `tests/pdf-report-checks.js` so Excel export contract checks read the extracted module plus `inspect.html` wiring.
+- `inspect.html` dropped from about 3862 lines to about 3721 lines; the extracted Excel module is about 146 lines.
+
+Tested:
+- `node --check src/export/inspectionExcel.js`: PASS.
+- `node --check tests/pdf-report-checks.js`: PASS.
+- `node tests/pdf-report-checks.js`: PASS, 112/112.
+- `npm run check:syntax`: PASS.
+- `node tests/smoke/user-walkthrough.js`: PASS, 30/30.
+- `npm run check`: PASS. Existing known-risk concurrent-edit warnings remain unchanged and are not caused by this refactor.
+
+Remaining:
+- `inspect.html` is still large. Good next low-risk slices are legacy browser print fallback, photo-sheet/photo upload UI helpers, or sign-off/signature-pad UI helpers.
+- No deploy, commit, or push was performed in this cleanup turn.
+
+Risks/Notes:
+- `inspectionExcel.js` is intentionally loaded as a classic non-module script because the current app still uses inline `onclick` handlers and global inspection state.
+- The extraction is behavior-preserving: it did not rewrite Excel layout logic, tenant branding logic, or signature collection logic.
+- Keep future refactors small and test one module boundary at a time; avoid touching Save/Submit/Sign-off logic in the same patch as cosmetic cleanup.
+
+Next recommended step:
+- Split the legacy browser print fallback (`_legacyBrowserPrint`, `buildPrintDoc`, print helpers) into `src/print/legacyBrowserPrint.js`, then update print-related tests the same way this Excel slice was updated.
