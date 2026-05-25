@@ -4054,3 +4054,39 @@ Deploy:
 - Live verify: `index.html` returned HTTP 200 with `anvinest-branding.js?v=20260525-tenant-brand-r19` and `pichang-theme.css?v=20260525-tenant-brand-r19`.
 - Live verify: production branding JS contains `TENANT_DEFAULT_BRANDS`, `org_anvinest`, `platform-default-unconfigured-tenant`, `baseFallback`, and runtime `.header-title p` update.
 - Live verify: production CSS contains mobile fixed lower safe-area credit (`bottom: calc(2px + env(safe-area-inset-bottom, 0px))`) and `pointer-events: none`.
+## 2026-05-25 - Codex - PDF mobile optimization, public QR read, branding logo wait, repairAssignee persistence
+
+Phase: Architecture audit fix / PDF + Firestore public viewer + inspection lifecycle
+
+AI Handoff Summary:
+- Backup created before edits: `versions/retail_pdf_public_repair_20260525_133143_before_arch_audit.zip`.
+- Scope stayed file-system only; no hard deletes and no inspection records modified.
+- No deploy/commit performed in this turn unless a later operator does it explicitly.
+
+Reported requirements:
+- Mobile PDF generation froze because full-size Base64 images were passed directly into pdfmake.
+- PDF photo table should show photos/placeholders only, not storage filenames or technical object names.
+- PDF sometimes used the default PiChang logo because branding/logo fetch could race the PDF build.
+- QR block in PDF needed centered alignment and Firestore needed read-only public viewer support for a specific submitted/signed inspection.
+- `repairAssignee` / Responsible for Rectification disappeared during Save/Submit or did not propagate to defects.
+
+Changed:
+- `src/print/pdfImages.js`: added browser-side image downscale/compression before data URL creation, with `maxImageDimension` and `jpegQuality` options. The fetch and `<img>` fallback paths now both use the compressed canvas path when available; small PNG signatures are preserved to avoid artifacts.
+- `src/print/pdfReport.js`: added `load-branding` stage, waits briefly for `AnvBranding.read()`, resolves relative/SVG/raster logo URLs into embeddable data URLs, passes a branding snapshot plus `publicUrl` to `PdfDocDef`, and forwards image compression options to `PdfImages`.
+- `src/print/pdfDocDef.js`: accepts `opts.branding`, adds a centered pdfmake QR block when `publicUrl`/`qrUrl` is provided, and retains photo cells as image/placeholder only. Runtime checks now assert filenames/storage paths are absent from the doc definition.
+- `firestore.rules`: split `inspections` into `allow get` and `allow list`. Public unauthenticated reads are allowed only for `inspections` where `publicViewer == true` and `workflowStatus in ['submitted', 'signed']`. Public writes/updates/deletes remain blocked; all other tenant collections remain authenticated + same-org only.
+- `src/data/firestore.js`: normalizes `publicViewer` / `publicViewerEnabledAt` for submitted/signed inspections while preserving drafts as private.
+- `src/data/firestore-finals.js`: when a newer cloud draft exists, stale-merge replay now carries top-level mutable meta fields including `repairAssignee`; submit marks inspections with public viewer metadata for QR read-only links.
+- `src/data/firestore-defects.js`: linked defects now copy `inspection.repairAssignee` into both `assignedTo` and `repairAssignee`.
+- Tests updated: `tests/pdf-report-checks.js`, `tests/pdf-runtime-checks.js`, `tests/org-isolation-checks.js`, and `tests/photo-queue-checks.js` cover compression plumbing, branding wait/logo resolution, centered QR, filename hiding, public get-only inspection reads, and repairAssignee propagation.
+
+Validation:
+- `npm run check:syntax`: PASS.
+- `node tests/pdf-runtime-checks.js`: PASS, 40/40.
+- Manual local data-layer verification: PASS. Created a draft with `repairAssignee = ACME Rectification Team`, confirmed it persisted after Save, Submit stored the inspection as `submitted` with `publicViewer: true`, and the linked defect received both `assignedTo` and `repairAssignee`.
+- `npm run check`: PASS. Existing known concurrent-edit risks are unchanged.
+
+Architecture notes / next operator:
+- Public QR read is document-level get-only. It exposes the full submitted/signed inspection document to anyone who has the inspection document ID. If a stricter tokenized public report is required later, add a dedicated `publicInspectionViews/{token}` mirror document or Cloud Function instead of exposing the source document directly.
+- PDF logo race is handled client-side by waiting for branding and normalizing logo URLs. If `AnvBranding` later exposes an explicit ready promise, replace the short polling loop with that promise.
+- `submitInspection()` still returns a summary object, not the full saved inspection. Consumers that need `repairAssignee` should re-read by `inspectionId` after submit, which is the current UI pattern.

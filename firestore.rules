@@ -104,6 +104,11 @@ service cloud.firestore {
       return isDeveloper() ||
         resource.data.organizationId == request.resource.data.organizationId;
     }
+    function canPublicReadInspection(doc) {
+      return doc.keys().hasAll(['publicViewer', 'workflowStatus'])
+        && doc.publicViewer == true
+        && doc.workflowStatus in ['submitted', 'signed'];
+    }
 
     // ──────────────────────────── projects ────────────────────────────
     match /projects/{projectId} {
@@ -142,7 +147,8 @@ service cloud.firestore {
 
     // ──────────────────────────── inspections ────────────────────────
     match /inspections/{inspectionId} {
-      allow read:   if isAuthed() && sameOrg(resource.data);
+      allow get:    if (isAuthed() && sameOrg(resource.data)) || canPublicReadInspection(resource.data);
+      allow list:   if isAuthed() && sameOrg(resource.data);
       allow create: if isInspector() && creatingInOwnOrg()
                                      && request.resource.data.keys().hasAll([
                                           "unitId", "projectId", "templateId",

@@ -60,9 +60,8 @@
   // loaded yet (e.g. first-time use, offline cold-start).
   // (root === globalThis in the module-load IIFE, so this works in
   //  the browser and in any vm-sandbox test fixture.)
-  function _brand() {
-    const b = (root.AnvBranding && root.AnvBranding.read())
-      || {};
+  function _brand(override) {
+    const b = override || ((root.AnvBranding && root.AnvBranding.read()) || {});
     const defaultLogo = (root.AnvBranding && root.AnvBranding.DEFAULT_LOGO_SVG) || '';
     return {
       primary:       b.primary   || '#2C7D7B',
@@ -377,6 +376,19 @@
     return '';
   }
 
+
+  function _qrBlock(url, brand) {
+    if (!url) return null;
+    return {
+      alignment: 'center',
+      margin: [0, 12, 0, 8],
+      stack: [
+        { text: 'Scan QR to view this inspection online', alignment: 'center', fontSize: 9, bold: true, color: brand.primary },
+        { qr: String(url), fit: 76, alignment: 'center', margin: [0, 4, 0, 4] },
+        { text: String(url), alignment: 'center', fontSize: 6.5, color: '#64748b', margin: [24, 0, 24, 0] }
+      ]
+    };
+  }
   function _signatureBlock(label, name, organization, sigRef, imageMap, brand) {
     const cached = sigRef && imageMap && imageMap.get(sigRef);
     // dataUrl signatures pass through the map unchanged (added by
@@ -447,7 +459,8 @@
     const pending = items.filter(i => !i.result || (i.result || i.status) === 'pending').length;
 
     // ── Round 5: pull branding tokens ─────────────────────────
-    const brand = _brand();
+    const brand = _brand(opts.branding || opts.brand);
+    const publicUrl = opts.publicUrl || opts.qrUrl || '';
 
     // Group items by category so the table reads naturally with section headers
     const byCat = {};
@@ -698,6 +711,7 @@
         },
         // ── Notes ──
         insp.notes ? { text: 'หมายเหตุ: ' + _esc(insp.notes), fontSize: 10, margin: [0, 10, 0, 0], color: '#333' } : null,
+        _qrBlock(publicUrl, brand),
         // ── Signatures ──
         _signatureSection(insp, imageMap, brand)
       ].filter(Boolean),

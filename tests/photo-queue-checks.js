@@ -449,6 +449,17 @@ try {
 check('outer-budget-covers-inner-stack', _budgetOk,
   'CLOUD_*_TIMEOUT_MS must be ≥ worst-case inner-timeout sum so verify-after-timeout recovery can run. ' + _budgetDetail);
 
+
+// 2026-05-25: Responsible for Rectification must survive Save/Submit and be copied to linked defects.
+check('repairAssignee-preserved-through-cloud-merge',
+  /mutableMetaFields[\s\S]{0,220}repairAssignee/.test(firestore),
+  'submitInspection replays repairAssignee when cloud draftRevision is newer');
+check('repairAssignee-defect-propagation',
+  /assignedTo:\s*inspection\.repairAssignee/.test(firestore) && /repairAssignee:\s*inspection\.repairAssignee/.test(firestore),
+  'createDefectFromItem copies inspection.repairAssignee to linked defects');
+check('submitted-inspection-public-viewer-flag',
+  /publicViewer:\s*true/.test(firestore) && /publicViewerEnabledAt/.test(firestore),
+  'submitInspection enables public viewer metadata for QR read-only links');
 let failed = 0;
 for (const result of results) {
   if (!result.ok) failed += 1;

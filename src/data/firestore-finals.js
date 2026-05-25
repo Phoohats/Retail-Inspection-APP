@@ -59,6 +59,10 @@ async function submitInspection(inspectionId, opts) {
           photos: userIt.photos || it.photos
         });
       });
+      const mutableMetaFields = ['inspectionType', 'handoverStage', 'inspectedBy', 'inspectedByUid', 'appointmentAt', 'inspectedAt', 'electricStart', 'waterStart', 'notes', 'ownerName', 'repairAssignee'];
+      mutableMetaFields.forEach(function(field) {
+        if (Object.prototype.hasOwnProperty.call(opts.inspectionOverride, field)) cloudCopy[field] = opts.inspectionOverride[field];
+      });
       // Carry over any custom items the user added that aren't on cloud
       const cloudItemIds = new Set((cloudCopy.items || []).map(function(i){return i.id;}));
       (opts.inspectionOverride.items || []).forEach(function(it) {
@@ -105,6 +109,8 @@ async function submitInspection(inspectionId, opts) {
     overallResult: result.overallResult,
     overallResultSource: 'computed',
     workflowStatus: 'submitted',
+    publicViewer: true,
+    publicViewerEnabledAt: inspection.publicViewerEnabledAt || _serverOrIso(),
     submittedBy: _currentUid(),
     submittedAt: _serverOrIso()
   });

@@ -46,6 +46,8 @@ check('images-namespace', images.includes('root.PdfImages'), 'pdfImages attaches
 check('images-mime-normalise', /function _normaliseMime\(/.test(images) && /'image\/jpeg'/.test(images), 'pdfImages forces pdfmake-compatible MIME');
 check('images-fetch-log', images.includes('__pdfFetchLog'), 'pdfImages exposes per-image fetch log to window.__pdfFetchLog');
 check('images-cors-mode', /mode:\s*'cors'/.test(images), 'pdfImages uses cors mode explicitly');
+check('images-downscale-before-dataurl', /DEFAULT_MAX_IMAGE_DIMENSION/.test(images) && /_blobToOptimizedDataUrl/.test(images) && /canvas\.toDataURL\('image\/jpeg'/.test(images), 'pdfImages downscales/compresses images before embedding in pdfmake');
+check('images-fetch-options-for-compression', /maxImageDimension/.test(images) && /jpegQuality/.test(images), 'pdfImages accepts maxImageDimension + jpegQuality options');
 
 // Layer 2 fallback: <img crossorigin> + canvas.toDataURL when fetch fails
 // (common in iOS WKWebView / LINE in-app browser)
@@ -93,6 +95,9 @@ check('docDef-brand-template-footer',
 // Sarabun load failure doesn't make pdfmake throw on "Sarabun bold not defined"
 check('report-pickFontFamily', /function _pickFontFamily\(\)/.test(report) && /'Sarabun'/.test(report) && /'Roboto'/.test(report), 'pdfReport reads font status to pick actual registered font (Codex Finding 1)');
 check('report-passes-fontFamily', /buildDocDefinition\(inspection,\s*unit,\s*imageMap,\s*\{\s*fontFamily/.test(report), 'pdfReport passes fontFamily to buildDocDefinition');
+check('report-waits-branding', /_waitForBrandingReady/.test(report) && /load-branding/.test(report), 'pdfReport waits for branding before building the PDF');
+check('report-resolves-logo-url', /_resolveLogoDataUrl/.test(report) && /data:image\/svg\+xml;utf8/.test(report), 'pdfReport resolves tenant logo URL/SVG into an embeddable data URL');
+check('report-passes-branding-public-url', /branding:\s*branding/.test(report) && /publicUrl:\s*publicUrl/.test(report), 'pdfReport passes branding snapshot + public QR URL into pdfDocDef');
 
 // Finding 1: render must have hard timeout so UI lock can release
 check('report-renderToBlob-timeout', /_renderToBlob[\s\S]{0,800}setTimeout[\s\S]{0,200}timeoutMs/.test(report), 'pdfReport wraps getBlob in a hard timeout (Codex Finding 1)');
@@ -161,6 +166,8 @@ check('docDef-namespace', docDef.includes('root.PdfDocDef'), 'pdfDocDef attaches
 check('docDef-sarabun-default', /DEFAULT_FONT\s*=\s*'Sarabun'/.test(docDef), 'pdfDocDef defaults to Sarabun font');
 check('docDef-default-style-uses-font', /defaultStyle:\s*\{\s*font:\s*fontFamily/.test(docDef), 'pdfDocDef defaultStyle uses configured font family');
 check('docDef-photo-grid-rows', /columns:\s*\[a,\s*b\]/.test(docDef), 'pdfDocDef wraps photos into 2-per-row grid to fit cell width');
+check('docDef-qr-centered', /function _qrBlock/.test(docDef) && /qr:\s*String\(url\)/.test(docDef) && /alignment:\s*'center'/.test(docDef), 'pdfDocDef renders centered QR block when publicUrl is provided');
+check('docDef-accepts-branding-override', /function _brand\(override\)/.test(docDef) && /_brand\(opts\.branding \|\| opts\.brand\)/.test(docDef), 'pdfDocDef accepts a branding snapshot from pdfReport');
 
 // pdfReport.js — orchestrator wiring
 check('report-public', /function generateInspectionPdfBlob\(/.test(report), 'pdfReport exposes generateInspectionPdfBlob');

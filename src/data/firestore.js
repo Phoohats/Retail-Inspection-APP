@@ -467,6 +467,8 @@ function _normalizeInspection(insp) {
     // "Repair Assignee" and shown on the PDF report header as
     // "Responsible for Rectification".
     repairAssignee: insp.repairAssignee || '',
+    publicViewer: insp.publicViewer === true || insp.workflowStatus === 'submitted' || insp.workflowStatus === 'signed',
+    publicViewerEnabledAt: insp.publicViewerEnabledAt || ((insp.workflowStatus === 'submitted' || insp.workflowStatus === 'signed') ? (insp.submittedAt || insp.lockedAt || createdAt) : null),
     signedByOwner: Boolean(insp.signedByOwner),
     signedByStaff: Boolean(insp.signedByStaff),
     sign: insp.sign || {},

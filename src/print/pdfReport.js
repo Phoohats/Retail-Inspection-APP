@@ -25,6 +25,7 @@
 (function (root) {
 
   const DEFAULT_RENDER_TIMEOUT_MS = 45000;
+  const DEFAULT_BRANDING_TIMEOUT_MS = 2500;
 
   function _allCloudPhotoUrls(insp) {
     const urls = [];
@@ -90,6 +91,85 @@
     });
   }
 
+
+  function _sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+
+  function _readBranding() {
+    try { return (root.AnvBranding && typeof root.AnvBranding.read === 'function') ? (root.AnvBranding.read() || {}) : {}; }
+    catch (_) { return {}; }
+  }
+
+  async function _waitForBrandingReady(timeoutMs) {
+    const started = Date.now();
+    const limit = Math.max(0, Number(timeoutMs) || DEFAULT_BRANDING_TIMEOUT_MS);
+    while (Date.now() - started < limit) {
+      const b = _readBranding();
+      if (b && (b.logoDataUrl || b.companyNameEn || b.__ready === true)) return b;
+      await _sleep(80);
+    }
+    return _readBranding();
+  }
+
+  function _absoluteUrl(url) {
+    if (!url || /^data:/i.test(url) || /^https?:\/\//i.test(url)) return url;
+    try {
+      if (root.location && root.location.href && typeof URL !== 'undefined') return new URL(url, root.location.href).href;
+    } catch (_) {}
+    return url;
+  }
+
+  function _blobToDataUrl(blob, mime) {
+    return new Promise((resolve, reject) => {
+      if (typeof FileReader === 'undefined') return reject(new Error('FileReader unavailable'));
+      const fr = new FileReader();
+      fr.onload = () => {
+        const raw = String(fr.result || '');
+        const commaIdx = raw.indexOf(',');
+        if (commaIdx < 0) return reject(new Error('invalid FileReader result'));
+        resolve('data:' + (mime || blob.type || 'image/jpeg') + ';base64,' + raw.slice(commaIdx + 1).split(';base64,').pop());
+      };
+      fr.onerror = () => reject(fr.error || new Error('FileReader failed'));
+      fr.readAsDataURL(blob);
+    });
+  }
+
+  async function _resolveLogoDataUrl(logoUrl, timeoutMs) {
+    if (!logoUrl || /^data:/i.test(logoUrl)) return logoUrl || '';
+    if (typeof fetch !== 'function') return logoUrl;
+    const url = _absoluteUrl(logoUrl);
+    const controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const timer = setTimeout(() => { if (controller) controller.abort(); }, Math.max(800, Number(timeoutMs) || 2500));
+    try {
+      const res = await fetch(url, controller ? { signal: controller.signal } : undefined);
+      if (!res || !res.ok) throw new Error('logo HTTP ' + (res && res.status));
+      const type = (res.headers && res.headers.get && res.headers.get('content-type')) || '';
+      if (/svg/i.test(type) || /\.svg(\?|$)/i.test(url)) {
+        const svg = await res.text();
+        return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+      }
+      const blob = await res.blob();
+      return await _blobToDataUrl(blob, blob.type || type || 'image/png');
+    } catch (e) {
+      console.warn('[pdfReport] logo fetch fallback:', (e && e.message) || e);
+      return logoUrl;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function _resolveBrandingForPdf(opts) {
+    const base = opts.branding || await _waitForBrandingReady(opts.brandingTimeoutMs);
+    const brand = Object.assign({}, base || {});
+    brand.logoDataUrl = await _resolveLogoDataUrl(brand.logoDataUrl, opts.brandingTimeoutMs || DEFAULT_BRANDING_TIMEOUT_MS);
+    return brand;
+  }
+
+  function _publicInspectionUrl(insp) {
+    if (!insp || !insp.id || !root.location || !root.location.origin) return '';
+    const ts = insp.submittedAt || insp.lockedAt || insp.updatedAt || '';
+    return root.location.origin + '/inspect.html?inspectionId=' + encodeURIComponent(insp.id)
+      + '&public=1&ts=' + encodeURIComponent(String(ts));
+  }
   // Picks a font family that pdfmake actually has registered. Without this,
   // a docDef using `font: 'Sarabun'` after a Sarabun fetch failure throws
   // "Font 'Sarabun' in style 'bold' is not defined" deep inside pdfmake —
@@ -152,11 +232,16 @@
     onProgress({ stage: 'load-pdfmake' });
     const pdfMake = await root.PdfFonts.loadPdfMake();
 
+    onProgress({ stage: 'load-branding' });
+    const branding = await _resolveBrandingForPdf(opts);
+
     onProgress({ stage: 'fetch-images' });
     const cloudUrls = _allCloudPhotoUrls(inspection);
     const imageMap = await root.PdfImages.fetchImagesAsDataUrls(cloudUrls, {
       timeoutMs: opts.imageTimeoutMs || 8000,
-      maxParallel: opts.maxParallelImages || 4
+      maxParallel: opts.maxParallelImages || 4,
+      maxImageDimension: opts.maxImageDimension || 1280,
+      jpegQuality: opts.jpegQuality || 0.72
     });
     _addLocalSignatures(inspection, imageMap);
 
@@ -181,7 +266,12 @@
     // its font-encoding path.
     const fontFamily = _pickFontFamily();
     onProgress({ stage: 'build-doc', fontFamily: fontFamily });
-    const docDef = root.PdfDocDef.buildDocDefinition(inspection, unit, imageMap, { fontFamily });
+    const publicUrl = opts.publicUrl || opts.qrUrl || _publicInspectionUrl(inspection);
+    const docDef = root.PdfDocDef.buildDocDefinition(inspection, unit, imageMap, {
+      fontFamily: fontFamily,
+      branding: branding,
+      publicUrl: publicUrl
+    });
 
     onProgress({ stage: 'render-pdf' });
     const blob = await _renderToBlob(pdfMake, docDef, renderTimeoutMs);

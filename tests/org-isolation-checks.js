@@ -41,6 +41,13 @@ check('2.5.1 units rule references organizationId',
   /match\s+\/units\/\{[\s\S]{0,800}?organizationId/.test(rules));
 check('2.5.1 inspections rule references organizationId',
   /match\s+\/inspections\/\{[\s\S]{0,800}?organizationId/.test(rules));
+check('2.5.1 public QR inspection read is get-only',
+  /function\s+canPublicReadInspection/.test(rules)
+    && /match\s+\/inspections\/\{[\s\S]{0,300}?allow\s+get\s*:[\s\S]{0,120}?canPublicReadInspection/.test(rules)
+    && /match\s+\/inspections\/\{[\s\S]{0,360}?allow\s+list\s*:\s*if\s+isAuthed\(\)\s+&&\s+sameOrg/.test(rules));
+check('2.5.1 public QR inspection read is submitted-or-signed only',
+  /canPublicReadInspection[\s\S]{0,260}publicViewer\s*==\s*true/.test(rules)
+    && /workflowStatus\s+in\s+\['submitted',\s*'signed'\]/.test(rules));
 check('2.5.1 defects rule references organizationId',
   /match\s+\/defects\/\{[\s\S]{0,800}?organizationId/.test(rules));
 check('2.5.1 auditLogs rule references organizationId (via sameOrg)',

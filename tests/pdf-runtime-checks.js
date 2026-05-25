@@ -154,6 +154,23 @@ if (fakeWindow.PdfDocDef && fakeWindow.PdfDocDef.buildDocDefinition) {
   check('placeholder-real-image-embedded', docStr.indexOf('data:image/jpeg;base64,abc') !== -1, 'real dataUrl embedded when fetch succeeded');
 }
 
+
+if (fakeWindow.PdfDocDef && fakeWindow.PdfDocDef.buildDocDefinition) {
+  const privatePhotoName = 'storage/private/path/photo-secret-name.jpg';
+  const inspWithNamedPhoto = {
+    id: 'no-photo-names',
+    items: [{ id: 'i1', name: 'wall', result: 'fail', photos: [{ name: 'photo-secret-name.jpg', storagePath: privatePhotoName, pendingUpload: true }] }]
+  };
+  const doc = fakeWindow.PdfDocDef.buildDocDefinition(inspWithNamedPhoto, { unitNumber: '1' }, new Map(), {});
+  const docStr = JSON.stringify(doc);
+  check('docdef-photo-hides-technical-names', !docStr.includes('photo-secret-name.jpg') && !docStr.includes(privatePhotoName), 'photo filenames/storage paths are not printed in the PDF table');
+}
+
+if (fakeWindow.PdfDocDef && fakeWindow.PdfDocDef.buildDocDefinition) {
+  const doc = fakeWindow.PdfDocDef.buildDocDefinition({ id: 'qr', items: [] }, { unitNumber: '1' }, new Map(), { publicUrl: 'https://example.test/inspect.html?inspectionId=qr&public=1' });
+  const docStr = JSON.stringify(doc);
+  check('docdef-centered-qr-block', docStr.includes('"qr":"https://example.test/inspect.html?inspectionId=qr&public=1"') && docStr.includes('"alignment":"center"'), 'publicUrl renders as a centered pdfmake QR block');
+}
 // _isValidFontMagic — runtime check that magic-byte validation rejects
 // the SPA-rewrite trap (HTML masquerading as a TTF) and accepts real
 // TTF/OTF magic bytes. Read the function source out of pdfFonts.js

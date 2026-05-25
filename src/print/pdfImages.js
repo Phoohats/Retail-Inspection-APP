@@ -30,6 +30,8 @@
   const DEFAULT_TIMEOUT_MS = 8000;
   const DEFAULT_MAX_PARALLEL = 4;
   const MAX_BLOB_BYTES = 4 * 1024 * 1024; // 4 MB — pdfmake memory cap
+  const DEFAULT_MAX_IMAGE_DIMENSION = 1280;
+  const DEFAULT_JPEG_QUALITY = 0.72;
 
   function _isCloudUrl(u) {
     return typeof u === 'string' && /^https?:\/\//i.test(u);
@@ -55,7 +57,6 @@
       const fr = new FileReader();
       fr.onload = () => {
         const raw = String(fr.result || '');
-        // raw is "data:<server-mime>;base64,<...>" — replace the MIME segment.
         const commaIdx = raw.indexOf(',');
         if (commaIdx < 0) return reject(new Error('invalid FileReader result'));
         resolve('data:' + mime + ';base64,' + raw.slice(commaIdx + 1).split(';base64,').pop());
@@ -65,6 +66,74 @@
     });
   }
 
+  function _scaleSize(width, height, maxDimension) {
+    const w = Math.max(1, Number(width) || 1);
+    const h = Math.max(1, Number(height) || 1);
+    const max = Math.max(256, Number(maxDimension) || DEFAULT_MAX_IMAGE_DIMENSION);
+    const ratio = Math.min(1, max / Math.max(w, h));
+    return { width: Math.max(1, Math.round(w * ratio)), height: Math.max(1, Math.round(h * ratio)) };
+  }
+
+  function _jpegQuality(opts) {
+    const q = Number(opts && opts.jpegQuality);
+    if (!isFinite(q) || q <= 0 || q > 1) return DEFAULT_JPEG_QUALITY;
+    return Math.max(0.45, Math.min(0.9, q));
+  }
+
+  function _canvasToCompressedDataUrl(source, width, height, opts) {
+    if (typeof document === 'undefined' || !document.createElement) throw new Error('canvas unavailable');
+    const size = _scaleSize(width, height, opts && opts.maxImageDimension);
+    const canvas = document.createElement('canvas');
+    if (!canvas || typeof canvas.getContext !== 'function' || typeof canvas.toDataURL !== 'function') {
+      throw new Error('canvas unavailable');
+    }
+    canvas.width = size.width;
+    canvas.height = size.height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx || typeof ctx.drawImage !== 'function') throw new Error('canvas context unavailable');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, size.width, size.height);
+    ctx.drawImage(source, 0, 0, size.width, size.height);
+    return canvas.toDataURL('image/jpeg', _jpegQuality(opts));
+  }
+
+  function _loadBlobImage(blob) {
+    return new Promise((resolve, reject) => {
+      if (typeof Image === 'undefined' || !root.URL || typeof root.URL.createObjectURL !== 'function') {
+        return reject(new Error('blob image loader unavailable'));
+      }
+      const url = root.URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = function () { root.URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = function () { root.URL.revokeObjectURL(url); reject(new Error('blob image load failed')); };
+      img.src = url;
+    });
+  }
+
+  async function _blobToOptimizedDataUrl(blob, mime, opts) {
+    if (mime === 'image/png' && blob && blob.size > 0 && blob.size < 384 * 1024 && !(opts && opts.forceCompressPng)) {
+      return _blobToDataUrl(blob, mime);
+    }
+    try {
+      let source = null;
+      let close = null;
+      if (typeof createImageBitmap === 'function') {
+        const bitmap = await createImageBitmap(blob);
+        source = bitmap;
+        close = () => { if (bitmap && typeof bitmap.close === 'function') bitmap.close(); };
+      } else {
+        source = await _loadBlobImage(blob);
+      }
+      const width = source.width || source.naturalWidth || DEFAULT_MAX_IMAGE_DIMENSION;
+      const height = source.height || source.naturalHeight || DEFAULT_MAX_IMAGE_DIMENSION;
+      const dataUrl = _canvasToCompressedDataUrl(source, width, height, opts || {});
+      if (close) close();
+      return dataUrl;
+    } catch (e) {
+      console.warn('[pdfImages] image compression fallback:', (e && e.message) || e);
+      return _blobToDataUrl(blob, mime);
+    }
+  }
   // Layer 2 fallback: <img crossorigin="anonymous"> + canvas.toDataURL.
   // Different network code path in WebKit/WKWebView — sometimes works when
   // fetch() rejects with a generic "Load failed" because <img> requests
@@ -77,7 +146,7 @@
   // (see docs/STORAGE_CORS_SETUP.md). This layer's role is narrow:
   // recover from "fetch() rejected but CORS is otherwise fine" cases
   // common in third-party iOS in-app browsers (LINE, FB, IG).
-  function _imageElementToDataUrl(url, timeoutMs) {
+  function _imageElementToDataUrl(url, timeoutMs, opts) {
     return new Promise((resolve, reject) => {
       if (typeof Image === 'undefined' || typeof document === 'undefined') {
         return reject(new Error('Image/canvas unavailable'));
@@ -98,15 +167,7 @@
         try {
           const w = img.naturalWidth || img.width || 1;
           const h = img.naturalHeight || img.height || 1;
-          const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0);
-          // toDataURL throws SecurityError if canvas is tainted (response
-          // had no CORS header for our origin). pdfmake-friendly MIME.
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-          resolve(dataUrl);
+          resolve(_canvasToCompressedDataUrl(img, w, h, opts || {}));
         } catch (e) {
           reject(new Error('canvas tainted: ' + (e && e.message ? e.message : e)));
         }
@@ -121,7 +182,7 @@
     });
   }
 
-  async function _fetchOne(url, timeoutMs, log) {
+  async function _fetchOne(url, timeoutMs, log, opts) {
     const entry = { url: url, ok: false, status: 0, contentType: '', size: 0, error: '', source: '' };
     if (_isDataUrl(url)) {
       entry.ok = true; entry.contentType = 'data-url'; entry.size = url.length; entry.source = 'data-url';
@@ -150,10 +211,11 @@
         return null;
       }
       const mime = _normaliseMime(blob.type || entry.contentType);
-      const dataUrl = await _blobToDataUrl(blob, mime);
+      const dataUrl = await _blobToOptimizedDataUrl(blob, mime, opts || {});
       entry.ok = true;
       entry.contentType = mime;
       entry.source = 'fetch';
+      entry.dataUrlSize = dataUrl.length;
       log.push(entry);
       return dataUrl;
     } catch (e) {
@@ -169,7 +231,7 @@
     // server to send Access-Control-Allow-Origin in the response.
     let fallbackDataUrl = null;
     try {
-      fallbackDataUrl = await _imageElementToDataUrl(url, timeoutMs);
+      fallbackDataUrl = await _imageElementToDataUrl(url, timeoutMs, opts || {});
       entry.ok = true;
       entry.error = ''; // clear fetch error since fallback succeeded
       entry.source = 'img-canvas';
@@ -205,7 +267,7 @@
     const log = [];
     const results = await _runWithConcurrency(
       unique,
-      (u) => _fetchOne(u, timeoutMs, log),
+      (u) => _fetchOne(u, timeoutMs, log, opts),
       maxParallel
     );
     const map = new Map();
@@ -216,5 +278,5 @@
     return map;
   }
 
-  root.PdfImages = { fetchImagesAsDataUrls, _isCloudUrl, _isDataUrl, _normaliseMime };
+  root.PdfImages = { fetchImagesAsDataUrls, _isCloudUrl, _isDataUrl, _normaliseMime, _scaleSize, _blobToOptimizedDataUrl };
 })(typeof window !== 'undefined' ? window : globalThis);
