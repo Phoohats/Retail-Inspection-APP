@@ -4018,3 +4018,39 @@ Deploy:
 - `npm run deploy:functions`: PASS. All 15 Cloud Functions updated in `us-central1`.
 - `npm run deploy:hosting`: PASS. Hosting released to `https://retail-inspection-app-9783d.web.app`.
 - Live verify: `manager.html` returned HTTP 200 with cache key `v=20260524-tenant-brand-r17`, manager canonical alias code, and branding `anv:auth-changed` resubscribe code live.
+
+## 2026-05-25 - Codex - Tenant branding fallback and mobile platform credit placement
+
+Phase: Multi-tenant branding debug / mobile UX polish
+
+Reported symptoms:
+- Anvinest users could see Anvinest tenant data, but the app chrome/header/sidebar still showed PiChang after login or flashed back to PiChang during load.
+- Mobile footer credit `พี่ช่าง · PiChang · by BuildFlow` sat above the fixed bottom nav and consumed visible content space.
+- Product policy clarified: new/unconfigured customer tenants must keep PiChang as the default brand until an admin saves a tenant template; configured tenants must show their own template.
+
+Root cause:
+- `assets/js/anvinest-branding.js` only used PiChang as fallback when tenant-scoped branding was missing, so configured/known tenants could fall back to platform branding while Firestore branding was missing, slow, or unavailable.
+- The runtime branding layer updated logo CSS but did not update visible `.header-title p` text, leaving `PICHANG INSPECT · BY BUILDFLOW` visible after tenant brand resolution.
+- Mobile `.pi-powered-by` used `margin-bottom: 64px`, placing the platform credit in the page content area above the bottom nav.
+
+Changed:
+- Added explicit tenant default map for `org_anvinest` using `assets/img/anvinest-logo.svg`, Anvinest colors, company name, subtitle, PDF/email template strings.
+- Unknown/new tenants now intentionally use PiChang default with `brandSource: platform-default-unconfigured-tenant` until their template is saved.
+- Missing tenant branding docs now fall back through `_tenantDefaultBrand(orgAtSubscribe)` instead of directly to `_platformBrand()`; stale listener protection remains intact.
+- Runtime branding now updates CSS variables, logo, debug data attributes, and `.header-title p` so the visible page chrome follows the resolved tenant template.
+- Mobile PiChang platform credit is fixed to the lower safe area with `pointer-events:none`, rather than sitting above the bottom navigation.
+- Bumped root page cache keys to `v=20260525-tenant-brand-r19`.
+- Added regression checks for Anvinest fallback, unconfigured tenant PiChang default, missing branding-doc fallback, runtime header text update, and mobile credit placement.
+
+Tests:
+- `npm run check:syntax`: PASS.
+- `node tests/org-isolation-checks.js`: PASS, 46/46.
+- `node tests/mobile-ui-readiness.js`: PASS.
+- `npm run check`: PASS; existing known concurrent-edit risks unchanged.
+- `git diff --check`: PASS, only existing Windows LF→CRLF warnings.
+
+Deploy:
+- `npm run deploy:hosting`: PASS. Hosting released to `https://retail-inspection-app-9783d.web.app`.
+- Live verify: `index.html` returned HTTP 200 with `anvinest-branding.js?v=20260525-tenant-brand-r19` and `pichang-theme.css?v=20260525-tenant-brand-r19`.
+- Live verify: production branding JS contains `TENANT_DEFAULT_BRANDS`, `org_anvinest`, `platform-default-unconfigured-tenant`, `baseFallback`, and runtime `.header-title p` update.
+- Live verify: production CSS contains mobile fixed lower safe-area credit (`bottom: calc(2px + env(safe-area-inset-bottom, 0px))`) and `pointer-events: none`.

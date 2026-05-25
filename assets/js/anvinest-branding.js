@@ -36,6 +36,21 @@
     + '</svg>';
   const DEFAULT_LOGO_SVG = 'data:image/svg+xml;utf8,' + encodeURIComponent(DEFAULT_LOGO_SVG_RAW);
 
+  const TENANT_DEFAULT_BRANDS = Object.freeze({
+    org_anvinest: Object.freeze({
+      companyNameEn: 'Anvinest Co.,Ltd.',
+      companyNameTh: 'Anvinest Co.,Ltd.',
+      subtitle: 'Development Partners',
+      reportTitle: 'Inspection Report',
+      footerText: '{companyNameEn} - {subtitle}',
+      emailFooterHtml: '<p style="margin:0;color:#64748b;font-size:12px">{companyNameEn} - {subtitle}</p>',
+      appName: 'ANVINEST',
+      primary: '#176A61',
+      secondary: '#04403D',
+      gold: '#B88A44',
+      logoDataUrl: 'assets/img/anvinest-logo.svg'
+    })
+  });
   const DEFAULTS = Object.freeze({
     companyNameEn: 'PiChang Inspect',
     companyNameTh: 'พี่ช่าง Inspect',
@@ -134,7 +149,40 @@
   }
 
   function _platformBrand() {
-    return Object.assign({}, DEFAULTS);
+    return Object.assign({}, DEFAULTS, { organizationId: '', tenantDefault: false, brandSource: 'platform' });
+  }
+
+  function _titleCaseTenant(orgId) {
+    const raw = String(orgId || '').replace(/^org_/, '').replace(/[_-]+/g, ' ').trim();
+    return raw.replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); }) || DEFAULTS.companyNameEn;
+  }
+
+  function _tenantDefaultBrand(orgOverride) {
+    const orgId = _canonicalOrgId(orgOverride || _brandingOrgId());
+    if (!orgId) return _platformBrand();
+    const known = TENANT_DEFAULT_BRANDS[orgId] || null;
+    if (known) {
+      return Object.assign({}, DEFAULTS, known, {
+        organizationId: orgId,
+        tenantDefault: true,
+        brandSource: 'tenant-default'
+      });
+    }
+    // Unknown/new tenants intentionally use the PiChang platform brand until
+    // their admin saves a tenant template. This avoids a half-branded or blank UI.
+    return Object.assign({}, _platformBrand(), {
+      organizationId: orgId,
+      tenantDefault: false,
+      brandSource: 'platform-default-unconfigured-tenant'
+    });
+  }
+
+  function _formatHeaderSubtitle(branding) {
+    const b = branding || {};
+    const appName = String(b.appName || b.companyNameEn || DEFAULTS.companyNameEn).trim();
+    const subtitle = String(b.subtitle || '').trim();
+    if (!subtitle) return appName.toUpperCase();
+    return (appName + ' - ' + subtitle).toUpperCase();
   }
 
   function readBranding(options) {
@@ -154,12 +202,12 @@
       if (!raw && _canUseLegacyAnvinestBrand(orgId)) {
         raw = localStorage.getItem(STORAGE_KEY);
       }
-      if (!raw) return _platformBrand();
+      if (!raw) return _tenantDefaultBrand(orgId);
       const parsed = JSON.parse(raw);
       return Object.assign({}, DEFAULTS, parsed || {});
     } catch (e) {
       console.warn('[anv-branding] read failed:', e && e.message);
-      return _platformBrand();
+      return _tenantDefaultBrand(_brandingOrgId());
     }
   }
 
@@ -213,6 +261,7 @@
         organizationId: _brandingOrgId() || '',
         companyNameEn: b.companyNameEn || '',
         logo: b.logoDataUrl ? 'custom' : 'platform',
+        brandSource: b.brandSource || (b.tenantDefault ? 'tenant-default' : 'cloud-or-cache'),
         at: new Date().toISOString()
       };
     } catch (_) {}
@@ -226,6 +275,26 @@
     }
     if (b.secondary) {
       root.style.setProperty('--anv-shadow-sm', '0 1px 3px ' + _hexAlpha(b.secondary, 0.06));
+    }
+
+    try {
+      root.setAttribute('data-brand-org', b.organizationId || _brandingOrgId() || 'platform');
+      root.setAttribute('data-brand-name', b.companyNameEn || DEFAULTS.companyNameEn);
+      root.setAttribute('data-brand-source', b.brandSource || (b.tenantDefault ? 'tenant-default' : 'cloud-or-cache'));
+    } catch (_) {}
+
+    const headerSubtitle = _formatHeaderSubtitle(b);
+    document.querySelectorAll('.header-title p').forEach(function (el) {
+      el.textContent = headerSubtitle;
+    });
+    document.querySelectorAll('[data-brand-field="companyName"]').forEach(function (el) {
+      el.textContent = b.companyNameEn || DEFAULTS.companyNameEn;
+    });
+    document.querySelectorAll('[data-brand-field="subtitle"]').forEach(function (el) {
+      el.textContent = b.subtitle || DEFAULTS.subtitle;
+    });
+    if (document.title && b.appName && document.title.indexOf('PiChang Inspect') !== -1) {
+      document.title = document.title.replace('PiChang Inspect', b.appName);
     }
 
     const logoUrl = b.logoDataUrl || DEFAULT_LOGO_SVG;
@@ -321,8 +390,9 @@
             return aliasBrand || _readLegacyBrandingFromCloud(orgAtSubscribe);
           }).then(function (fallbackBrand) {
             if (!stillCurrent()) return;
-            const fallback = fallbackBrand ? Object.assign({}, DEFAULTS, fallbackBrand) : _platformBrand();
-            if (fallbackBrand) _writeLocal(fallback, orgAtSubscribe);
+            const baseFallback = _tenantDefaultBrand(orgAtSubscribe);
+            const fallback = fallbackBrand ? Object.assign({}, baseFallback, fallbackBrand, { organizationId: orgAtSubscribe, brandSource: 'cloud-fallback' }) : baseFallback;
+            _writeLocal(fallback, orgAtSubscribe);
             applyBranding(fallback);
             try { window.dispatchEvent(new CustomEvent('anv:branding-changed', { detail: fallback })); } catch (_) {}
           });
@@ -330,7 +400,7 @@
         }
         const cloud = snap.data() || {};
         if (!stillCurrent()) return;
-        const merged = Object.assign({}, DEFAULTS, cloud);
+        const merged = Object.assign({}, _tenantDefaultBrand(orgAtSubscribe), cloud, { brandSource: 'cloud' });
         _writeLocal(merged, orgAtSubscribe);
         applyBranding(merged);
         try { window.dispatchEvent(new CustomEvent('anv:branding-changed', { detail: merged })); } catch (_) {}
@@ -439,6 +509,7 @@
   window.AnvBranding = {
     DEFAULTS: DEFAULTS,
     DEFAULT_LOGO_SVG: DEFAULT_LOGO_SVG,
+    tenantDefaultBrand: _tenantDefaultBrand,
     read: readBranding,
     write: writeBranding,
     reset: resetBranding,

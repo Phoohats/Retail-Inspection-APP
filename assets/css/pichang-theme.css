@@ -98,13 +98,31 @@
 }
 .pi-dot { color: var(--anv-gold, #B88A44); }
 
-/* Push footer below the mobile bottom-nav so it doesn't get hidden
-   underneath the fixed nav on phones. The bottom-nav reserves
-   ~60-70 px on mobile per components.css. */
+/* On phones, keep the PiChang platform credit in the lower safe area
+   near the browser chrome instead of consuming content space above the
+   fixed bottom nav. It stays visible but cannot block nav taps. */
 @media (max-width: 1079px) {
   .pi-powered-by {
-    margin-bottom: 64px;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(2px + env(safe-area-inset-bottom, 0px));
+    z-index: 61;
+    margin: 0;
+    padding: 0 12px;
+    border-top: 0;
+    background: transparent;
+    pointer-events: none;
   }
+  .pi-powered-by-inner {
+    font-size: 9px;
+    gap: 5px;
+    opacity: 0.62;
+    text-shadow: 0 1px 0 rgba(255,255,255,0.86);
+  }
+  .pi-mark { font-size: 10px; }
+  .pi-mark-th { font-size: 10px; }
+  .pi-mark-by { font-size: 8px; }
 }
 
 /* ── Utility classes for Phase 2 component redesigns ─────────

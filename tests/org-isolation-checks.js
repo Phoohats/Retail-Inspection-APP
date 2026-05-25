@@ -134,6 +134,15 @@ check('2.5.6 branding ignores stale tenant listeners',
 check('2.5.6 branding keeps tenant cache during auth restore',
   /const\s+initialOrg\s*=\s*_brandingOrgId\(\)/.test(brandingJs)
     && /initialOrg\s*\?\s*readBranding\(\{\s*allowSignedOutCache:\s*true\s*\}\)\s*:\s*_platformBrand\(\)/.test(brandingJs));
+check('2.5.6 Anvinest has tenant template fallback while new tenants stay PiChang by default',
+  /TENANT_DEFAULT_BRANDS[\s\S]{0,600}org_anvinest[\s\S]{0,600}assets\/img\/anvinest-logo\.svg/.test(brandingJs)
+    && /platform-default-unconfigured-tenant/.test(brandingJs));
+check('2.5.6 missing tenant branding doc falls back through tenant-default policy',
+  /const\s+baseFallback\s*=\s*_tenantDefaultBrand\(orgAtSubscribe\)/.test(brandingJs)
+    && /fallbackBrand\s*\?\s*Object\.assign\(\{\},\s*baseFallback/.test(brandingJs));
+check('2.5.6 runtime branding updates visible header subtitle',
+  /querySelectorAll\('\.header-title p'\)/.test(brandingJs)
+    && /_formatHeaderSubtitle/.test(brandingJs));
 
 // ────────── Phase 2.5.7 — functional: _currentOrgId behavior ──────────
 function loadCtx() {

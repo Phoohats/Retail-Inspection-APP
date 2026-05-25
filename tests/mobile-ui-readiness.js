@@ -19,6 +19,7 @@ function assert(name, condition, detail) {
 
 const base = read('assets/css/base.css');
 const components = read('assets/css/components.css');
+const pichangTheme = read('assets/css/pichang-theme.css');
 const index = read('index.html');
 const inspect = read('inspect.html');
 const dashboard = read('dashboard.html');
@@ -33,6 +34,13 @@ assert('components turns modal into bottom sheet', components.includes('align-it
 assert('components uses safe-area bottom padding', components.includes('env(safe-area-inset-bottom'), 'safe-area padding missing');
 assert('components makes action buttons full width on small phones', components.includes('.room-card-actions { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }'), 'mobile room action grid missing');
 assert('components protects wide tables', components.includes('table { min-width: 640px; }'), 'table min-width/scroll support missing');
+assert('mobile platform credit is anchored in lower safe area and does not block taps',
+  pichangTheme.includes('.pi-powered-by')
+    && pichangTheme.includes('position: fixed')
+    && pichangTheme.includes('bottom: calc(2px + env(safe-area-inset-bottom, 0px))')
+    && pichangTheme.includes('pointer-events: none')
+    && !pichangTheme.includes('margin-bottom: 64px'),
+  'PiChang platform credit should live near the mobile safe area, not above the bottom nav');
 
 assert('index has mobile filter layout', index.includes('.filter-bar .filter-group') && index.includes('min-width: 100%'), 'index filter mobile layout missing');
 assert('index confirm dialog adapts for mobile',
