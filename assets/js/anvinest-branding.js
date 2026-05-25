@@ -55,6 +55,7 @@
   let _firestoreUnsub = null;
   let _signedIn = false;
   let _authSettled = false;
+  let _syncVersion = 0;
 
   function _getDb() {
     if (typeof firebase === 'undefined') return null;
@@ -118,10 +119,10 @@
     return STORAGE_KEY + ':' + (orgId || 'platform');
   }
 
-  function _brandingDocRef() {
+  function _brandingDocRef(orgOverride) {
     const db = _getDb();
     if (!db) return null;
-    const orgId = _brandingOrgId();
+    const orgId = orgOverride || _brandingOrgId();
     if (orgId) {
       return db.collection('tenants').doc(orgId).collection(COLLECTION).doc(DOC_ID);
     }
@@ -162,9 +163,9 @@
     }
   }
 
-  function _writeLocal(data) {
+  function _writeLocal(data, orgOverride) {
     try {
-      const orgId = _brandingOrgId();
+      const orgId = orgOverride || _brandingOrgId();
       localStorage.setItem(_storageKey(orgId), JSON.stringify(data));
       if (!orgId) localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     }
@@ -207,6 +208,14 @@
   function applyBranding(branding) {
     const b = branding || readBranding();
     const root = document.documentElement;
+    try {
+      window.__lastBrandingApplied = {
+        organizationId: _brandingOrgId() || '',
+        companyNameEn: b.companyNameEn || '',
+        logo: b.logoDataUrl ? 'custom' : 'platform',
+        at: new Date().toISOString()
+      };
+    } catch (_) {}
 
     if (b.primary)   root.style.setProperty('--anv-brand', b.primary);
     if (b.secondary) root.style.setProperty('--anv-brand-2', b.secondary);
@@ -261,24 +270,25 @@
   }
 
   function _stopFirestoreSync() {
+    _syncVersion += 1;
     if (_firestoreUnsub) {
       try { _firestoreUnsub(); } catch (_) {}
       _firestoreUnsub = null;
     }
   }
 
-  function _readLegacyBrandingFromCloud() {
+  function _readLegacyBrandingFromCloud(orgOverride) {
     const db = _getDb();
-    const orgId = _brandingOrgId();
+    const orgId = orgOverride || _brandingOrgId();
     if (!db || !_canUseLegacyAnvinestBrand(orgId)) return Promise.resolve(null);
     return db.collection(COLLECTION).doc(DOC_ID).get()
       .then(function (snap) { return snap.exists ? snap.data() || null : null; })
       .catch(function () { return null; });
   }
 
-  function _readAliasBrandingFromCloud() {
+  function _readAliasBrandingFromCloud(orgOverride) {
     const db = _getDb();
-    const orgId = _brandingOrgId();
+    const orgId = orgOverride || _brandingOrgId();
     const aliases = _aliasOrgIds(orgId);
     if (!db || !aliases.length) return Promise.resolve(null);
     let chain = Promise.resolve(null);
@@ -294,30 +304,39 @@
   }
 
   function _setupFirestoreSync() {
-    const ref = _brandingDocRef();
+    const orgAtSubscribe = _brandingOrgId();
+    const ref = _brandingDocRef(orgAtSubscribe);
     if (!ref || !_hasSignedInUser()) return;
     _stopFirestoreSync();
+    const version = ++_syncVersion;
+    function stillCurrent() {
+      return version === _syncVersion && orgAtSubscribe === _brandingOrgId();
+    }
 
     _firestoreUnsub = ref.onSnapshot(
       function (snap) {
+        if (!stillCurrent()) return;
         if (!snap.exists) {
-          _readAliasBrandingFromCloud().then(function (aliasBrand) {
-            return aliasBrand || _readLegacyBrandingFromCloud();
+          _readAliasBrandingFromCloud(orgAtSubscribe).then(function (aliasBrand) {
+            return aliasBrand || _readLegacyBrandingFromCloud(orgAtSubscribe);
           }).then(function (fallbackBrand) {
+            if (!stillCurrent()) return;
             const fallback = fallbackBrand ? Object.assign({}, DEFAULTS, fallbackBrand) : _platformBrand();
-            if (fallbackBrand) _writeLocal(fallback);
+            if (fallbackBrand) _writeLocal(fallback, orgAtSubscribe);
             applyBranding(fallback);
             try { window.dispatchEvent(new CustomEvent('anv:branding-changed', { detail: fallback })); } catch (_) {}
           });
           return;
         }
         const cloud = snap.data() || {};
+        if (!stillCurrent()) return;
         const merged = Object.assign({}, DEFAULTS, cloud);
-        _writeLocal(merged);
+        _writeLocal(merged, orgAtSubscribe);
         applyBranding(merged);
         try { window.dispatchEvent(new CustomEvent('anv:branding-changed', { detail: merged })); } catch (_) {}
       },
       function (err) {
+        if (!stillCurrent()) return;
         console.warn('[anv-branding] Firestore listener error:', err && err.message);
         window.__lastBrandingError = {
           code: (err && err.code) || 'unknown',
@@ -330,8 +349,10 @@
   }
 
   function init() {
-    // Never show a stale customer logo before auth has resolved.
-    applyBranding(_platformBrand());
+    // If this device already knows the tenant, start from that tenant cache.
+    // Otherwise use the neutral PiChang platform brand until auth resolves.
+    const initialOrg = _brandingOrgId();
+    applyBranding(initialOrg ? readBranding({ allowSignedOutCache: true }) : _platformBrand());
 
     function onAuthResolved(user) {
       _authSettled = true;
@@ -368,12 +389,18 @@
 
   window.addEventListener('storage', function (e) {
     if (e.key === STORAGE_KEY || e.key === _storageKey(_brandingOrgId()) || e.key === DEV_ACTIVE_ORG_KEY || e.key === DEV_BRAND_ORG_KEY) {
-      applyBranding(readBranding());
+      if (e.key === DEV_ACTIVE_ORG_KEY || e.key === DEV_BRAND_ORG_KEY) {
+        applyBranding(readBranding({ allowSignedOutCache: true }));
+        _setupFirestoreSync();
+      } else {
+        applyBranding(readBranding());
+      }
     }
   });
   window.addEventListener('anv:auth-changed', function (e) {
     _authSettled = true;
     _signedIn = !!(e && e.detail && e.detail.user);
+    try { window.__anvAuthClaims = (e && e.detail && e.detail.claims) || window.__anvAuthClaims || {}; } catch (_) {}
     if (!_signedIn) {
       _stopFirestoreSync();
       applyBranding(_platformBrand());

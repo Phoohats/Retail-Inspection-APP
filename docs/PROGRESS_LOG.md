@@ -3633,10 +3633,10 @@ Known limitations:
 
 2. **Third-party witness signing (ผู้ตรวจสอบร่วม)**
    - Sign-off overlay rebuilt: 3 sections — ผู้ส่งมอบ / ผู้รับมอบ / ผู้ตรวจสอบร่วม
-   - Dynamic add/remove witnesses via  / 
+   - Dynamic add/remove witnesses via  /
    -  wrapper avoids quote-in-quote syntax error
    -  3-branch dispatch (staff / third / owner)
-   -  uploads witness signatures before saving 
+   -  uploads witness signatures before saving
    -  saved to Firestore on sign-off
 
 3. **Print — iOS sync fix + QR code**
@@ -3787,9 +3787,9 @@ Backup:
 - Runtime snapshot created at $backupDir before deploy.
 
 Tests:
-- 
+-
 pm run check:syntax: PASS.
-- 
+-
 pm run check: PASS (146 static + PDF/runtime/workflow suites; known concurrent-edit risks remain unchanged).
 - Branding smoke: signed-out ignores stale customer localStorage; signed-in uses customer logoDataUrl.
 
@@ -3797,7 +3797,7 @@ Deploy:
 - Pending in this session: Firebase Hosting deploy after this log entry.
 
 Post-deploy update:
-- 
+-
 pm run deploy:hosting: PASS.
 - Firebase Hosting uploaded 11 new files out of 1346 served files and released successfully.
 - Live URL verified: https://retail-inspection-app-9783d.web.app
@@ -3909,6 +3909,38 @@ Deploy:
 - `npm run deploy:hosting`: PASS. Firebase Hosting released to `https://retail-inspection-app-9783d.web.app`.
 - Firestore rules / Cloud Functions were not deployed in this entry because no rules/functions files changed.
 
+
+## 2026-05-25 - Codex - Tenant branding flicker guard + sign-off return flow
+
+Phase: Multi-tenant UI/debug
+
+Reported symptoms:
+- Client pages could flicker between PiChang and the customer's tenant template during load, and sometimes settled on the wrong template.
+- After a successful sign-off, the app did not reliably return the user to the start/room list page.
+
+Root cause:
+- `assets/js/anvinest-branding.js` applied the PiChang platform brand immediately on page init, then opened Firestore branding listeners before final auth claims/tenant context always settled. An older listener or alias fallback could finish after a newer tenant selection and overwrite the correct customer brand.
+- `inspect.html` still had a special `acceptedResult === 'fail'` path that tried to auto-start the next round after sign-off. If that path failed or stayed on the same screen, the user experience looked like sign-off did not complete.
+
+Changed:
+- `assets/js/anvinest-branding.js`: added `_syncVersion` + `stillCurrent()` guards so stale Firestore branding snapshots/fallbacks cannot override the current tenant brand.
+- `assets/js/anvinest-branding.js`: initial render now uses the current tenant cache when an org is already known, reducing PiChang flash during auth restore.
+- `assets/js/anvinest-branding.js`: developer active/shadow tenant storage changes now re-apply cached branding and resubscribe to the correct Firestore branding doc.
+- `inspect.html`: successful sign-off is now terminal from the user's view and always redirects to `index.html` after a short success toast. Starting a next round remains an explicit user action.
+- `inspect.html`: fail sign-off button wording no longer promises to start the next round automatically.
+- Root HTML cache keys bumped to `v=20260525-tenant-brand-r18`.
+- Tests added for stale branding listener protection, tenant-cache auth restore, and sign-off redirect-to-room-list behavior.
+
+Tests:
+- `npm run check:syntax`: PASS.
+- `node tests/org-isolation-checks.js`: PASS, 43/43.
+- `node tests/smoke/user-walkthrough.js`: PASS, 30/30.
+- `node tests/photo-queue-checks.js`: PASS, 146/146.
+- `npm run check`: PASS; existing known concurrent-edit/sign-off race warnings remain unchanged.
+
+Deploy:
+-
+pm run deploy:hosting: PASS. Firebase Hosting released to https://retail-inspection-app-9783d.web.app.
 
 ## 2026-05-24 - Codex - Builtflow platform admin + Developer lifetime access
 

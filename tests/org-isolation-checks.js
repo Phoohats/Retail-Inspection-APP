@@ -127,6 +127,13 @@ check('2.5.6 Anvinest alias canonicalized client-side for data + branding',
     && /org_anvinest_001[\s\S]{0,80}org_anvinest/.test(brandingJs));
 check('2.5.6 branding resubscribes after auth claims resolve',
   /anv:auth-changed/.test(brandingJs) && /_setupFirestoreSync\(\)/.test(brandingJs));
+check('2.5.6 branding ignores stale tenant listeners',
+  /_syncVersion/.test(brandingJs)
+    && /function\s+stillCurrent\s*\(/.test(brandingJs)
+    && /orgAtSubscribe\s*===\s*_brandingOrgId\(\)/.test(brandingJs));
+check('2.5.6 branding keeps tenant cache during auth restore',
+  /const\s+initialOrg\s*=\s*_brandingOrgId\(\)/.test(brandingJs)
+    && /initialOrg\s*\?\s*readBranding\(\{\s*allowSignedOutCache:\s*true\s*\}\)\s*:\s*_platformBrand\(\)/.test(brandingJs));
 
 // ────────── Phase 2.5.7 — functional: _currentOrgId behavior ──────────
 function loadCtx() {

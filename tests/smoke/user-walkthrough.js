@@ -90,6 +90,12 @@ t('B4.signoff-openSignOff-blocks-if-not-submitted',
   /_openSignOffDialog[\s\S]{0,500}workflowStatus !== 'submitted'[\s\S]{0,200}Review & Sign/.test(inspect),
   '_openSignOffDialog blocks open if not submitted — prevents reaching the sign panel in wrong state');
 
+t('B4.signoff-always-returns-to-room-list',
+  /Sign-off is a terminal user action/.test(inspect)
+    && /setTimeout\(\(\)\s*=>\s*location\.href\s*=\s*'index\.html',\s*1000\)/.test(inspect)
+    && !/auto Start Next Round failed/.test(inspect),
+  'after a successful sign-off the user returns to index.html instead of staying on the sign-off screen or auto-starting another round');
+
 // ─── 2026-05-19: post-fix invariants ──────────────────────────────────
 // Sign pad: viewport unlocked (zoom allowed) + release strip exists
 t('R1.viewport-zoom-allowed-again',
