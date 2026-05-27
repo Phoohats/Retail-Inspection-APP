@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ราคา · PiChang Inspect — ระบบตรวจรับมอบห้องสำหรับมืออาชีพ</title>
+<meta name="description" content="ระบบตรวจรับมอบห้องที่ออกแบบมาเพื่อนักตรวจรับและบริษัทพัฒนาอสังหาฯ — PDF report พร้อมลายเซ็น 2 ฝ่าย + QR verify, defect tracking, multi-round inspection. ฟรี 30 วัน.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --brand:        #176A61;
+    --brand-2:      #0F4E49;
+    --gold:         #B88A44;
+    --gold-soft:    #FBF6EC;
+    --gold-line:    #EAD4AD;
+    --page:         #F6F8F7;
+    --surface:      #FFFFFF;
+    --ink:          #142321;
+    --ink-soft:     #4A5856;
+    --line:         #E1E6E5;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: 'Sarabun', system-ui, sans-serif;
+    color: var(--ink);
+    background: var(--page);
+    line-height: 1.55;
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, .serif {
+    font-family: 'Cormorant Garamond', 'Sarabun', serif;
+    font-weight: 600;
+    color: var(--brand-2);
+    line-height: 1.15;
+    margin: 0 0 12px;
+  }
+  h1 { font-size: clamp(34px, 5vw, 52px); letter-spacing: -0.5px; }
+  h2 { font-size: clamp(26px, 3.5vw, 36px); margin-top: 0; letter-spacing: -0.3px; }
+  h3 { font-size: 19px; }
+  p  { margin: 0 0 14px; color: var(--ink-soft); }
+  a  { color: var(--brand); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, .mono { font-family: 'JetBrains Mono', monospace; }
+
+  /* ── layout ─────────────────────────────────────────── */
+  .container { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  /* ── top nav ────────────────────────────────────────── */
+  .nav {
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    padding: 14px 0;
+    position: sticky; top: 0; z-index: 50;
+    backdrop-filter: saturate(180%) blur(12px);
+  }
+  .nav-inner {
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .nav-logo {
+    display: flex; align-items: center; gap: 12px;
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 22px; font-weight: 600; color: var(--brand-2);
+  }
+  .nav-logo img { height: 36px; }
+  .nav-links { display: flex; gap: 22px; align-items: center; font-size: 14px; }
+  .nav-links a { color: var(--ink-soft); }
+  .nav-links a.cta {
+    background: var(--brand-2); color: #fff;
+    padding: 9px 18px; border-radius: 5px;
+    font-weight: 600;
+  }
+  .nav-links a.cta:hover { background: var(--brand); text-decoration: none; }
+  @media (max-width: 640px) {
+    .nav-links a:not(.cta) { display: none; }
+  }
+
+  /* ── hero ───────────────────────────────────────────── */
+  .hero {
+    padding: 84px 0 72px;
+    background:
+      radial-gradient(60% 80% at 80% 0%, rgba(184,138,68,0.08) 0%, transparent 60%),
+      linear-gradient(180deg, #FFFFFF 0%, var(--page) 100%);
+    border-bottom: 1px solid var(--line);
+  }
+  .hero-tag {
+    display: inline-block;
+    background: var(--gold-soft);
+    color: #7A5A00;
+    border: 1px solid var(--gold-line);
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+    margin-bottom: 22px;
+    letter-spacing: 0.3px;
+  }
+  .hero-lead {
+    font-size: clamp(17px, 2vw, 19px);
+    color: var(--ink-soft);
+    max-width: 620px;
+    margin-bottom: 28px;
+    line-height: 1.6;
+  }
+  .hero-ctas { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 36px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 13px 22px; border-radius: 5px;
+    font-weight: 600; font-size: 14.5px;
+    text-decoration: none;
+    transition: all 0.15s ease;
+    border: 1px solid transparent;
+    cursor: pointer;
+  }
+  .btn-primary {
+    background: var(--brand-2); color: #fff;
+  }
+  .btn-primary:hover { background: var(--brand); text-decoration: none; }
+  .btn-secondary {
+    background: var(--surface); color: var(--brand-2);
+    border-color: var(--line);
+  }
+  .btn-secondary:hover { border-color: var(--brand); text-decoration: none; }
+
+  .hero-meta {
+    display: flex; gap: 22px; flex-wrap: wrap;
+    font-size: 13.5px; color: var(--ink-soft);
+  }
+  .hero-meta span::before { content: "✓ "; color: var(--brand); font-weight: 700; }
+
+  /* ── section frame ───────────────────────────────────── */
+  section { padding: 72px 0; border-bottom: 1px solid var(--line); }
+  section:last-of-type { border-bottom: none; }
+  .section-head { text-align: center; max-width: 720px; margin: 0 auto 48px; }
+  .section-head h2 { margin-bottom: 14px; }
+  .section-head p { font-size: 16.5px; color: var(--ink-soft); }
+  .eyebrow {
+    text-transform: uppercase; letter-spacing: 2px;
+    font-size: 11.5px; font-weight: 700; color: var(--brand);
+    margin-bottom: 10px;
+  }
+
+  /* ── pain (3 cards) ──────────────────────────────────── */
+  .pain-grid {
+    display: grid; gap: 18px;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  @media (max-width: 800px) { .pain-grid { grid-template-columns: 1fr; } }
+  .pain-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 24px;
+  }
+  .pain-card .icon { font-size: 24px; margin-bottom: 10px; }
+  .pain-card h3 { color: var(--brand-2); margin-bottom: 8px; }
+  .pain-card p { margin: 0; font-size: 14.5px; }
+
+  /* ── features ─────────────────────────────────────────── */
+  .feature-grid {
+    display: grid; gap: 28px;
+    grid-template-columns: repeat(2, 1fr);
+  }
+  @media (max-width: 720px) { .feature-grid { grid-template-columns: 1fr; } }
+  .feature {
+    display: flex; gap: 16px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 24px;
+  }
+  .feature-num {
+    flex: 0 0 36px;
+    width: 36px; height: 36px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--gold-soft);
+    border: 1px solid var(--gold-line);
+    border-radius: 50%;
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 700; color: var(--gold);
+    font-size: 18px;
+  }
+  .feature h3 { margin-bottom: 6px; }
+  .feature p { margin: 0; font-size: 14.5px; }
+
+  /* ── pricing ──────────────────────────────────────────── */
+  .price-grid {
+    display: grid; gap: 18px;
+    grid-template-columns: repeat(3, 1fr);
+    align-items: stretch;
+  }
+  @media (max-width: 900px) { .price-grid { grid-template-columns: 1fr; max-width: 480px; margin: 0 auto; } }
+  .price-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 30px 26px;
+    display: flex; flex-direction: column;
+  }
+  .price-card.featured {
+    border: 2px solid var(--brand);
+    box-shadow: 0 12px 36px rgba(15,78,73,0.10);
+    position: relative;
+  }
+  .price-card.featured::before {
+    content: "แนะนำสำหรับฟรีแลนซ์";
+    position: absolute; top: -14px; left: 50%;
+    transform: translateX(-50%);
+    background: var(--brand-2); color: #fff;
+    padding: 5px 16px; border-radius: 999px;
+    font-size: 11.5px; font-weight: 700; letter-spacing: 0.3px;
+  }
+  .price-name {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 22px; font-weight: 600; color: var(--brand-2);
+    margin-bottom: 4px;
+  }
+  .price-tagline {
+    font-size: 13px; color: var(--ink-soft); margin-bottom: 22px;
+    min-height: 36px;
+  }
+  .price-amount {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 44px; font-weight: 600; color: var(--brand-2);
+    line-height: 1; margin-bottom: 4px;
+  }
+  .price-period { font-size: 13px; color: var(--ink-soft); margin-bottom: 22px; }
+  .price-features { list-style: none; padding: 0; margin: 0 0 24px; flex: 1; }
+  .price-features li {
+    font-size: 14px; color: var(--ink);
+    padding: 7px 0; padding-left: 26px;
+    position: relative;
+    border-bottom: 1px solid #F1F4F3;
+  }
+  .price-features li:last-child { border-bottom: none; }
+  .price-features li::before {
+    content: "✓";
+    position: absolute; left: 0; top: 7px;
+    color: var(--brand); font-weight: 700;
+  }
+  .price-features li.muted { color: var(--ink-soft); }
+  .price-features li.muted::before { content: "—"; color: #BBB; }
+  .price-cta { display: block; text-align: center; }
+
+  /* ── proof / final cta ──────────────────────────────────── */
+  .final-cta {
+    background:
+      radial-gradient(80% 100% at 50% 0%, rgba(184,138,68,0.08) 0%, transparent 60%),
+      var(--brand-2);
+    color: #fff;
+    text-align: center;
+    padding: 80px 24px;
+    border-bottom: none;
+  }
+  .final-cta h2 { color: #fff; margin-bottom: 14px; }
+  .final-cta p { color: rgba(255,255,255,0.85); font-size: 17px; max-width: 600px; margin: 0 auto 28px; }
+  .final-cta .btn-primary {
+    background: var(--gold);
+    color: var(--brand-2);
+  }
+  .final-cta .btn-primary:hover { background: #d6a050; }
+  .final-cta .btn-secondary {
+    background: transparent;
+    color: #fff;
+    border-color: rgba(255,255,255,0.4);
+  }
+  .final-cta .btn-secondary:hover { border-color: #fff; }
+
+  /* ── faq ──────────────────────────────────────────────── */
+  .faq { max-width: 760px; margin: 0 auto; }
+  .faq-item {
+    border-bottom: 1px solid var(--line);
+    padding: 22px 0;
+  }
+  .faq-item h3 {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 21px; font-weight: 600; color: var(--brand-2);
+    margin: 0 0 8px;
+  }
+  .faq-item p { margin: 0; font-size: 15px; color: var(--ink-soft); }
+
+  /* ── footer ──────────────────────────────────────────── */
+  footer {
+    background: #FAFBFC;
+    padding: 42px 0 28px;
+    border-top: 1px solid var(--line);
+    text-align: center;
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+  footer .brand-line {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 18px; color: var(--brand-2);
+    margin-bottom: 8px;
+  }
+  footer .dot { color: var(--gold); }
+  footer a { color: var(--brand); margin: 0 8px; }
+
+</style>
+</head>
+<body>
+
+<!-- TOP NAV -->
+<nav class="nav">
+  <div class="container nav-inner">
+    <div class="nav-logo">
+      <img src="assets/img/pichang-inspect-logo.svg" alt="PiChang Inspect">
+    </div>
+    <div class="nav-links">
+      <a href="#features">ฟีเจอร์</a>
+      <a href="#pricing">ราคา</a>
+      <a href="#faq">FAQ</a>
+      <a href="/" class="cta">เข้าสู่ระบบ</a>
+    </div>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="container">
+    <div class="hero-tag">ระบบตรวจรับมอบห้อง · จาก inspection ถึง sign-off ในที่เดียว</div>
+    <h1>เลิกใช้ Excel + LINE group<br>ตรวจรับห้องอย่างมืออาชีพ</h1>
+    <p class="hero-lead">
+      PiChang Inspect = ระบบสำหรับนักตรวจรับห้อง, บริษัทอสังหาฯ, และทีม QC ก่อสร้าง — ตรวจ ⇒ บันทึก defect ⇒ ส่งผู้รับเหมาแก้ ⇒ ตรวจซ้ำ ⇒ sign-off ⇒ ออก PDF report พร้อมลายเซ็น 2 ฝ่าย + QR verify. ครบในขั้นตอนเดียว.
+    </p>
+    <div class="hero-ctas">
+      <a href="#pricing" class="btn btn-primary">🔑 ทดลองใช้ฟรี 30 วัน</a>
+      <a href="/" class="btn btn-secondary">ดูตัวอย่างแอป →</a>
+    </div>
+    <div class="hero-meta">
+      <span>ฟรี 30 วัน · ไม่ต้องใส่บัตร</span>
+      <span>เริ่มต้น ฿590/เดือน</span>
+      <span>PromptPay · โอนผ่านธนาคาร</span>
+    </div>
+  </div>
+</section>
+
+<!-- PAIN POINTS -->
+<section>
+  <div class="container">
+    <div class="section-head">
+      <div class="eyebrow">ทำไมต้องเปลี่ยน</div>
+      <h2>ตรวจรับห้องด้วย Excel + LINE = เสียเวลา + ของหาย</h2>
+      <p>ทุกคนที่ทำงานตรวจรับห้องเจอ pattern เดียวกัน — ของแก้แล้วลืม, ส่งรูปกลับไปกลับมา, รายงานไม่เป็นมาตรฐาน. เราออกแบบมาให้แก้สามจุดนี้.</p>
+    </div>
+    <div class="pain-grid">
+      <div class="pain-card">
+        <div class="icon">📋</div>
+        <h3>Defect หาย / ลืมแก้</h3>
+        <p>รูปและ defect กระจัดกระจายใน LINE group, Drive, และโน้ตของแต่ละคน. ผู้รับเหมาแก้แล้วลืมบอก, ผู้ตรวจไม่รู้ว่าตรวจซ้ำเมื่อไหร่.</p>
+      </div>
+      <div class="pain-card">
+        <div class="icon">🖋️</div>
+        <h3>ลายเซ็นเก็บไม่ครบ</h3>
+        <p>รับงานเสร็จแล้วต้องวิ่งหาเซ็นต์ผู้ส่งมอบ + ผู้รับมอบ + พยาน. กระดาษหาย, สแกนซ้ำ, ผู้รับเหมาเถียงทีหลังว่าไม่ได้เซ็น.</p>
+      </div>
+      <div class="pain-card">
+        <div class="icon">📄</div>
+        <h3>รายงานไม่เป็นมาตรฐาน</h3>
+        <p>ทุกคนทำ format ตัวเอง. ลูกค้าได้รายงานไม่เหมือนกัน. ภาพประกอบบาง defect มี บาง defect ไม่มี. ดูไม่มืออาชีพ.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section id="features" style="background: var(--surface);">
+  <div class="container">
+    <div class="section-head">
+      <div class="eyebrow">ฟีเจอร์หลัก</div>
+      <h2>ครบทุก step ของ handover</h2>
+      <p>ไม่ใช่แอปตรวจอย่างเดียว — เป็น workflow ตั้งแต่ตรวจครั้งแรกถึง sign-off จบงาน.</p>
+    </div>
+    <div class="feature-grid">
+      <div class="feature">
+        <div class="feature-num">1</div>
+        <div>
+          <h3>Multi-round inspection</h3>
+          <p>ตรวจครั้งแรก → reinspect รอบ 2, 3 → Final inspection. ทุกรอบเก็บ history ครบ. carry forward defect ที่ยังไม่ผ่านอัตโนมัติ.</p>
+        </div>
+      </div>
+      <div class="feature">
+        <div class="feature-num">2</div>
+        <div>
+          <h3>Defect tracking + รูปประกอบ</h3>
+          <p>แต่ละ defect มี 7 สถานะ (open → assigned → in_progress → fixed → closed/rejected/accepted_with_condition) + ติดรูปได้, ส่งให้ผู้รับเหมาแก้.</p>
+        </div>
+      </div>
+      <div class="feature">
+        <div class="feature-num">3</div>
+        <div>
+          <h3>PDF report ระดับมืออาชีพ</h3>
+          <p>ลายเซ็นผู้ส่งมอบ + ผู้รับมอบ + พยานในไฟล์เดียว. มี QR verify ให้ลูกค้าตรวจสอบความถูกต้องของรายงาน. ใส่โลโก้บริษัทคุณได้.</p>
+        </div>
+      </div>
+      <div class="feature">
+        <div class="feature-num">4</div>
+        <div>
+          <h3>Mobile-first · ใช้กับ LINE ได้</h3>
+          <p>ออกแบบให้ทำงานบน iPhone Safari + LINE in-app browser + Android Chrome. รูปอัปโหลดมี offline queue — ไม่หายแม้เน็ตหลุด.</p>
+        </div>
+      </div>
+      <div class="feature">
+        <div class="feature-num">5</div>
+        <div>
+          <h3>Share link + QR verify</h3>
+          <p>ส่ง link ให้ลูกค้าดูรายงานแบบ read-only ได้. ลูกค้าใหม่/ผู้ซื้อบ้านสแกน QR ตรวจสอบลายเซ็นเป็นของจริง.</p>
+        </div>
+      </div>
+      <div class="feature">
+        <div class="feature-num">6</div>
+        <div>
+          <h3>Multi-tenant พร้อมโลโก้บริษัท</h3>
+          <p>แต่ละบริษัทมีพื้นที่แยกจริงๆ ใน Firestore. ใส่โลโก้ + ชื่อบริษัทใน PDF + UI ของคุณเอง. ทีมงานใช้ร่วมกันได้.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PRICING -->
+<section id="pricing">
+  <div class="container">
+    <div class="section-head">
+      <div class="eyebrow">ราคา</div>
+      <h2>เริ่มฟรี 30 วัน · จ่ายเมื่อมั่นใจ</h2>
+      <p>ไม่ต้องใส่บัตรเครดิต. ทดลองทำ handover ห้องจริงให้จบหนึ่งรอบก่อน. ถ้าถูกใจ ค่อยจ่าย ฿590 ผ่าน PromptPay หรือโอนธนาคาร.</p>
+    </div>
+
+    <div class="price-grid">
+      <!-- FREE -->
+      <div class="price-card">
+        <div class="price-name">Free</div>
+        <div class="price-tagline">ลองดูก่อนตัดสินใจ</div>
+        <div class="price-amount">฿0</div>
+        <div class="price-period">5 inspection events (ตลอดชีพ)</div>
+        <ul class="price-features">
+          <li>ตรวจห้องจริงได้ 5 ครั้ง</li>
+          <li>PDF report พร้อมลายน้ำ</li>
+          <li>Defect + ภาพประกอบ</li>
+          <li>ลายเซ็น 2 ฝ่าย</li>
+          <li class="muted">โลโก้บริษัท</li>
+          <li class="muted">Multi-round inspection</li>
+        </ul>
+        <a href="/" class="btn btn-secondary price-cta">เริ่มใช้ฟรี</a>
+      </div>
+
+      <!-- SOLO (featured) -->
+      <div class="price-card featured">
+        <div class="price-name">Solo</div>
+        <div class="price-tagline">สำหรับฟรีแลนซ์ตรวจรับห้อง</div>
+        <div class="price-amount">฿590</div>
+        <div class="price-period">ต่อเดือน · หรือ ฿5,900/ปี (ประหยัด 2 เดือน)</div>
+        <ul class="price-features">
+          <li><b>25 inspection events / เดือน</b></li>
+          <li>PDF report ปลอดลายน้ำ</li>
+          <li>โลโก้บริษัทใน PDF</li>
+          <li>Multi-round inspection</li>
+          <li>Defect tagging + assignment</li>
+          <li>Share link + QR verify</li>
+          <li>Storage 2 GB</li>
+        </ul>
+        <a href="mailto:phoohats@gmail.com?subject=สนใจใช้ PiChang Inspect — Solo Plan" class="btn btn-primary price-cta">ทดลองฟรี 30 วัน</a>
+      </div>
+
+      <!-- TEAM / ENTERPRISE -->
+      <div class="price-card">
+        <div class="price-name">Team / Enterprise</div>
+        <div class="price-tagline">บริษัทพัฒนาอสังหาฯ · PM · ผู้รับเหมา</div>
+        <div class="price-amount">ติดต่อ</div>
+        <div class="price-period">เริ่มต้น ฿2,990/เดือน สำหรับ 5 คน</div>
+        <ul class="price-features">
+          <li>ทุกอย่างของ Solo</li>
+          <li>5+ ผู้ใช้งานพร้อมกัน</li>
+          <li>Manager dashboard</li>
+          <li>Contractor portal (magic link)</li>
+          <li>Audit log + role permissions</li>
+          <li>Onboarding + ฝึกอบรม</li>
+          <li>Priority support</li>
+        </ul>
+        <a href="mailto:phoohats@gmail.com?subject=สอบถาม PiChang Inspect — Team Plan" class="btn btn-secondary price-cta">ติดต่อสอบถาม</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section id="faq" style="background: var(--surface);">
+  <div class="container">
+    <div class="section-head">
+      <div class="eyebrow">FAQ</div>
+      <h2>คำถามที่พบบ่อย</h2>
+    </div>
+    <div class="faq">
+      <div class="faq-item">
+        <h3>"inspection events" คืออะไร นับยังไง?</h3>
+        <p>1 event = ตรวจห้อง 1 ห้อง 1 รอบ. ถ้าตรวจห้องเดียว 3 รอบ (รอบแรก + reinspect + final) = 3 events. ไม่นับการดู / ดาวน์โหลด / แก้ defect.</p>
+      </div>
+      <div class="faq-item">
+        <h3>ใช้บน iPhone / LINE ได้ไหม?</h3>
+        <p>ได้ — ออกแบบมาเพื่อ Thai workflow โดยเฉพาะ. ใช้ใน iPhone Safari, iPhone LINE in-app browser, และ Android Chrome ได้หมด. ทดสอบกับ workflow จริงของผู้ตรวจรับห้องในไทย.</p>
+      </div>
+      <div class="faq-item">
+        <h3>จ่ายเงินยังไง?</h3>
+        <p>ตอนนี้รับ PromptPay (QR code) และโอนธนาคาร. ทีมงานออก Tax Invoice / ใบกำกับภาษีให้สำหรับลูกค้านิติบุคคล (รองรับ WHT 3% สำหรับ B2B).</p>
+      </div>
+      <div class="faq-item">
+        <h3>ข้อมูลของผมปลอดภัยไหม?</h3>
+        <p>ทุกบริษัทมี tenant แยกใน Firestore. มี security rules บังคับให้เห็นข้อมูลของบริษัทตัวเองเท่านั้น. ทดสอบด้วย automated test 380+ จุด รวมถึง multi-tenant isolation. รูปและลายเซ็นเก็บใน Firebase Storage ภายใต้ rules เดียวกัน.</p>
+      </div>
+      <div class="faq-item">
+        <h3>ยกเลิกได้ไหม?</h3>
+        <p>ได้ทุกเดือน. ข้อมูลทั้งหมดยังคงเข้าถึงได้แบบ read-only เป็นเวลา 90 วัน หลังจากนั้นเรา export ZIP (JSON + PDFs) ให้ก่อนลบตาม PDPA. ไม่มี lock-in.</p>
+      </div>
+      <div class="faq-item">
+        <h3>ทีมงานเป็นใคร?</h3>
+        <p>PiChang Inspect by BuildFlow — ทำโดยทีมเล็กในไทย, ออกแบบสำหรับ workflow ของผู้ตรวจรับและบริษัทพัฒนาอสังหาฯ ไทยโดยเฉพาะ. เราใช้ระบบนี้กับลูกค้าจริงของเรา (Anvinest Development Partners) ก่อนเปิดให้คนอื่นใช้.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FINAL CTA -->
+<section class="final-cta">
+  <div class="container">
+    <h2>เริ่มทดลองใช้วันนี้</h2>
+    <p>ฟรี 30 วันเต็ม · ไม่ต้องใส่บัตรเครดิต · ตั้งค่าให้ใน 5 นาที</p>
+    <div class="hero-ctas" style="justify-content: center;">
+      <a href="mailto:phoohats@gmail.com?subject=สนใจทดลองใช้ PiChang Inspect&body=สวัสดีครับ%0A%0Aผมสนใจทดลองใช้ PiChang Inspect ครับ%0A%0A• ชื่อ:%0A• บริษัท / อาชีพ:%0A• เบอร์โทรหรือ LINE ID:%0A• ใช้กับโครงการ:" class="btn btn-primary">📩 ส่ง email ติดต่อ</a>
+      <a href="/" class="btn btn-secondary">ดูตัวอย่างแอป →</a>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="container">
+    <div class="brand-line">PiChang Inspect <span class="dot">·</span> by BuildFlow</div>
+    <div>ระบบตรวจรับมอบห้องสำหรับมืออาชีพ · ออกแบบในประเทศไทย</div>
+    <div style="margin-top: 14px;">
+      <a href="/">เข้าสู่ระบบ</a> ·
+      <a href="mailto:phoohats@gmail.com">ติดต่อเรา</a> ·
+      <a href="#pricing">ราคา</a>
+    </div>
+    <div style="margin-top: 18px; font-size: 11px; color: #999;">
+      © 2026 PiChang Inspect. All rights reserved.
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
