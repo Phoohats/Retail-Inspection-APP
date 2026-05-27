@@ -52,6 +52,30 @@
   .project-name { font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
   /* confirm-overlay mobile styles — in components.css */
 }
+
+/* 2026-05-27 — Boot skeleton. Hides .main until the first render
+   commits, so the user never sees the mock-vs-real (or empty-vs-real)
+   swap during the auth-restore + claims-fetch window. Stays under
+   the status bar so "เชื่อมต่อ Firebase" still reassures the user. */
+.boot-skeleton {
+  padding: 80px 24px 60px;
+  text-align: center;
+  color: var(--anv-ink-soft, #4A5856);
+  font-family: 'Cormorant Garamond', serif;
+}
+.boot-skeleton .boot-spinner {
+  width: 32px; height: 32px;
+  margin: 0 auto 18px;
+  border: 2px solid var(--anv-gold-line, #EAD4AD);
+  border-top-color: var(--anv-brand-2, #0F4E49);
+  border-radius: 50%;
+  animation: boot-spin 0.8s linear infinite;
+}
+.boot-skeleton .boot-text { font-size: 20px; letter-spacing: 0.5px; }
+@keyframes boot-spin { to { transform: rotate(360deg); } }
+.main { visibility: hidden; }
+body.boot-ready .main { visibility: visible; }
+body.boot-ready #bootSkeleton { display: none; }
 </style>
 </head>
 <body>
@@ -76,6 +100,12 @@
   <div class="status-dot" id="statusDot"></div>
   <span id="statusText">กำลังเชื่อมต่อ...</span>
   <span style="margin-left:auto;font-size:10px;color:var(--text-muted)" id="lastSync"></span>
+</div>
+
+<!-- BOOT SKELETON — visible until the first real render commits. -->
+<div id="bootSkeleton" class="boot-skeleton">
+  <div class="boot-spinner"></div>
+  <div class="boot-text">กำลังโหลด...</div>
 </div>
 
 <!-- MAIN -->
@@ -229,6 +259,28 @@ let allRooms = [];
 let editingRoomId = null;
 let unsubscribeRooms = null;
 
+// 2026-05-27 — Boot-skeleton state. Track whether the first commit
+// has happened so we can dedupe redundant loadRooms() invocations
+// (we get one after authStateReady + a second after anv:auth-changed,
+// and the auth context is usually identical — re-subscribing in that
+// window is what was causing the visible "mock→real" flash even after
+// the authStateReady gate landed).
+let _bootCommitted = false;
+let _lastLoadIntent = null;
+function _computeAuthIntent() {
+  const fbUser = (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser);
+  const anvUser = (window.__anvAuth && window.__anvAuth.user);
+  const orgId = (window.__anvAuth && window.__anvAuth.organizationId) || '';
+  if (anvUser && orgId) return 'signed-in:' + orgId;
+  if (fbUser || anvUser) return 'signed-in-pending';
+  return 'signed-out';
+}
+function _bootReady() {
+  if (_bootCommitted) return;
+  _bootCommitted = true;
+  document.body.classList.add('boot-ready');
+}
+
 // ── INIT ───────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', async () => {
   updateStatusBar();
@@ -269,6 +321,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   } catch (_) { /* offline / firebase unavailable — fall through to local-only path */ }
   await loadRooms();
   populateProjectFilter();
+  // 2026-05-27 — Hard safety net. If neither watchRooms callback nor
+  // _renderMockLanding has committed within 3 s (firestore listener
+  // stuck, network down, rules error), reveal the main content anyway
+  // so the user isn't staring at a spinner forever. The existing
+  // "🏗️ กำลังโหลดข้อมูล..." empty state will show instead.
+  setTimeout(_bootReady, 3000);
 });
 
 // ── FIREBASE STATUS ────────────────────────────────────────
@@ -290,6 +348,17 @@ function updateStatusBar() {
 
 // ── LOAD & WATCH ROOMS ─────────────────────────────────────
 async function loadRooms() {
+  // 2026-05-27 — Idempotency guard. anv:auth-changed re-fires on
+  // every claim refresh; without this we'd unsubscribe + re-subscribe
+  // even when the auth context (org + signed-in state) hasn't moved.
+  // Only re-subscribe when the intent ACTUALLY changes (e.g. a dev
+  // impersonating a different tenant, or sign-out).
+  const intent = _computeAuthIntent();
+  if (unsubscribeRooms && _lastLoadIntent === intent && intent !== 'signed-in-pending') {
+    return;
+  }
+  _lastLoadIntent = intent;
+
   if (unsubscribeRooms) unsubscribeRooms();
 
   // ── Phase A.2 (2026-05-22) — Mock-landing fallback ──────────
@@ -405,6 +474,10 @@ function applyFilters() {
 
   renderKPI(filtered);
   renderRooms(filtered);
+  // 2026-05-27 — First render commits the boot-skeleton swap. After
+  // this point the user sees real (or genuine signed-out mock) data,
+  // never the empty placeholder state again.
+  _bootReady();
 }
 
 // 2026-05-19: KPI trend — compare today's counts vs a snapshot stored
