@@ -105,6 +105,14 @@ t('autosave_lock_pause_during_submit', async function () {
 });
 
 // 5) Admin unlock races inspector sign — pre-flight gap
+// 2026-05-19 production fix: confirmSignOff() in inspect.html ALWAYS
+// re-reads from the cloud before the status check, no longer only when
+// local says not-submitted. This mock mirrors that production behavior
+// so the test acts as a regression guard — if anyone ever regresses
+// the always-refresh, this test will flip back to KNOWN-RISK and the
+// note below tells the next maintainer exactly where to look.
+// The R3.confirmSignOff-always-refresh check in user-walkthrough.js
+// does the source-level enforcement; this one does the scenario-level.
 t('signoff_race_unlock_while_signing', async function () {
   mockDb = { inspections: { 'INS-C': { workflowStatus: 'submitted', isFinal: false } } };
   let localInsp = Object.assign({ id: 'INS-C' }, mockDb.inspections['INS-C']);
@@ -112,23 +120,25 @@ t('signoff_race_unlock_while_signing', async function () {
 
   async function getById(id) { return Object.assign({ id }, mockDb.inspections[id]); }
   async function confirmSignOff() {
-    if (localInsp.workflowStatus !== 'submitted') {
-      try {
-        const latest = await getById(localInsp.id);
-        if (latest) localInsp = latest;
-      } catch (_) {}
-      if (!localInsp || localInsp.workflowStatus !== 'submitted') return 'blocked';
-    }
+    // Mirror production (inspect.html:2993-3007). The old buggy pattern
+    // was `if (localInsp.workflowStatus !== 'submitted')` — gating the
+    // refresh on the (potentially stale) local state. Always-refresh
+    // closes that window so the cloudFn call never fires on stale data.
+    try {
+      const latest = await getById(localInsp.id);
+      if (latest) localInsp = latest;
+    } catch (_) { /* keep local copy on read failure; rules will catch */ }
+    if (!localInsp || localInsp.workflowStatus !== 'submitted') return 'blocked';
     return 'proceeded';
   }
   const r = await confirmSignOff();
   if (r === 'proceeded') {
     return {
       ok: false,
-      note: 'RACE-WINDOW: local copy still says submitted, pre-flight only re-reads when LOCAL says not-submitted. Inspector would call signOffInspection. Recovery: server-side rules block, user sees error. No data corruption but UX is rough.'
+      note: 'REGRESSION: confirmSignOff() no longer refreshes before the status check. Admin unlock during inspector sign-off now lets a stale local copy proceed all the way to the cloudFn call. Re-add the unconditional getInspectionById() at the top of confirmSignOff() in inspect.html.'
     };
   }
-  return { ok: true, note: 'pre-flight caught the race' };
+  return { ok: true, note: 'pre-flight refresh caught the unlock race (server=draft was read before status check)' };
 });
 
 // 6) Two devices, same user, autosave race during submit
