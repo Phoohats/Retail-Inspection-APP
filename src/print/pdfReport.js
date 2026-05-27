@@ -267,10 +267,18 @@
     const fontFamily = _pickFontFamily();
     onProgress({ stage: 'build-doc', fontFamily: fontFamily });
     const publicUrl = opts.publicUrl || opts.qrUrl || _publicInspectionUrl(inspection);
+    // 2026-05-28 — Free-tier watermark. Read subscription state from the
+    // global billing module if available; explicit opts.watermark override
+    // wins (used by tests + admin-preview). Defaults to no watermark when
+    // billing hasn't initialised so paid users never see it by accident.
+    const watermark = (typeof opts.watermark === 'boolean')
+      ? opts.watermark
+      : (typeof window !== 'undefined' && window.__anvBilling && window.__anvBilling.isFree());
     const docDef = root.PdfDocDef.buildDocDefinition(inspection, unit, imageMap, {
       fontFamily: fontFamily,
       branding: branding,
-      publicUrl: publicUrl
+      publicUrl: publicUrl,
+      watermark: watermark
     });
 
     onProgress({ stage: 'render-pdf' });

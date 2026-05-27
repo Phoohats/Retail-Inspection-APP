@@ -490,12 +490,31 @@
       });
     });
 
+    // 2026-05-28 — Free-tier watermark gating.
+    // Caller (pdfReport / legacyBrowserPrint) passes opts.watermark when the
+    // tenant's subscription is 'free'. We render a subtle diagonal mark so the
+    // free user gets full functionality but the PDF visibly tells downstream
+    // recipients (developer, owner, contractor) that this is a sample —
+    // creating natural pressure to upgrade before sharing the official report.
+    // Removed 2026-05-19 for "ดูไม่แพง" was for paid users; free users see it.
+    const watermarkNode = opts.watermark
+      ? {
+          text: 'PiChang Inspect · ตัวอย่าง — Upgrade เพื่อลบลายน้ำ',
+          color: '#1F4F4B',
+          opacity: 0.10,
+          bold: true,
+          italics: false,
+          fontSize: 36,
+          angle: -30
+        }
+      : null;
+
     return {
       pageSize: 'A4',
-      // 2026-05-19 v3: watermark removed (user feedback "ดูไม่แพง").
       // Logo identity stays in the header band on every page. Same
       // margins kept so headers/footers line up consistently.
       pageMargins: [32, 72, 32, 56],
+      ...(watermarkNode ? { watermark: watermarkNode } : {}),
       defaultStyle: { font: fontFamily, fontSize: 11, color: '#111', lineHeight: 1.18 },
 
       content: [
