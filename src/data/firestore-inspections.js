@@ -90,8 +90,84 @@ async function saveInspection(inspection, opts = {}) {
       // wrapper allows 90 s — Firestore ACK on iPhone LINE WebView can
       // legitimately take 12–30 s. The 10 s default fits drafts, NOT
       // cloud-authoritative finals. We now derive timeoutMs from opts.
+      //
+      // 2026-05-27 (K1 fix) — Optimistic-concurrency merge for drafts.
+      // Two inspectors editing the same draft used to race: whoever
+      // wrote last won, and the OTHER's per-item edits were silently
+      // lost because Firestore treats the items[] array as one atomic
+      // value (merge:true merges at the top-level field, not inside
+      // arrays). We now wrap the draft write in a transaction:
+      //   1. Read cloud's current draftRevision.
+      //   2. If cloud >= local, another writer landed since we read.
+      //      Merge per item: keep cloud's value unless THIS client has
+      //      an active opinion on that item (result decided, note
+      //      typed, or photo attached). Custom items local has and
+      //      cloud doesn't are carried over.
+      //   3. Bump draftRevision to max(cloud, local)+1.
+      // Non-draft writes (submit, sign-off, override) keep the simple
+      // set/merge — those are guarded by their own server-side rules
+      // and don't suffer the autosave race.
+      const docRef = db.collection(COLLECTIONS.INSPECTIONS).doc(id);
+      const isDraftWrite = normalized.workflowStatus === 'draft';
+      const txnPromise = isDraftWrite
+        ? db.runTransaction(async function (txn) {
+            const cloudDoc = await txn.get(docRef);
+            let finalData = writeData;
+            if (cloudDoc.exists) {
+              const cloud = cloudDoc.data() || {};
+              // 2026-05-27 — Abort the draft write if cloud has already
+              // moved past 'draft'. This guards against an autosave on
+              // device A from reverting a submit that landed on device B
+              // while A's save was in flight. The error is tagged so the
+              // outer catch block knows NOT to enqueue (the queue would
+              // just replay the same conflict later).
+              const cloudStatus = cloud.workflowStatus || 'draft';
+              if (cloudStatus !== 'draft') {
+                const err = new Error('Inspection no longer in draft state: ' + cloudStatus);
+                err.code = 'inspection/not-draft';
+                throw err;
+              }
+              const cloudRev = Number(cloud.draftRevision || 0);
+              const localRev = Number(normalized.draftRevision || 0);
+              if (cloudRev >= localRev) {
+                const localItemsById = {};
+                (normalized.items || []).forEach(function (it) {
+                  localItemsById[it.id] = it;
+                });
+                const mergedItems = (cloud.items || []).map(function (cit) {
+                  const lit = localItemsById[cit.id];
+                  if (!lit) return cit;
+                  const localHasOpinion =
+                    (lit.result && lit.result !== 'pending') ||
+                    (typeof lit.note === 'string' && lit.note.length > 0) ||
+                    (Array.isArray(lit.photos) && lit.photos.length > 0);
+                  if (!localHasOpinion) return cit;
+                  return Object.assign({}, cit, {
+                    result: lit.result,
+                    severity: lit.severity || cit.severity,
+                    note: lit.note || cit.note,
+                    photos: (Array.isArray(lit.photos) && lit.photos.length)
+                      ? lit.photos
+                      : cit.photos
+                  });
+                });
+                const cloudItemIds = new Set((cloud.items || []).map(function (i) { return i.id; }));
+                (normalized.items || []).forEach(function (it) {
+                  if (!cloudItemIds.has(it.id) && it.isCustom) mergedItems.push(it);
+                });
+                finalData = Object.assign({}, writeData, {
+                  items: mergedItems,
+                  draftRevision: cloudRev + 1
+                });
+                normalized.items = mergedItems;
+                normalized.draftRevision = cloudRev + 1;
+              }
+            }
+            txn.set(docRef, finalData, { merge: true });
+          })
+        : docRef.set(writeData, { merge: true });
       await _queueWithTimeout(
-        db.collection(COLLECTIONS.INSPECTIONS).doc(id).set(writeData, { merge: true }),
+        txnPromise,
         timeoutMs,
         'inspection write'
       );
@@ -113,6 +189,15 @@ async function saveInspection(inspection, opts = {}) {
         };
       }
       if (strict) throw e;
+      // 2026-05-27 — Conflict abort: cloud moved past 'draft' (another
+      // device submitted/signed while this autosave was in flight).
+      // Enqueueing would just replay the same conflict later — the right
+      // recovery is for the UI to refresh from cloud, which the listener
+      // already handles on the next snapshot. Return the in-memory local
+      // copy untouched; the UI will reconcile when watchInspection fires.
+      if (e && e.code === 'inspection/not-draft') {
+        return normalized;
+      }
       // Fix 3: non-strict fallback — enqueue for later cloud sync so the
       // "ระบบจะ sync อัตโนมัติ" promise in the UI is backed by a real queue
       // entry. processPendingQueue will replay this when connectivity returns.

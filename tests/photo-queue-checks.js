@@ -179,7 +179,13 @@ check('strict-fallback-aborts-submit-commit', /onSubmitConfirm[\s\S]{0,4000}catc
 // db.collection().doc().set() can hang indefinitely when the SDK's
 // offline-persistence can't sync. Every Firestore write must be wrapped
 // in a hard 10s cap so the catch fires and we fall back to localStorage.
-check('firestore-inspection-write-timeout', /inspection write/.test(firestore) && /_queueWithTimeout[\s\S]{0,300}INSPECTIONS\)\.doc\(id\)\.set/.test(firestore), 'saveInspection Firestore write has 10s inner timeout');
+// 2026-05-27 — Regex widened. The K1 fix wraps the inspection write in
+// a runTransaction body so the write call site is now `txn.set(docRef,
+// ...)` after a `const docRef = db.collection(INSPECTIONS).doc(id)`
+// preamble — the original 300-char window no longer reaches from the
+// timeout wrapper to the set() call. Invariant unchanged: every
+// inspection write must still flow through _queueWithTimeout.
+check('firestore-inspection-write-timeout', /inspection write/.test(firestore) && (/_queueWithTimeout[\s\S]{0,300}INSPECTIONS\)\.doc\(id\)\.set/.test(firestore) || /_queueWithTimeout\(\s*txnPromise/.test(firestore) && /INSPECTIONS\)\.doc\(id\)/.test(firestore)), 'saveInspection Firestore write has inner timeout (direct set OR runTransaction wrapper)');
 check('firestore-unit-write-timeout', /unit write/.test(firestore) && /_queueWithTimeout[\s\S]{0,300}UNITS\)\.doc\(id\)\.set/.test(firestore), 'saveUnit Firestore write has 10s inner timeout');
 check('firestore-defect-write-timeout', /defect write/.test(firestore) && /_queueWithTimeout[\s\S]{0,300}DEFECTS\)\.doc\(id\)\.set/.test(firestore), 'createDefectFromItem Firestore write has 10s inner timeout');
 check('firestore-unit-status-timeout', /unit status write/.test(firestore) && /_queueWithTimeout[\s\S]{0,300}UNITS\)\.doc\(unitId\)\.set\(patch/.test(firestore), 'updateUnitStatus Firestore write has 10s inner timeout');

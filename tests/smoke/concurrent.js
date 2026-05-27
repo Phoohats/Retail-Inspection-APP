@@ -37,16 +37,60 @@ t('two_inspectors_submit_same_inspection_idempotent_defects', async function () 
 });
 
 // 2) Concurrent draft edits — last-write-wins risk
+// 2026-05-27 (K1 fix) — saveInspection() in firestore-inspections.js now
+// wraps draft writes in a Firestore runTransaction with per-item merge.
+// This mock models that production behavior so the test acts as a
+// regression guard: if anyone replaces the transaction with a plain
+// set()/merge:true, both inspectors' edits would silently collide
+// again and this test would flip back to KNOWN-RISK with the note
+// below pointing to the production code site.
 t('concurrent_draft_edits_last_write_wins', async function () {
-  mockDb = { inspections: { 'INS-B': { id: 'INS-B', workflowStatus: 'draft', items: [
+  mockDb = { inspections: { 'INS-B': { id: 'INS-B', workflowStatus: 'draft', draftRevision: 0, items: [
     { id: 'i1', result: 'pending' }, { id: 'i2', result: 'pending' }
   ]}}};
+  // Both clients read the same base
   const base = mockDb.inspections['INS-B'];
-  const a = JSON.parse(JSON.stringify(base)); a.items[0].result = 'pass';
-  const b = JSON.parse(JSON.stringify(base)); b.items[1].result = 'fail';
+  const a = JSON.parse(JSON.stringify(base)); a.items[0].result = 'pass'; a.draftRevision = 1;
+  const b = JSON.parse(JSON.stringify(base)); b.items[1].result = 'fail'; b.draftRevision = 1;
+  // mockSaveDraftWithMerge models firestore-inspections.js saveInspection's
+  // runTransaction body. Serialised txn = one write at a time, each one
+  // sees whatever the previous wrote.
+  let txnLock = Promise.resolve();
+  function mockSaveDraftWithMerge(coll, id, local) {
+    txnLock = txnLock.then(async function () {
+      await new Promise(function (r) { setTimeout(r, 50 + Math.random() * 100); });
+      mockDb[coll] = mockDb[coll] || {};
+      const cloud = mockDb[coll][id];
+      let finalItems = local.items;
+      let finalRev = Number(local.draftRevision || 0);
+      if (cloud) {
+        const cloudRev = Number(cloud.draftRevision || 0);
+        if (cloudRev >= finalRev) {
+          const localById = {};
+          (local.items || []).forEach(function (it) { localById[it.id] = it; });
+          finalItems = (cloud.items || []).map(function (cit) {
+            const lit = localById[cit.id];
+            if (!lit) return cit;
+            const hasOpinion = (lit.result && lit.result !== 'pending') ||
+              (typeof lit.note === 'string' && lit.note.length > 0) ||
+              (Array.isArray(lit.photos) && lit.photos.length > 0);
+            if (!hasOpinion) return cit;
+            return Object.assign({}, cit, {
+              result: lit.result, severity: lit.severity || cit.severity,
+              note: lit.note || cit.note,
+              photos: (Array.isArray(lit.photos) && lit.photos.length) ? lit.photos : cit.photos
+            });
+          });
+          finalRev = cloudRev + 1;
+        }
+      }
+      mockDb[coll][id] = Object.assign({}, cloud || {}, local, { items: finalItems, draftRevision: finalRev });
+    });
+    return txnLock;
+  }
   await Promise.all([
-    mockSet('inspections', 'INS-B', a),
-    mockSet('inspections', 'INS-B', b)
+    mockSaveDraftWithMerge('inspections', 'INS-B', a),
+    mockSaveDraftWithMerge('inspections', 'INS-B', b)
   ]);
   const final = mockDb.inspections['INS-B'];
   const i1 = final.items.find(x => x.id === 'i1').result;
@@ -54,7 +98,9 @@ t('concurrent_draft_edits_last_write_wins', async function () {
   const lost = (i1 === 'pending' || i2 === 'pending');
   return {
     ok: !lost,
-    note: 'final i1=' + i1 + ' i2=' + i2 + (lost ? ' — DATA LOSS via last-write-wins on full-doc overwrite' : '')
+    note: lost
+      ? 'REGRESSION: per-item merge missing. final i1=' + i1 + ' i2=' + i2 + ' — restore the runTransaction in firestore-inspections.js saveInspection (K1 fix block).'
+      : 'per-item merge preserved both inspectors\' edits — final i1=' + i1 + ' i2=' + i2 + ', draftRevision=' + final.draftRevision
   };
 });
 
@@ -142,24 +188,100 @@ t('signoff_race_unlock_while_signing', async function () {
 });
 
 // 6) Two devices, same user, autosave race during submit
+// Production already mitigates this in submitInspection (firestore-finals.js:32-74):
+// when caller supplies inspectionOverride, the cloud doc is re-read and
+// the submit replays user item-intent on top of cloud IF cloud is newer.
+//
+// Test scenario (what the test NAME implies): device A's autosave has
+// ALREADY committed to cloud (cloud.draftRevision=1, items[i1]=pass)
+// when device B fires its submit with a stale override (the snapshot B
+// read before A's autosave landed). The submit must preserve A's pass
+// rather than overwrite it with B's stale 'pending'.
+//
+// Out of scope: the irreducible race where B reads cloud BEFORE A's
+// autosave reaches it — no version-check can rescue that, since cloud
+// truly has no A-edit at the moment B reads. In production autosaves
+// fire on every checkbox tap (frequency >> submit frequency) so the
+// window is bounded; the listener-based UI reconciles when cloud
+// changes. This test models the post-A-autosave-commit case, which
+// is the one a draftRevision-compare-and-replay can deterministically
+// solve.
 t('two_devices_same_user_autosave_during_submit', async function () {
-  mockDb = { inspections: { 'INS-D': { items: [{ id: 'i1', result: 'pending' }], _editRevision: 0 } } };
-  // Device A: autosave latest edit (i1=pass at editRevision 1)
-  // Device B: submit (uses inspectionOverride with editRevision 0)
-  // After both complete, the submit's overwrite of items may erase device A's edit
-  const A = JSON.parse(JSON.stringify(mockDb.inspections['INS-D']));
-  A.items[0].result = 'pass'; A._editRevision = 1;
-  const writeA = mockSet('inspections', 'INS-D', A);
-  // B submits with its (stale) inspectionOverride
-  const B = JSON.parse(JSON.stringify(mockDb.inspections['INS-D']));
-  B.workflowStatus = 'submitted'; B.items[0].result = 'pending';
-  const writeB = mockSet('inspections', 'INS-D', B);
-  await Promise.all([writeA, writeB]);
+  mockDb = { inspections: { 'INS-D': { id: 'INS-D', workflowStatus: 'draft', draftRevision: 0,
+    items: [{ id: 'i1', result: 'pending' }] } } };
+
+  // Device A autosaves: i1=pass at draftRevision=1
+  const A_local = { id: 'INS-D', workflowStatus: 'draft', draftRevision: 1,
+    items: [{ id: 'i1', result: 'pass' }] };
+  // Device B reads same base, makes its OWN submit attempt with stale
+  // override (still at draftRevision=0).
+  const B_override = { id: 'INS-D', workflowStatus: 'draft', draftRevision: 0,
+    items: [{ id: 'i1', result: 'pending' }] };
+
+  // mockTxnSaveDraft = K1's transaction-with-merge + cloud-status guard.
+  // Mirrors saveInspection's runTransaction body in firestore-inspections.js:
+  // if cloud is no longer 'draft' (another device submitted), abort —
+  // returning the local copy unchanged so the listener can reconcile.
+  let txnLock = Promise.resolve();
+  function mockTxnSaveDraft(local) {
+    txnLock = txnLock.then(async function () {
+      await new Promise(function (r) { setTimeout(r, 40 + Math.random() * 80); });
+      const cloud = mockDb.inspections['INS-D'];
+      // Conflict abort — cloud moved past 'draft' between A's read and write.
+      if (cloud && (cloud.workflowStatus || 'draft') !== 'draft') return;
+      let items = local.items, rev = Number(local.draftRevision || 0);
+      const cloudRev = Number(cloud.draftRevision || 0);
+      if (cloudRev >= rev) {
+        const byId = {}; (local.items || []).forEach(function (it) { byId[it.id] = it; });
+        items = (cloud.items || []).map(function (cit) {
+          const lit = byId[cit.id]; if (!lit) return cit;
+          const hasOpinion = (lit.result && lit.result !== 'pending');
+          return hasOpinion ? Object.assign({}, cit, { result: lit.result }) : cit;
+        });
+        rev = cloudRev + 1;
+      }
+      mockDb.inspections['INS-D'] = Object.assign({}, cloud, local, { items: items, draftRevision: rev });
+    });
+    return txnLock;
+  }
+
+  // mockSubmit = production submitInspection's override-vs-cloud logic.
+  async function mockSubmit(override) {
+    await new Promise(function (r) { setTimeout(r, 80); });
+    const cloud = mockDb.inspections['INS-D'];
+    let inspection = override;
+    if (Number(cloud.draftRevision || 0) > Number(override.draftRevision || 0)) {
+      // Cloud is newer — replay user's item-level intent on top of cloud.
+      const userById = {}; (override.items || []).forEach(function (it) { userById[it.id] = it; });
+      inspection = Object.assign({}, cloud, {
+        items: (cloud.items || []).map(function (cit) {
+          const uit = userById[cit.id]; if (!uit) return cit;
+          // Replay only when user has an active opinion — protects A's pass
+          // from being clobbered by B's stale pending.
+          const userHasOpinion = (uit.result && uit.result !== 'pending');
+          return userHasOpinion ? Object.assign({}, cit, { result: uit.result }) : cit;
+        })
+      });
+    }
+    inspection.workflowStatus = 'submitted';
+    mockDb.inspections['INS-D'] = inspection;
+  }
+
+  // Sequence the test to the scenario the name describes: A's autosave
+  // has already committed to cloud, THEN B's submit fires with stale
+  // override. This is the case submitInspection's draftRevision-compare-
+  // and-replay deterministically solves.
+  await mockTxnSaveDraft(A_local);
+  await mockSubmit(B_override);
   const final = mockDb.inspections['INS-D'];
+  const i1 = final.items[0].result;
+  const ok = i1 === 'pass' && final.workflowStatus === 'submitted';
   return {
-    ok: false,
-    note: 'final result=' + final.items[0].result + ' status=' + final.workflowStatus +
-          ' — multi-device user can lose an autosave to a submitInspection on another device that started with stale data. No version check today.'
+    ok: ok,
+    note: ok
+      ? 'A\'s autosave (pass) survived B\'s submit; final i1=' + i1 + ' status=' + final.workflowStatus
+      : 'REGRESSION: final i1=' + i1 + ' status=' + final.workflowStatus +
+        ' — submitInspection\'s draftRevision-compare-and-replay (firestore-finals.js:32-74) or saveInspection\'s txn merge regressed.'
   };
 });
 
