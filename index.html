@@ -252,6 +252,21 @@ document.addEventListener('DOMContentLoaded', async () => {
       bar.prepend(banner);
     }
   }
+  // 2026-05-27 — Flicker fix. Wait for Firebase Auth to finish
+  // restoring the session from IndexedDB BEFORE the first render.
+  // Without this gate, a refreshed signed-in user briefly looks
+  // signed-out (currentUser=null until onAuthStateChanged fires),
+  // so _renderMockLanding() runs, then anv:auth-changed yanks the
+  // mock out and the real data takes its place — visible as a
+  // 50–300ms flicker between sample units and the user's real ones.
+  // authStateReady() (Firebase JS SDK ≥9.7) resolves once the
+  // initial auth state is determined (signed-in OR signed-out), so
+  // loadRooms() only renders the correct view once.
+  try {
+    if (typeof firebase !== 'undefined' && firebase.auth) {
+      await firebase.auth().authStateReady();
+    }
+  } catch (_) { /* offline / firebase unavailable — fall through to local-only path */ }
   await loadRooms();
   populateProjectFilter();
 });
