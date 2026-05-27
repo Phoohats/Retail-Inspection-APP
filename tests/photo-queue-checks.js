@@ -4,6 +4,8 @@ const fs = require('fs');
 const path = require('path');
 
 const inspect = fs.readFileSync(path.join(__dirname, '..', 'inspect.html'), 'utf8');
+const legacyPrint = fs.readFileSync(path.join(__dirname, '..', 'src', 'print', 'legacyBrowserPrint.js'), 'utf8');
+const inspectRuntime = inspect + '\n' + legacyPrint;
 // 2026-05-19 Phase 2 split: firestore.js was broken into 5 modules.
 // Tests concatenate them as one corpus so existing static regex
 // checks keep working without per-test path changes.
@@ -55,8 +57,8 @@ check('delete-removes-idb-blob', inspect.includes('removePendingPhotoBlob(remove
 
 // Print: pending photos must NOT render <img> with empty src (broken image).
 // Must show explicit "upload pending" placeholder instead.
-check('print-pending-placeholder', inspect.includes('upload pending') && inspect.includes('pd-photo-card'), 'printPhotoStrip renders an "upload pending" placeholder when no src is available');
-check('print-no-broken-img', /printPhotoStrip[\s\S]{0,2000}?if\s*\(!src\)/.test(inspect), 'printPhotoStrip guards against rendering an <img> with an empty src');
+check('print-pending-placeholder', inspectRuntime.includes('upload pending') && inspectRuntime.includes('pd-photo-card'), 'printPhotoStrip renders an "upload pending" placeholder when no src is available');
+check('print-no-broken-img', /printPhotoStrip[\s\S]{0,2000}?if\s*\(!src\)/.test(inspectRuntime), 'printPhotoStrip guards against rendering an <img> with an empty src');
 
 // withTimeout helper itself must reject (not silently resolve) on timeout.
 check('withTimeout-rejects', inspect.includes('function withTimeout(') && inspect.includes('reject(new Error') && inspect.includes('timed out'), 'withTimeout rejects with a timed-out error so finally blocks run');
@@ -82,7 +84,7 @@ check('toast-shows-error-code', inspect.includes('window.__lastStorageError') &&
 
 // Print path must warn the user when there are still pending photos so they
 // don't ship a PDF full of "upload pending" placeholders by accident.
-check('print-pending-confirm', inspect.includes('_countPendingPhotos') && inspect.includes('upload pending') && /confirm\([\s\S]{0,200}อัปโหลดไม่เสร็จ/.test(inspect), 'printOrShare confirms before printing if any photo is still pending');
+check('print-pending-confirm', inspectRuntime.includes('_countPendingPhotos') && inspectRuntime.includes('upload pending') && /confirm\([\s\S]{0,200}อัปโหลดไม่เสร็จ/.test(inspectRuntime), 'printOrShare confirms before printing if any photo is still pending');
 
 // ── Flow-fix series ─────────────────────────────────────────────────────
 // Mobile sticky bar must expose a single primary action that adapts to
@@ -256,17 +258,17 @@ check('purge-stuck-queue', firestore.includes('purgeStuckQueueEntries'), 'purgeS
 check('manual-retry-shows-queue-error', inspect.includes('window.__lastQueueError') && inspect.includes('purgeStuckQueueEntries'), 'manualRetrySync surfaces queue error + offers purge for orphans');
 
 // iOS in-app webview print fallback.
-check('print-line-detection', inspect.includes('_detectIOSInApp') && /Safari\\\//.test(inspect) && /Version\\\//.test(inspect), 'printOrShare detects iOS in-app browsers via Safari/Version UA tokens (catches LINE/FB/IG/etc.)');
-check('print-inapp-modal', inspect.includes('_showOpenInBrowserModal') && inspect.includes('navigator.share'), 'in-app print falls back to Web Share / clipboard URL');
-check('print-clipboard-fallback', inspect.includes('navigator.clipboard'), 'print fallback uses clipboard write when share API missing');
+check('print-line-detection', inspectRuntime.includes('_detectIOSInApp') && /Safari\\\//.test(inspectRuntime) && /Version\\\//.test(inspectRuntime), 'printOrShare detects iOS in-app browsers via Safari/Version UA tokens (catches LINE/FB/IG/etc.)');
+check('print-inapp-modal', inspectRuntime.includes('_showOpenInBrowserModal') && inspectRuntime.includes('navigator.share'), 'in-app print falls back to Web Share / clipboard URL');
+check('print-clipboard-fallback', inspectRuntime.includes('navigator.clipboard'), 'print fallback uses clipboard write when share API missing');
 
 // Print debounce — prevents stacking PDF generations from impatient tapping.
-check('print-debounce-lock', /var _printInFlight\s*=\s*false/.test(inspect) && inspect.includes('_setPrintButtonsBusy'), 'printOrShare guards against double-taps with _printInFlight');
+check('print-debounce-lock', /var _printInFlight\s*=\s*false/.test(inspectRuntime) && inspectRuntime.includes('_setPrintButtonsBusy'), 'printOrShare guards against double-taps with _printInFlight');
 // Note: legacy double-tap-to-modal logic is no longer in the primary path —
 // the new PDF flow handles all platforms uniformly. The legacy fallback
 // (_legacyBrowserPrint) still uses _showOpenInBrowserModal for in-app webviews.
-check('legacy-fallback-inapp-modal', /_legacyBrowserPrint[\s\S]{0,400}_showOpenInBrowserModal/.test(inspect), 'legacy print fallback opens browser modal for in-app webviews');
-check('print-buttons-busy-helper', inspect.includes('_setPrintButtonsBusy'), 'print buttons disabled while print is in flight');
+check('legacy-fallback-inapp-modal', /_legacyBrowserPrint[\s\S]{0,400}_showOpenInBrowserModal/.test(inspectRuntime), 'legacy print fallback opens browser modal for in-app webviews');
+check('print-buttons-busy-helper', inspectRuntime.includes('_setPrintButtonsBusy'), 'print buttons disabled while print is in flight');
 
 // ── Codex review fixes ──────────────────────────────────────────────────
 // P1: purgeStuckQueueEntries must scope by type+errorPattern so unrelated

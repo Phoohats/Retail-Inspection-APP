@@ -4,7 +4,9 @@
 
 const fs   = require('fs');
 const path = require('path');
-const src  = fs.readFileSync(path.join(__dirname, '..', 'inspect.html'), 'utf8');
+const inspectSrc = fs.readFileSync(path.join(__dirname, '..', 'inspect.html'), 'utf8');
+const legacyPrintSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'print', 'legacyBrowserPrint.js'), 'utf8');
+const src = inspectSrc + '\n' + legacyPrintSrc;
 
 const results = [];
 function check(id, cond, passMsg, failMsg) {

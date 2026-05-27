@@ -4122,3 +4122,34 @@ Risks/Notes:
 
 Next recommended step:
 - Split the legacy browser print fallback (`_legacyBrowserPrint`, `buildPrintDoc`, print helpers) into `src/print/legacyBrowserPrint.js`, then update print-related tests the same way this Excel slice was updated.
+
+## 2026-05-27 - Codex - Legacy browser print fallback module split
+
+Phase: Code cleanup / modularization slice 2
+
+Changed:
+- Backup created before edits: `versions/retail_legacy_print_split_20260527_162947_before.zip`.
+- Extracted the legacy browser print fallback from `inspect.html` into new classic-script module `src/print/legacyBrowserPrint.js`.
+- Added `inspect.html` script wiring for `src/print/legacyBrowserPrint.js` after `pdfShare.js` and before the extracted Excel module.
+- Kept `printOrShare()`, `diagnosePrintIssues()`, `_legacyBrowserPrint()`, print debounce/lock helpers, open-in-browser fallback, legacy HTML print doc builder, and print photo helpers together in the new print module.
+- Updated `package.json` so `npm run check:syntax` validates `src/print/legacyBrowserPrint.js`.
+- Updated `tests/pdf-report-checks.js`, `tests/photo-queue-checks.js`, and `tests/bugfix4-checks.js` to read the extracted print module together with `inspect.html` for print-related contract checks.
+- `inspect.html` is now about 3286 lines. The extracted legacy print module is about 440 lines.
+
+Tested:
+- `node --check src/print/legacyBrowserPrint.js`: PASS.
+- `npm run check:syntax`: PASS.
+- `node tests/pdf-report-checks.js`: PASS, 113/113.
+- `node tests/photo-queue-checks.js`: PASS, 149/149.
+- `node tests/bugfix4-checks.js`: PASS, 16/16.
+- Load-order smoke test in Node VM: PASS. `printOrShare()` still reaches `PdfReport.generateInspectionPdfBlob()` and `PdfShare.sharePdfBlob()` when the extracted module is loaded before the inline inspection script.
+- `npm run check`: PASS. Existing known-risk concurrent edit warnings remain unchanged.
+- `git diff --check`: PASS, only existing Windows LF-to-CRLF warnings.
+
+Remaining:
+- No commit, push, or deploy was performed in this cleanup turn.
+- Good next low-risk slices are photo upload/photo sheet UI helpers or sign-off/signature-pad UI helpers.
+
+Risks/Notes:
+- `legacyBrowserPrint.js` is intentionally a classic non-module script because the app still depends on inline `onclick` handlers and shared browser globals.
+- The extraction is behavior-preserving. It did not change PDF generation, tenant branding, Save/Submit, sign-off, or data writes.

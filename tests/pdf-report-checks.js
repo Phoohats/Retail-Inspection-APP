@@ -15,8 +15,10 @@ const docDef = read('src/print/pdfDocDef.js');
 const report = read('src/print/pdfReport.js');
 const share = read('src/print/pdfShare.js');
 const inspect = read('inspect.html');
+const legacyPrint = read('src/print/legacyBrowserPrint.js');
 const excelExport = read('src/export/inspectionExcel.js');
-const inspectAndExcel = inspect + '\n' + excelExport;
+const inspectRuntime = inspect + '\n' + legacyPrint;
+const inspectAndExcel = inspectRuntime + '\n' + excelExport;
 
 const results = [];
 function check(id, cond, msg) { results.push({ id, ok: Boolean(cond), msg }); }
@@ -106,9 +108,9 @@ check('report-renderToBlob-timeout', /_renderToBlob[\s\S]{0,800}setTimeout[\s\S]
 check('report-getBlob-checks-size', /blob\.size\s*>\s*0/.test(report), 'pdfReport rejects on empty blob');
 
 // inspect.html outer timeout race + correct button release
-check('inspect-outer-timeout', /Promise\.race\(\[pdfPromise,\s*outerTimeout\]\)/.test(inspect), 'printOrShare has outer timeout race (Codex Finding 1)');
-check('inspect-zero-images-explicit-msg', inspect.includes('PDF จะใช้ "upload pending" แทน') || inspect.includes('โหลดไม่ได้'), 'printOrShare reports honest 0/N image failure (Codex Finding 2)');
-check('inspect-roboto-fallback-warns', /fontFamily\s*===\s*'Roboto'/.test(inspect) && /Sarabun ไม่ได้/.test(inspect), 'printOrShare warns when Roboto fallback active');
+check('inspect-outer-timeout', /Promise\.race\(\[pdfPromise,\s*outerTimeout\]\)/.test(inspectRuntime), 'printOrShare has outer timeout race (Codex Finding 1)');
+check('inspect-zero-images-explicit-msg', inspectRuntime.includes('PDF จะใช้ "upload pending" แทน') || inspectRuntime.includes('โหลดไม่ได้'), 'printOrShare reports honest 0/N image failure (Codex Finding 2)');
+check('inspect-roboto-fallback-warns', /fontFamily\s*===\s*'Roboto'/.test(inspectRuntime) && /Sarabun ไม่ได้/.test(inspectRuntime), 'printOrShare warns when Roboto fallback active');
 
 // Finding 2: storage.cors.json must exist + npm scripts wired
 const corsPath = path.join(__dirname, '..', 'storage.cors.json');
@@ -194,17 +196,18 @@ check('inspect-script-signatures', inspect.includes('src/print/signatureAdapter.
 check('inspect-script-docDef', inspect.includes('src/print/pdfDocDef.js'), 'inspect.html loads pdfDocDef');
 check('inspect-script-report', inspect.includes('src/print/pdfReport.js'), 'inspect.html loads pdfReport');
 check('inspect-script-share', inspect.includes('src/print/pdfShare.js'), 'inspect.html loads pdfShare');
+check('inspect-script-legacy-print', inspect.includes('src/print/legacyBrowserPrint.js'), 'inspect.html loads extracted legacy browser print module');
 check('inspect-loads-excel-export', inspect.includes('src/export/inspectionExcel.js'), 'inspect.html loads extracted Excel export module');
 
 // Readiness guard — kills the P1 collectMeta null-deref
-check('inspect-readiness-guard', /async function printOrShare\(\)[\s\S]{0,400}!inspection\s*\|\|\s*!currentUnit/.test(inspect), 'printOrShare guards against null inspection/currentUnit (P1 fix)');
+check('inspect-readiness-guard', /async function printOrShare\(\)[\s\S]{0,400}!inspection\s*\|\|\s*!currentUnit/.test(inspectRuntime), 'printOrShare guards against null inspection/currentUnit (P1 fix)');
 
 // Uses the new modules
-check('inspect-calls-generate', inspect.includes('PdfReport.generateInspectionPdfBlob'), 'printOrShare calls PdfReport.generateInspectionPdfBlob');
-check('inspect-calls-share', inspect.includes('PdfShare.sharePdfBlob'), 'printOrShare calls PdfShare.sharePdfBlob');
+check('inspect-calls-generate', inspectRuntime.includes('PdfReport.generateInspectionPdfBlob'), 'printOrShare calls PdfReport.generateInspectionPdfBlob');
+check('inspect-calls-share', inspectRuntime.includes('PdfShare.sharePdfBlob'), 'printOrShare calls PdfShare.sharePdfBlob');
 
 // Legacy fallback retained so a pdfmake outage doesn't break print entirely
-check('inspect-legacy-fallback', inspect.includes('_legacyBrowserPrint'), 'printOrShare keeps a legacy fallback path');
+check('inspect-legacy-fallback', inspectRuntime.includes('_legacyBrowserPrint'), 'printOrShare keeps a legacy fallback path');
 
 let failed = 0;
 for (const r of results) {
