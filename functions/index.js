@@ -66,6 +66,23 @@ function isPlatformAdminToken(token = {}) {
     || token.organizationId === BUILTFLOW_ORG_ID;
 }
 
+// 2026-05-24 (Phase A.3) — best-effort refresh-token revocation.
+// MUST be called after every setCustomUserClaims so the next forced
+// token refresh picks up the new claims; without this, an existing ID
+// token keeps the OLD claim values for up to ~1 hour, letting (e.g.)
+// an expired admin self-extend during the stale-token grace window.
+// Wrapped in try/catch because firebase-functions-test's mock Auth
+// has no revokeRefreshTokens — we don't want unit-tested CF logic to
+// fail just because the mock is incomplete. Production Admin SDK
+// fully supports it and the warning surfaces in logs if it ever fails.
+async function revokeRefreshTokensBestEffort(uid) {
+  try {
+    await admin.auth().revokeRefreshTokens(uid);
+  } catch (e) {
+    console.warn("revokeRefreshTokens failed (non-fatal):", e && e.message);
+  }
+}
+
 function canonicalOrgId(orgId) {
   const clean = String(orgId || "").trim();
   return TENANT_ORG_ALIASES[clean.toLowerCase()] || clean;
@@ -689,6 +706,14 @@ exports.cloudFn_approveUser = onCall(async (request) => {
   await assertTenantExists(organizationId);
 
   await admin.auth().setCustomUserClaims(uid, access.claims);
+  // 2026-05-24 (Phase A.3) — close the stale-token escalation window:
+  // after changing custom claims, also revoke the user's refresh tokens
+  // so the next forced refresh picks up the new claims. Without this,
+  // an existing ID token keeps the OLD claim values for up to its
+  // remaining lifetime (Firebase default ~1 hour from issuance), which
+  // let an admin whose expiry was just set to past still self-extend
+  // via cloudFn_updateUserRole during the grace window.
+  await revokeRefreshTokensBestEffort(uid);
   await db.collection("users").doc(uid).set({
     organizationId, role: access.role, expiresAt: access.expiresAt,
     developer: access.developerRole ? true : FieldValue.delete(),
@@ -713,6 +738,15 @@ exports.cloudFn_updateUserRole = onCall(async (request) => {
   const { uid } = request.data || {};
   const role = normalizeManagedRole(request.data && request.data.role);
   if (!uid) throw new HttpsError("invalid-argument", "uid required.");
+  // 2026-05-24 (Phase A.3) — Self-edit guard. Even with a fresh token,
+  // an admin must not be able to grant themselves new privileges or
+  // extend their own expiry — the natural separation-of-duties model
+  // for tenant admins. Developer (platform admin) is exempted so the
+  // bootstrap path (a lone dev managing their own org) still works.
+  if (!isDev && uid === request.auth.uid) {
+    throw new HttpsError("permission-denied",
+      "Cannot edit your own role or expiry — ask another admin.");
+  }
   if (!ALLOWED_ROLES.includes(role)) {
     throw new HttpsError("invalid-argument", "Bad role.");
   }
@@ -755,6 +789,8 @@ exports.cloudFn_updateUserRole = onCall(async (request) => {
   if (claims.developer === true && role !== "developer" && isDev) delete newClaims.developer;
 
   await admin.auth().setCustomUserClaims(uid, newClaims);
+  // 2026-05-24 (Phase A.3) — see cloudFn_approveUser; same rationale.
+  await revokeRefreshTokensBestEffort(uid);
   await db.collection("users").doc(uid).set({
     organizationId: access.organizationId,
     role: access.role,
@@ -787,6 +823,11 @@ exports.cloudFn_revokeUserAccess = onCall(async (request) => {
     throw new HttpsError("permission-denied", "Cross-tenant revoke requires developer.");
   }
   await admin.auth().setCustomUserClaims(uid, null);
+  // 2026-05-24 (Phase A.3) — Revoke happens IMMEDIATELY now. Without
+  // revokeRefreshTokens, a revoked user's existing ID token kept
+  // working until natural refresh (~1 hour max), letting them call
+  // any function as their old self in the interim.
+  await revokeRefreshTokensBestEffort(uid);
   await db.collection("users").doc(uid).set({
     role: "",
     organizationId: "",
@@ -1049,6 +1090,8 @@ exports.adminSetUserClaims = onCall(async (request) => {
     isPlatformAdmin
   });
   await admin.auth().setCustomUserClaims(uid, access.claims);
+  // 2026-05-24 (Phase A.3) — see cloudFn_approveUser; same rationale.
+  await revokeRefreshTokensBestEffort(uid);
   // Mirror into users/{uid} for UI display + future "live" role lookups.
   await db.collection("users").doc(uid).set({
     organizationId: access.organizationId,

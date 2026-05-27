@@ -844,3 +844,86 @@ test('platform admin assigning Developer role forces Builtflow + lifetime + deve
     await cleanupTenants(['org_builtflow']);
   }
 });
+
+// ═══════════════════════════════════════════════════════════════════════
+// Phase A.3 — Expired-user self-escalation regression (2026-05-24)
+//
+// Two layered fixes:
+//   1. Self-edit guard — an admin cannot pass their own uid as the
+//      `uid` arg of cloudFn_updateUserRole. Closes the obvious
+//      "set my own expiry to 2099" attack even when the caller's
+//      token is still fresh server-side.
+//   2. revokeRefreshTokens — after every claims change, the user's
+//      refresh token is invalidated so the next token-refresh picks
+//      up the new claims rather than re-reading the cached payload.
+//      Closes the "stale-token grace window" where, after an admin
+//      set my expiry to past, my ID token still carried the OLD
+//      future expiresAt for up to 1 hour.
+// ═══════════════════════════════════════════════════════════════════════
+
+test('admin cannot self-edit role (self-edit guard)', async () => {
+  // Admin caller targets their own uid — must be refused. Even if
+  // the caller is a fresh admin token, this prevents privilege
+  // escalation (extending own expiry, granting own developer flag).
+  await expectError(
+    wrappedUpdateUserRole({
+      data: { uid: 'admin', role: 'admin', expiresAt: Date.now() + 86400000 },
+      auth: callerAdminA,
+    }),
+    'permission-denied'
+  );
+});
+
+test('admin cannot self-extend expiresAt (self-edit guard variant)', async () => {
+  // Same guard catches the specific bug the user reported: an admin
+  // whose access just expired tries to bump their own expiresAt to
+  // keep using the app.
+  await expectError(
+    wrappedUpdateUserRole({
+      data: { uid: 'admin', expiresAt: Date.now() + 7 * 86400000 },
+      auth: callerAdminA,
+    }),
+    'permission-denied'
+  );
+});
+
+test('developer CAN self-edit (bootstrap path stays open)', async () => {
+  // Platform admin must be able to manage their own row — they're the
+  // bootstrap actor for the very first tenant. The guard is keyed on
+  // `!isDev`, so developer callers skip it. We mock admin.auth() the
+  // same way every other test in this file does (firebase-functions-test
+  // doesn't connect to a real Auth emulator, so calling createUser would
+  // hit the live Identity Toolkit API).
+  const originalAuth = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(functionsAdmin), 'auth');
+  let writtenClaims = null;
+  Object.defineProperty(functionsAdmin, 'auth', {
+    configurable: true,
+    value: () => ({
+      getUser: async () => ({
+        uid: 'devA',
+        customClaims: { organizationId: 'orgA', role: 'admin', expiresAt: 0, developer: true },
+      }),
+      setCustomUserClaims: async (_uid, claims) => {
+        writtenClaims = { uid: _uid, claims };
+      },
+    }),
+  });
+  try {
+    await db.collection('tenants').doc('orgA').set({ name: 'Org A' });
+    await db.collection('users').doc('devA').set({
+      email: 'dev@platform.test', organizationId: 'orgA',
+      role: 'admin', expiresAt: 0, developer: true, pendingApproval: false,
+    });
+    const res = await wrappedUpdateUserRole({
+      data: { uid: 'devA', role: 'admin', expiresAt: 0 },
+      auth: callerDeveloperA,
+    });
+    assert.equal(res.ok, true);
+    assert.ok(writtenClaims, 'setCustomUserClaims must run for the developer self-edit');
+    assert.equal(writtenClaims.uid, 'devA');
+  } finally {
+    Object.defineProperty(functionsAdmin, 'auth', originalAuth);
+    await cleanupUsers(['devA']);
+    await cleanupTenants(['orgA']);
+  }
+});
