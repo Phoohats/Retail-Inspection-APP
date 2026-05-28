@@ -433,6 +433,15 @@
     if (!user) {
       window.__anvAuth = { user: null, email: '', organizationId: '', role: '', developer: false };
       try { localStorage.removeItem('inspect_current_org_id'); } catch (_) {}
+      // 2026-05-28 — Clear developer-impersonation override keys on
+      // sign-out so they don't leak across sessions. Previously a
+      // developer who used the "view as tenant" UI in manager.html
+      // and then signed out would still see that tenant's brand on
+      // their next sign-in (even as a different user), because these
+      // keys persisted in localStorage. The dev override is a
+      // within-session inspection tool, not a persisted setting.
+      try { localStorage.removeItem('inspect_dev_active_org_id'); } catch (_) {}
+      try { localStorage.removeItem('inspect_dev_brand_org_id'); } catch (_) {}
       hideWaitingBanner();
       updateButton();
       return;

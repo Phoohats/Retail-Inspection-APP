@@ -28,7 +28,21 @@
 (function (root) {
   'use strict';
 
-  const DEFAULT_SUB = 'free';
+  // 2026-05-28 — Default semantic flipped after user-reported bug.
+  // OLD (wrong): default = 'free' → watermark on until proven paid.
+  //              This penalised every granted tenant member whose
+  //              admin hadn't manually set tenants/{orgId}.subscription
+  //              in Firebase Console — i.e. virtually everyone in the
+  //              real world.
+  // NEW (right): default = '' (unknown). Watermark is on ONLY when
+  //              EITHER (a) subscription === 'free' (explicit downgrade
+  //              of a previously-paid customer) OR (b) the user has no
+  //              tenant membership at all (anonymous / free trial /
+  //              pre-approval). Being a member of any real tenant =
+  //              paid by default, no watermark, no operator step needed.
+  // See _isFree() below.
+  const DEFAULT_SUB = '';
+  const EXPLICIT_FREE = 'free';
 
   const state = {
     subscription: DEFAULT_SUB,
@@ -127,7 +141,17 @@
   }
 
   function _isFree() {
-    return state.subscription === 'free' || state.subscription === '';
+    // Watermark fires when EITHER:
+    //   - subscription is explicitly the string 'free' (admin downgraded
+    //     a previously paid customer), OR
+    //   - the user is not a member of any tenant (no organizationId in
+    //     claim) — i.e. anonymous visitor or pre-approval trial.
+    // Being a tenant member with unset/missing subscription field = PAID
+    // by default. The operator no longer needs to set a flag manually for
+    // every customer just to suppress the watermark.
+    if (state.subscription === EXPLICIT_FREE) return true;
+    if (!state.organizationId) return true;
+    return false;
   }
 
   // ── Banner UI ──────────────────────────────────────────────
@@ -264,11 +288,11 @@
       },
       lastError: window.__billingLastError || null,
       diagnosis:
-        state.subscription === DEFAULT_SUB && state.organizationId
-          ? 'subscription field on tenant doc is missing or read denied — set tenants/' + state.organizationId + '.subscription in Firebase Console, OR check that the rule allows you to read.'
-        : !state.organizationId
-          ? 'organizationId claim is empty — user has been approved but token is stale. Sign out and sign in again to refresh.'
-        : 'all good — paid tier active.'
+        !state.organizationId
+          ? 'organizationId claim is empty → treated as FREE / anonymous (watermark on). Sign out and sign in again if you have been approved into a tenant.'
+        : state.subscription === EXPLICIT_FREE
+          ? 'subscription explicitly set to "free" on tenants/' + state.organizationId + ' — watermark on, expiry banner per subscriptionExpiresAt.'
+        : 'paid tier active (default for any tenant member without explicit "free" downgrade) — no watermark, no banner.'
     };
   }
 
@@ -286,6 +310,22 @@
 
   // Boot sequence — wait for auth, load, render
   api.ready = (async function () {
+    // 2026-05-28 — One-time purge of stale dev-impersonation keys
+    // left over from BEFORE the sign-out-clears-them fix landed.
+    // sessionStorage flag means: clear once per browser session, not
+    // every page load (otherwise within-session impersonation breaks).
+    // If a developer actually wants to impersonate, they re-set the
+    // keys via the manager.html "view as tenant" UI inside the
+    // session — that still works.
+    try {
+      const PURGE_FLAG = 'anv_dev_override_purged_v1';
+      if (!sessionStorage.getItem(PURGE_FLAG)) {
+        localStorage.removeItem('inspect_dev_active_org_id');
+        localStorage.removeItem('inspect_dev_brand_org_id');
+        sessionStorage.setItem(PURGE_FLAG, String(Date.now()));
+      }
+    } catch (_) { /* private-mode storage failure — non-fatal */ }
+
     // Wait for either auth-changed event OR a 1.5s timeout (signed-out path)
     await new Promise(function (resolve) {
       if (root.__anvAuth && root.__anvAuth.user) return resolve();
