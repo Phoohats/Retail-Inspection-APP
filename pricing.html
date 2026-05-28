@@ -432,42 +432,63 @@
       <p>ภาพจากระบบจริงที่ใช้ภายในและกับลูกค้าทดสอบของเรา. ไม่ใช่ mockup, ไม่ใช่ stock photo.</p>
     </div>
 
-    <div class="showcase-grid">
-      <figure class="showcase-card showcase-wide">
-        <img src="assets/img/marketing/03-mobile-home-welcome.jpg" alt="หน้าแรกบนมือถือ" loading="lazy">
-        <figcaption>
+    <div class="showcase-rows">
+      <!-- Row 1: home + KPI -->
+      <div class="show-row">
+        <div class="show-media">
+          <div class="phone-frame">
+            <img src="assets/img/marketing/03-mobile-home-welcome.jpg" alt="หน้าแรกบนมือถือ — KPI + รายการห้อง" loading="lazy">
+          </div>
+        </div>
+        <div class="show-copy">
           <span class="caption-tag">บนมือถือ</span>
-          <strong>เปิดแอป → เห็นภาพรวม</strong>
-          KPI ห้องทั้งหมด / ผ่าน / ไม่ผ่าน / รอตรวจ — ในหน้าแรก. ไม่ต้องไถ.
-        </figcaption>
-      </figure>
+          <h3>เปิดแอป → เห็นภาพรวมทันที</h3>
+          <p>KPI 4 ตัว (ห้องทั้งหมด / ผ่าน / ไม่ผ่าน / รอตรวจ) อยู่หน้าแรกเสมอ. ไม่ต้องไถ, ไม่ต้องเปิด tab.</p>
+          <ul class="show-bullets">
+            <li>Real-time sync — Firebase</li>
+            <li>Bottom nav มือเดียวถึง: ห้อง / เพิ่ม / Dashboard / Manager</li>
+            <li>Status bar เขียวยืนยันออนไลน์</li>
+          </ul>
+        </div>
+      </div>
 
-      <figure class="showcase-card">
-        <img src="assets/img/marketing/04-mobile-room-list.jpg" alt="รายการห้องพร้อม progress bar" loading="lazy">
-        <figcaption>
+      <!-- Row 2: room list (image right) -->
+      <div class="show-row reverse">
+        <div class="show-media">
+          <div class="phone-frame">
+            <img src="assets/img/marketing/04-mobile-room-list.jpg" alt="รายการห้องพร้อม progress bar" loading="lazy">
+          </div>
+        </div>
+        <div class="show-copy">
           <span class="caption-tag">Checklist</span>
-          <strong>ห้องแต่ละห้อง — มี progress + สถานะชัด</strong>
-          แต่ละโครงการแสดง progress bar รวม. ห้องแต่ละห้องมีปุ่ม ตรวจ / แก้ไข / ลบ ใหญ่ๆ — กดถูกบนมือถือไม่พลาด.
-        </figcaption>
-      </figure>
+          <h3>ห้องแต่ละห้อง — สถานะชัด, ปุ่มใหญ่</h3>
+          <p>แต่ละโครงการมี progress bar รวม. แต่ละห้องมีปุ่ม <b>ตรวจ / แก้ไข / ลบ</b> ใหญ่ๆ ออกแบบมาให้กดด้วยนิ้วโป้งไม่พลาด.</p>
+          <ul class="show-bullets">
+            <li>Color-coded status: ผ่าน / ไม่ผ่าน / รอ / มีเงื่อนไข</li>
+            <li>กรอง: ค้นหา + โครงการ + สถานะ + ปี</li>
+            <li>ทำงานบน iPhone Safari + LINE in-app browser</li>
+          </ul>
+        </div>
+      </div>
 
-      <figure class="showcase-card">
-        <img src="assets/img/marketing/05-mobile-inspect-form.jpg" alt="ฟอร์มตรวจห้อง" loading="lazy">
-        <figcaption>
-          <span class="caption-tag">เริ่มตรวจ</span>
-          <strong>กรอกผลตรวจ → กด Save → ออก PDF</strong>
-          เลือก stage, type, inspector, ผู้รับมอบ, ผู้รับเหมาแก้ — ทุก field กรอกบนมือถือ. Save bar ตรงล่างเข้าถึงง่าย.
-        </figcaption>
-      </figure>
-
-      <figure class="showcase-card showcase-wide">
-        <img src="assets/img/marketing/02-pain-points.jpg" alt="3 ปัญหาที่แก้" loading="lazy">
-        <figcaption>
-          <span class="caption-tag">ที่เราแก้</span>
-          <strong>Defect หาย · ลายเซ็นเก็บไม่ครบ · รายงานไม่เป็นมาตรฐาน</strong>
-          3 ปัญหาที่ทำให้คุณต้องเปลี่ยน — ทุกๆ handover team เจอเหมือนกัน.
-        </figcaption>
-      </figure>
+      <!-- Row 3: inspect form -->
+      <div class="show-row">
+        <div class="show-media">
+          <div class="phone-frame">
+            <img src="assets/img/marketing/05-mobile-inspect-form.jpg" alt="ฟอร์มตรวจห้อง + Save bar" loading="lazy">
+          </div>
+        </div>
+        <div class="show-copy">
+          <span class="caption-tag">ทำเอกสาร</span>
+          <h3>กรอก → กด Save → ออก PDF</h3>
+          <p>เลือก stage, type, inspector, ผู้รับมอบ, ผู้รับเหมาแก้. ทุก field กรอกบนมือถือ. Save bar สีเขียวตรงล่าง — เข้าถึงง่าย, กดผิดยาก.</p>
+          <ul class="show-bullets">
+            <li>Auto-save ทุก 5 วินาที — งานไม่หาย</li>
+            <li>Multi-round inspection: รอบแรก → reinspect → final</li>
+            <li>PDF report ออกเป็น A4 พร้อมโลโก้บริษัทคุณ</li>
+          </ul>
+        </div>
+      </div>
     </div>
 
     <!-- Case study -->
@@ -491,70 +512,112 @@
 
 <!-- Showcase styles (page-local) -->
 <style>
-  .showcase-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 22px;
-    margin-bottom: 56px;
-  }
-  @media (max-width: 720px) { .showcase-grid { grid-template-columns: 1fr; } }
-
-  .showcase-card {
-    margin: 0;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    overflow: hidden;
+  /* ─── Alternating image-text rows ─── */
+  .showcase-rows {
     display: flex;
     flex-direction: column;
-    transition: box-shadow 0.2s;
+    gap: 88px;
+    margin-bottom: 72px;
   }
-  .showcase-card:hover { box-shadow: 0 8px 28px rgba(15, 78, 73, 0.08); }
-  .showcase-card.showcase-wide { grid-column: span 2; }
-  @media (max-width: 720px) { .showcase-card.showcase-wide { grid-column: span 1; } }
+  @media (max-width: 720px) { .showcase-rows { gap: 56px; } }
 
-  .showcase-card img {
+  .show-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: 64px;
+    align-items: center;
+  }
+  .show-row.reverse .show-media { order: 2; }
+  .show-row.reverse .show-copy  { order: 1; }
+  @media (max-width: 820px) {
+    .show-row, .show-row.reverse { grid-template-columns: 1fr; gap: 32px; }
+    .show-row.reverse .show-media { order: 0; }
+    .show-row.reverse .show-copy  { order: 0; }
+  }
+
+  /* ─── Phone frame chrome ─── */
+  .show-media { display: flex; justify-content: center; }
+  .phone-frame {
     width: 100%;
-    height: 280px;
-    object-fit: cover;
-    object-position: top;
-    background: #FAFBFC;
-    border-bottom: 1px solid var(--line);
+    max-width: 300px;
+    padding: 12px;
+    background: linear-gradient(180deg, #0F4E49 0%, #04403D 100%);
+    border-radius: 32px;
+    box-shadow:
+      0 1px 2px rgba(0,0,0,0.08),
+      0 8px 20px rgba(15, 78, 73, 0.12),
+      0 24px 60px rgba(15, 78, 73, 0.10);
+    position: relative;
   }
-  .showcase-card.showcase-wide img {
-    height: 340px;
-    object-position: center;
+  .phone-frame::before {
+    content: "";
+    position: absolute;
+    top: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 56px;
+    height: 4px;
+    background: rgba(255,255,255,0.20);
+    border-radius: 999px;
+    z-index: 1;
   }
-  @media (max-width: 480px) {
-    .showcase-card img { height: 220px; }
-    .showcase-card.showcase-wide img { height: 240px; }
-  }
-
-  .showcase-card figcaption {
-    padding: 18px 22px 20px;
-    font-size: 14.5px;
-    line-height: 1.55;
-    color: var(--ink-soft);
-  }
-  .showcase-card figcaption strong {
+  .phone-frame img {
+    width: 100%;
+    height: auto;
     display: block;
+    border-radius: 22px;
+    background: #fff;
+  }
+  @media (max-width: 480px) { .phone-frame { max-width: 260px; padding: 10px; border-radius: 28px; } }
+
+  /* ─── Copy ─── */
+  .show-copy h3 {
     font-family: 'Cormorant Garamond', serif;
-    font-size: 19px;
+    font-size: clamp(24px, 2.6vw, 30px);
     font-weight: 600;
     color: var(--brand-2);
-    margin: 4px 0 8px;
-    line-height: 1.25;
+    line-height: 1.18;
+    margin: 14px 0 14px;
+    letter-spacing: -0.2px;
   }
+  .show-copy p {
+    font-size: 16px;
+    line-height: 1.65;
+    color: var(--ink-soft);
+    margin: 0 0 16px;
+  }
+  .show-bullets {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .show-bullets li {
+    position: relative;
+    padding: 7px 0 7px 24px;
+    font-size: 14.5px;
+    line-height: 1.55;
+    color: var(--ink);
+    border-bottom: 1px solid #F1F4F3;
+  }
+  .show-bullets li:last-child { border-bottom: none; }
+  .show-bullets li::before {
+    content: "✓";
+    position: absolute;
+    left: 0; top: 7px;
+    color: var(--brand);
+    font-weight: 700;
+  }
+
   .caption-tag {
     display: inline-block;
     background: var(--gold-soft);
     color: #7A5A00;
     border: 1px solid var(--gold-line);
-    padding: 3px 10px;
+    padding: 4px 12px;
     border-radius: 999px;
     font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.3px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
     text-transform: uppercase;
   }
 
