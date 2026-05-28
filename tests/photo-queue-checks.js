@@ -128,10 +128,16 @@ check('submit-pending-warn', inspect.includes('id="submitWarn"') && inspect.incl
 check('commit-pending-warn', inspect.includes('id="commitWarn"') && inspect.includes('onCommitRetrySync'), 'commit modal shows pending-photo warning + retry-first button');
 
 // ── Bug fix series 2026-05-17 ───────────────────────────────────────────
-// Bug 1: Add Room save should navigate to inspect.html for the new unit
+// Bug 1: Add Room save should navigate to inspect.html for the new unit.
+// 2026-05-28: saveRoomForm extracted to src/ui/room-modal.js. Concatenate
+// index.html + room-modal.js so the existing regex still verifies the same
+// invariant regardless of which file the body lives in. Same pattern as
+// commit a644e74 (legacyBrowserPrint extraction).
 const indexHtml = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-check('addroom-navigates-to-inspect', /wasNewRoom[\s\S]{0,400}window\.location\.href\s*=\s*'inspect\.html\?roomId=/.test(indexHtml), 'saveRoomForm redirects to inspect.html?roomId=<id> after a NEW room is saved (Bug 1)');
-check('addroom-edit-still-toasts', /wasNewRoom[\s\S]{0,800}else\s*\{\s*showToast\('✅ แก้ไขข้อมูลห้องแล้ว'/.test(indexHtml), 'edit-room path keeps the original toast (no regression)');
+const roomModalSrc = fs.readFileSync(path.join(__dirname, '..', 'src/ui/room-modal.js'), 'utf8');
+const addRoomUi = indexHtml + '\n' + roomModalSrc;
+check('addroom-navigates-to-inspect', /wasNewRoom[\s\S]{0,400}window\.location\.href\s*=\s*'inspect\.html\?roomId=/.test(addRoomUi), 'saveRoomForm redirects to inspect.html?roomId=<id> after a NEW room is saved (Bug 1)');
+check('addroom-edit-still-toasts', /wasNewRoom[\s\S]{0,800}else\s*\{\s*showToast\('✅ แก้ไขข้อมูลห้องแล้ว'/.test(addRoomUi), 'edit-room path keeps the original toast (no regression)');
 
 // Bug 3 (2026-05-17): save-before-submit/commit needed a non-strict fallback.
 // 2026-05-18 update: the pre-save was removed entirely (it duplicated the
