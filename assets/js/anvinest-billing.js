@@ -244,11 +244,17 @@
           '</div>' +
           '<div style="font-size:12px;color:#888;margin-top:10px">หรือโอนผ่านธนาคารตามรายละเอียดที่แอดมินแจ้ง</div>' +
         '</div>' +
-        '<div style="background:#FBF6EC;border:1px solid #EAD4AD;border-radius:6px;padding:12px;font-size:13px;color:#7A5A00">' +
-          '<b>หลังโอนแล้ว:</b> ส่งสลิปทาง LINE / Email ของแอดมิน พร้อมระบุ Organization ID:<br>' +
+        '<div style="background:#FBF6EC;border:1px solid #EAD4AD;border-radius:6px;padding:12px;font-size:13px;color:#7A5A00;margin-bottom:10px">' +
+          '<b>หลังโอนแล้ว:</b> ส่งสลิปพร้อมระบุ Organization ID:<br>' +
           '<code style="background:#fff;padding:2px 6px;border-radius:3px;font-family:JetBrains Mono,monospace">' +
           (state.organizationId || '(ยังไม่ระบุ)') + '</code>' +
         '</div>' +
+        '<a href="https://line.me/R/ti/p/@037phvik" target="_blank" rel="noopener" ' +
+          'style="display:flex;align-items:center;justify-content:center;gap:8px;' +
+          'background:#06C755;color:#fff;border:none;border-radius:6px;padding:11px 16px;' +
+          'font-size:14px;font-weight:600;text-decoration:none">' +
+          '<span style="font-size:16px">💬</span>ทักทาย LINE OA @037phvik' +
+        '</a>' +
       '</div>';
     document.body.appendChild(overlay);
     const close = document.getElementById('anvRenewClose');
