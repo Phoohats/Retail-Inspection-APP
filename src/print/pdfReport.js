@@ -164,12 +164,117 @@
     return brand;
   }
 
-  function _publicInspectionUrl(insp) {
-    if (!insp || !insp.id || !root.location || !root.location.origin) return '';
-    const ts = insp.submittedAt || insp.lockedAt || insp.updatedAt || '';
-    return root.location.origin + '/inspect.html?inspectionId=' + encodeURIComponent(insp.id)
-      + '&public=1&ts=' + encodeURIComponent(String(ts));
+  // ──────────────────────────────────────────────────────────────────
+  // 2026-05-29 — Public QR target.
+  //
+  // Strategy change: the QR baked into the customer-facing PDF used to
+  // point at /inspect.html?public=1, but inspect.html never implemented
+  // the public-mode UI — anyone scanning the QR landed on a sign-in
+  // wall (false advertising on the landing page).
+  //
+  // New strategy: QR points DIRECTLY to the PDF itself, hosted on a
+  // public-read Firebase Storage path. The customer scans → mobile
+  // browser opens the PDF natively → trust signal preserved, zero new
+  // UI to build, works offline once downloaded.
+  //
+  // The Storage path is deterministic so the URL can be baked into the
+  // PDF BEFORE the upload completes (chicken-and-egg solved):
+  //   reports/{orgId}/{inspectionId}/report-r{round}.pdf
+  //
+  // Token-less alt=media URL works because storage.rules grants public
+  // read on this path when the inspection's publicViewer flag is true.
+  // ──────────────────────────────────────────────────────────────────
+  function _storageBucket() {
+    try {
+      if (typeof firebase !== 'undefined' && firebase.app && firebase.app().options) {
+        const b = firebase.app().options.storageBucket || '';
+        if (b) return b;
+      }
+    } catch (_) {}
+    return '';
   }
+
+  function _publicPdfPath(insp) {
+    if (!insp || !insp.id) return '';
+    const orgId = insp.organizationId || '';
+    const round = Number(insp.round) || 1;
+    if (!orgId || !/^org_[a-z0-9_-]{2,32}$/.test(orgId)) return '';
+    return 'reports/' + orgId + '/' + insp.id + '/report-r' + round + '.pdf';
+  }
+
+  function _publicPdfUrl(insp) {
+    const path = _publicPdfPath(insp);
+    const bucket = _storageBucket();
+    if (!path || !bucket) return '';
+    // Only emit the QR URL when the inspection is in a public-shareable
+    // state. Drafts must NOT carry a QR that points to a 404 — a poor
+    // first impression if a draft PDF accidentally reaches a customer.
+    const status = insp && insp.workflowStatus;
+    if (status !== 'submitted' && status !== 'signed') return '';
+    return 'https://firebasestorage.googleapis.com/v0/b/' + bucket
+      + '/o/' + encodeURIComponent(path) + '?alt=media';
+  }
+
+  // Legacy public URL kept only for the pre-Storage fallback path
+  // (paid-only sign-off where org or bucket happens to be missing).
+  function _publicInspectionUrl(insp) {
+    return _publicPdfUrl(insp);
+  }
+
+  // Upload the rendered PDF blob to the public-read Storage path so the
+  // QR baked into the PDF resolves when the customer scans it. Bounded
+  // by an outer timeout — if Storage is slow we still hand the local
+  // blob back to the caller (download/share works regardless).
+  async function _uploadPublicPdf(blob, insp, onProgress) {
+    const path = _publicPdfPath(insp);
+    if (!path) return { uploaded: false, reason: 'no-public-path' };
+    if (typeof firebase === 'undefined' || !firebase.storage) {
+      return { uploaded: false, reason: 'storage-unavailable' };
+    }
+    // Only upload when the inspection has actually reached a publishable
+    // state — drafts must not be public. publicViewer is set in
+    // firestore-finals.js at submit/sign-off.
+    const allowed = insp && (insp.workflowStatus === 'submitted' || insp.workflowStatus === 'signed');
+    if (!allowed) return { uploaded: false, reason: 'draft-not-public' };
+    if (!insp.publicViewer) return { uploaded: false, reason: 'publicViewer-not-set' };
+
+    try {
+      onProgress({ stage: 'upload-public-pdf' });
+      const ref = firebase.storage().ref(path);
+      const uploadPromise = ref.put(blob, {
+        contentType: 'application/pdf',
+        // No download token needed — storage.rules allows public read
+        // via firestore.get() gate. customMetadata helps audit.
+        customMetadata: {
+          inspectionId: insp.id || '',
+          round: String(insp.round || 1),
+          uploadedAt: new Date().toISOString()
+        }
+      });
+      // Bounded await — iOS LINE WebView has been observed to hang on
+      // Firebase Storage uploads. Cap at 12 s; if it hasn't completed
+      // by then, let the upload finish in the background so the QR
+      // works on a subsequent scan, and surface the slow path to the
+      // caller via onProgress.
+      const result = await Promise.race([
+        uploadPromise.then(snap => ({ ok: true, snap })),
+        new Promise(resolve => setTimeout(() => resolve({ ok: false, reason: 'timeout' }), 12000))
+      ]);
+      if (result.ok) {
+        onProgress({ stage: 'upload-public-pdf-done', sizeBytes: blob.size });
+        return { uploaded: true };
+      }
+      // Background continuation — don't lose the upload.
+      uploadPromise.catch(e => console.warn('[pdfReport] background upload failed:', e && e.message));
+      onProgress({ stage: 'upload-public-pdf-deferred' });
+      return { uploaded: false, reason: 'timeout-deferred' };
+    } catch (e) {
+      console.warn('[pdfReport] public PDF upload error:', (e && e.message) || e);
+      onProgress({ stage: 'upload-public-pdf-failed', error: (e && e.message) || String(e) });
+      return { uploaded: false, reason: 'error', error: (e && e.message) || String(e) };
+    }
+  }
+
   // Picks a font family that pdfmake actually has registered. Without this,
   // a docDef using `font: 'Sarabun'` after a Sarabun fetch failure throws
   // "Font 'Sarabun' in style 'bold' is not defined" deep inside pdfmake —
@@ -283,6 +388,14 @@
 
     onProgress({ stage: 'render-pdf' });
     const blob = await _renderToBlob(pdfMake, docDef, renderTimeoutMs);
+
+    // 2026-05-29 — Upload the rendered PDF to the public-read Storage
+    // path so the QR baked into the PDF resolves when scanned. Caller
+    // can disable via opts.skipPublicUpload (used by tests + admin-only
+    // preview prints where no public exposure is desired).
+    if (!opts.skipPublicUpload) {
+      await _uploadPublicPdf(blob, inspection, onProgress);
+    }
 
     onProgress({ stage: 'done', sizeBytes: blob.size, fontFamily: fontFamily });
     return blob;

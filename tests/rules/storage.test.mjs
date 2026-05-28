@@ -158,7 +158,93 @@ test('admin cannot delete inspection photo (logical-archive only)', async () => 
 
 // ─────────────────── catch-all paths ───────────────────
 
-test('caller cannot read path outside the 3 allowed roots', async () => {
+test('caller cannot read path outside the 4 allowed roots', async () => {
   const s = await asUserStorage('alice', claims.adminA);
   await assertFails(getBytes(ref(s, 'random/path/file.jpg')));
+});
+
+// ─────────────────── public PDF report (QR target, 2026-05-29) ───────
+// New /reports/{orgId}/{inspectionId}/report-rN.pdf path:
+// - public read ONLY when inspection.publicViewer === true
+// - write requires same-org membership AND application/pdf content type
+// - file name must match /report-r\d+\.pdf$/
+
+const PDF_BYTES = new Uint8Array([0x25, 0x50, 0x44, 0x46]);  // %PDF header
+const PDF_META = { contentType: 'application/pdf' };
+
+const PUB_INSP   = 'insp_orgA_public_pdf';
+const DRAFT_INSP = 'insp_orgA_draft_pdf';
+const reportPath = (orgId, inspectionId, round = 1) =>
+  `reports/${orgId}/${inspectionId}/report-r${round}.pdf`;
+
+before(async () => {
+  await seed(async (db) => {
+    await setDoc(doc(db, `inspections/${PUB_INSP}`), {
+      unitId: 'u1', projectId: 'p1', templateId: 't', templateVersionId: 'tv',
+      round: 1, workflowStatus: 'signed', isFinal: true,
+      organizationId: 'orgA', createdBy: 'alice',
+      publicViewer: true, publicViewerEnabledAt: new Date().toISOString(),
+    });
+    await setDoc(doc(db, `inspections/${DRAFT_INSP}`), {
+      unitId: 'u3', projectId: 'p1', templateId: 't', templateVersionId: 'tv',
+      round: 1, workflowStatus: 'draft', isFinal: false,
+      organizationId: 'orgA', createdBy: 'alice',
+      publicViewer: false,
+    });
+  });
+  const e = await getEnv();
+  await e.withSecurityRulesDisabled(async (ctx) => {
+    const s = ctx.storage();
+    await uploadBytes(ref(s, reportPath('orgA', PUB_INSP)),   PDF_BYTES, PDF_META);
+    await uploadBytes(ref(s, reportPath('orgA', DRAFT_INSP)), PDF_BYTES, PDF_META);
+  });
+});
+
+test('guest CAN read public PDF when publicViewer=true (QR scan path)', async () => {
+  const s = await asGuestStorage();
+  await assertSucceeds(getBytes(ref(s, reportPath('orgA', PUB_INSP))));
+});
+
+test('guest CANNOT read PDF when publicViewer is false (draft never public)', async () => {
+  const s = await asGuestStorage();
+  await assertFails(getBytes(ref(s, reportPath('orgA', DRAFT_INSP))));
+});
+
+test('guest CANNOT read file that does not match report-rN.pdf pattern', async () => {
+  const s = await asGuestStorage();
+  await assertFails(getBytes(ref(s, `reports/orgA/${PUB_INSP}/sneak.txt`)));
+});
+
+test('inspector CAN write public PDF to own-org inspection', async () => {
+  const s = await asUserStorage('alice', claims.inspectorA);
+  await assertSucceeds(uploadBytes(ref(s, reportPath('orgA', PUB_INSP)), PDF_BYTES, PDF_META));
+});
+
+test('inspector CANNOT write public PDF to OTHER-org inspection', async () => {
+  // Defense in depth — rule requires path orgId === callerOrg() === doc orgId.
+  // inspectorA tries to write to path '/reports/orgA/<orgB-inspection>/...'.
+  // Path orgId matches caller (orgA), but the inspection lives in orgB —
+  // the firestore.get() check fails, blocking the upload.
+  const s = await asUserStorage('alice', claims.inspectorA);
+  const path = `reports/orgA/${INSP_B}/report-r1.pdf`;
+  await assertFails(uploadBytes(ref(s, path), PDF_BYTES, PDF_META));
+});
+
+test('inspector CANNOT write public PDF under wrong path orgId', async () => {
+  // Defense in depth — even with a same-org inspection, the path orgId
+  // component must match the caller's claim. inspectorA writes to
+  // '/reports/orgB/<orgA-inspection>/...' — blocked by path-org check.
+  const s = await asUserStorage('alice', claims.inspectorA);
+  const path = `reports/orgB/${PUB_INSP}/report-r1.pdf`;
+  await assertFails(uploadBytes(ref(s, path), PDF_BYTES, PDF_META));
+});
+
+test('inspector CANNOT upload non-PDF to /reports/ (contentType gate)', async () => {
+  const s = await asUserStorage('alice', claims.inspectorA);
+  await assertFails(uploadBytes(ref(s, reportPath('orgA', PUB_INSP)), FAKE_JPEG, JPEG_META));
+});
+
+test('guest CANNOT delete public PDF', async () => {
+  const s = await asGuestStorage();
+  await assertFails(deleteObject(ref(s, reportPath('orgA', PUB_INSP))));
 });
