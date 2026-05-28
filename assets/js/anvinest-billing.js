@@ -47,9 +47,45 @@
     return (root.__anvAuth && root.__anvAuth.organizationId) || '';
   }
 
+  // 2026-05-28 — self-heal helper. If the user just got approved by an
+  // admin but their ID token is still pre-approval (cached up to ~1 h),
+  // claims have no organizationId yet → __anvAuth.organizationId is ''
+  // → billing defaults to 'free' → watermark shows for someone who's
+  // actually on a paid tenant. Force-refresh once to pick up the new
+  // claims, but only if we have an active Firebase user.
+  let _selfHealAttempted = false;
+  async function _trySelfHealOrgClaim() {
+    if (_selfHealAttempted) return false;
+    _selfHealAttempted = true;
+    try {
+      if (typeof firebase === 'undefined' || !firebase.auth) return false;
+      const user = firebase.auth().currentUser;
+      if (!user) return false;
+      // forceRefresh:true = new network call to Firebase Auth, returns
+      // a fresh ID token with the latest claims. Updates __anvAuth via
+      // anvinest-auth.js's onIdTokenChanged listener if one exists,
+      // otherwise we just re-read the next time anyway.
+      await user.getIdTokenResult(true);
+      return true;
+    } catch (e) {
+      console.warn('[billing] self-heal getIdTokenResult failed:', e && e.message);
+      return false;
+    }
+  }
+
   async function _loadFromFirestore() {
     const db = _getDb();
-    const orgId = _currentOrgId();
+    let orgId = _currentOrgId();
+    // Self-heal: if signed-in but no org claim, force-refresh token once.
+    if (db && !orgId && typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser) {
+      const healed = await _trySelfHealOrgClaim();
+      if (healed) {
+        // anvinest-auth.js's onAuthStateChanged listener updates __anvAuth
+        // on token change — give it a tick to settle then re-read.
+        await new Promise(function (r) { setTimeout(r, 250); });
+        orgId = _currentOrgId();
+      }
+    }
     if (!db || !orgId) {
       state.subscription = DEFAULT_SUB;
       state.expiresAt = 0;
@@ -66,8 +102,16 @@
       state.note = String(data.subscriptionNote || '');
       state.organizationId = orgId;
     } catch (e) {
-      // Permission denied for unauthenticated visitors is expected — keep defaults.
+      // Permission denied for unauthenticated visitors is expected — keep
+      // defaults. For authed users it's a sign that the rule isn't allowing
+      // the read; log loudly so it shows up in diagnose().
       console.warn('[billing] load failed (will use defaults):', e && e.message);
+      window.__billingLastError = {
+        code: (e && e.code) || 'unknown',
+        message: (e && e.message) || String(e),
+        orgId: orgId,
+        at: new Date().toISOString()
+      };
       state.subscription = DEFAULT_SUB;
       state.expiresAt = 0;
       state.note = '';
@@ -182,6 +226,52 @@
   }
 
   // ── Public API ─────────────────────────────────────────────
+  // 2026-05-28 — diagnose() helps when "watermark still shows" or
+  // "wrong brand". Paste in DevTools console:
+  //   await window.__anvBilling.diagnose()
+  // Returns a single object showing every input the watermark/banner
+  // decision depends on. If subscription === 'free' but you expect
+  // paid: check the printed orgId, the lastError, and whether the
+  // tenant doc actually has subscription field set.
+  async function diagnose() {
+    const user = (typeof firebase !== 'undefined' && firebase.auth)
+      ? firebase.auth().currentUser : null;
+    let tokenClaims = {};
+    if (user) {
+      try { tokenClaims = (await user.getIdTokenResult()).claims || {}; }
+      catch (_) {}
+    }
+    return {
+      timestamp: new Date().toISOString(),
+      firebaseUser: user ? { uid: user.uid, email: user.email } : null,
+      tokenClaims: {
+        organizationId: tokenClaims.organizationId || '(empty)',
+        role: tokenClaims.role || '(empty)',
+        developer: tokenClaims.developer === true,
+        expiresAt: tokenClaims.expiresAt || 0
+      },
+      anvAuthCache: window.__anvAuth ? {
+        organizationId: window.__anvAuth.organizationId || '(empty)',
+        role: window.__anvAuth.role || '(empty)'
+      } : null,
+      billingState: {
+        subscription: state.subscription,
+        expiresAt: state.expiresAt,
+        daysRemaining: _daysRemaining(),
+        organizationId: state.organizationId,
+        isFree: _isFree(),
+        loaded: state.loaded
+      },
+      lastError: window.__billingLastError || null,
+      diagnosis:
+        state.subscription === DEFAULT_SUB && state.organizationId
+          ? 'subscription field on tenant doc is missing or read denied — set tenants/' + state.organizationId + '.subscription in Firebase Console, OR check that the rule allows you to read.'
+        : !state.organizationId
+          ? 'organizationId claim is empty — user has been approved but token is stale. Sign out and sign in again to refresh.'
+        : 'all good — paid tier active.'
+    };
+  }
+
   const api = {
     get subscription() { return state.subscription; },
     get expiresAt() { return state.expiresAt; },
@@ -190,6 +280,7 @@
     isFree: _isFree,
     daysRemaining: _daysRemaining,
     refresh: async function () { await _loadFromFirestore(); _renderBanner(); return state; },
+    diagnose: diagnose,
     ready: null // assigned below
   };
 

@@ -254,13 +254,20 @@ service cloud.firestore {
     }
 
     // ──────────────────────────── tenants (Phase B) ───────────────────
-    // Per-tenant metadata: name, package, defaultRole, package limits.
-    // Read: admin within their own org (to see their own settings) OR
-    //       developer (cross-tenant for platform admin tooling).
+    // Per-tenant metadata: name, package, defaultRole, package limits,
+    // subscription state. Read: any authed member of the same org —
+    // every signed-in user (inspector/manager/admin/viewer) needs to
+    // know their tenant's subscription tier so the PDF watermark and
+    // the expiry banner can render correctly. The doc holds no
+    // cross-tenant secret — package + maxUsers are the customer's own
+    // metadata. Developer reads any tenant (platform tooling).
     // List + write: developer only. Tenant editing is platform business,
     // not customer-facing — Anvinest admins don't pick their own package.
+    // 2026-05-28 — Widened from admin-only to same-org-authed because
+    // anvinest-billing.js (added 52f5c80) needs subscription readable
+    // by every member, not just admin.
     match /tenants/{orgId} {
-      allow get:  if isDeveloper() || (isAdmin() && callerOrg() == canonicalOrg(orgId));
+      allow get:  if isDeveloper() || (isAuthed() && callerOrg() == canonicalOrg(orgId));
       allow list: if isDeveloper();
       allow create, update: if isDeveloper();
       allow delete: if false;

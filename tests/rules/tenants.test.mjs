@@ -42,9 +42,24 @@ test('guest cannot read tenant doc', async () => {
   await assertFails(getDoc(doc(db, 'tenants/orgA')));
 });
 
-test('inspector cannot read tenant doc (admin-only within org)', async () => {
+// 2026-05-28 — Widened from admin-only to same-org-authed. Every
+// signed-in member needs to read the tenant's subscription field so
+// the PDF watermark + expiry banner can render correctly. The doc
+// holds package + maxUsers + subscription only — no cross-tenant
+// secrets. Write/list stays developer-only.
+test('inspector can read own org tenant doc', async () => {
   const db = await asUser('alice', claims.inspectorA);
-  await assertFails(getDoc(doc(db, 'tenants/orgA')));
+  await assertSucceeds(getDoc(doc(db, 'tenants/orgA')));
+});
+
+test('manager can read own org tenant doc', async () => {
+  const db = await asUser('mgrA', claims.managerA);
+  await assertSucceeds(getDoc(doc(db, 'tenants/orgA')));
+});
+
+test('contractor can read own org tenant doc', async () => {
+  const db = await asUser('contA', claims.contractorA);
+  await assertSucceeds(getDoc(doc(db, 'tenants/orgA')));
 });
 
 test('admin can read own org tenant doc', async () => {
@@ -52,8 +67,14 @@ test('admin can read own org tenant doc', async () => {
   await assertSucceeds(getDoc(doc(db, 'tenants/orgA')));
 });
 
+test('inspector cannot read FOREIGN org tenant doc', async () => {
+  // Cross-tenant isolation still holds.
+  const db = await asUser('alice', claims.inspectorA);
+  await assertFails(getDoc(doc(db, 'tenants/orgB')));
+});
+
 test('admin cannot read FOREIGN org tenant doc', async () => {
-  // Other tenants' billing info is platform-private.
+  // Other tenants' billing info still platform-private to outsiders.
   const db = await asUser('admin1', claims.adminA);
   await assertFails(getDoc(doc(db, 'tenants/orgB')));
 });
