@@ -200,14 +200,24 @@ before(async () => {
   });
 });
 
-test('guest CAN read public PDF when publicViewer=true (QR scan path)', async () => {
+// NOTE (2026-05-29): READ is filename-pattern-only. firestore.get() CANNOT
+// be used in a Storage READ rule — it fails for unauthenticated requests
+// (verified in prod: every QR scan got 403 with the old publicViewer
+// firestore.get gate). The "only public inspections are exposed" guarantee
+// now lives on the WRITE rule (see the draft-write test below): a draft can
+// never have a report written, so none is ever readable. Security of the
+// public read = the unguessable ~20-char inspectionId in the path.
+test('guest CAN read public report PDF (the QR scan path — unauthenticated)', async () => {
   const s = await asGuestStorage();
   await assertSucceeds(getBytes(ref(s, reportPath('orgA', PUB_INSP))));
 });
 
-test('guest CANNOT read PDF when publicViewer is false (draft never public)', async () => {
-  const s = await asGuestStorage();
-  await assertFails(getBytes(ref(s, reportPath('orgA', DRAFT_INSP))));
+test('inspector CANNOT write report for a DRAFT inspection (publicViewer=false)', async () => {
+  // The "draft never public" guarantee lives on the WRITE rule now:
+  // firestore.get(...).publicViewer must be true. DRAFT_INSP has it false,
+  // so no report can be written for it → nothing to read.
+  const s = await asUserStorage('alice', claims.inspectorA);
+  await assertFails(uploadBytes(ref(s, reportPath('orgA', DRAFT_INSP)), PDF_BYTES, PDF_META));
 });
 
 test('guest CANNOT read file that does not match report-rN.pdf pattern', async () => {

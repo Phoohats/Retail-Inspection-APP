@@ -103,31 +103,36 @@ service firebase.storage {
     }
 
     // ─────────────────── public inspection report PDFs ────────────────
-    // 2026-05-29 — QR-scannable customer reports. Uploaded by client-side
-    // PDF generator AFTER inspection enters 'submitted' or 'signed' state.
-    // Public read is gated by Firestore: the rule checks
-    //   inspections/{inspectionId}.publicViewer === true
-    // (belt-and-braces — also enforced upstream by the PDF generator which
-    // only uploads when workflowStatus is submitted/signed). Anyone with
-    // the URL can then read; the URL itself contains the auto-generated
-    // inspectionId which is effectively unguessable (~20-char Firestore
-    // ID), giving us a token-equivalent obscurity layer.
+    // 2026-05-29 — QR-scannable customer reports. The QR baked into each
+    // PDF points here; the customer scans it UNAUTHENTICATED.
     //
-    // File-name constraint: report-r<round>.pdf — stops abuse of the path
-    // for arbitrary file uploads in the public-readable scope.
+    // ⚠️ HARD-WON LESSON (verified in prod 2026-05-29):
+    //   firestore.get() in a Cloud Storage READ rule FAILS for
+    //   unauthenticated requests — the whole expression errors and the
+    //   read is denied (403). The original design gated public read on
+    //   firestore.get(...).publicViewer == true and every QR scan got
+    //   403. The existing photo rules never hit this because isAuthed()
+    //   short-circuits BEFORE their firestore.get().
     //
-    // Write: tenant members in the same org as the inspection. Same
-    // model as photo evidence — no cross-tenant writes.
+    // Therefore:
+    //   READ  = filename-pattern only. Security comes from the
+    //           unguessable ~20-char Firestore inspectionId in the path
+    //           (token-equivalent) + the report-r<round>.pdf constraint.
+    //   WRITE = authenticated tenant member, same org, PDF, size cap,
+    //           AND inspection.publicViewer == true. firestore.get works
+    //           here because writes are always authenticated. This is the
+    //           real "only public inspections get a report" guarantee —
+    //           a draft (publicViewer=false) can never have a report
+    //           written, so none is ever exposed.
     match /reports/{orgId}/{inspectionId}/{fileName} {
-      allow read:   if fileName.matches('report-r[0-9]+\\.pdf')
-                     && firestore.get(/databases/(default)/documents/inspections/$(inspectionId)).data.publicViewer == true
-                     && firestore.get(/databases/(default)/documents/inspections/$(inspectionId)).data.organizationId == orgId;
+      allow read:   if fileName.matches('report-r[0-9]+[.]pdf');
       allow write:  if canWriteEvidence()
-                     && fileName.matches('report-r[0-9]+\\.pdf')
+                     && fileName.matches('report-r[0-9]+[.]pdf')
                      && request.resource.size <= 25 * 1024 * 1024
                      && request.resource.contentType == 'application/pdf'
                      && orgId == callerOrg()
-                     && firestore.get(/databases/(default)/documents/inspections/$(inspectionId)).data.organizationId == callerOrg();
+                     && firestore.get(/databases/(default)/documents/inspections/$(inspectionId)).data.organizationId == callerOrg()
+                     && firestore.get(/databases/(default)/documents/inspections/$(inspectionId)).data.publicViewer == true;
       allow delete: if false;
     }
 
