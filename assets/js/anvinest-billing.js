@@ -232,10 +232,17 @@
         '<div style="color:#444;font-size:14px;line-height:1.5;margin-bottom:14px">' +
           'ส่งสลิปการโอนเงินมาที่ <b>admin</b> เพื่อยืนยันการต่ออายุครับ' +
         '</div>' +
-        '<div style="background:#F6F8F7;border:1px solid #E1E6E5;border-radius:6px;padding:14px;margin-bottom:12px">' +
-          '<div style="font-size:13px;color:#666;margin-bottom:6px">PromptPay</div>' +
-          '<div style="font-family:JetBrains Mono,monospace;font-size:16px;color:#0F4E49;font-weight:600">รอแอดมินตั้งค่า QR</div>' +
-          '<div style="font-size:12px;color:#888;margin-top:8px">หรือโอนผ่านธนาคารตามรายละเอียดที่แอดมินแจ้ง</div>' +
+        '<div style="background:#F6F8F7;border:1px solid #E1E6E5;border-radius:6px;padding:14px;margin-bottom:12px;text-align:center">' +
+          '<div style="font-size:13px;color:#666;margin-bottom:10px;text-align:left">PromptPay · สแกนเพื่อโอน</div>' +
+          // 2026-05-28 — Static QR image. Falls back to text instructions
+          // if the asset is missing (e.g. before admin uploads the file).
+          '<img src="assets/img/promptpay-qr.png" alt="PromptPay QR" ' +
+            'style="max-width:240px;width:100%;height:auto;border-radius:4px;background:#fff" ' +
+            'onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'block\'">' +
+          '<div style="display:none;font-family:JetBrains Mono,monospace;font-size:14px;color:#7A5A00;background:#FBF6EC;padding:12px;border-radius:4px">' +
+            'QR ยังไม่ได้อัปโหลด — ติดต่อแอดมินทาง LINE / Email เพื่อขอบัญชีโอน' +
+          '</div>' +
+          '<div style="font-size:12px;color:#888;margin-top:10px">หรือโอนผ่านธนาคารตามรายละเอียดที่แอดมินแจ้ง</div>' +
         '</div>' +
         '<div style="background:#FBF6EC;border:1px solid #EAD4AD;border-radius:6px;padding:12px;font-size:13px;color:#7A5A00">' +
           '<b>หลังโอนแล้ว:</b> ส่งสลิปทาง LINE / Email ของแอดมิน พร้อมระบุ Organization ID:<br>' +

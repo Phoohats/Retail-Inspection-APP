@@ -312,6 +312,7 @@
     </div>
     <div class="nav-links">
       <a href="#features">ฟีเจอร์</a>
+      <a href="#showcase">ตัวอย่าง</a>
       <a href="#pricing">ราคา</a>
       <a href="#faq">FAQ</a>
       <a href="/" class="cta">เข้าสู่ระบบ</a>
@@ -421,6 +422,204 @@
     </div>
   </div>
 </section>
+
+<!-- SHOWCASE — see-the-actual-product proof -->
+<section id="showcase">
+  <div class="container">
+    <div class="section-head">
+      <div class="eyebrow">ดูตัวอย่างจริง</div>
+      <h2>ใช้งานจริงเป็นยังไง</h2>
+      <p>ภาพจากระบบจริงที่ใช้ภายในและกับลูกค้าทดสอบของเรา. ไม่ใช่ mockup, ไม่ใช่ stock photo.</p>
+    </div>
+
+    <div class="showcase-grid">
+      <figure class="showcase-card showcase-wide">
+        <img src="assets/img/marketing/03-mobile-home-welcome.jpg" alt="หน้าแรกบนมือถือ" loading="lazy">
+        <figcaption>
+          <span class="caption-tag">บนมือถือ</span>
+          <strong>เปิดแอป → เห็นภาพรวม</strong>
+          KPI ห้องทั้งหมด / ผ่าน / ไม่ผ่าน / รอตรวจ — ในหน้าแรก. ไม่ต้องไถ.
+        </figcaption>
+      </figure>
+
+      <figure class="showcase-card">
+        <img src="assets/img/marketing/04-mobile-room-list.jpg" alt="รายการห้องพร้อม progress bar" loading="lazy">
+        <figcaption>
+          <span class="caption-tag">Checklist</span>
+          <strong>ห้องแต่ละห้อง — มี progress + สถานะชัด</strong>
+          แต่ละโครงการแสดง progress bar รวม. ห้องแต่ละห้องมีปุ่ม ตรวจ / แก้ไข / ลบ ใหญ่ๆ — กดถูกบนมือถือไม่พลาด.
+        </figcaption>
+      </figure>
+
+      <figure class="showcase-card">
+        <img src="assets/img/marketing/05-mobile-inspect-form.jpg" alt="ฟอร์มตรวจห้อง" loading="lazy">
+        <figcaption>
+          <span class="caption-tag">เริ่มตรวจ</span>
+          <strong>กรอกผลตรวจ → กด Save → ออก PDF</strong>
+          เลือก stage, type, inspector, ผู้รับมอบ, ผู้รับเหมาแก้ — ทุก field กรอกบนมือถือ. Save bar ตรงล่างเข้าถึงง่าย.
+        </figcaption>
+      </figure>
+
+      <figure class="showcase-card showcase-wide">
+        <img src="assets/img/marketing/02-pain-points.jpg" alt="3 ปัญหาที่แก้" loading="lazy">
+        <figcaption>
+          <span class="caption-tag">ที่เราแก้</span>
+          <strong>Defect หาย · ลายเซ็นเก็บไม่ครบ · รายงานไม่เป็นมาตรฐาน</strong>
+          3 ปัญหาที่ทำให้คุณต้องเปลี่ยน — ทุกๆ handover team เจอเหมือนกัน.
+        </figcaption>
+      </figure>
+    </div>
+
+    <!-- Case study -->
+    <div class="case-study">
+      <div class="case-eyebrow">CASE STUDY · ลูกค้าทดสอบของเรา</div>
+      <h3>Anvinest Development Partners</h3>
+      <p>
+        เราใช้ระบบกับ <strong>Anvinest Development Partners</strong> เป็นลูกค้าทดสอบรายแรก.
+        จนถึงตอนนี้: <strong>4 ห้องตรวจครบ · 60 รายการ pass · 0 รายการ fail · PDF report 2 ลายเซ็น + QR verify ออกครบทุกห้อง</strong>.
+        Multi-tenant isolation, audit log, role permissions ทำงานจริงในสถานการณ์ production.
+      </p>
+      <div class="case-stats">
+        <div><span class="stat-num">4</span><span class="stat-label">ห้องตรวจครบ</span></div>
+        <div><span class="stat-num">60</span><span class="stat-label">รายการ checklist</span></div>
+        <div><span class="stat-num">100%</span><span class="stat-label">PDF report ออกครบ</span></div>
+        <div><span class="stat-num">2</span><span class="stat-label">ลายเซ็นต่อรายงาน + QR</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Showcase styles (page-local) -->
+<style>
+  .showcase-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 22px;
+    margin-bottom: 56px;
+  }
+  @media (max-width: 720px) { .showcase-grid { grid-template-columns: 1fr; } }
+
+  .showcase-card {
+    margin: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: box-shadow 0.2s;
+  }
+  .showcase-card:hover { box-shadow: 0 8px 28px rgba(15, 78, 73, 0.08); }
+  .showcase-card.showcase-wide { grid-column: span 2; }
+  @media (max-width: 720px) { .showcase-card.showcase-wide { grid-column: span 1; } }
+
+  .showcase-card img {
+    width: 100%;
+    height: 280px;
+    object-fit: cover;
+    object-position: top;
+    background: #FAFBFC;
+    border-bottom: 1px solid var(--line);
+  }
+  .showcase-card.showcase-wide img {
+    height: 340px;
+    object-position: center;
+  }
+  @media (max-width: 480px) {
+    .showcase-card img { height: 220px; }
+    .showcase-card.showcase-wide img { height: 240px; }
+  }
+
+  .showcase-card figcaption {
+    padding: 18px 22px 20px;
+    font-size: 14.5px;
+    line-height: 1.55;
+    color: var(--ink-soft);
+  }
+  .showcase-card figcaption strong {
+    display: block;
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 19px;
+    font-weight: 600;
+    color: var(--brand-2);
+    margin: 4px 0 8px;
+    line-height: 1.25;
+  }
+  .caption-tag {
+    display: inline-block;
+    background: var(--gold-soft);
+    color: #7A5A00;
+    border: 1px solid var(--gold-line);
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+  }
+
+  /* Case study card */
+  .case-study {
+    background: linear-gradient(180deg, var(--gold-soft) 0%, var(--surface) 100%);
+    border: 1px solid var(--gold-line);
+    border-radius: 12px;
+    padding: 36px 32px;
+    text-align: center;
+  }
+  .case-eyebrow {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #7A5A00;
+    letter-spacing: 2px;
+    margin-bottom: 10px;
+  }
+  .case-study h3 {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 28px;
+    color: var(--brand-2);
+    margin: 0 0 14px;
+    font-weight: 600;
+  }
+  .case-study p {
+    max-width: 640px;
+    margin: 0 auto 26px;
+    font-size: 15.5px;
+    line-height: 1.65;
+    color: var(--ink);
+  }
+  .case-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 18px;
+    max-width: 640px;
+    margin: 0 auto;
+  }
+  @media (max-width: 600px) {
+    .case-stats { grid-template-columns: repeat(2, 1fr); }
+  }
+  .case-stats > div {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 16px 12px;
+    text-align: center;
+  }
+  .stat-num {
+    display: block;
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 32px;
+    font-weight: 700;
+    color: var(--brand);
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+  .stat-label {
+    display: block;
+    font-size: 11.5px;
+    color: var(--ink-soft);
+    letter-spacing: 0.2px;
+  }
+</style>
 
 <!-- PRICING -->
 <section id="pricing">
