@@ -335,15 +335,21 @@
   function _categoryHeaderRow(catName, brand) {
     // 2026-05-19 v4: opaque palette fill (pdfmake doesn't support
     // rgba — using hex from PAL.section* set).
+    // 2026-05-29 — Dropped leading '▸' (U+25B8 BLACK RIGHT-POINTING SMALL
+    // TRIANGLE). Sarabun TTF (registered as the PDF font) has no glyph
+    // for U+25B8 → pdfmake rendered it as □ tofu. The opaque fill colour
+    // + bold + upper-case characterSpacing already provide the section-
+    // header visual cue; the bullet was decorative. Verified via cmap
+    // probe — see commit message + versions/preFix_pdfTofuIcons_20260529.
     return [{
-      text: '▸ ' + _esc(catName),
+      text: _esc(catName),
       colSpan: 6,
       fillColor: PAL.sectionFill,
       bold: true,
       color: PAL.sectionText,
-      margin: [8, 6, 4, 6],
+      margin: [10, 6, 4, 6],
       fontSize: 10,
-      characterSpacing: 0.3
+      characterSpacing: 0.5
     }, '', '', '', '', ''];
   }
 
@@ -590,7 +596,7 @@
               table: {
                 widths: ['*'],
                 body: [[
-                  { text: '✕ ไม่ผ่าน — ตรวจในรอบที่ ' + (unitRound) + ' แล้ว',
+                  { text: 'ไม่ผ่าน — ตรวจในรอบที่ ' + (unitRound) + ' แล้ว',
                     bold: true, fontSize: 12, color: '#991b1b', fillColor: '#fee2e2',
                     margin: [10, 6, 10, 6], border: [false, false, false, false] }
                 ]]
@@ -601,11 +607,16 @@
             return banner;
           }
           if (!r || r === 'pending') return { text: '', margin: [0, 0, 0, 0] };
+          // 2026-05-29 — Removed text icons (✕ ⚠ ✓). Sarabun TTF does
+          // NOT contain glyphs for U+2713 ✓, U+2715 ✕, or U+26A0 ⚠ —
+          // pdfmake doesn't auto-fall-back, so they rendered as □ tofu.
+          // Background colour + bold uppercase status word is the visual
+          // cue. Verified via cmap probe — see versions/preFix_pdfTofuIcons_20260529.
           const palette = r === 'fail'
-            ? { bg: '#fee2e2', fg: '#991b1b', label: '✕ ไม่ผ่าน — ต้องตรวจรอบถัดไป' }
+            ? { bg: '#fee2e2', fg: '#991b1b', label: 'ไม่ผ่าน — ต้องตรวจรอบถัดไป' }
             : r === 'conditional_pass'
-              ? { bg: '#fef3c7', fg: '#92400e', label: '⚠ ผ่านมีเงื่อนไข — มี defect ค้าง' }
-              : { bg: '#dcfce7', fg: '#15803d', label: '✓ ผ่าน — รับมอบสมบูรณ์' };
+              ? { bg: '#fef3c7', fg: '#92400e', label: 'ผ่านมีเงื่อนไข — มี defect ค้าง' }
+              : { bg: '#dcfce7', fg: '#15803d', label: 'ผ่าน — รับมอบสมบูรณ์' };
           const banner = {
             table: {
               widths: ['*'],
