@@ -41,10 +41,15 @@ versions/*.zip
 modules/**/*
 !modules/README.md
 
-# Marketing screenshots — generated artifacts.
-# Re-create anytime via: node scripts/capture-marketing-shots.js
+# Marketing screenshots + sales-deck PDF — generated artifacts.
+# Re-create anytime via:
+#   node scripts/capture-marketing-shots.js     (5 hero shots)
+#   node scripts/capture-userguide-shots.js     (13 user-guide shots)
+#   node scripts/build-userguide-pdf.js         (10-slide sales deck)
 # Keeping these out of git keeps repo size lean and avoids diff
 # noise every time UI / brand changes.
 marketing/*.jpg
 marketing/*.png
+marketing/*.pdf
+marketing/userguide/
 
