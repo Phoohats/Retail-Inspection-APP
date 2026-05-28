@@ -140,6 +140,36 @@
     return Math.ceil(ms / (24 * 60 * 60 * 1000));
   }
 
+  // 2026-05-28 — LINE OA prefill helpers. Each touchpoint sends a
+  // different opening line so admin (founder) sees the context the
+  // user came from without having to ask.
+  const LINE_OA_BASE = 'https://line.me/R/ti/p/@037phvik';
+  function _lineUrl(source) {
+    const days = _daysRemaining();
+    const sub = state.subscription || 'unknown';
+    let msg;
+    switch (source) {
+      case 'banner-expired':
+        msg = 'สวัสดีครับ บัญชีหมดอายุแล้ว อยากต่ออายุ Solo plan ครับ — Org ID: ' + (state.organizationId || '(ไม่ทราบ)');
+        break;
+      case 'banner-t7':
+        msg = 'สวัสดีครับ บัญชีใกล้หมดอายุ (เหลือ ' + days + ' วัน) อยากต่ออายุ Solo plan ครับ — Org ID: ' + (state.organizationId || '(ไม่ทราบ)');
+        break;
+      case 'menu':
+        msg = 'สวัสดีครับ สนใจอัปเกรด Solo plan ครับ' + (state.organizationId ? ' — Org ID: ' + state.organizationId : '');
+        break;
+      case 'pdf':
+        msg = 'สวัสดีครับ สอบถามแพ็คเกจปลดลายน้ำใน PDF ครับ' + (state.organizationId ? ' — Org ID: ' + state.organizationId : '');
+        break;
+      case 'modal':
+        msg = 'สวัสดีครับ ส่งสลิปต่ออายุ Solo plan ครับ — Org ID: ' + (state.organizationId || '(ไม่ทราบ)') + ' · sub: ' + sub;
+        break;
+      default:
+        msg = 'สวัสดีครับ สอบถามแพ็คเกจ PiChang Inspect ครับ';
+    }
+    return LINE_OA_BASE + '?text=' + encodeURIComponent(msg);
+  }
+
   function _isFree() {
     // Watermark fires when EITHER:
     //   - subscription is explicitly the string 'free' (admin downgraded
@@ -211,7 +241,87 @@
     else document.body.insertBefore(banner, document.body.firstChild);
 
     const cta = document.getElementById('anvBillingCta');
-    if (cta) cta.addEventListener('click', _showRenewModal);
+    if (cta) cta.addEventListener('click', function () {
+      // Open LINE OA with context-aware prefill in a new tab + open
+      // the renew modal in the foreground for the QR + slip instructions.
+      // Users on mobile typically have LINE installed, so the prefill
+      // chat works; on desktop the modal QR is the primary surface.
+      const source = (kind === 'expired') ? 'banner-expired' : 'banner-t7';
+      window.open(_lineUrl(source), '_blank', 'noopener');
+      _showRenewModal();
+    });
+  }
+
+  // 2026-05-28 — Header upgrade button. Mounts a small "💎 Upgrade"
+  // pill into .header-right that opens LINE OA + the renew modal.
+  // Visibility rules:
+  //   - subscription === 'free' (explicit downgrade) → always show
+  //   - subscription === 'trial_solo' AND daysRemaining ≤ 30 → show
+  //     (the whole trial — gives user a path to convert any time)
+  //   - paid (e.g. 'solo', 'enterprise') → hide
+  //   - no organizationId / not signed in → hide
+  // Idempotent.
+  function _renderUpgradeMenuButton() {
+    const existing = document.getElementById('anvUpgradeMenuBtn');
+    if (existing) existing.remove();
+
+    if (!root.__anvAuth || !root.__anvAuth.user) return;
+    if (!state.organizationId) return;
+
+    const sub = state.subscription;
+    const days = _daysRemaining();
+    let label = null;
+    let kind = null;
+    if (sub === EXPLICIT_FREE) {
+      label = '💎 Upgrade';
+      kind = 'menu';
+    } else if (sub === 'trial_solo' && days !== Infinity && days <= 30) {
+      label = days <= 7 ? '⏰ ต่ออายุ' : '💎 ต่ออายุ';
+      kind = days <= 7 ? 'banner-t7' : 'menu';
+    } else {
+      return; // paid tier — hide
+    }
+
+    const target = document.querySelector('.header-right')
+                 || document.querySelector('.app-header')
+                 || document.body;
+    if (!target) return;
+
+    const btn = document.createElement('a');
+    btn.id = 'anvUpgradeMenuBtn';
+    btn.href = _lineUrl(kind);
+    btn.target = '_blank';
+    btn.rel = 'noopener';
+    btn.textContent = label;
+    btn.style.cssText = [
+      'display:inline-flex',
+      'align-items:center',
+      'gap:4px',
+      'padding:6px 12px',
+      'border-radius:6px',
+      'background:linear-gradient(135deg,#0F4E49 0%,#B88A44 100%)',
+      'color:#fff',
+      'font-size:13px',
+      'font-weight:600',
+      'text-decoration:none',
+      'cursor:pointer',
+      'margin-right:6px',
+      'border:none',
+      'white-space:nowrap'
+    ].join(';');
+    btn.title = sub === EXPLICIT_FREE
+      ? 'ลูกค้า Free plan — ปลดลายน้ำ + ฟีเจอร์ครบ ติดต่อ LINE OA'
+      : 'ทดลองใช้ฟรี เหลือ ' + days + ' วัน — ติดต่อต่ออายุ';
+
+    // Insert as first child so it sits to the LEFT of Dashboard / Add Room
+    if (target.firstChild) target.insertBefore(btn, target.firstChild);
+    else target.appendChild(btn);
+
+    btn.addEventListener('click', function () {
+      // Don't preventDefault — let the LINE OA open in the new tab.
+      // ALSO open the modal so user gets QR + slip instructions inline.
+      setTimeout(_showRenewModal, 0);
+    });
   }
 
   // ── Renew modal — PromptPay QR + bank info ──────────────────
@@ -249,11 +359,11 @@
           '<code style="background:#fff;padding:2px 6px;border-radius:3px;font-family:JetBrains Mono,monospace">' +
           (state.organizationId || '(ยังไม่ระบุ)') + '</code>' +
         '</div>' +
-        '<a href="https://line.me/R/ti/p/@037phvik" target="_blank" rel="noopener" ' +
+        '<a href="' + _lineUrl('modal') + '" target="_blank" rel="noopener" ' +
           'style="display:flex;align-items:center;justify-content:center;gap:8px;' +
           'background:#06C755;color:#fff;border:none;border-radius:6px;padding:11px 16px;' +
           'font-size:14px;font-weight:600;text-decoration:none">' +
-          '<span style="font-size:16px">💬</span>ทักทาย LINE OA @037phvik' +
+          '<span style="font-size:16px">💬</span>ส่งสลิป + คุยกับทีม → LINE OA' +
         '</a>' +
       '</div>';
     document.body.appendChild(overlay);
@@ -316,8 +426,10 @@
     get loaded() { return state.loaded; },
     isFree: _isFree,
     daysRemaining: _daysRemaining,
-    refresh: async function () { await _loadFromFirestore(); _renderBanner(); return state; },
+    refresh: async function () { await _loadFromFirestore(); _renderBanner(); _renderUpgradeMenuButton(); return state; },
     diagnose: diagnose,
+    showRenewModal: _showRenewModal,
+    lineUrl: _lineUrl,
     ready: null // assigned below
   };
 
@@ -348,16 +460,20 @@
       setTimeout(go, 1500);
     });
     await _loadFromFirestore();
+    function _mountAll() { _renderBanner(); _renderUpgradeMenuButton(); }
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', _renderBanner, { once: true });
+      document.addEventListener('DOMContentLoaded', _mountAll, { once: true });
     } else {
-      _renderBanner();
+      _mountAll();
     }
   })();
 
   // Re-load + re-render on subsequent auth changes (e.g. dev impersonating another tenant)
   window.addEventListener('anv:auth-changed', function () {
-    _loadFromFirestore().then(_renderBanner);
+    _loadFromFirestore().then(function () {
+      _renderBanner();
+      _renderUpgradeMenuButton();
+    });
   });
 
   root.__anvBilling = api;

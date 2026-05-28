@@ -497,14 +497,18 @@
     // recipients (developer, owner, contractor) that this is a sample —
     // creating natural pressure to upgrade before sharing the official report.
     // Removed 2026-05-19 for "ดูไม่แพง" was for paid users; free users see it.
+    // 2026-05-28 (P1) — Watermark text now includes the LINE OA handle so
+    // downstream recipients see a direct contact channel. Watermark itself
+    // can't be a hyperlink in pdfmake; the footer line below carries the
+    // clickable upgrade URL.
     const watermarkNode = opts.watermark
       ? {
-          text: 'PiChang Inspect · ตัวอย่าง — Upgrade เพื่อลบลายน้ำ',
+          text: 'PiChang Inspect · ตัวอย่าง — Upgrade · LINE @037phvik',
           color: '#1F4F4B',
           opacity: 0.10,
           bold: true,
           italics: false,
-          fontSize: 36,
+          fontSize: 32,
           angle: -30
         }
       : null;
@@ -742,18 +746,38 @@
           page: currentPage,
           pages: pageCount
         });
-        return {
-          margin: [32, 8, 32, 0],
-          stack: [
-            { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 531, y2: 0, lineWidth: 0.6, lineColor: '#D8E5E2' }], margin: [0, 0, 0, 6] },
-            {
-              columns: [
-                { width: '*', text: footerText, fontSize: 8, color: '#64748b', characterSpacing: 0.25 },
-                { width: 'auto', text: 'Doc ' + _esc(insp.id || '-') + ' · ' + currentPage + ' / ' + pageCount, fontSize: 8, color: '#64748b', alignment: 'right' }
-              ]
-            }
-          ]
-        };
+        // 2026-05-28 (P1) — Free-tier upgrade nudge in the footer.
+        // Only renders when watermark is active (= subscription === 'free'
+        // OR no tenant membership). pdfmake supports `link:` on text nodes
+        // → opens default browser to LINE OA. The watermark across the
+        // page tells WHO this PDF is from; the footer says HOW to upgrade.
+        const stack = [
+          { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 531, y2: 0, lineWidth: 0.6, lineColor: '#D8E5E2' }], margin: [0, 0, 0, 6] },
+          {
+            columns: [
+              { width: '*', text: footerText, fontSize: 8, color: '#64748b', characterSpacing: 0.25 },
+              { width: 'auto', text: 'Doc ' + _esc(insp.id || '-') + ' · ' + currentPage + ' / ' + pageCount, fontSize: 8, color: '#64748b', alignment: 'right' }
+            ]
+          }
+        ];
+        if (opts.watermark) {
+          stack.push({
+            text: [
+              { text: 'PDF นี้สร้างด้วย Free plan — ', fontSize: 8, color: '#7A5A00' },
+              {
+                text: 'อัปเกรดเพื่อปลดลายน้ำ → LINE @037phvik',
+                fontSize: 8,
+                color: '#06C755',
+                bold: true,
+                link: 'https://line.me/R/ti/p/@037phvik?text=' +
+                      encodeURIComponent('สวัสดีครับ สอบถามแพ็คเกจปลดลายน้ำใน PDF ครับ')
+              }
+            ],
+            margin: [0, 4, 0, 0],
+            alignment: 'center'
+          });
+        }
+        return { margin: [32, 8, 32, 0], stack: stack };
       }
     };
   }
