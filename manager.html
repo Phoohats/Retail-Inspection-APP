@@ -87,9 +87,29 @@
 }
 .user-row-actions { display: flex; gap: 6px; flex-shrink: 0; }
 .user-row-actions .btn { padding: 5px 10px; font-size: 12px; }
+.user-row-presets {
+  display: inline-flex; gap: 3px; align-items: center;
+}
+.btn-preset {
+  font-size: 11px; padding: 4px 7px;
+  background: #f8fafc; color: var(--anv-brand-2, #0F4E49);
+  border: 1px solid var(--gray-lt, #e2e8f0); border-radius: 5px;
+  cursor: pointer; font-weight: 600; line-height: 1; min-width: 38px;
+  transition: background 120ms, border-color 120ms;
+}
+.btn-preset:hover {
+  background: var(--anv-brand-2, #0F4E49); color: #fff;
+  border-color: var(--anv-brand-2, #0F4E49);
+}
+.btn-preset-life {
+  background: #fef3c7; color: #92400e; border-color: #fde68a;
+  min-width: 28px;
+}
+.btn-preset-life:hover { background: #92400e; color: #fff; }
 @media (max-width: 760px) {
   .user-row-info { flex: 1 1 100%; }
   .user-row-role, .user-row-org, .user-row-date { width: auto; flex: 1; }
+  .user-row-presets { flex-wrap: wrap; }
 }
 </style>
 </head>
@@ -984,8 +1004,19 @@ function userRow(u, isPending) {
     + r.label + '</option>'
   ).join('');
   // Current expiresAt (millis). 0 = lifetime.
-  const currExp = Number(u.expiresAt || 0);
-  const isLifetime = selectedDeveloperRole || currExp === 0;
+  // 2026-05-28 — For NEW pending users (no expiresAt yet), default to
+  // +30 days instead of lifetime. Matches landing-page "ฟรี 30 วัน"
+  // promise and matches the backend default. Tenant admins (non-dev)
+  // can't grant lifetime anyway — so defaulting to lifetime forced
+  // them into a 5-click workflow. Now: Approve = 1 click = 30-day
+  // trial; admin can adjust via preset buttons or date picker.
+  const TRIAL_DEFAULT_MS = 30 * 24 * 60 * 60 * 1000;
+  const rawExp = Number(u.expiresAt || 0);
+  const hasExistingExpiry = rawExp > 0;
+  const currExp = hasExistingExpiry
+    ? rawExp
+    : (selectedDeveloperRole ? 0 : (isPending ? Date.now() + TRIAL_DEFAULT_MS : 0));
+  const isLifetime = selectedDeveloperRole || (!isPending && rawExp === 0);
   const expDateStr = isLifetime ? '' : new Date(currExp).toISOString().split('T')[0];
   const expHumanStr = isLifetime
     ? 'ไม่หมดอายุ'
@@ -1052,7 +1083,18 @@ function userRow(u, isPending) {
     + orgSelect
     + '<input type="date" id="exp-date-' + u.id + '" class="form-input user-row-date" value="' + expDateStr + '"'
     +   (developerExpiryAttr || ' onchange="document.getElementById(\'exp-life-' + u.id + '\').checked=false" title="วันที่หมดอายุ"') + '>'
-    + '<label class="user-row-lifetime" title="' + (selectedDeveloperRole ? 'Developer role is always lifetime' : 'Lifetime — ไม่หมดอายุ') + '">'
+    // 2026-05-28 — Preset buttons: 1-click expiry set. Matches the
+    // 30-day trial default + speeds up common workflows.
+    + (selectedDeveloperRole ? '' : (
+        '<div class="user-row-presets" title="กำหนดอายุการใช้งาน">'
+        + '<button type="button" class="btn-preset" onclick="applyExpiryPreset(\'' + u.id + '\', 30)">+30d</button>'
+        + '<button type="button" class="btn-preset" onclick="applyExpiryPreset(\'' + u.id + '\', 90)">+90d</button>'
+        + '<button type="button" class="btn-preset" onclick="applyExpiryPreset(\'' + u.id + '\', 365)">+1y</button>'
+        + (isDeveloper() ? '<button type="button" class="btn-preset btn-preset-life" onclick="applyExpiryPreset(\'' + u.id + '\', 0)" title="Developer only — lifetime">∞</button>' : '')
+        + '</div>'
+      ))
+    + '<label class="user-row-lifetime" title="' + (selectedDeveloperRole ? 'Developer role is always lifetime' : 'Lifetime — ไม่หมดอายุ (developer only)') + '"'
+    +   (!isDeveloper() && !selectedDeveloperRole ? ' style="display:none"' : '') + '>'
     +   '<input type="checkbox" id="exp-life-' + u.id + '"' + ((isLifetime || selectedDeveloperRole) ? ' checked' : '')
     +   (selectedDeveloperRole ? ' disabled' : ' onchange="if(this.checked) document.getElementById(\'exp-date-' + u.id + '\').value=&quot;&quot;"') + '>'
     +   '<span>∞</span>'
@@ -1079,6 +1121,24 @@ function buildOrgSelect(u, lockedAttr, lockedTitle) {
     return '<option value="' + esc(t.orgId) + '"' + (currentOrg === t.orgId ? ' selected' : '') + '>' + esc(label) + '</option>';
   }).join('');
   return '<select id="org-sel-' + u.id + '" class="form-select user-row-org"' + lockedAttr + lockedTitle + ' title="Company / tenant bucket">' + opts + '</select>';
+}
+
+// 2026-05-28 — Preset-button helper. days=0 means lifetime (developer only).
+function applyExpiryPreset(uid, days) {
+  const dateEl = document.getElementById('exp-date-' + uid);
+  const lifeEl = document.getElementById('exp-life-' + uid);
+  if (days === 0) {
+    if (!isDeveloper()) {
+      showToast('Lifetime ใช้ได้เฉพาะ developer', 'error');
+      return;
+    }
+    if (dateEl) dateEl.value = '';
+    if (lifeEl) lifeEl.checked = true;
+  } else {
+    const future = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+    if (dateEl) dateEl.value = future.toISOString().split('T')[0];
+    if (lifeEl) lifeEl.checked = false;
+  }
 }
 
 function handleUserRoleChange(uid) {

@@ -694,16 +694,50 @@ exports.cloudFn_approveUser = onCall(async (request) => {
     throw new HttpsError("invalid-argument", "Bad role.");
   }
 
+  // ─── Trial default (2026-05-28) — if admin approves without
+  //     specifying expiresAt, default to NOW + 30 days. This makes the
+  //     /pricing.html "ฟรี 30 วัน" promise real on the backend.
+  //     Developers retain the option to grant lifetime (expiresAt=0)
+  //     explicitly. Tenant admins always get a 30-day default unless
+  //     they override with a specific future timestamp.
+  const TRIAL_DEFAULT_MS = 30 * 24 * 60 * 60 * 1000;  // 30 days
+  let effectiveExpiresAt = request.data.expiresAt;
+  if (role !== "developer" && (effectiveExpiresAt === undefined || effectiveExpiresAt === null)) {
+    effectiveExpiresAt = Date.now() + TRIAL_DEFAULT_MS;
+  }
+
   // ─── Lifetime gate: only developer can grant expiresAt=0 ───
   const access = resolveManagedAccess({
     requestedRole: role,
-    requestedExpiresAt: request.data.expiresAt,
+    requestedExpiresAt: effectiveExpiresAt,
     requestedOrganizationId: role === "developer" ? BUILTFLOW_ORG_ID : organizationId,
     currentOrganizationId: organizationId,
     isPlatformAdmin: isDev
   });
   organizationId = access.organizationId;
   await assertTenantExists(organizationId);
+
+  // ─── Trial subscription auto-set (2026-05-28) — when approving a
+  //     user into a tenant that has no subscription field yet, mark
+  //     it as trial_solo with subscriptionExpiresAt matching the
+  //     user's expiresAt. This unlocks the watermark-free PDF + clean
+  //     UX during the 30-day trial. Lifetime grants get subscription
+  //     left blank for developer to manage manually.
+  if (access.expiresAt > 0 && role !== "developer") {
+    try {
+      const tenantSnap = await getTenantSnapshotForOrg(organizationId);
+      const tenantData = tenantSnap && tenantSnap.exists ? tenantSnap.data() : {};
+      const currentSub = String(tenantData.subscription || "").trim();
+      if (!currentSub || currentSub === "free") {
+        await tenantSnap.ref.set({
+          subscription: "trial_solo",
+          subscriptionExpiresAt: access.expiresAt,
+          trialStartedAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp()
+        }, { merge: true });
+      }
+    } catch (_e) { /* non-fatal — approval still succeeds */ }
+  }
 
   await admin.auth().setCustomUserClaims(uid, access.claims);
   // 2026-05-24 (Phase A.3) — close the stale-token escalation window:
