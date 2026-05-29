@@ -99,6 +99,19 @@ async function printOrShare() {
           // Sarabun load failed → Thai will render as boxes. Tell user.
           showToast('โหลดฟอนต์ Sarabun ไม่ได้ — PDF อาจแสดงภาษาไทยเป็น □□□', 'error');
         }
+        // 2026-05-29 — Surface the public-PDF upload result so the QR
+        // status is never silent. Without this the user can't tell
+        // whether a QR scan will resolve or 404.
+        else if (ev.stage === 'upload-public-pdf') {
+          showToast('กำลังอัปโหลดรายงานออนไลน์ (สำหรับ QR)...', 'default');
+        } else if (ev.stage === 'upload-public-pdf-done') {
+          showToast('✓ รายงานออนไลน์พร้อม — สแกน QR เปิดดูได้เลย', 'success');
+        } else if (ev.stage === 'upload-public-pdf-deferred') {
+          showToast('อัปโหลดรายงานออนไลน์ช้า — กำลังทำต่อเบื้องหลัง, QR อาจใช้ได้ในอีกสักครู่', 'default');
+        } else if (ev.stage === 'upload-public-pdf-failed') {
+          showToast('⚠ อัปโหลดรายงานออนไลน์ล้มเหลว — QR จะยังเปิดไม่ได้' +
+                    (ev.error ? ' (' + ev.error + ')' : ''), 'error');
+        }
       }
     });
     var outerTimeout = new Promise(function (_, reject) {
