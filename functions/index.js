@@ -542,6 +542,131 @@ exports.cloudFn_requestAccess = onCall(async (request) => {
   return { ok: true, uid, pendingOrgId };
 });
 
+// ────────────────────────────────────────────────────────────────────
+// cloudFn_selfProvision (2026-05-29, Layer C — self-serve onboarding)
+//
+// A brand-new user (no org claim, NOT arriving via a ?org= magic link)
+// provisions their OWN tenant and becomes its admin, with immediate
+// access — no admin approval step. Entry-point tier:
+//   tier 'trial' → subscription 'trial_solo', access + sub expire in 30d,
+//                  NO watermark (came from the landing "ทดลองใช้" CTA).
+//   tier 'free'  → subscription 'free', lifetime (expiresAt = 0),
+//                  watermark on (direct web signup). Admin can upgrade.
+//
+// Joining an EXISTING tenant (?org=) is still admin-gated via
+// cloudFn_requestAccess — self-provision ONLY ever creates a NEW org, so
+// nobody can self-join Anvinest / another company's data.
+//
+// Abuse posture (growth stage): one org per verified email; email
+// verification required; trial is TTL-bound (30d); free is watermarked.
+// ────────────────────────────────────────────────────────────────────
+exports.cloudFn_selfProvision = onCall(async (request) => {
+  const token = assertActiveAuth(request);
+  const uid = request.auth.uid;
+
+  // Idempotent — already has a tenant claim → no-op.
+  if (token.organizationId && token.role) {
+    return { ok: true, alreadyProvisioned: true, organizationId: canonicalOrgId(token.organizationId) };
+  }
+
+  // Email/password users must verify first. Google carries email_verified.
+  const firebaseClaim = token.firebase || {};
+  const providerId = firebaseClaim.sign_in_provider || "";
+  if (providerId === "password" && token.email_verified !== true) {
+    throw new HttpsError("failed-precondition",
+      "Please verify your email address before continuing.");
+  }
+
+  // Magic-link (?org=) path JOINS an existing tenant — that is admin-gated.
+  // Defer to requestAccess; never self-provision into someone else's org.
+  const requestedOrgId = canonicalOrgId((request.data && request.data.requestedOrgId) || "");
+  if (requestedOrgId) {
+    return { ok: false, reason: "join-existing-needs-approval", requestedOrgId };
+  }
+
+  // One self-provisioned org per user (race/idempotency guard).
+  const userRef = db.collection("users").doc(uid);
+  const userSnap = await userRef.get();
+  if (userSnap.exists && userSnap.data().organizationId) {
+    return { ok: true, alreadyProvisioned: true, organizationId: userSnap.data().organizationId };
+  }
+
+  // ─── Tier resolution ───
+  const tier = (request.data && request.data.tier === "trial") ? "trial" : "free";
+  const now = Date.now();
+  const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+  let subscription, subscriptionExpiresAt, claimExpiresAt;
+  if (tier === "trial") {
+    subscription = "trial_solo";
+    subscriptionExpiresAt = now + THIRTY_DAYS_MS;
+    claimExpiresAt = now + THIRTY_DAYS_MS; // access TTL = trial window
+  } else {
+    subscription = "free";
+    subscriptionExpiresAt = 0;             // lifetime (per landing "ตลอดชีพ")
+    claimExpiresAt = 0;                     // lifetime access, watermarked
+  }
+
+  // ─── Allocate a unique orgId: org_<random8> ───
+  const crypto = require("crypto");
+  let orgId = "";
+  for (let i = 0; i < 6; i++) {
+    const candidate = "org_" + crypto.randomBytes(6).toString("hex").slice(0, 8);
+    if (!ORG_ID_REGEX.test(candidate)) continue;
+    // eslint-disable-next-line no-await-in-loop
+    const exists = await db.collection("tenants").doc(candidate).get();
+    if (!exists.exists) { orgId = candidate; break; }
+  }
+  if (!orgId) {
+    throw new HttpsError("internal", "Could not allocate a tenant id — please retry.");
+  }
+
+  const email = token.email || (request.data && request.data.email) || "";
+  const displayName = token.name || (request.data && request.data.displayName) || "";
+  const tenantName = (displayName || (email ? email.split("@")[0] : "") || "องค์กรของฉัน").slice(0, 60);
+
+  // ─── Create the tenant doc (self-provisioned solo) ───
+  await db.collection("tenants").doc(orgId).set({
+    name: tenantName,
+    package: "starter",
+    defaultRole: "inspector",
+    maxUsers: { inspector: 5, manager: 1, admin: 1 },
+    contactEmail: email,
+    subscription,
+    subscriptionExpiresAt,
+    selfProvisioned: true,
+    trialStartedAt: tier === "trial" ? FieldValue.serverTimestamp() : null,
+    createdBy: uid,
+    createdAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp()
+  });
+
+  // ─── Claims: the user is ADMIN of their own new org ───
+  // NOTE: do NOT revokeRefreshTokens here. Unlike approveUser (which
+  // edits OTHER users and must invalidate their stale tokens), this user
+  // is provisioning THEMSELVES — revoking would break their live session.
+  // The new claims are strictly additive (no prior privilege to revoke),
+  // and the client picks them up via getIdToken(true) right after.
+  const claims = { organizationId: orgId, role: "admin", expiresAt: claimExpiresAt };
+  await admin.auth().setCustomUserClaims(uid, claims);
+
+  // ─── Mirror to users/{uid} ───
+  await userRef.set({
+    uid, email, displayName,
+    organizationId: orgId,
+    role: "admin",
+    expiresAt: claimExpiresAt,
+    pendingApproval: false,
+    selfProvisioned: true,
+    signupTier: tier,
+    pendingOrgId: "",
+    approvedBy: "self",
+    approvedAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp()
+  }, { merge: true });
+
+  return { ok: true, organizationId: orgId, role: "admin", tier, subscription, expiresAt: claimExpiresAt };
+});
+
 // Helper — validate + normalise expiresAt input.
 //   0 / null / undefined → 0 (lifetime)
 //   number > 0 (millis since epoch) → must be in the future

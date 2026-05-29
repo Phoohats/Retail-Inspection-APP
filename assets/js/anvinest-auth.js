@@ -478,8 +478,30 @@
         try { localStorage.setItem('inspect_current_org_id', organizationId); } catch (_) {}
       }
       if (!claims.organizationId || !claims.role) {
-        await triggerRequestAccess(user);
-        showWaitingBanner(user);
+        // 2026-05-29 (Layer C) — Two onboarding paths for a user with no
+        // org claim yet:
+        //   • Magic link (?org=X): JOIN an existing tenant → admin-gated
+        //     (requestAccess + waiting banner). Unchanged.
+        //   • No ?org: brand-new customer → self-provision their OWN org
+        //     and get immediate access (no admin wait).
+        const magicOrg = _readMagicOrg();
+        if (magicOrg) {
+          await triggerRequestAccess(user);
+          showWaitingBanner(user);
+        } else {
+          const prov = await triggerSelfProvision(user);
+          if (prov && prov.ok && prov.organizationId) {
+            // New claims set server-side — force a fresh token + reload so
+            // the app boots inside the new org context.
+            try { await user.getIdToken(true); } catch (_) {}
+            window.location.reload();
+            return;
+          }
+          // Provision failed / deferred → fall back to the admin-gated
+          // path so the user is never left with no route in.
+          await triggerRequestAccess(user);
+          showWaitingBanner(user);
+        }
       } else {
         const exp = Number(claims.expiresAt || 0);
         if (exp > 0 && Date.now() > exp) {
@@ -516,6 +538,35 @@
 
   function _readMagicOrg() {
     try { return localStorage.getItem('anvInviteOrg') || ''; } catch (_) { return ''; }
+  }
+
+  // 2026-05-29 (Layer C) — signup tier hint. The landing "ทดลองใช้" CTA
+  // links to /?utm_campaign=trial; index.html captures that into
+  // localStorage (NOT sessionStorage — it must survive the email-verify
+  // round-trip which opens a fresh tab/session) so we can request the
+  // 30-day no-watermark trial. Anything else (direct web signup) defaults
+  // to the watermarked free tier — admin can upgrade later.
+  function _readSignupTier() {
+    try {
+      return localStorage.getItem('anv_signup_tier') === 'trial' ? 'trial' : 'free';
+    } catch (_) { return 'free'; }
+  }
+
+  async function triggerSelfProvision(user) {
+    try {
+      if (typeof firebase.functions !== 'function') return null;
+      const fn = firebase.functions().httpsCallable('cloudFn_selfProvision');
+      const res = await fn({
+        email: user.email || '',
+        displayName: user.displayName || '',
+        tier: _readSignupTier()
+      });
+      try { localStorage.removeItem('anv_signup_tier'); } catch (_) {}
+      return (res && res.data) ? res.data : null;
+    } catch (e) {
+      console.warn('selfProvision:', e && e.message);
+      return null;
+    }
   }
 
   async function triggerRequestAccess(user) {
