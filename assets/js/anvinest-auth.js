@@ -487,25 +487,40 @@
         const magicOrg = _readMagicOrg();
         if (magicOrg) {
           await triggerRequestAccess(user);
-          showWaitingBanner(user);
+          showWaitingBanner(user, 'pending', claims);
+        } else if (_provisionReloadAttempted()) {
+          // Fix #2 (reload-loop guard): we already self-provisioned and
+          // reloaded once, yet the org claim STILL isn't on the token.
+          // Do NOT provision + reload again (would loop). Surface a retry
+          // instead. requestAccess gives the founder a manual fallback.
+          await triggerRequestAccess(user);
+          showWaitingBanner(user, 'provisionError', claims);
         } else {
+          _showProvisioningOverlay();           // Fix #3: loading state
           const prov = await triggerSelfProvision(user);
           if (prov && prov.ok && prov.organizationId) {
-            // New claims set server-side — force a fresh token + reload so
-            // the app boots inside the new org context.
+            // New claims set server-side — mark the attempt, force a fresh
+            // token, then reload into the new org context.
+            _markProvisionReload();
             try { await user.getIdToken(true); } catch (_) {}
             window.location.reload();
             return;
           }
-          // Provision failed / deferred → fall back to the admin-gated
-          // path so the user is never left with no route in.
+          // Fix #4: provision failed (network/etc) — NOT a wait-for-admin
+          // situation for a self-serve customer. Fire requestAccess as a
+          // founder-visible safety net, but tell the user honestly + offer
+          // retry rather than the misleading "รออนุมัติจาก admin".
+          _hideProvisioningOverlay();
           await triggerRequestAccess(user);
-          showWaitingBanner(user);
+          showWaitingBanner(user, 'provisionError', claims);
         }
       } else {
+        // Has a real org claim — clear the one-shot reload guard so a
+        // future (e.g. revoked-then-reapproved) cycle can provision again.
+        _clearProvisionReload();
         const exp = Number(claims.expiresAt || 0);
         if (exp > 0 && Date.now() > exp) {
-          showWaitingBanner(user, true);
+          showWaitingBanner(user, 'expired', claims);
         } else {
           hideWaitingBanner();
         }
@@ -569,6 +584,65 @@
     }
   }
 
+  // ── Layer C provision UX helpers (2026-05-29) ───────────────
+  // One-shot reload guard: self-provision sets claims server-side then
+  // reloads to pick them up. If the claim somehow isn't on the token
+  // after that single reload, we must NOT provision+reload again (infinite
+  // loop). The flag is per-tab (sessionStorage) and cleared once a real
+  // org claim is present.
+  function _provisionReloadAttempted() {
+    try { return sessionStorage.getItem('anv_provision_reloaded') === '1'; } catch (_) { return false; }
+  }
+  function _markProvisionReload() {
+    try { sessionStorage.setItem('anv_provision_reloaded', '1'); } catch (_) {}
+  }
+  function _clearProvisionReload() {
+    try { sessionStorage.removeItem('anv_provision_reloaded'); } catch (_) {}
+  }
+  function _showProvisioningOverlay() {
+    if (document.getElementById('anvProvisioningOverlay')) return;
+    const o = document.createElement('div');
+    o.id = 'anvProvisioningOverlay';
+    o.style.cssText = 'position:fixed;inset:0;background:rgba(15,78,73,0.97);z-index:9998;'
+      + 'display:flex;flex-direction:column;align-items:center;justify-content:center;'
+      + 'color:#fff;text-align:center;padding:32px';
+    o.innerHTML = ''
+      + '<div style="width:38px;height:38px;border:3px solid rgba(255,255,255,.3);'
+      + 'border-top-color:#fff;border-radius:50%;animation:anvSpin .8s linear infinite;'
+      + 'margin-bottom:20px"></div>'
+      + '<div style="font-size:20px;font-weight:800;margin-bottom:8px">กำลังเตรียมพื้นที่ทำงาน...</div>'
+      + '<div style="font-size:13px;opacity:.85">สร้างองค์กรของคุณและเปิดสิทธิ์การใช้งาน</div>'
+      + '<style>@keyframes anvSpin{to{transform:rotate(360deg)}}</style>';
+    document.body.appendChild(o);
+  }
+  function _hideProvisioningOverlay() {
+    const o = document.getElementById('anvProvisioningOverlay');
+    if (o) o.remove();
+  }
+  function _lineRenewUrl(user, claims) {
+    const org = (claims && claims.organizationId) || '';
+    const msg = 'สวัสดีครับ ขอต่ออายุการใช้งาน PiChang Inspect'
+      + (org ? ' — Org: ' + org : '')
+      + (user && user.email ? ' (' + user.email + ')' : '');
+    return 'https://line.me/R/ti/p/@037phvik?text=' + encodeURIComponent(msg);
+  }
+  function _actionButton(label, onclick, bg, fg) {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.style.cssText = 'padding:11px 22px;border:0;border-radius:8px;font-weight:700;'
+      + 'cursor:pointer;font-size:14px;background:' + bg + ';color:' + fg;
+    b.onclick = onclick;
+    return b;
+  }
+  function _actionLink(label, href, bg) {
+    const a = document.createElement('a');
+    a.textContent = label;
+    a.href = href; a.target = '_blank'; a.rel = 'noopener';
+    a.style.cssText = 'padding:11px 22px;border-radius:8px;font-weight:700;font-size:14px;'
+      + 'text-decoration:none;background:' + bg + ';color:#fff';
+    return a;
+  }
+
   async function triggerRequestAccess(user) {
     try {
       if (typeof firebase.functions !== 'function') return;
@@ -590,8 +664,14 @@
     }
   }
 
-  // ── Waiting banner (unchanged from Phase 2.5) ────────────
-  function showWaitingBanner(user, expired) {
+  // ── Full-screen status banner ───────────────────────────────
+  // mode: 'pending' (default) | 'expired' | 'provisionError'
+  // claims (optional) lets us tailor the renewal CTA: an org owner /
+  // admin renews via LINE OA; a plain tenant member is told to contact
+  // their company admin.
+  function showWaitingBanner(user, mode, claims) {
+    if (mode === true) mode = 'expired';   // backward-compat with old call
+    if (!mode) mode = 'pending';
     let banner = document.getElementById('anvWaitingBanner');
     if (!banner) {
       banner = document.createElement('div');
@@ -606,35 +686,55 @@
       ].join(';');
       banner.innerHTML = ''
         + '<div style="font-size:48px;margin-bottom:18px" id="anvWaitingIcon">✋</div>'
-        + '<div style="font-size:22px;font-weight:800;margin-bottom:10px" id="anvWaitingTitle">รออนุมัติจาก admin</div>'
-        + '<div id="anvWaitingEmail" style="font-size:14px;opacity:.85;margin-bottom:22px"></div>'
-        + '<div style="font-size:13px;line-height:1.6;max-width:480px;opacity:.85" id="anvWaitingBody">'
-        + 'ระบบส่งคำขอเข้าใช้งานไปยัง admin แล้ว ปกติใช้เวลาไม่เกิน 24 ชม.<br>'
-        + 'หลัง admin อนุมัติ — กดออกจากระบบแล้วเข้าใหม่อีกครั้งเพื่อโหลดสิทธิ์'
-        + '</div>'
-        + '<button id="anvWaitingSignOut" style="margin-top:24px;padding:10px 24px;'
-        + 'background:#fff;color:#0F4E49;border:0;border-radius:8px;'
-        + 'font-weight:700;cursor:pointer">ออกจากระบบ</button>';
+        + '<div style="font-size:22px;font-weight:800;margin-bottom:10px" id="anvWaitingTitle"></div>'
+        + '<div id="anvWaitingEmail" style="font-size:14px;opacity:.85;margin-bottom:18px"></div>'
+        + '<div style="font-size:13px;line-height:1.6;max-width:480px;opacity:.85" id="anvWaitingBody"></div>'
+        + '<div id="anvWaitingActions" style="display:flex;gap:12px;flex-wrap:wrap;'
+        + 'justify-content:center;margin-top:24px"></div>';
       document.body.appendChild(banner);
-      document.getElementById('anvWaitingSignOut').onclick = function () {
-        auth.signOut();
-      };
     }
-    document.getElementById('anvWaitingEmail').textContent
-      = 'อีเมล: ' + (user.email || user.uid);
-    if (expired) {
-      document.getElementById('anvWaitingIcon').textContent  = '⏰';
-      document.getElementById('anvWaitingTitle').textContent = 'สิทธิ์การใช้งานหมดอายุแล้ว';
-      document.getElementById('anvWaitingBody').innerHTML    =
-        'กรุณาติดต่อ admin เพื่อต่ออายุการใช้งาน<br>'
-        + 'หลังจาก admin ต่ออายุ — กดออกจากระบบแล้วเข้าใหม่';
+    document.getElementById('anvWaitingEmail').textContent = 'อีเมล: ' + (user.email || user.uid);
+    const iconEl = document.getElementById('anvWaitingIcon');
+    const titleEl = document.getElementById('anvWaitingTitle');
+    const bodyEl = document.getElementById('anvWaitingBody');
+    const actions = document.getElementById('anvWaitingActions');
+    actions.innerHTML = '';
+    const isAdminOwner = !!(claims && claims.role === 'admin');
+
+    if (mode === 'expired') {
+      iconEl.textContent = '⏰';
+      titleEl.textContent = 'สิทธิ์การใช้งานหมดอายุแล้ว';
+      if (isAdminOwner) {
+        // Fix #1 — a self-serve / org-owner renews via LINE OA, NOT a
+        // mythical "admin". Give them the actionable renewal channel right
+        // here (the billing banner is hidden behind this overlay).
+        bodyEl.innerHTML = 'ทดลอง/สิทธิ์การใช้งานหมดอายุแล้ว — ต่ออายุเพื่อใช้งานต่อเนื่อง';
+        actions.appendChild(_actionLink('💬 ต่ออายุผ่าน LINE OA', _lineRenewUrl(user, claims), '#06C755'));
+      } else {
+        bodyEl.innerHTML = 'กรุณาติดต่อ admin ของบริษัทเพื่อต่ออายุ<br>'
+          + 'หลัง admin ต่ออายุ — กดออกจากระบบแล้วเข้าใหม่';
+      }
+    } else if (mode === 'provisionError') {
+      // Fix #4 — a self-serve customer whose provision hit a transient
+      // error. Offer retry, not the misleading "รออนุมัติจาก admin".
+      iconEl.textContent = '⚠️';
+      titleEl.textContent = 'เปิดใช้งานไม่สำเร็จชั่วคราว';
+      bodyEl.innerHTML = 'เกิดข้อผิดพลาดระหว่างเปิดใช้งาน — กดลองใหม่อีกครั้ง<br>'
+        + 'หากยังไม่ได้ ทีมงานจะช่วยเปิดให้ภายใน 24 ชม. หรือทักทาย LINE OA';
+      actions.appendChild(_actionButton('🔄 ลองใหม่', function () {
+        _clearProvisionReload();
+        window.location.reload();
+      }, '#fff', '#0F4E49'));
+      actions.appendChild(_actionLink('💬 LINE OA', _lineRenewUrl(user, claims), '#06C755'));
     } else {
-      document.getElementById('anvWaitingIcon').textContent  = '✋';
-      document.getElementById('anvWaitingTitle').textContent = 'รออนุมัติจาก admin';
-      document.getElementById('anvWaitingBody').innerHTML    =
-        'ระบบส่งคำขอเข้าใช้งานไปยัง admin แล้ว ปกติใช้เวลาไม่เกิน 24 ชม.<br>'
+      iconEl.textContent = '✋';
+      titleEl.textContent = 'รออนุมัติจาก admin';
+      bodyEl.innerHTML = 'ระบบส่งคำขอเข้าใช้งานไปยัง admin แล้ว ปกติใช้เวลาไม่เกิน 24 ชม.<br>'
         + 'หลัง admin อนุมัติ — กดออกจากระบบแล้วเข้าใหม่อีกครั้งเพื่อโหลดสิทธิ์';
     }
+    // Sign-out is always available.
+    actions.appendChild(_actionButton('ออกจากระบบ', function () { auth.signOut(); },
+      'rgba(255,255,255,.15)', '#fff'));
     banner.style.display = 'flex';
   }
   function hideWaitingBanner() {
