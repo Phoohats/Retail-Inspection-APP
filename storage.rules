@@ -119,11 +119,16 @@ service firebase.storage {
     //           unguessable ~20-char Firestore inspectionId in the path
     //           (token-equivalent) + the report-r<round>.pdf constraint.
     //   WRITE = authenticated tenant member, same org, PDF, size cap,
-    //           AND inspection.publicViewer == true. firestore.get works
-    //           here because writes are always authenticated. This is the
-    //           real "only public inspections get a report" guarantee —
-    //           a draft (publicViewer=false) can never have a report
-    //           written, so none is ever exposed.
+    //           AND the inspection is final (workflowStatus submitted or
+    //           signed). firestore.get works here because writes are
+    //           always authenticated. This is the real "only final
+    //           inspections get a report" guarantee — a draft can never
+    //           have a report written, so none is ever exposed.
+    //
+    // 2026-05-29 — gate on workflowStatus, NOT publicViewer. The
+    // publicViewer field is not reliably persisted on every signed doc
+    // (caused a 404: client skipped upload + this rule would have denied
+    // it). workflowStatus is the single reliably-written source of truth.
     match /reports/{orgId}/{inspectionId}/{fileName} {
       allow read:   if fileName.matches('report-r[0-9]+[.]pdf');
       allow write:  if canWriteEvidence()
@@ -132,7 +137,7 @@ service firebase.storage {
                      && request.resource.contentType == 'application/pdf'
                      && orgId == callerOrg()
                      && firestore.get(/databases/(default)/documents/inspections/$(inspectionId)).data.organizationId == callerOrg()
-                     && firestore.get(/databases/(default)/documents/inspections/$(inspectionId)).data.publicViewer == true;
+                     && firestore.get(/databases/(default)/documents/inspections/$(inspectionId)).data.workflowStatus in ['submitted', 'signed'];
       allow delete: if false;
     }
 

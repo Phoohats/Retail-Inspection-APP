@@ -232,19 +232,25 @@
       return { uploaded: false, reason: 'storage-unavailable' };
     }
     // Only upload when the inspection has actually reached a publishable
-    // state — drafts must not be public. publicViewer is set in
-    // firestore-finals.js at submit/sign-off.
+    // state — drafts must not be public.
+    // 2026-05-29 — Gate ONLY on workflowStatus. The earlier
+    // `if (!insp.publicViewer) return` check caused a 404 bug: signed
+    // inspections whose publicViewer field was never persisted (older
+    // docs, or sign-off paths that didn't set it) skipped the upload
+    // entirely, yet _publicPdfUrl still emitted the QR (it keys off
+    // workflowStatus) → QR pointed at a non-existent file. workflowStatus
+    // is the single, reliably-written source of truth for "is final".
     const allowed = insp && (insp.workflowStatus === 'submitted' || insp.workflowStatus === 'signed');
     if (!allowed) return { uploaded: false, reason: 'draft-not-public' };
-    if (!insp.publicViewer) return { uploaded: false, reason: 'publicViewer-not-set' };
 
     try {
       onProgress({ stage: 'upload-public-pdf' });
       const ref = firebase.storage().ref(path);
       const uploadPromise = ref.put(blob, {
         contentType: 'application/pdf',
-        // No download token needed — storage.rules allows public read
-        // via firestore.get() gate. customMetadata helps audit.
+        // No download token needed — storage.rules grants public read on
+        // this path by filename pattern (read can't use firestore.get;
+        // it fails for unauthenticated callers). customMetadata aids audit.
         customMetadata: {
           inspectionId: insp.id || '',
           round: String(insp.round || 1),

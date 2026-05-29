@@ -212,10 +212,13 @@ test('guest CAN read public report PDF (the QR scan path — unauthenticated)', 
   await assertSucceeds(getBytes(ref(s, reportPath('orgA', PUB_INSP))));
 });
 
-test('inspector CANNOT write report for a DRAFT inspection (publicViewer=false)', async () => {
-  // The "draft never public" guarantee lives on the WRITE rule now:
-  // firestore.get(...).publicViewer must be true. DRAFT_INSP has it false,
-  // so no report can be written for it → nothing to read.
+test('inspector CANNOT write report for a DRAFT inspection (workflowStatus=draft)', async () => {
+  // The "draft never public" guarantee lives on the WRITE rule:
+  // firestore.get(...).workflowStatus must be 'submitted' or 'signed'.
+  // DRAFT_INSP has workflowStatus='draft', so no report can be written
+  // for it → nothing is ever readable. (We gate on workflowStatus rather
+  // than publicViewer because publicViewer is not reliably persisted —
+  // that mismatch caused a prod 404, see commit history.)
   const s = await asUserStorage('alice', claims.inspectorA);
   await assertFails(uploadBytes(ref(s, reportPath('orgA', DRAFT_INSP)), PDF_BYTES, PDF_META));
 });

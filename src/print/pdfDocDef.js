@@ -389,9 +389,11 @@
       alignment: 'center',
       margin: [0, 12, 0, 8],
       stack: [
-        { text: 'Scan QR to view this inspection online', alignment: 'center', fontSize: 9, bold: true, color: brand.primary },
-        { qr: String(url), fit: 76, alignment: 'center', margin: [0, 4, 0, 4] },
-        { text: String(url), alignment: 'center', fontSize: 6.5, color: '#64748b', margin: [24, 0, 24, 0] }
+        { text: 'สแกน QR เพื่อดูรายงานฉบับนี้ออนไลน์', alignment: 'center', fontSize: 9, bold: true, color: brand.primary },
+        { qr: String(url), fit: 88, alignment: 'center', margin: [0, 6, 0, 0] }
+        // 2026-05-29 — Removed the raw URL text node below the QR. It was
+        // a long, ugly firebasestorage.googleapis.com link that broke the
+        // clean look of the sign-off section. The QR itself carries the URL.
       ]
     };
   }
