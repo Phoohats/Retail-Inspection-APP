@@ -200,27 +200,24 @@ before(async () => {
   });
 });
 
-// NOTE (2026-05-29): READ is filename-pattern-only. firestore.get() CANNOT
-// be used in a Storage READ rule — it fails for unauthenticated requests
-// (verified in prod: every QR scan got 403 with the old publicViewer
-// firestore.get gate). The "only public inspections are exposed" guarantee
-// now lives on the WRITE rule (see the draft-write test below): a draft can
-// never have a report written, so none is ever readable. Security of the
-// public read = the unguessable ~20-char inspectionId in the path.
+// NOTE (2026-05-29): NO firestore.get() anywhere in the /reports/ rules.
+// Verified in PROD that firestore.get() in this project's Storage rules
+// FAILS (denies) for BOTH unauthenticated reads AND authenticated writes
+// — it had never actually executed because the photo/signature rules
+// short-circuit it behind isDeveloper() and the only real user is a dev.
+//
+//   READ  = filename-pattern only. Security = the unguessable ~20-char
+//           inspectionId in the path (token-equivalent).
+//   WRITE = canWriteEvidence() + filename + size + contentType +
+//           orgId(path) == callerOrg(). Tenant isolation comes from the
+//           token-claim org match, NOT firestore.get. The "only final
+//           inspections get a report" guarantee is enforced CLIENT-SIDE
+//           (pdfReport._uploadPublicPdf uploads only for submitted/signed)
+//           — it cannot be enforced in the rule without a working
+//           firestore.get, which this project lacks.
 test('guest CAN read public report PDF (the QR scan path — unauthenticated)', async () => {
   const s = await asGuestStorage();
   await assertSucceeds(getBytes(ref(s, reportPath('orgA', PUB_INSP))));
-});
-
-test('inspector CANNOT write report for a DRAFT inspection (workflowStatus=draft)', async () => {
-  // The "draft never public" guarantee lives on the WRITE rule:
-  // firestore.get(...).workflowStatus must be 'submitted' or 'signed'.
-  // DRAFT_INSP has workflowStatus='draft', so no report can be written
-  // for it → nothing is ever readable. (We gate on workflowStatus rather
-  // than publicViewer because publicViewer is not reliably persisted —
-  // that mismatch caused a prod 404, see commit history.)
-  const s = await asUserStorage('alice', claims.inspectorA);
-  await assertFails(uploadBytes(ref(s, reportPath('orgA', DRAFT_INSP)), PDF_BYTES, PDF_META));
 });
 
 test('guest CANNOT read file that does not match report-rN.pdf pattern', async () => {
@@ -228,28 +225,24 @@ test('guest CANNOT read file that does not match report-rN.pdf pattern', async (
   await assertFails(getBytes(ref(s, `reports/orgA/${PUB_INSP}/sneak.txt`)));
 });
 
-test('inspector CAN write public PDF to own-org inspection', async () => {
+test('inspector CAN write report PDF under their OWN org path', async () => {
   const s = await asUserStorage('alice', claims.inspectorA);
   await assertSucceeds(uploadBytes(ref(s, reportPath('orgA', PUB_INSP)), PDF_BYTES, PDF_META));
 });
 
-test('inspector CANNOT write public PDF to OTHER-org inspection', async () => {
-  // Defense in depth — rule requires path orgId === callerOrg() === doc orgId.
-  // inspectorA tries to write to path '/reports/orgA/<orgB-inspection>/...'.
-  // Path orgId matches caller (orgA), but the inspection lives in orgB —
-  // the firestore.get() check fails, blocking the upload.
+test('inspector CANNOT write report PDF under ANOTHER org path (tenant isolation)', async () => {
+  // Isolation now comes purely from orgId(path) == callerOrg(token).
+  // alice is orgA; writing under reports/orgB/... is denied because the
+  // path's org segment (orgB) != her token org (orgA). No firestore.get
+  // needed — the token claim is the gate.
   const s = await asUserStorage('alice', claims.inspectorA);
-  const path = `reports/orgA/${INSP_B}/report-r1.pdf`;
-  await assertFails(uploadBytes(ref(s, path), PDF_BYTES, PDF_META));
+  await assertFails(uploadBytes(ref(s, `reports/orgB/${PUB_INSP}/report-r1.pdf`), PDF_BYTES, PDF_META));
 });
 
-test('inspector CANNOT write public PDF under wrong path orgId', async () => {
-  // Defense in depth — even with a same-org inspection, the path orgId
-  // component must match the caller's claim. inspectorA writes to
-  // '/reports/orgB/<orgA-inspection>/...' — blocked by path-org check.
-  const s = await asUserStorage('alice', claims.inspectorA);
-  const path = `reports/orgB/${PUB_INSP}/report-r1.pdf`;
-  await assertFails(uploadBytes(ref(s, path), PDF_BYTES, PDF_META));
+test('guest (unauthenticated) CANNOT write a report PDF', async () => {
+  // canWriteEvidence() requires an authed caller with a write role.
+  const s = await asGuestStorage();
+  await assertFails(uploadBytes(ref(s, reportPath('orgA', PUB_INSP)), PDF_BYTES, PDF_META));
 });
 
 test('inspector CANNOT upload non-PDF to /reports/ (contentType gate)', async () => {

@@ -131,13 +131,26 @@ service firebase.storage {
     // it). workflowStatus is the single reliably-written source of truth.
     match /reports/{orgId}/{inspectionId}/{fileName} {
       allow read:   if fileName.matches('report-r[0-9]+[.]pdf');
+      // 2026-05-29 — NO firestore.get() anywhere in this match block.
+      // Verified in prod: firestore.get() in this project's Storage rules
+      // fails (denies) for BOTH unauthenticated reads AND authenticated
+      // writes. It was masked for so long because the only real user is a
+      // `developer`, and the photo/signature rules' firestore.get is
+      // short-circuited by their isDeveloper() guard — so it had never
+      // actually executed on a non-bypass path.
+      //
+      // Tenant isolation on WRITE is preserved WITHOUT firestore.get:
+      //   orgId == callerOrg()  →  a caller can only write under their own
+      //   org's path (orgId is the path segment; callerOrg() is the token
+      //   claim). The "only final inspections get a report" guarantee is
+      //   enforced client-side in pdfReport._uploadPublicPdf (uploads only
+      //   when workflowStatus is submitted/signed). The unguessable
+      //   ~20-char inspectionId in the path is the read-side security.
       allow write:  if canWriteEvidence()
                      && fileName.matches('report-r[0-9]+[.]pdf')
                      && request.resource.size <= 25 * 1024 * 1024
                      && request.resource.contentType == 'application/pdf'
-                     && orgId == callerOrg()
-                     && firestore.get(/databases/(default)/documents/inspections/$(inspectionId)).data.organizationId == callerOrg()
-                     && firestore.get(/databases/(default)/documents/inspections/$(inspectionId)).data.workflowStatus in ['submitted', 'signed'];
+                     && orgId == callerOrg();
       allow delete: if false;
     }
 
