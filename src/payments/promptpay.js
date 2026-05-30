@@ -101,7 +101,53 @@
     });
   }
 
-  var api = { buildPayload: buildPayload, render: render, _formatTarget: _formatTarget, _crc16: _crc16 };
+  // Build a downloadable payment "card" canvas: branded QR + center mark + caption.
+  // opts: { label (company name), qrSize }. Returns Promise<canvas>.
+  function toCard(id, amount, opts) {
+    opts = opts || {};
+    var label = opts.label || 'PiChang Inspect';
+    var qs = opts.qrSize || 560;
+    var pl = buildPayload(id, amount);
+    var clean = String(id).replace(/[^0-9]/g, '');
+    var masked = clean.length >= 5 ? (clean.slice(0, 3) + 'xxx' + clean.slice(-2)) : clean;
+    function rr(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
+    return _loadLib().then(function () {
+      return new Promise(function (resolve) {
+        var tmp = document.createElement('div');
+        // eslint-disable-next-line no-undef
+        new QRCode(tmp, { text: pl, width: qs, height: qs, colorDark: '#0D1D3D', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.H });
+        var qc = tmp.querySelector('canvas');
+        function cap(x, W, top) {
+          x.textAlign = 'center';
+          x.fillStyle = '#0D1D3D'; x.font = '600 30px Inter,"Segoe UI",Arial,sans-serif';
+          x.fillText(label, W / 2, 46);
+          var ay = top + qs + 58;
+          x.font = '700 46px Inter,"Segoe UI",Arial,sans-serif';
+          x.fillText('THB ' + Number(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), W / 2, ay);
+          x.fillStyle = '#6B7A85'; x.font = '22px Inter,"Segoe UI",Arial,sans-serif';
+          x.fillText('Scan to pay  •  PromptPay  •  ' + masked, W / 2, ay + 44);
+        }
+        function draw(qrImg) {
+          var padX = 64, top = 72, bot = 168;
+          var W = qs + padX * 2, Hh = top + qs + bot;
+          var c = document.createElement('canvas'); c.width = W; c.height = Hh;
+          var x = c.getContext('2d');
+          x.fillStyle = '#fff'; x.fillRect(0, 0, W, Hh);
+          x.drawImage(qrImg, padX, top, qs, qs);
+          var bd = Math.round(qs * 0.22), pd = Math.round(bd * 0.18), cx = W / 2, cy = top + qs / 2, rad = Math.round(bd * 0.22);
+          x.fillStyle = '#fff'; rr(x, cx - bd / 2 - pd, cy - bd / 2 - pd, bd + pd * 2, bd + pd * 2, rad); x.fill();
+          var mk = new Image();
+          mk.onload = function () { x.drawImage(mk, cx - bd / 2, cy - bd / 2, bd, bd); cap(x, W, top); resolve(c); };
+          mk.onerror = function () { cap(x, W, top); resolve(c); };
+          mk.src = MARK_DATA_URL;
+        }
+        if (qc) { draw(qc); }
+        else { var qi = tmp.querySelector('img'); if (qi) { var im = new Image(); im.onload = function () { draw(im); }; im.src = qi.src; } else { draw(document.createElement('canvas')); } }
+      });
+    });
+  }
+
+  var api = { buildPayload: buildPayload, render: render, toCard: toCard, _formatTarget: _formatTarget, _crc16: _crc16 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.PromptPayQR = api;
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));

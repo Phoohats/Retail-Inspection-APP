@@ -1,0 +1,1693 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Manager Controls — Retail Inspection</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/base.css?v=20260530-qr-r1">
+<link rel="stylesheet" href="assets/css/components.css?v=20260530-qr-r1">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260530-qr-r1">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260530-qr-r1">
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
+
+<style>
+.section-title {
+  font-size: 13px; font-weight: 700; color: var(--text-secondary);
+  text-transform: uppercase; letter-spacing: .5px;
+  margin: 0 0 12px;
+  display: flex; align-items: center; gap: 6px;
+}
+.insp-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px; border-bottom: 1px solid var(--gray-lt);
+}
+.insp-row:last-child { border-bottom: none; }
+.insp-info { flex: 1; min-width: 0; }
+.insp-unit { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.insp-meta { font-size: 11px; color: var(--text-muted); }
+.insp-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.audit-row {
+  display: flex; gap: 10px; padding: 10px 14px;
+  border-bottom: 1px solid var(--gray-lt); font-size: 12px;
+}
+.audit-row:last-child { border-bottom: none; }
+.audit-action { font-weight: 700; color: var(--text-primary); flex: 1; }
+.audit-meta { color: var(--text-muted); white-space: nowrap; }
+.audit-time { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+.modal-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,.55); z-index: 1000;
+  align-items: flex-end; justify-content: center;
+}
+.modal-overlay.open { display: flex; }
+.modal-sheet {
+  background: var(--surface); width: 100%; max-width: 520px;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  padding: 20px; max-height: 90vh; overflow-y: auto;
+}
+.modal-title { font-size: 16px; font-weight: 800; margin-bottom: 16px; }
+.form-row { margin-bottom: 14px; }
+.form-row label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 5px; }
+.form-actions { display: flex; gap: 10px; margin-top: 18px; }
+.form-actions .btn { flex: 1; }
+.empty-msg { padding: 24px; text-align: center; color: var(--text-muted); font-size: 13px; }
+/* 2026-05-22 — Compact single-line user-mgmt row. Tight enough that a
+   team of 20+ stays scannable. Wraps to multi-line on tablet (<860 px). */
+.user-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px; border-bottom: 1px solid var(--gray-lt);
+  flex-wrap: wrap;
+}
+.user-row:last-child { border-bottom: none; }
+.user-row-info { flex: 1 1 220px; min-width: 0; }
+.user-row-email { font-size: 13px; font-weight: 700;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.user-row-meta  { font-size: 11px; color: var(--text-muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.user-row-role  { font-size: 12px; padding: 4px 6px; width: 110px; }
+.user-row-org   { font-size: 12px; padding: 4px 6px; width: 170px; }
+.user-row-date  { font-size: 12px; padding: 4px 6px; width: 130px; }
+.user-row-lifetime {
+  display: inline-flex; align-items: center; gap: 3px;
+  font-size: 14px; cursor: pointer; user-select: none;
+  padding: 4px 6px; border: 1px solid var(--gray-lt); border-radius: 6px;
+}
+.user-row-lifetime input { margin: 0; }
+.user-row-lifetime:has(input:checked) {
+  background: #ecfdf5; border-color: #86efac; color: #15803d; font-weight: 700;
+}
+.user-row-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.user-row-actions .btn { padding: 5px 10px; font-size: 12px; }
+.user-row-presets {
+  display: inline-flex; gap: 3px; align-items: center;
+}
+.btn-preset {
+  font-size: 11px; padding: 4px 7px;
+  background: #f8fafc; color: var(--anv-brand-2, #0F4E49);
+  border: 1px solid var(--gray-lt, #e2e8f0); border-radius: 5px;
+  cursor: pointer; font-weight: 600; line-height: 1; min-width: 38px;
+  transition: background 120ms, border-color 120ms;
+}
+.btn-preset:hover {
+  background: var(--anv-brand-2, #0F4E49); color: #fff;
+  border-color: var(--anv-brand-2, #0F4E49);
+}
+.btn-preset-life {
+  background: #fef3c7; color: #92400e; border-color: #fde68a;
+  min-width: 28px;
+}
+.btn-preset-life:hover { background: #92400e; color: #fff; }
+@media (max-width: 760px) {
+  .user-row-info { flex: 1 1 100%; }
+  .user-row-role, .user-row-org, .user-row-date { width: auto; flex: 1; }
+  .user-row-presets { flex-wrap: wrap; }
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="app-header">
+  <div class="header-left">
+    <button class="btn btn-white btn-sm" onclick="location.href='index.html'">← กลับ</button>
+    <div class="header-logo" aria-label="PiChang Inspect"></div>
+    <div class="header-title">
+      <h1><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Manager Controls</h1>
+      <p>Override · Unlock · Archive · Audit</p>
+    </div>
+  </div>
+  <div class="header-right">
+    <button class="btn btn-white btn-sm" onclick="loadAll()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><path d="M21 12a9 9 0 0 1-9 9 9.7 9.7 0 0 1-6.7-2.7L3 16"/><path d="M3 21v-5h5"/><path d="M3 12a9 9 0 0 1 9-9 9.7 9.7 0 0 1 6.7 2.7L21 8"/><path d="M21 3v5h-5"/></svg>Refresh</button>
+  </div>
+</header>
+
+<!-- STATUS BAR -->
+<div class="status-bar" id="statusBar">
+  <div class="status-dot" id="statusDot"></div>
+  <span id="statusText">กำลังโหลด...</span>
+</div>
+
+<div class="main">
+
+  <!-- KPI ROW (Round 5: 5-col grid with Brand Settings shortcut) -->
+  <div class="kpi-grid manager-kpi-grid" id="kpiGrid">
+    <div class="kpi-card blue">
+      <div class="kpi-label">รอ Sign-off</div>
+      <div class="kpi-value" id="kpiSubmitted">—</div>
+      <div class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 9h6M9 13h6M9 17h4"/></svg></div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Final / Lock</div>
+      <div class="kpi-value" id="kpiFinal">—</div>
+      <div class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+    </div>
+    <div class="kpi-card red">
+      <div class="kpi-label">Override ทั้งหมด</div>
+      <div class="kpi-value" id="kpiOverride">—</div>
+      <div class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em"><path d="M13 2 4 13h6l-1 9 9-11h-6l1-7z"/></svg></div>
+    </div>
+    <div class="kpi-card yellow">
+      <div class="kpi-label">Audit Logs</div>
+      <div class="kpi-value" id="kpiAudit">—</div>
+      <div class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></div>
+    </div>
+    <!-- 2026-05-19: Brand Settings shortcut — solves discoverability -->
+    <a href="#brand-settings" class="kpi-card kpi-card-brand" style="text-decoration:none;color:inherit;cursor:pointer" title="ตั้งค่าตราบริษัท">
+      <div class="kpi-label">ตราบริษัท</div>
+      <div class="kpi-value" style="font-size:18px;line-height:1.25;margin-top:6px" id="kpiBrandName">PiChang Inspect</div>
+      <div class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em"><circle cx="13.5" cy="6.5" r="1.3"/><circle cx="17.5" cy="11" r="1.3"/><circle cx="8" cy="7" r="1.3"/><circle cx="6.5" cy="12.5" r="1.3"/><path d="M12 2a10 10 0 0 0 0 20 2.5 2.5 0 0 0 2.5-2.5 2.4 2.4 0 0 0-.6-1.6 2.4 2.4 0 0 1 1.9-3.9H18a4 4 0 0 0 4-4 10 10 0 0 0-10-8z"/></svg></div>
+    </a>
+  </div>
+
+  <!-- SUBMITTED INSPECTIONS -->
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-head">
+      <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 9h6M9 13h6M9 17h4"/></svg>Submitted — รอ Sign-off</h3>
+      <span style="font-size:12px;color:var(--text-muted)" id="submittedCount"></span>
+    </div>
+    <div id="submittedList"><div class="empty-msg">กำลังโหลด...</div></div>
+  </div>
+
+  <!-- FINAL INSPECTIONS -->
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-head">
+      <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Final — ตรวจรับสมบูรณ์</h3>
+      <span style="font-size:12px;color:var(--text-muted)" id="finalCount"></span>
+    </div>
+    <div id="finalList"><div class="empty-msg">กำลังโหลด...</div></div>
+  </div>
+
+  <!-- ─── DEVELOPER CONSOLE (2026-05-22) ───
+       Renders only for users carrying the developer:true custom claim.
+       Provides cross-tenant visibility: list every tenant, create new
+       ones, see ALL pending users across orgs. -->
+  <div class="card" id="devConsoleCard" style="margin-bottom:20px;display:none;border:1px solid var(--anv-gold,#B88A44)">
+    <div class="card-head" style="background:linear-gradient(180deg, var(--anv-gold-soft,#FBF6EC) 0%, var(--surface) 100%);border-bottom:1px solid var(--anv-gold-line,#EAD4AD)">
+      <h3 style="color:var(--anv-brand-2,#0F4E49)">⚙️ Developer Console
+        <span style="font-size:10px;letter-spacing:0.18em;color:var(--anv-gold,#B88A44);font-weight:700;margin-left:6px">PLATFORM</span>
+      </h3>
+      <button class="btn btn-primary btn-sm" onclick="openCreateTenantModal()">＋ สร้าง Tenant ใหม่</button>
+    </div>
+    <div style="padding:14px 18px">
+      <div style="font-size:12px;font-weight:700;color:var(--anv-brand-2,#0F4E49);margin-bottom:10px;letter-spacing:0.10em;text-transform:uppercase">🏢 Tenants ทั้งหมด</div>
+      <div id="devTenantList"><div class="empty-msg" style="padding:14px">กำลังโหลด tenants...</div></div>
+    </div>
+  </div>
+
+  <!-- ─── CREATE TENANT MODAL ─── -->
+  <div class="modal-overlay" id="createTenantModal">
+    <div class="modal-sheet" style="max-width:560px">
+      <div class="modal-title">＋ สร้าง Tenant ใหม่</div>
+      <p style="font-size:12px;color:var(--text-muted);margin:-8px 0 16px;line-height:1.5">
+        Provision a new customer organisation. The first admin then signs up via
+        Email/Google and you approve them into this org.
+      </p>
+      <div class="form-row">
+        <label>Org ID <span style="color:var(--red)">*</span>
+          <span style="font-weight:400;color:var(--text-muted);font-size:11px">— ขึ้นต้นด้วย org_ ตามด้วย a-z 0-9 _ - (2-32 ตัว, ตัวเล็กเท่านั้น)</span>
+        </label>
+        <input class="input" id="ctOrgId" placeholder="org_new_company" style="width:100%;font-family:monospace"
+               oninput="this.value = this.value.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 36)">
+      </div>
+      <div class="form-row">
+        <label>ชื่อบริษัท <span style="color:var(--red)">*</span></label>
+        <input class="input" id="ctName" placeholder="New Company Co., Ltd." style="width:100%">
+      </div>
+      <div class="form-row" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div>
+          <label>Package</label>
+          <select class="input" id="ctPackage" style="width:100%">
+            <option value="starter">Starter</option>
+            <option value="pro">Pro</option>
+            <option value="enterprise">Enterprise</option>
+          </select>
+        </div>
+        <div>
+          <label>Default Role</label>
+          <select class="input" id="ctDefaultRole" style="width:100%">
+            <option value="inspector" selected>inspector</option>
+            <option value="manager">manager</option>
+            <option value="viewer">viewer</option>
+            <option value="contractor">contractor</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <label>Max users (per role)</label>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
+          <div><input class="input" id="ctMaxInspector" type="number" value="50" placeholder="inspector" style="width:100%"><div style="font-size:10px;color:var(--text-muted);margin-top:2px">inspector</div></div>
+          <div><input class="input" id="ctMaxManager" type="number" value="5" placeholder="manager" style="width:100%"><div style="font-size:10px;color:var(--text-muted);margin-top:2px">manager</div></div>
+          <div><input class="input" id="ctMaxAdmin" type="number" value="2" placeholder="admin" style="width:100%"><div style="font-size:10px;color:var(--text-muted);margin-top:2px">admin</div></div>
+        </div>
+      </div>
+      <div class="form-row">
+        <label>Contact email (first admin)</label>
+        <input class="input" id="ctContactEmail" type="email" placeholder="admin@newcompany.com" style="width:100%">
+      </div>
+      <div id="ctErrorMsg" style="font-size:12px;color:var(--red);min-height:16px;margin-bottom:8px"></div>
+      <div class="form-actions">
+        <button class="btn btn-ghost" onclick="closeCreateTenantModal()">ยกเลิก</button>
+        <button class="btn btn-primary" onclick="submitCreateTenant()">สร้าง Tenant</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- USER MANAGEMENT (Phase 2.5+) — Pending requests + Team members -->
+  <div class="card" id="userMgmtCard" style="margin-bottom:20px;display:none">
+    <div class="card-head">
+      <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.7"/></svg>จัดการ User</h3>
+      <span style="font-size:12px;color:var(--text-muted)" id="userMgmtCount">—</span>
+    </div>
+    <div style="padding:8px 16px 14px">
+      <div id="pendingUsersSection" style="margin-bottom:16px">
+        <div style="font-size:12px;font-weight:700;color:#92400e;margin-bottom:8px">🆕 รออนุมัติ</div>
+        <div id="pendingUsersList"><div class="empty-msg" style="padding:14px">กำลังโหลด...</div></div>
+      </div>
+      <div id="activeUsersSection">
+        <div style="font-size:12px;font-weight:700;color:#15803d;margin-bottom:8px">✅ Active members</div>
+        <div id="activeUsersList"><div class="empty-msg" style="padding:14px">กำลังโหลด...</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ARCHIVE UNIT -->
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-head">
+      <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/></svg>Archive Unit</h3>
+      <span style="font-size:12px;color:var(--text-muted)">ซ่อนห้องออกจากรายการหลัก</span>
+    </div>
+    <div style="padding:14px 16px;display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+      <div style="flex:1;min-width:180px">
+        <label style="font-size:12px;font-weight:700;display:block;margin-bottom:5px">Unit ID</label>
+        <input id="archiveUnitId" class="input" placeholder="unit_xxx..." style="width:100%">
+      </div>
+      <div style="flex:2;min-width:180px">
+        <label style="font-size:12px;font-weight:700;display:block;margin-bottom:5px">เหตุผล</label>
+        <input id="archiveReason" class="input" placeholder="เหตุผลการ archive..." style="width:100%">
+      </div>
+      <button class="btn btn-danger btn-sm" onclick="handleArchiveUnit()">Archive</button>
+    </div>
+  </div>
+
+  <!-- ──────── Brand Settings (Round 3, 2026-05-19) ──────── -->
+  <div class="card anv-brand-settings" id="brand-settings" style="margin-bottom:20px">
+    <div class="card-head">
+      <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><circle cx="13.5" cy="6.5" r="1.3"/><circle cx="17.5" cy="11" r="1.3"/><circle cx="8" cy="7" r="1.3"/><circle cx="6.5" cy="12.5" r="1.3"/><path d="M12 2a10 10 0 0 0 0 20 2.5 2.5 0 0 0 2.5-2.5 2.4 2.4 0 0 0-.6-1.6 2.4 2.4 0 0 1 1.9-3.9H18a4 4 0 0 0 4-4 10 10 0 0 0-10-8z"/></svg>ตั้งค่าตราบริษัท · Brand Settings</h3>
+      <span style="font-size:12px;color:var(--text-muted)" id="anvBrandLastSaved">ยังไม่ได้บันทึก</span>
+    </div>
+
+    <div class="anv-brand-grid">
+      <!-- LEFT: form -->
+      <div class="anv-brand-form">
+        <div class="anv-field">
+          <label for="anvFieldNameEn">ชื่อบริษัท · Display Name (EN) *</label>
+          <input type="text" id="anvFieldNameEn" class="input" placeholder="PiChang Inspect" maxlength="40">
+        </div>
+        <div class="anv-field">
+          <label for="anvFieldNameTh">ชื่อบริษัท (TH) <span class="anv-field-hint">— optional</span></label>
+          <input type="text" id="anvFieldNameTh" class="input" placeholder="อันวีเนสต์" maxlength="60">
+        </div>
+        <div class="anv-field">
+          <label for="anvFieldSubtitle">คำขยายชื่อ · Tagline</label>
+          <input type="text" id="anvFieldSubtitle" class="input" placeholder="by BuildFlow" maxlength="60">
+        </div>
+        <div class="anv-field">
+          <label for="anvFieldAppName">ชื่อแอป (subtitle ใต้โลโก้)</label>
+          <input type="text" id="anvFieldAppName" class="input" placeholder="ระบบตรวจรับมอบห้อง · Retail Inspection" maxlength="80">
+        </div>
+
+        <div class="anv-field">
+          <label for="anvFieldPromptPay">PromptPay ID (เบอร์มือถือ / เลขบัตร ปชช.) — สำหรับ QR ต่ออายุ</label>
+          <input type="text" id="anvFieldPromptPay" class="input" inputmode="numeric" placeholder="เช่น 0812345678" maxlength="15">
+          <small style="color:var(--text-muted);font-size:11px">ลูกค้ากด “แสดง QR ระบุยอด” แล้วโอนเข้าเลขนี้ · เว้นว่าง = ใช้ช่องทาง LINE OA แทน</small>
+        </div>
+
+        <div class="anv-color-row">
+          <div class="anv-field">
+            <label for="anvFieldPrimary">สีหลัก · Primary</label>
+            <div class="anv-color-cell">
+              <input type="color" id="anvFieldPrimary" value="#176A61">
+              <span class="anv-color-hex" id="anvHexPrimary">#176A61</span>
+            </div>
+          </div>
+          <div class="anv-field">
+            <label for="anvFieldSecondary">สีเข้ม · Sidebar</label>
+            <div class="anv-color-cell">
+              <input type="color" id="anvFieldSecondary" value="#0F4E49">
+              <span class="anv-color-hex" id="anvHexSecondary">#0F4E49</span>
+            </div>
+          </div>
+          <div class="anv-field">
+            <label for="anvFieldGold">สีเน้น · Accent</label>
+            <div class="anv-color-cell">
+              <input type="color" id="anvFieldGold" value="#B88A44">
+              <span class="anv-color-hex" id="anvHexGold">#B88A44</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="anv-field">
+          <label>โลโก้ · Logo</label>
+          <div class="anv-logo-upload" id="anvLogoUpload">
+            <input type="file" id="anvFieldLogo" accept="image/png,image/jpeg,image/svg+xml" hidden>
+            <div class="anv-logo-current" id="anvLogoCurrent">
+              <div class="anv-logo-preview" id="anvLogoPreview"></div>
+              <div class="anv-logo-meta">
+                <div class="anv-logo-name" id="anvLogoName">Default PiChang mark</div>
+                <div class="anv-logo-hint">PNG / JPG / SVG · 512 × 512 px · 1 MB max</div>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" id="anvLogoChange">เลือกไฟล์</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="anvLogoReset" style="display:none">ลบ</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="anv-actions">
+          <button type="button" class="btn btn-primary" id="anvSaveBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>บันทึก &amp; ใช้ทันที</button>
+          <button type="button" class="btn btn-ghost" id="anvResetBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>คืนค่า PiChang เริ่มต้น</button>
+        </div>
+
+        <p class="anv-note">
+          <b id="anvSyncStatus">🔄 ตรวจการเชื่อมต่อ...</b>
+          <span id="anvSyncDesc">บันทึกจะ sync ไป Firestore <code>/tenants/{orgId}/config/branding</code> ของบริษัทที่กำลังใช้งาน และทุกเครื่อง / ทุก tab จะอัปเดตอัตโนมัติ.</span>
+        </p>
+      </div>
+
+      <!-- RIGHT: live preview -->
+      <aside class="anv-brand-preview">
+        <h5><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>Live Preview</h5>
+
+        <div class="anv-preview-card">
+          <div class="anv-preview-label">Header (mobile)</div>
+          <div class="anv-preview-header" id="anvPreviewHeader">
+            <div class="anv-preview-logo" id="anvPreviewLogo"></div>
+            <div class="anv-preview-text">
+              <div class="anv-preview-name" id="anvPreviewName">PiChang Inspect</div>
+              <div class="anv-preview-sub" id="anvPreviewSub">by BuildFlow</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="anv-preview-card">
+          <div class="anv-preview-label">Sidebar (desktop)</div>
+          <div class="anv-preview-sidebar" id="anvPreviewSidebar">
+            <div class="anv-preview-sb-logo" id="anvPreviewSbLogo"></div>
+            <div class="anv-preview-sb-text">
+              <div class="anv-preview-sb-name" id="anvPreviewSbName">PiChang Inspect</div>
+              <div class="anv-preview-sb-sub" id="anvPreviewSbSub">by BuildFlow</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="anv-preview-card">
+          <div class="anv-preview-label">Buttons</div>
+          <div class="anv-preview-buttons">
+            <button type="button" class="anv-preview-btn primary" id="anvPreviewBtnPrimary">บันทึก</button>
+            <button type="button" class="anv-preview-btn accent" id="anvPreviewBtnAccent">ลงนาม</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- AUDIT LOGS -->
+  <div class="card" style="margin-bottom:80px">
+    <div class="card-head">
+      <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>Audit Logs ล่าสุด</h3>
+      <span style="font-size:12px;color:var(--text-muted)" id="auditNote"></span>
+    </div>
+    <div id="auditList"><div class="empty-msg">กำลังโหลด...</div></div>
+  </div>
+
+</div>
+
+<div id="toast"></div>
+
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav">
+  <div class="bn-inner">
+    <button class="bn-item" onclick="location.href='index.html'">
+      <span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M3 9.5 12 3l9 6.5"/><path d="M5 9V21h14V9"/><path d="M9.5 21v-6h5v6"/></svg></span>ห้อง
+    </button>
+    <button class="bn-item" onclick="location.href='dashboard.html'">
+      <span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M3 3v18h18"/><path d="M7 16v-5M12 16V8M17 16v-3"/></svg></span>Dashboard
+    </button>
+    <button class="bn-item active">
+      <span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>Manager
+    </button>
+  </div>
+</nav>
+
+<!-- OVERRIDE MODAL -->
+<div class="modal-overlay" id="overrideModal">
+  <div class="modal-sheet">
+    <div class="modal-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><path d="M13 2 4 13h6l-1 9 9-11h-6l1-7z"/></svg>Override ผลการตรวจ</div>
+    <input type="hidden" id="overrideInspId">
+    <div class="form-row">
+      <label>Unit</label>
+      <div id="overrideUnitLabel" style="font-size:13px;font-weight:700;color:var(--text-primary)"></div>
+    </div>
+    <div class="form-row">
+      <label>ผลเดิม</label>
+      <div id="overrideOldResult"></div>
+    </div>
+    <div class="form-row">
+      <label>ผลใหม่ *</label>
+      <select id="overrideNewResult" class="input">
+        <option value="">— เลือก —</option>
+        <option value="pass">pass — ผ่าน</option>
+        <option value="conditional_pass">conditional_pass — ผ่านมีเงื่อนไข</option>
+        <option value="fail">fail — ไม่ผ่าน</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label>เหตุผล * (อย่างน้อย 10 ตัวอักษร)</label>
+      <textarea id="overrideReason" class="input" rows="3" placeholder="ระบุเหตุผลที่ override..."></textarea>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-ghost" onclick="closeOverride()">ยกเลิก</button>
+      <button class="btn btn-danger" onclick="confirmOverride()">ยืนยัน Override</button>
+    </div>
+  </div>
+</div>
+
+<!-- UNLOCK MODAL -->
+<div class="modal-overlay" id="unlockModal">
+  <div class="modal-sheet">
+    <div class="modal-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>Unlock การตรวจ</div>
+    <input type="hidden" id="unlockInspId">
+    <p style="font-size:13px;color:var(--text-secondary);margin-bottom:16px">
+      Unlock จะเปลี่ยน <code>workflowStatus</code> กลับเป็น <code>draft</code>
+      และอนุญาตให้แก้ไขการตรวจได้อีกครั้ง
+    </p>
+    <div class="form-row">
+      <label>Unit</label>
+      <div id="unlockUnitLabel" style="font-size:13px;font-weight:700"></div>
+    </div>
+    <div class="form-row">
+      <label>เหตุผล * (อย่างน้อย 10 ตัวอักษร)</label>
+      <textarea id="unlockReason" class="input" rows="3" placeholder="ระบุเหตุผลที่ unlock..."></textarea>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-ghost" onclick="closeUnlock()">ยกเลิก</button>
+      <button class="btn btn-primary" onclick="confirmUnlock()">ยืนยัน Unlock</button>
+    </div>
+  </div>
+</div>
+
+<!-- SCRIPTS -->
+<script src="src/config/firebase.js?v=20260530-qr-r1"></script>
+<script src="src/data/firestore.js?v=20260530-qr-r1"></script>
+<script src="src/data/firestore-units.js?v=20260530-qr-r1"></script>
+<script src="src/data/firestore-defects.js?v=20260530-qr-r1"></script>
+<script src="src/data/firestore-inspections.js?v=20260530-qr-r1"></script>
+<script src="src/data/firestore-finals.js?v=20260530-qr-r1"></script>
+<script src="src/data/defect-lifecycle.js?v=20260530-qr-r1"></script>
+<script src="assets/js/anvinest-branding.js?v=20260530-qr-r1"></script>
+<script src="assets/js/anvinest-auth.js?v=20260530-qr-r1"></script>
+<script src="src/payments/promptpay.js?v=20260530-qr-r1"></script>
+<script src="assets/js/anvinest-billing.js?v=20260530-qr-r1"></script>
+<script src="assets/js/anvinest-tenant-switcher.js?v=20260530-qr-r1"></script>
+
+<script>
+let allInspections = [];
+let allUnits = [];
+let allAuditLogs = [];
+let allTenants = [];
+
+const MANAGER_TENANT_ORG_ALIASES = {
+  org_anvinest_001: 'org_anvinest'
+};
+
+function canonicalOrgId(orgId) {
+  const clean = String(orgId || '').trim();
+  return MANAGER_TENANT_ORG_ALIASES[clean.toLowerCase()] || clean;
+}
+
+const RESULT_LABEL = { pass:'✅ ผ่าน', conditional_pass:'🟡 ผ่านมีเงื่อนไข', fail:'❌ ไม่ผ่าน', pending:'⏳ รอตรวจ' };
+const BADGE_MAP    = { pass:'badge-pass', conditional_pass:'badge-pending', fail:'badge-fail', pending:'badge-pending' };
+
+// ── INIT ─────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', async () => {
+  updateStatusBar();
+  await loadAll();
+});
+
+function updateStatusBar() {
+  const { connected } = getFirebaseStatus();
+  document.getElementById('statusDot').className  = connected ? 'status-dot' : 'status-dot offline';
+  document.getElementById('statusText').textContent = connected ? '✅ Firebase — Real-time' : '⚠️ localStorage mode';
+}
+
+async function loadAll() {
+  try {
+    [allUnits, allInspections] = await Promise.all([getRooms(), getAllInspections()]);
+    allAuditLogs = typeof getAuditLogs === 'function'
+      ? await getAuditLogs(50)
+      : [];
+    renderKPI();
+    renderSubmitted();
+    renderFinal();
+    renderAuditLogs();
+    if (isDeveloper()) {
+      await loadAndRenderDeveloperConsole();
+    }
+    if (currentRole() === 'admin' || isDeveloper()) {
+      await loadAndRenderUsers();
+    }
+  } catch (e) {
+    showToast('โหลดข้อมูลไม่สำเร็จ: ' + e.message, 'error');
+  }
+}
+
+// ── Developer Console (Phase A — 2026-05-22) ──────────────────
+// Cross-tenant tooling: create / list tenants. Renders only when
+// the caller carries the `developer:true` custom claim.
+function isDeveloper() {
+  try {
+    const u = window.__anvAuth || {};
+    if (u.developer === true) return true;
+    if (u.role === 'developer' || u.organizationId === 'org_builtflow') return true;
+    if (u.user && u.user.getIdTokenResult) {
+      // We don't have ready access to the parsed claims here; the
+      // anvinest-auth.js listener caches role/org but not the
+      // developer flag. Read from the most recently dispatched
+      // anv:auth-changed payload instead — stashed on window.
+    }
+    const claims = window.__anvAuthClaims || {};
+    return !!(claims.developer === true || claims.role === 'developer' || claims.organizationId === 'org_builtflow');
+  } catch (_) { return false; }
+}
+
+// Cache the latest claims when auth state changes so the dev gate
+// doesn't need an extra async token refresh.
+window.addEventListener('anv:auth-changed', function (e) {
+  window.__anvAuthClaims = (e && e.detail && e.detail.claims) || {};
+});
+
+async function loadAndRenderDeveloperConsole() {
+  const card = document.getElementById('devConsoleCard');
+  if (!card) return;
+  card.style.display = 'block';
+  try {
+    const listTenants = firebase.functions().httpsCallable('cloudFn_listTenants');
+    const res = await listTenants();
+    const tenants = (res && res.data && res.data.tenants) || [];
+    allTenants = tenants;
+    renderDevTenantList(tenants);
+  } catch (e) {
+    console.warn('cloudFn_listTenants:', e && e.message);
+    document.getElementById('devTenantList').innerHTML =
+      '<div class="empty-msg" style="padding:14px;color:var(--red)">โหลด tenants ไม่สำเร็จ: ' +
+      esc(e && e.message || 'unknown') + '</div>';
+  }
+}
+
+function renderDevTenantList(tenants) {
+  const root = document.getElementById('devTenantList');
+  if (!root) return;
+  if (!tenants.length) {
+    root.innerHTML = '<div class="empty-msg" style="padding:14px">ยังไม่มี tenant — สร้างใหม่ได้ที่ปุ่มด้านบนขวา</div>';
+    return;
+  }
+  const baseUrl = window.location.origin;
+  let activeOrg = '';
+  let brandOrg = '';
+  try { activeOrg = canonicalOrgId(localStorage.getItem('inspect_dev_active_org_id') || ''); } catch (_) {}
+  try { brandOrg = canonicalOrgId(localStorage.getItem('inspect_dev_brand_org_id') || ''); } catch (_) {}
+  const rows = tenants.map(function (t) {
+    const max = t.maxUsers || {};
+    const created = t.createdAt ? new Date(t.createdAt).toLocaleDateString('th-TH', { day:'numeric', month:'short', year:'2-digit' }) : '—';
+    const pkgBadge = t.package === 'enterprise' ? '#7c3aed'
+                   : t.package === 'pro' ? '#0F4E49'
+                   : '#64748b';
+    const magicUrl = baseUrl + '/?org=' + encodeURIComponent(t.orgId);
+    const magicUrlEsc = magicUrl.replace(/'/g, "\\'");
+    const isActive = activeOrg === t.orgId && !brandOrg;
+    const isShadowBrand = brandOrg === t.orgId;
+    return '' +
+      '<tr>' +
+      '  <td style="font-family:monospace;font-size:12px;color:var(--anv-brand-2,#0F4E49);font-weight:600">' + esc(t.orgId) + '</td>' +
+      '  <td style="font-weight:600">' + esc(t.name || '—') + '</td>' +
+      '  <td><span style="display:inline-block;padding:2px 8px;border-radius:2px;font-size:10px;font-weight:700;letter-spacing:0.10em;text-transform:uppercase;color:#fff;background:' + pkgBadge + '">' + esc(t.package) + '</span></td>' +
+      '  <td style="font-family:monospace;font-size:11px">' + esc(t.defaultRole) + '</td>' +
+      '  <td style="font-family:monospace;font-size:11px;color:var(--text-muted)">' +
+        (max.inspector || 0) + ' / ' + (max.manager || 0) + ' / ' + (max.admin || 0) +
+      '  </td>' +
+      '  <td style="white-space:nowrap">' +
+        '<button class="btn btn-sm ' + (isActive ? 'btn-primary' : 'btn-outline') + '" style="font-size:11px;padding:4px 10px;margin-right:4px"' +
+        ' onclick="setDeveloperActiveTenant(\'' + esc(t.orgId).replace(/\x27/g, '\\x27') + '\', \'' + esc(t.name || t.orgId).replace(/\x27/g, '\\x27') + '\')"' +
+        ' title="สลับมุมมองระบบไปยัง tenant นี้สำหรับบัญชี developer">' +
+          (isActive ? '✓ Active' : 'Use') +
+        '</button>' +
+        '<button class="btn btn-outline btn-sm" style="font-size:11px;padding:4px 10px;margin-right:4px"' +
+        ' onclick="setDeveloperShadowTenant(\'' + esc(t.orgId).replace(/\x27/g, '\\x27') + '\', \'' + esc(t.name || t.orgId).replace(/\x27/g, '\\x27') + '\')"' +
+        ' title="ใช้แบรนด์ของ tenant นี้ แต่เก็บข้อมูลทดสอบใน tenant sandbox ของ developer">' +
+          (isShadowBrand ? '✓ Shadow' : 'Shadow') +
+        '</button>' +
+        '<button class="btn btn-outline btn-sm" style="font-size:11px;padding:4px 10px;margin-right:4px"' +
+        ' onclick="copyMagicUrl(this, \'' + magicUrlEsc + '\')"' +
+        ' title="คัดลอกลิงก์ส่งให้ทีมของ ' + esc(t.name || t.orgId) + '">' +
+          '📋 Copy' +
+        '</button>' +
+        '<button class="btn btn-outline btn-sm" style="font-size:11px;padding:4px 10px"' +
+        ' onclick="sendInviteEmail(\'' + magicUrlEsc + '\', \'' + esc(t.name || t.orgId).replace(/\x27/g, '\\x27') + '\')"' +
+        ' title="เปิด email client เพื่อส่ง invite พร้อมลิงก์">' +
+          '✉ Invite' +
+        '</button>' +
+      '  </td>' +
+      '  <td style="font-size:11px;color:var(--text-muted)">' + esc(t.contactEmail || '—') + '</td>' +
+      '  <td style="font-family:monospace;font-size:11px;color:var(--text-muted)">' + created + '</td>' +
+      '</tr>';
+  }).join('');
+  root.innerHTML =
+    '<table style="width:100%;border-collapse:collapse;font-size:12px">' +
+    '  <thead>' +
+    '    <tr style="text-align:left;background:var(--anv-page,#F6F8F7);border-bottom:1px solid var(--anv-line,#DBE4E2)">' +
+    '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">ORG ID</th>' +
+    '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">NAME</th>' +
+    '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">PACKAGE</th>' +
+    '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">DEFAULT ROLE</th>' +
+    '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">MAX I/M/A</th>' +
+    '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">INVITE</th>' +
+    '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">CONTACT</th>' +
+    '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">CREATED</th>' +
+    '    </tr>' +
+    '  </thead>' +
+    '  <tbody>' + rows + '</tbody>' +
+    '</table>' +
+    '<div style="margin-top:10px;padding:10px 14px;background:var(--anv-page,#F6F8F7);border:1px dashed var(--anv-line,#DBE4E2);border-radius:4px;font-size:11px;color:var(--text-muted);line-height:1.5">' +
+    '  <b>Active tenant:</b> ' + esc(activeOrg || (window.__anvAuth && window.__anvAuth.organizationId) || 'home org') +
+    (brandOrg ? ' · <b>Shadow brand:</b> ' + esc(brandOrg) : '') +
+    ' · กด <b>Use</b> เพื่อทดสอบ tenant จริง หรือ <b>Shadow</b> เพื่อใช้โลโก้ลูกค้าแต่เก็บข้อมูลทดสอบใน tenant sandbox ของ developer.<br>' +
+    '  💡 <b>Magic URL</b> — ส่งลิงก์ใน column นี้ให้ admin ของ tenant แต่ละราย เพื่อแชร์ต่อให้ทีม. ' +
+    '  เมื่อทีมเข้าผ่านลิงก์แล้วสมัครสมาชิก ระบบจะ pre-tag คำขอเข้าใช้งานเข้ากับ tenant ถูกต้อง — admin ของ tenant นั้นจะเห็น pending row โดยอัตโนมัติ.' +
+    '</div>';
+}
+
+function setDeveloperActiveTenant(orgId, tenantName) {
+  orgId = canonicalOrgId(orgId);
+  if (!/^org_[a-z0-9_-]{2,32}$/.test(String(orgId || ''))) {
+    showToast('Tenant ID ไม่ถูกต้อง', 'error');
+    return;
+  }
+  try {
+    localStorage.setItem('inspect_dev_active_org_id', orgId);
+    localStorage.setItem('inspect_current_org_id', orgId);
+    localStorage.removeItem('inspect_dev_brand_org_id');
+    localStorage.removeItem('inspect_dev_shadow_mode');
+  } catch (_) {}
+  if (window.__anvAuth) window.__anvAuth.organizationId = orgId;
+  showToast('สลับไปทดสอบ tenant: ' + (tenantName || orgId), 'success');
+  setTimeout(function () { window.location.reload(); }, 550);
+}
+
+function setDeveloperShadowTenant(brandOrgId, tenantName) {
+  brandOrgId = canonicalOrgId(brandOrgId);
+  if (!/^org_[a-z0-9_-]{2,32}$/.test(String(brandOrgId || ''))) {
+    showToast('Tenant ID ไม่ถูกต้อง', 'error');
+    return;
+  }
+  const homeOrg = canonicalOrgId((window.__anvAuth && window.__anvAuth.organizationId) || '');
+  const current = (() => { try { return canonicalOrgId(localStorage.getItem('inspect_dev_active_org_id') || ''); } catch (_) { return ''; } })();
+  const defaultDataOrg = (/^org_[a-z0-9_-]{2,32}$/.test(homeOrg) && homeOrg !== brandOrgId)
+    ? homeOrg
+    : (/^org_[a-z0-9_-]{2,32}$/.test(current) && current !== brandOrgId ? current : 'org_builtflow');
+  const dataOrg = window.prompt(
+    'Shadow Testing\n\nใช้โลโก้/Template ของ: ' + (tenantName || brandOrgId) +
+    '\nแต่เก็บข้อมูลทดสอบไว้ใน tenant sandbox ใด?\n\nห้ามใช้ tenant ลูกค้าจริงถ้าจะสร้างข้อมูลทดสอบ',
+    defaultDataOrg
+  );
+  if (!dataOrg) return;
+  const cleanDataOrg = canonicalOrgId(dataOrg);
+  if (!/^org_[a-z0-9_-]{2,32}$/.test(cleanDataOrg)) {
+    showToast('Shadow data tenant ไม่ถูกต้อง', 'error');
+    return;
+  }
+  if (cleanDataOrg === brandOrgId && !confirm('Data tenant ตรงกับลูกค้าจริง ข้อมูลทดสอบอาจไปอยู่ใน tenant ลูกค้า ต้องการทำต่อหรือไม่?')) {
+    return;
+  }
+  try {
+    localStorage.setItem('inspect_dev_active_org_id', cleanDataOrg);
+    localStorage.setItem('inspect_current_org_id', cleanDataOrg);
+    localStorage.setItem('inspect_dev_brand_org_id', brandOrgId);
+    localStorage.setItem('inspect_dev_shadow_mode', '1');
+  } catch (_) {}
+  if (window.__anvAuth) window.__anvAuth.organizationId = cleanDataOrg;
+  showToast('Shadow mode: data=' + cleanDataOrg + ' / brand=' + brandOrgId, 'success');
+  setTimeout(function () { window.location.reload(); }, 650);
+}
+
+// 2026-05-22 (Phase A.3) — Send Magic URL via developer's email
+// client. Opens a `mailto:` link with a pre-filled subject + body
+// containing the magic URL + Thai instructions. Uses the dev's own
+// email account so no SMTP/SendGrid infrastructure is required for
+// the MVP. Recipient clicks the link → ?org= is captured → signs
+// up via Email/Google → pendingOrgId stamped → developer/admin
+// sees the pending row pre-tagged to the right tenant.
+function sendInviteEmail(magicUrl, tenantName) {
+  const email = window.prompt(
+    'ส่งคำเชิญสมัครเข้าระบบ ' + tenantName + ' ไปยังอีเมล:\n' +
+    '(ตัวอย่าง: someone@company.com)',
+    ''
+  );
+  if (!email) return;
+  const trimmed = String(email).trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(trimmed)) {
+    showToast('อีเมลผิดรูปแบบ', 'error');
+    return;
+  }
+  const subject = 'เชิญเข้าใช้งานระบบตรวจรับมอบห้อง — ' + tenantName;
+  const body = [
+    'สวัสดีครับ/ค่ะ',
+    '',
+    'คุณได้รับเชิญให้เข้าใช้งานระบบตรวจรับมอบห้อง (Retail Inspection) ของ ' + tenantName + '.',
+    '',
+    'กรุณาคลิกลิงก์ด้านล่างเพื่อสมัครสมาชิก — ระบบจะ pre-tag คำขอ',
+    'เข้าระบบของคุณกับ ' + tenantName + ' โดยอัตโนมัติ:',
+    '',
+    magicUrl,
+    '',
+    'หลังจากสมัครเสร็จและยืนยันอีเมลแล้ว — admin ของ ' + tenantName,
+    'จะ approve สิทธิ์การใช้งานให้ในไม่ช้า',
+    '',
+    'ขอบคุณครับ/ค่ะ',
+    'พี่ช่าง · PiChang · by BuildFlow'
+  ].join('\n');
+  const mailto = 'mailto:' + encodeURIComponent(trimmed)
+               + '?subject=' + encodeURIComponent(subject)
+               + '&body=' + encodeURIComponent(body);
+  // Use location.href instead of window.open so the default mail
+  // client picks the navigation up reliably on iOS Safari (which
+  // refuses popup-style mailto: from the user-gesture handler).
+  window.location.href = mailto;
+}
+
+// Copy-link helper for the Magic URL column. Uses the modern
+// Clipboard API; falls back to a deprecated execCommand if needed.
+function copyMagicUrl(btn, url) {
+  const flashOK = function () {
+    const orig = btn.innerHTML;
+    btn.innerHTML = '✓ Copied!';
+    btn.style.background = 'var(--anv-brand-2, #0F4E49)';
+    btn.style.color = '#fff';
+    setTimeout(function () {
+      btn.innerHTML = orig;
+      btn.style.background = '';
+      btn.style.color = '';
+    }, 1400);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(flashOK).catch(function () {
+      window.prompt('คัดลอกลิงก์นี้ (Ctrl+C):', url);
+    });
+  } else {
+    window.prompt('คัดลอกลิงก์นี้ (Ctrl+C):', url);
+  }
+}
+
+function openCreateTenantModal() {
+  document.getElementById('createTenantModal').classList.add('open');
+  document.getElementById('ctErrorMsg').textContent = '';
+  ['ctOrgId','ctName','ctContactEmail'].forEach(function (id) {
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('ctPackage').value = 'starter';
+  document.getElementById('ctDefaultRole').value = 'inspector';
+  document.getElementById('ctMaxInspector').value = 50;
+  document.getElementById('ctMaxManager').value = 5;
+  document.getElementById('ctMaxAdmin').value = 2;
+  setTimeout(function () { document.getElementById('ctOrgId').focus(); }, 100);
+}
+function closeCreateTenantModal() {
+  document.getElementById('createTenantModal').classList.remove('open');
+}
+
+async function submitCreateTenant() {
+  const errEl = document.getElementById('ctErrorMsg');
+  errEl.textContent = '';
+  const data = {
+    orgId: document.getElementById('ctOrgId').value.trim(),
+    name:  document.getElementById('ctName').value.trim(),
+    package: document.getElementById('ctPackage').value,
+    defaultRole: document.getElementById('ctDefaultRole').value,
+    contactEmail: document.getElementById('ctContactEmail').value.trim(),
+    maxUsers: {
+      inspector: Number(document.getElementById('ctMaxInspector').value) || 0,
+      manager:   Number(document.getElementById('ctMaxManager').value)   || 0,
+      admin:     Number(document.getElementById('ctMaxAdmin').value)     || 0,
+    }
+  };
+  // Defense in depth: the oninput handler already normalises to
+  // lowercase + a-z0-9_- but uppercase paste can still land here if
+  // a script bypasses the listener. Force-normalise before validation.
+  data.orgId = (data.orgId || '').toLowerCase().replace(/[^a-z0-9_-]/g, '');
+  document.getElementById('ctOrgId').value = data.orgId;
+
+  if (!data.orgId || !data.name) {
+    errEl.textContent = 'orgId และ ชื่อบริษัท ต้องไม่ว่าง';
+    return;
+  }
+  if (!/^org_[a-z0-9_-]{2,32}$/.test(data.orgId)) {
+    errEl.textContent = 'orgId ต้องขึ้นด้วย "org_" ตามด้วย a-z 0-9 _ - รวม 6-36 ตัวอักษร — ตัวอย่าง: org_pichang_001';
+    return;
+  }
+  try {
+    const fn = firebase.functions().httpsCallable('cloudFn_createTenant');
+    await fn(data);
+    closeCreateTenantModal();
+    showToast('✓ สร้าง tenant ' + data.orgId + ' สำเร็จ', 'success');
+    await loadAndRenderDeveloperConsole();
+  } catch (e) {
+    errEl.textContent = (e && e.message) || 'สร้างไม่สำเร็จ';
+  }
+}
+
+// ── Phase 2.5+ user management (admin only) ─────────────────
+const ROLE_OPTIONS = [
+  { value: 'developer', label: 'Developer' },
+  { value: 'inspector', label: 'Inspector' },
+  { value: 'manager',   label: 'Manager' },
+  { value: 'admin',     label: 'Admin' },
+  { value: 'contractor', label: 'Contractor' },
+  { value: 'viewer',    label: 'Viewer' }
+];
+
+async function loadAndRenderUsers() {
+  const card = document.getElementById('userMgmtCard');
+  if (!card) return;
+  card.style.display = '';
+  try {
+    if (typeof firebase === 'undefined' || !firebase.firestore) {
+      document.getElementById('pendingUsersList').innerHTML =
+        '<div class="empty-msg" style="padding:14px">Firebase not loaded</div>';
+      return;
+    }
+    // Wait up to 3s for window.__anvAuth.organizationId to populate
+    // (anvinest-auth.js writes it inside onAuthStateChanged → async).
+    // If still empty after the grace period, render an empty state
+    // rather than fire a query with no filter.
+    let orgId = (window.__anvAuth && window.__anvAuth.organizationId) || '';
+    for (let i = 0; i < 30 && !orgId; i++) {
+      await new Promise(r => setTimeout(r, 100));
+      orgId = (window.__anvAuth && window.__anvAuth.organizationId) || '';
+    }
+    if (!orgId) {
+      document.getElementById('pendingUsersList').innerHTML =
+        '<div class="empty-msg" style="padding:14px">— sign in ก่อน —</div>';
+      document.getElementById('activeUsersList').innerHTML = '';
+      return;
+    }
+    // 2026-05-22 — Direct Firestore queries against /users hit
+    // "Missing or insufficient permissions" even with a valid admin
+    // ID token (role + organizationId both present). Splitting the
+    // read rule into allow get + allow list did NOT fix it. Rather
+    // than fight Firestore's static analyzer further, we route the
+    // queries through cloudFn_listUsers — admin SDK bypasses rules,
+    // payload is sanitised server-side.
+    // (See PT Brain Failure-library: "users-list-rule-rejection".)
+    const listUsers = firebase.functions().httpsCallable('cloudFn_listUsers');
+    let pending = [];
+    let active = [];
+    try {
+      const res = await listUsers({});
+      pending = (res.data && res.data.pending) || [];
+      active  = (res.data && res.data.active)  || [];
+      // Mirror authoritative claims back to __anvAuth for downstream code
+      if (window.__anvAuth && res.data && res.data.callerOrg) {
+        window.__anvAuth.organizationId = res.data.callerOrg;
+      }
+    } catch (e) {
+      console.warn('cloudFn_listUsers failed:', e && e.message);
+      document.getElementById('pendingUsersList').innerHTML =
+        '<div class="empty-msg" style="padding:14px;color:#dc2626">โหลดไม่สำเร็จ: '
+        + esc(e.message || String(e)) + '</div>';
+      document.getElementById('activeUsersList').innerHTML = '';
+      return;
+    }
+    // Map Cloud Function payload field names back to the legacy shape
+    // userRow() expects (it reads `u.id`, `u.requestedAt` Date-like).
+    const _normalize = function (u) {
+      return Object.assign({}, u, {
+        id: u.uid,
+        requestedAt: u.requestedAt ? new Date(u.requestedAt) : null,
+        lastSeenAt:  u.lastSeenAt  ? new Date(u.lastSeenAt)  : null
+      });
+    };
+    pending = pending.map(_normalize);
+    active  = active.map(_normalize);
+    document.getElementById('userMgmtCount').textContent =
+      'รออนุมัติ ' + pending.length + ' · active ' + active.length;
+    renderPendingUsers(pending);
+    renderActiveUsers(active);
+  } catch (e) {
+    console.warn('loadAndRenderUsers:', e && e.message);
+    document.getElementById('pendingUsersList').innerHTML =
+      '<div class="empty-msg" style="padding:14px;color:#dc2626">โหลดไม่สำเร็จ: ' + esc(e.message) + '</div>';
+  }
+}
+
+// Re-render whenever the auth state + claims have updated. anvinest-auth.js
+// dispatches `anv:auth-changed` after onAuthStateChanged + token refresh,
+// which is exactly when window.__anvAuth.organizationId / .role becomes
+// readable. Without this, the initial loadAll() runs before claims load
+// and the user-mgmt panel shows empty.
+window.addEventListener('anv:auth-changed', function (e) {
+  if (isDeveloper()) {
+    loadAndRenderDeveloperConsole().then(loadAndRenderUsers);
+  } else if (window.__anvAuth && window.__anvAuth.role === 'admin') {
+    loadAndRenderUsers();
+  }
+});
+
+function renderPendingUsers(users) {
+  const el = document.getElementById('pendingUsersList');
+  if (!users.length) {
+    el.innerHTML = '<div class="empty-msg" style="padding:14px">— ไม่มีคำขอที่รออนุมัติ —</div>';
+    return;
+  }
+  el.innerHTML = users.map(u => userRow(u, true)).join('');
+}
+function renderActiveUsers(users) {
+  const el = document.getElementById('activeUsersList');
+  if (!users.length) {
+    el.innerHTML = '<div class="empty-msg" style="padding:14px">— ยังไม่มี active member —</div>';
+    return;
+  }
+  el.innerHTML = users.map(u => userRow(u, false)).join('');
+}
+
+function userRow(u, isPending) {
+  // requestedAt may be a Firestore Timestamp (legacy direct-query path)
+  // OR a plain Date (Cloud Function payload normalized via new Date()).
+  // Handle both safely.
+  let requestedAt = '';
+  if (u.requestedAt) {
+    const d = (typeof u.requestedAt.toDate === 'function')
+      ? u.requestedAt.toDate()
+      : (u.requestedAt instanceof Date ? u.requestedAt : null);
+    if (d && !isNaN(d.getTime())) {
+      requestedAt = d.toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' });
+    }
+  }
+  const defaultRole = (u.developer === true || u.role === 'developer')
+    ? 'developer'
+    : (isPending ? 'inspector' : (u.role || 'inspector'));
+  const selectedDeveloperRole = defaultRole === 'developer';
+  const roleOptions = isDeveloper()
+    ? ROLE_OPTIONS
+    : ROLE_OPTIONS.filter(function (r) { return r.value !== 'developer'; });
+  const opts = roleOptions.map(r =>
+    '<option value="' + r.value + '"' + (defaultRole === r.value ? ' selected' : '') + '>'
+    + r.label + '</option>'
+  ).join('');
+  // Current expiresAt (millis). 0 = lifetime.
+  // 2026-05-28 — For NEW pending users (no expiresAt yet), default to
+  // +30 days instead of lifetime. Matches landing-page "ฟรี 30 วัน"
+  // promise and matches the backend default. Tenant admins (non-dev)
+  // can't grant lifetime anyway — so defaulting to lifetime forced
+  // them into a 5-click workflow. Now: Approve = 1 click = 30-day
+  // trial; admin can adjust via preset buttons or date picker.
+  const TRIAL_DEFAULT_MS = 30 * 24 * 60 * 60 * 1000;
+  const rawExp = Number(u.expiresAt || 0);
+  const hasExistingExpiry = rawExp > 0;
+  const currExp = hasExistingExpiry
+    ? rawExp
+    : (selectedDeveloperRole ? 0 : (isPending ? Date.now() + TRIAL_DEFAULT_MS : 0));
+  const isLifetime = selectedDeveloperRole || (!isPending && rawExp === 0);
+  const expDateStr = isLifetime ? '' : new Date(currExp).toISOString().split('T')[0];
+  const expHumanStr = isLifetime
+    ? 'ไม่หมดอายุ'
+    : ('หมดอายุ ' + new Date(currExp).toLocaleDateString('th-TH'));
+
+  // 2026-05-22 (Phase A.1) — Developer flag. When the listed user is
+  // a platform developer (`token.developer === true` upstream), lock
+  // the row so a tenant admin can't accidentally demote / revoke
+  // them. Non-dev callers never see these rows at all because
+  // cloudFn_listUsers filters them out — this guard is the
+  // belt-and-braces for dev callers viewing their own peers.
+  const isDevRow = u.developer === true || selectedDeveloperRole;
+  const devBadge = isDevRow
+    ? ' <span style="display:inline-block;padding:1px 7px;border-radius:2px;'
+      + 'font-size:9px;font-weight:700;letter-spacing:0.16em;'
+      + 'color:#fff;background:linear-gradient(135deg,#0F4E49 0%,#B88A44 100%);'
+      + 'margin-left:6px;vertical-align:1px" title="Platform developer — system-level role">'
+      + '🛡 DEVELOPER</span>'
+    : '';
+  const lockedAttr = '';
+  const lockedTitle = '';
+  const developerExpiryAttr = selectedDeveloperRole
+    ? ' disabled style="opacity:0.55;cursor:not-allowed" title="Developer role is always lifetime"'
+    : '';
+
+  const actionBtn = isPending
+    ? '<button class="btn btn-success btn-sm" onclick="handleApproveUser(\'' + u.id + '\')"' + lockedAttr + lockedTitle + '>Approve</button>'
+      + '<button class="btn btn-outline btn-sm" onclick="handleRevokeUser(\'' + u.id + '\', true)"' + lockedAttr + lockedTitle + '>Deny</button>'
+    : '<button class="btn btn-primary btn-sm" onclick="handleUpdateRole(\'' + u.id + '\')"' + lockedAttr + lockedTitle + '>Update</button>'
+      + '<button class="btn btn-danger btn-sm" onclick="handleRevokeUser(\'' + u.id + '\', false)"' + lockedAttr + lockedTitle + '>Revoke</button>';
+
+  // 2026-05-22 — Compact single-line layout. Each row fits one
+  // horizontal line on desktop (~1200 px+); inputs are sized via flex
+  // basis so the email column gets the slack while controls stay tight.
+  // Wraps gracefully on tablet/mobile via flex-wrap.
+  // 2026-05-22 (Phase A.2) — Magic-URL pendingOrgId badge on pending
+  // rows so the admin knows which tenant this person tried to join
+  // (= which `?org=` URL they came in through). Empty for direct
+  // signups that didn't hit a magic link.
+  const pendingOrgBadge = (isPending && u.pendingOrgId)
+    ? ' · <span style="color:var(--anv-brand-2,#0F4E49);font-weight:600;font-family:monospace;font-size:11px">requested: ' + esc(u.pendingOrgId) + '</span>'
+    : '';
+  const orgSelect = buildOrgSelect(Object.assign({}, u, {
+    role: defaultRole,
+    organizationId: selectedDeveloperRole ? 'org_builtflow' : u.organizationId
+  }), lockedAttr, lockedTitle);
+  const orgMeta = (u.organizationId || u.pendingOrgId)
+    ? ' / ' + esc(u.organizationId || u.pendingOrgId)
+    : '';
+
+  return '<div class="user-row"' + (isDevRow ? ' style="background:rgba(15,78,73,0.04);border-left:3px solid var(--anv-gold,#B88A44);padding-left:12px"' : '') + '>'
+    + '<div class="user-row-info">'
+    +   '<div class="user-row-email">' + esc(u.email || u.id) + devBadge + '</div>'
+    +   '<div class="user-row-meta">'
+    +     esc(u.displayName || '')
+    +     (requestedAt ? (u.displayName ? ' · ' : '') + 'ขอเมื่อ ' + requestedAt : '')
+    +     (isPending ? '' : ' · <span style="color:' + (isLifetime ? '#15803d' : '#92400e') + '">' + expHumanStr + '</span>')
+    +     orgMeta
+    +     pendingOrgBadge
+    +     (isDevRow ? ' · <span style="color:var(--anv-gold,#B88A44);font-weight:600">cross-tenant platform owner</span>' : '')
+    +   '</div>'
+    + '</div>'
+    + '<select id="role-sel-' + u.id + '" class="form-select user-row-role" onchange="handleUserRoleChange(\'' + u.id + '\')"' + lockedAttr + lockedTitle + '>' + opts + '</select>'
+    + orgSelect
+    + '<input type="date" id="exp-date-' + u.id + '" class="form-input user-row-date" value="' + expDateStr + '"'
+    +   (developerExpiryAttr || ' onchange="document.getElementById(\'exp-life-' + u.id + '\').checked=false" title="วันที่หมดอายุ"') + '>'
+    // 2026-05-28 — Preset buttons: 1-click expiry set. Matches the
+    // 30-day trial default + speeds up common workflows.
+    + (selectedDeveloperRole ? '' : (
+        '<div class="user-row-presets" title="กำหนดอายุการใช้งาน">'
+        + '<button type="button" class="btn-preset" onclick="applyExpiryPreset(\'' + u.id + '\', 30)">+30d</button>'
+        + '<button type="button" class="btn-preset" onclick="applyExpiryPreset(\'' + u.id + '\', 90)">+90d</button>'
+        + '<button type="button" class="btn-preset" onclick="applyExpiryPreset(\'' + u.id + '\', 365)">+1y</button>'
+        + (isDeveloper() ? '<button type="button" class="btn-preset btn-preset-life" onclick="applyExpiryPreset(\'' + u.id + '\', 0)" title="Developer only — lifetime">∞</button>' : '')
+        + '</div>'
+      ))
+    + '<label class="user-row-lifetime" title="' + (selectedDeveloperRole ? 'Developer role is always lifetime' : 'Lifetime — ไม่หมดอายุ (developer only)') + '"'
+    +   (!isDeveloper() && !selectedDeveloperRole ? ' style="display:none"' : '') + '>'
+    +   '<input type="checkbox" id="exp-life-' + u.id + '"' + ((isLifetime || selectedDeveloperRole) ? ' checked' : '')
+    +   (selectedDeveloperRole ? ' disabled' : ' onchange="if(this.checked) document.getElementById(\'exp-date-' + u.id + '\').value=&quot;&quot;"') + '>'
+    +   '<span>∞</span>'
+    + '</label>'
+    + '<div class="user-row-actions">' + actionBtn + '</div>'
+    + '</div>';
+}
+
+function buildOrgSelect(u, lockedAttr, lockedTitle) {
+  if (!isDeveloper()) return '';
+  const currentOrg = (u.role === 'developer')
+    ? 'org_builtflow'
+    : (u.organizationId || u.pendingOrgId || (window.__anvAuth && window.__anvAuth.organizationId) || '');
+  const knownOrgIds = allTenants.map(function (t) { return t.orgId; });
+  const syntheticCurrent = currentOrg && knownOrgIds.indexOf(currentOrg) === -1
+    ? [{ orgId: currentOrg, name: currentOrg }]
+    : [];
+  const tenants = syntheticCurrent.concat(allTenants);
+  if (!tenants.length) {
+    return '<input id="org-sel-' + u.id + '" class="form-input user-row-org" value="' + esc(currentOrg) + '" placeholder="org_company"' + lockedAttr + lockedTitle + '>';
+  }
+  const opts = tenants.map(function (t) {
+    const label = (t.name && t.name !== t.orgId) ? (t.name + ' / ' + t.orgId) : t.orgId;
+    return '<option value="' + esc(t.orgId) + '"' + (currentOrg === t.orgId ? ' selected' : '') + '>' + esc(label) + '</option>';
+  }).join('');
+  return '<select id="org-sel-' + u.id + '" class="form-select user-row-org"' + lockedAttr + lockedTitle + ' title="Company / tenant bucket">' + opts + '</select>';
+}
+
+// 2026-05-28 — Preset-button helper. days=0 means lifetime (developer only).
+function applyExpiryPreset(uid, days) {
+  const dateEl = document.getElementById('exp-date-' + uid);
+  const lifeEl = document.getElementById('exp-life-' + uid);
+  if (days === 0) {
+    if (!isDeveloper()) {
+      showToast('Lifetime ใช้ได้เฉพาะ developer', 'error');
+      return;
+    }
+    if (dateEl) dateEl.value = '';
+    if (lifeEl) lifeEl.checked = true;
+  } else {
+    const future = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+    if (dateEl) dateEl.value = future.toISOString().split('T')[0];
+    if (lifeEl) lifeEl.checked = false;
+  }
+}
+
+function handleUserRoleChange(uid) {
+  const roleEl = document.getElementById('role-sel-' + uid);
+  const dateEl = document.getElementById('exp-date-' + uid);
+  const lifeEl = document.getElementById('exp-life-' + uid);
+  const orgEl = document.getElementById('org-sel-' + uid);
+  const isDevRole = roleEl && roleEl.value === 'developer';
+  if (isDevRole) {
+    if (dateEl) {
+      dateEl.value = '';
+      dateEl.disabled = true;
+      dateEl.style.opacity = '0.55';
+      dateEl.style.cursor = 'not-allowed';
+      dateEl.title = 'Developer role is always lifetime';
+    }
+    if (lifeEl) {
+      lifeEl.checked = true;
+      lifeEl.disabled = true;
+    }
+    if (orgEl) {
+      const hasBuiltflow = Array.from(orgEl.options || []).some(function (o) { return o.value === 'org_builtflow'; });
+      if (hasBuiltflow) orgEl.value = 'org_builtflow';
+    }
+    showToast('Developer role = Builtflow + Lifetime อัตโนมัติ', 'success');
+  } else {
+    if (dateEl) {
+      dateEl.disabled = false;
+      dateEl.style.opacity = '';
+      dateEl.style.cursor = '';
+      dateEl.title = 'วันที่หมดอายุ';
+    }
+    if (lifeEl) lifeEl.disabled = false;
+  }
+}
+
+// Read role + expiresAt from a row's inputs. expiresAt = 0 means lifetime
+// (either the checkbox is ticked OR the date input is empty).
+function _readUserRowInputs(uid) {
+  const role = document.getElementById('role-sel-' + uid).value;
+  const lifetimeCb = document.getElementById('exp-life-' + uid);
+  const dateInput  = document.getElementById('exp-date-' + uid);
+  let expiresAt = 0;
+  if (lifetimeCb && lifetimeCb.checked) {
+    expiresAt = 0;
+  } else if (dateInput && dateInput.value) {
+    // Treat the picked day as expiring at end-of-day in local time
+    // so "approve until 2026-06-30" stays valid through that day.
+    const d = new Date(dateInput.value + 'T23:59:59');
+    if (!isNaN(d.getTime())) expiresAt = d.getTime();
+  }
+  const orgInput = document.getElementById('org-sel-' + uid);
+  const organizationId = role === 'developer'
+    ? 'org_builtflow'
+    : (orgInput ? String(orgInput.value || '').trim() : '');
+  if (role === 'developer') expiresAt = 0;
+  return { role: role, expiresAt: expiresAt, organizationId: organizationId };
+}
+
+async function handleApproveUser(uid) {
+  const { role, expiresAt, organizationId } = _readUserRowInputs(uid);
+  const expLabel = expiresAt === 0 ? 'ไม่หมดอายุ' : ('หมดอายุ ' + new Date(expiresAt).toLocaleDateString('th-TH'));
+  if (!confirm('Approve user?\n  Company: ' + (organizationId || '-') + '\n  Role: ' + role + '\n  ' + expLabel)) return;
+  try {
+    const fn = firebase.functions().httpsCallable('cloudFn_approveUser');
+    await fn({ uid: uid, organizationId: organizationId, role: role, expiresAt: expiresAt });
+    showToast('อนุมัติเรียบร้อย — แจ้งให้ user sign-out + sign-in ใหม่', 'success');
+    await loadAndRenderUsers();
+  } catch (e) {
+    showToast('Approve failed: ' + (e.message || 'error'), 'error');
+  }
+}
+async function handleUpdateRole(uid) {
+  const { role, expiresAt, organizationId } = _readUserRowInputs(uid);
+  const expLabel = expiresAt === 0 ? 'ไม่หมดอายุ' : ('หมดอายุ ' + new Date(expiresAt).toLocaleDateString('th-TH'));
+  if (!confirm('Update user?\n  Company: ' + (organizationId || '-') + '\n  Role: ' + role + '\n  ' + expLabel)) return;
+  try {
+    const fn = firebase.functions().httpsCallable('cloudFn_updateUserRole');
+    await fn({ uid: uid, organizationId: organizationId, role: role, expiresAt: expiresAt });
+    showToast('อัปเดตเรียบร้อย — user ต้อง sign-out + sign-in ใหม่', 'success');
+    await loadAndRenderUsers();
+  } catch (e) {
+    showToast('Update failed: ' + (e.message || 'error'), 'error');
+  }
+}
+async function handleRevokeUser(uid, isDeny) {
+  const label = isDeny ? 'ปฏิเสธคำขอ' : 'ปลดสิทธิ์';
+  const reason = prompt(label + ' — เหตุผล (ไม่บังคับ):', '');
+  if (reason === null) return; // cancelled
+  try {
+    const fn = firebase.functions().httpsCallable('cloudFn_revokeUserAccess');
+    await fn({ uid: uid, reason: reason || '' });
+    showToast(label + 'เรียบร้อย', 'success');
+    await loadAndRenderUsers();
+  } catch (e) {
+    showToast('Failed: ' + (e.message || 'error'), 'error');
+  }
+}
+function esc(s) {
+  return (s == null ? '' : String(s))
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+// ── KPI ──────────────────────────────────────────────────────
+function renderKPI() {
+  const submitted = allInspections.filter(i => i.workflowStatus === 'submitted').length;
+  const final     = allInspections.filter(i => i.isFinal).length;
+  const overrides = allInspections.filter(i => i.overallResultSource === 'manager_override').length;
+  document.getElementById('kpiSubmitted').textContent = submitted;
+  document.getElementById('kpiFinal').textContent     = final;
+  document.getElementById('kpiOverride').textContent  = overrides;
+  document.getElementById('kpiAudit').textContent     = allAuditLogs.length;
+}
+
+// ── HELPERS ───────────────────────────────────────────────────
+function unitLabel(insp) {
+  const u = allUnits.find(u => u.id === (insp.unitId || insp.roomId));
+  return u ? `🏠 ${u.unitNumber} (${u.project || u.projectName || '—'})` : (insp.unitId || '—');
+}
+
+function fmtDate(v) {
+  if (!v) return '—';
+  try {
+    return new Date(typeof v === 'string' ? v : v.toDate()).toLocaleDateString('th-TH', { day:'numeric', month:'short', year:'2-digit', hour:'2-digit', minute:'2-digit' });
+  } catch { return String(v); }
+}
+
+// ── SUBMITTED LIST ────────────────────────────────────────────
+function renderSubmitted() {
+  const list = allInspections.filter(i => i.workflowStatus === 'submitted' && !i.isFinal);
+  document.getElementById('submittedCount').textContent = list.length + ' รายการ';
+  if (!list.length) {
+    document.getElementById('submittedList').innerHTML = '<div class="empty-msg">ไม่มีรายการ Submitted</div>';
+    return;
+  }
+  document.getElementById('submittedList').innerHTML = list.map(insp => `
+    <div class="insp-row">
+      <div>
+        <span class="badge ${BADGE_MAP[insp.overallResult] || 'badge-pending'}">
+          ${RESULT_LABEL[insp.overallResult] || insp.overallResult || 'pending'}
+        </span>
+      </div>
+      <div class="insp-info">
+        <div class="insp-unit">${unitLabel(insp)}</div>
+        <div class="insp-meta">รอบ ${insp.round || 1} · ${insp.inspectedBy || '—'} · ${fmtDate(insp.submittedAt || insp.updatedAt)}</div>
+      </div>
+      <div class="insp-actions">
+        <button class="btn btn-ghost btn-sm" onclick="openOverride('${insp.id}')">⚡ Override</button>
+        <button class="btn btn-primary btn-sm" onclick="location.href='inspect.html?unitId=${insp.unitId || insp.roomId}'">เปิด</button>
+      </div>
+    </div>`).join('');
+}
+
+// ── FINAL LIST ────────────────────────────────────────────────
+function renderFinal() {
+  const list = allInspections.filter(i => i.isFinal).slice(0, 20);
+  document.getElementById('finalCount').textContent = allInspections.filter(i => i.isFinal).length + ' รายการ';
+  if (!list.length) {
+    document.getElementById('finalList').innerHTML = '<div class="empty-msg">ยังไม่มีรายการ Final</div>';
+    return;
+  }
+  document.getElementById('finalList').innerHTML = list.map(insp => `
+    <div class="insp-row">
+      <div>
+        <span class="badge ${BADGE_MAP[insp.overallResult] || 'badge-pending'}">
+          ${RESULT_LABEL[insp.overallResult] || insp.overallResult || '—'}
+        </span>
+      </div>
+      <div class="insp-info">
+        <div class="insp-unit">${unitLabel(insp)}</div>
+        <div class="insp-meta">รอบ ${insp.round || 1} · Final ล็อคแล้ว · ${fmtDate(insp.lockedAt || insp.updatedAt)}</div>
+      </div>
+      <div class="insp-actions">
+        <button class="btn btn-ghost btn-sm" onclick="openOverride('${insp.id}')">⚡ Override</button>
+        <button class="btn btn-white btn-sm" onclick="openUnlock('${insp.id}')">🔓 Unlock</button>
+      </div>
+    </div>`).join('');
+}
+
+// ── AUDIT LOGS ────────────────────────────────────────────────
+function renderAuditLogs() {
+  const { connected } = getFirebaseStatus();
+  document.getElementById('auditNote').textContent = connected ? '' : '(ใช้ได้เฉพาะ Firebase mode)';
+  if (!allAuditLogs.length) {
+    document.getElementById('auditList').innerHTML =
+      '<div class="empty-msg">' + (connected ? 'ไม่มี Audit Log' : 'Audit logs ต้องการ Firebase connection') + '</div>';
+    return;
+  }
+  document.getElementById('auditList').innerHTML = allAuditLogs.map(log => `
+    <div class="audit-row">
+      <div class="audit-action">${log.action || '—'}</div>
+      <div class="audit-meta">${log.performedBy || log.uid || '—'}</div>
+      <div class="audit-time">${fmtDate(log.performedAt || log.createdAt)}</div>
+    </div>`).join('');
+}
+
+// Phase 2.5 (2026-05-22) — read role from window.__anvAuth cache
+// populated by assets/js/anvinest-auth.js. Same shape as inspect.html.
+function currentRole() {
+  try {
+    if (window.__anvAuth && window.__anvAuth.role) return window.__anvAuth.role;
+  } catch (_) { /* swallow */ }
+  return 'admin';
+}
+
+// ── ARCHIVE UNIT ──────────────────────────────────────────────
+async function handleArchiveUnit() {
+  // Phase 2.5 (2026-05-22) — role gate: manager+ only. Belt-and-suspenders
+  // with the Firestore rule; if the user got here without manager role
+  // (e.g. via shared link) the rule will reject server-side anyway.
+  const _role = (typeof currentRole === 'function') ? currentRole() : 'admin';
+  if (['manager', 'admin'].indexOf(_role) === -1) {
+    showToast('ต้องเป็น manager ขึ้นไปจึงจะ archive ห้องได้', 'error');
+    return;
+  }
+  const unitId = document.getElementById('archiveUnitId').value.trim();
+  const reason = document.getElementById('archiveReason').value.trim();
+  if (!unitId) { showToast('กรุณาใส่ Unit ID', 'error'); return; }
+  if (!reason || reason.length < 5) { showToast('กรุณาระบุเหตุผลอย่างน้อย 5 ตัวอักษร', 'error'); return; }
+  if (!confirm(`Archive unit "${unitId}" ?\n\nเหตุผล: ${reason}\n\nยืนยัน?`)) return;
+  try {
+    await archiveUnit(unitId, reason);
+    showToast('Archive unit เรียบร้อย', 'success');
+    document.getElementById('archiveUnitId').value = '';
+    document.getElementById('archiveReason').value = '';
+    await loadAll();
+  } catch (e) {
+    showToast('Archive ไม่สำเร็จ: ' + e.message, 'error');
+  }
+}
+
+// ── OVERRIDE ─────────────────────────────────────────────────
+function openOverride(inspId) {
+  const insp = allInspections.find(i => i.id === inspId);
+  if (!insp) return;
+  document.getElementById('overrideInspId').value    = inspId;
+  document.getElementById('overrideUnitLabel').textContent = unitLabel(insp);
+  document.getElementById('overrideOldResult').innerHTML =
+    `<span class="badge ${BADGE_MAP[insp.overallResult] || 'badge-pending'}">${RESULT_LABEL[insp.overallResult] || insp.overallResult || '—'}</span>`;
+  document.getElementById('overrideNewResult').value = '';
+  document.getElementById('overrideReason').value    = '';
+  document.getElementById('overrideModal').classList.add('open');
+}
+function closeOverride() { document.getElementById('overrideModal').classList.remove('open'); }
+
+async function confirmOverride() {
+  const inspId    = document.getElementById('overrideInspId').value;
+  const newResult = document.getElementById('overrideNewResult').value;
+  const reason    = document.getElementById('overrideReason').value.trim();
+  if (!newResult) { showToast('กรุณาเลือกผลใหม่', 'error'); return; }
+  if (!reason || reason.length < 10) { showToast('กรุณาระบุเหตุผลอย่างน้อย 10 ตัวอักษร', 'error'); return; }
+
+  try {
+    // Try Firebase callable, fall back to local
+    if (USE_FIREBASE && USE_CALLABLE_FUNCTIONS && typeof firebase !== 'undefined' && firebase.functions) {
+      const fn = firebase.functions().httpsCallable('cloudFn_overrideResult');
+      await fn({ inspectionId: inspId, newResult, reason });
+    } else if (typeof overrideInspectionResult === 'function') {
+      await overrideInspectionResult(inspId, newResult, reason);
+    } else {
+      throw new Error('overrideInspectionResult ไม่พร้อมใช้งาน');
+    }
+    showToast('Override เรียบร้อย', 'success');
+    closeOverride();
+    await loadAll();
+  } catch (e) {
+    showToast('Override ไม่สำเร็จ: ' + e.message, 'error');
+  }
+}
+
+// ── UNLOCK ────────────────────────────────────────────────────
+function openUnlock(inspId) {
+  const insp = allInspections.find(i => i.id === inspId);
+  if (!insp) return;
+  document.getElementById('unlockInspId').value     = inspId;
+  document.getElementById('unlockUnitLabel').textContent = unitLabel(insp);
+  document.getElementById('unlockReason').value     = '';
+  document.getElementById('unlockModal').classList.add('open');
+}
+function closeUnlock() { document.getElementById('unlockModal').classList.remove('open'); }
+
+async function confirmUnlock() {
+  const inspId = document.getElementById('unlockInspId').value;
+  const reason = document.getElementById('unlockReason').value.trim();
+  if (!reason || reason.length < 10) { showToast('กรุณาระบุเหตุผลอย่างน้อย 10 ตัวอักษร', 'error'); return; }
+
+  try {
+    if (USE_FIREBASE && USE_CALLABLE_FUNCTIONS && typeof firebase !== 'undefined' && firebase.functions) {
+      const fn = firebase.functions().httpsCallable('cloudFn_unlockInspection');
+      await fn({ inspectionId: inspId, reason });
+    } else if (typeof unlockInspection === 'function') {
+      await unlockInspection(inspId, reason);
+    } else {
+      throw new Error('unlockInspection ไม่พร้อมใช้งาน');
+    }
+    showToast('Unlock เรียบร้อย', 'success');
+    closeUnlock();
+    await loadAll();
+  } catch (e) {
+    showToast('Unlock ไม่สำเร็จ: ' + e.message, 'error');
+  }
+}
+
+// ── CLOSE ON BACKDROP ─────────────────────────────────────────
+['overrideModal','unlockModal'].forEach(id => {
+  document.getElementById(id).addEventListener('click', e => {
+    if (e.target === e.currentTarget) e.currentTarget.classList.remove('open');
+  });
+});
+
+// ── TOAST ─────────────────────────────────────────────────────
+function showToast(msg, type = 'default') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className   = type === 'error' ? 'error' : type === 'success' ? 'success' : '';
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+/* ──────── Brand Settings wiring (Round 3) ──────── */
+(function () {
+  'use strict';
+  if (!window.AnvBranding) return; // branding loader didn't load
+
+  const $ = (id) => document.getElementById(id);
+
+  const inputs = {
+    nameEn:    $('anvFieldNameEn'),
+    nameTh:    $('anvFieldNameTh'),
+    subtitle:  $('anvFieldSubtitle'),
+    appName:   $('anvFieldAppName'),
+    primary:   $('anvFieldPrimary'),
+    secondary: $('anvFieldSecondary'),
+    gold:      $('anvFieldGold'),
+    promptPay: $('anvFieldPromptPay'),
+    logo:      $('anvFieldLogo')
+  };
+  const previews = {
+    name:    $('anvPreviewName'),
+    sub:     $('anvPreviewSub'),
+    sbName:  $('anvPreviewSbName'),
+    sbSub:   $('anvPreviewSbSub'),
+    header:  $('anvPreviewHeader'),
+    sidebar: $('anvPreviewSidebar'),
+    logo:    $('anvPreviewLogo'),
+    sbLogo:  $('anvPreviewSbLogo'),
+    btnPri:  $('anvPreviewBtnPrimary'),
+    btnAcc:  $('anvPreviewBtnAccent'),
+    hexPri:  $('anvHexPrimary'),
+    hexSec:  $('anvHexSecondary'),
+    hexGold: $('anvHexGold')
+  };
+  const meta = {
+    logoName:   $('anvLogoName'),
+    resetBtn:   $('anvLogoReset'),
+    changeBtn:  $('anvLogoChange'),
+    lastSaved:  $('anvBrandLastSaved')
+  };
+
+  // currentDraft holds the working copy (separate from saved state)
+  let draft = Object.assign({}, AnvBranding.read());
+
+  function syncFormFromDraft() {
+    inputs.nameEn.value    = draft.companyNameEn || '';
+    inputs.nameTh.value    = draft.companyNameTh || '';
+    inputs.subtitle.value  = draft.subtitle || '';
+    inputs.appName.value   = draft.appName || '';
+    inputs.primary.value   = draft.primary || '#176A61';
+    inputs.secondary.value = draft.secondary || '#0F4E49';
+    inputs.gold.value      = draft.gold || '#B88A44';
+    if (inputs.promptPay) inputs.promptPay.value = draft.promptPayId || '';
+    previews.hexPri.textContent  = inputs.primary.value.toUpperCase();
+    previews.hexSec.textContent  = inputs.secondary.value.toUpperCase();
+    previews.hexGold.textContent = inputs.gold.value.toUpperCase();
+    meta.logoName.textContent = draft.logoDataUrl ? 'Custom uploaded logo' : 'Default PiChang mark';
+    meta.resetBtn.style.display = draft.logoDataUrl ? '' : 'none';
+    if (meta.lastSaved && draft.updatedAt) {
+      meta.lastSaved.textContent = 'บันทึกล่าสุด: ' + new Date(draft.updatedAt).toLocaleString('th-TH');
+    }
+    // 2026-05-19: also reflect brand name in the new KPI shortcut card
+    const kpiBrand = document.getElementById('kpiBrandName');
+    if (kpiBrand) kpiBrand.textContent = draft.companyNameEn || 'PiChang Inspect';
+  }
+
+  function renderPreview() {
+    const logoUrl = draft.logoDataUrl || AnvBranding.DEFAULT_LOGO_SVG;
+    previews.header.style.background = draft.secondary;
+    previews.sidebar.style.background = draft.secondary;
+    previews.logo.style.backgroundImage = 'url("' + logoUrl + '")';
+    previews.logo.style.backgroundColor = 'rgba(255,255,255,0.10)';
+    previews.sbLogo.style.backgroundImage = 'url("' + logoUrl + '")';
+    previews.sbLogo.style.backgroundColor = 'rgba(255,255,255,0.10)';
+    previews.name.textContent   = (draft.companyNameEn || 'PiChang Inspect').toUpperCase();
+    previews.sub.textContent    = draft.subtitle || 'by BuildFlow';
+    previews.sbName.textContent = (draft.companyNameEn || 'PiChang Inspect').toUpperCase();
+    previews.sbSub.textContent  = draft.subtitle || 'by BuildFlow';
+    previews.btnPri.style.background = draft.primary;
+    previews.btnPri.style.boxShadow = '0 6px 16px ' + hexAlpha(draft.primary, 0.22);
+    previews.btnAcc.style.background = draft.gold;
+  }
+
+  function hexAlpha(hex, a) {
+    const m = /^#?([0-9a-f]{6})$/i.exec((hex || '').trim());
+    if (!m) return hex;
+    const n = parseInt(m[1], 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+
+  function bindLiveInput(el, key, isColor) {
+    if (!el) return;
+    el.addEventListener('input', function () {
+      draft[key] = el.value;
+      if (isColor) {
+        const hexEl = previews['hex' + (key === 'primary' ? 'Pri' : key === 'secondary' ? 'Sec' : 'Gold')];
+        if (hexEl) hexEl.textContent = el.value.toUpperCase();
+      }
+      renderPreview();
+    });
+  }
+  bindLiveInput(inputs.nameEn, 'companyNameEn');
+  bindLiveInput(inputs.nameTh, 'companyNameTh');
+  bindLiveInput(inputs.subtitle, 'subtitle');
+  bindLiveInput(inputs.appName, 'appName');
+  bindLiveInput(inputs.promptPay, 'promptPayId');
+  bindLiveInput(inputs.primary, 'primary', true);
+  bindLiveInput(inputs.secondary, 'secondary', true);
+  bindLiveInput(inputs.gold, 'gold', true);
+
+  // ── Logo upload ──
+  meta.changeBtn.addEventListener('click', () => inputs.logo.click());
+  inputs.logo.addEventListener('change', function (e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (file.size > 1024 * 1024) {
+      return showToast('Logo ไฟล์ใหญ่เกิน 1 MB — กรุณาย่อก่อน', 'error');
+    }
+    const reader = new FileReader();
+    reader.onload = function () {
+      draft.logoDataUrl = reader.result;
+      meta.logoName.textContent = file.name + ' · ' + Math.ceil(file.size / 1024) + ' KB';
+      meta.resetBtn.style.display = '';
+      renderPreview();
+    };
+    reader.onerror = () => showToast('อ่านไฟล์ไม่สำเร็จ', 'error');
+    reader.readAsDataURL(file);
+  });
+  meta.resetBtn.addEventListener('click', function () {
+    draft.logoDataUrl = '';
+    meta.logoName.textContent = 'Default PiChang mark';
+    meta.resetBtn.style.display = 'none';
+    inputs.logo.value = '';
+    renderPreview();
+  });
+
+  // ── Save (writes to localStorage + Firestore, broadcasts to all pages/devices) ──
+  $('anvSaveBtn').addEventListener('click', function () {
+    const btn = $('anvSaveBtn');
+    btn.disabled = true;
+    btn.textContent = '⏳ กำลังบันทึก...';
+    const saved = AnvBranding.write(draft);
+    if (saved) {
+      draft = saved;
+      AnvBranding.apply(saved);
+      meta.lastSaved.textContent = 'บันทึกล่าสุด: ' + new Date(saved.updatedAt).toLocaleString('th-TH');
+      const cloudMsg = AnvBranding.isCloudReady()
+        ? '✅ บันทึกแล้ว — sync ไปทุกเครื่องผ่าน Firestore'
+        : '✅ บันทึกในเครื่องแล้ว (offline) — จะ sync เมื่อเชื่อม cloud';
+      showToast(cloudMsg, 'success');
+    } else {
+      showToast('บันทึกล้มเหลว', 'error');
+    }
+    setTimeout(function () {
+      btn.disabled = false;
+      btn.innerHTML = '💾 บันทึก &amp; ใช้ทันที';
+    }, 600);
+  });
+
+  // ── Reset to PiChang Inspect defaults (clears local + cloud) ──
+  $('anvResetBtn').addEventListener('click', function () {
+    if (!confirm('คืนค่า PiChang เริ่มต้นทั้งหมด (จะลบ logo + สีที่ปรับ ทั้งบนเครื่องนี้และ cloud)?')) return;
+    draft = AnvBranding.reset();
+    syncFormFromDraft();
+    renderPreview();
+    AnvBranding.apply(draft);
+    if (meta.lastSaved) meta.lastSaved.textContent = 'คืนค่าเริ่มต้นแล้ว';
+    showToast('↺ คืนค่า PiChang เริ่มต้นแล้ว — sync ไปทุกเครื่อง', 'success');
+  });
+
+  // ── Sync status indicator (Round 4) ──
+  const statusEl = $('anvSyncStatus');
+  function refreshSyncStatus() {
+    if (!statusEl) return;
+    if (AnvBranding.isCloudReady()) {
+      statusEl.textContent = '☁️ Cloud sync active';
+      statusEl.style.color = 'var(--anv-brand)';
+    } else {
+      statusEl.textContent = '⚠️ Offline — บันทึกในเครื่องเท่านั้น';
+      statusEl.style.color = '#B76E00';
+    }
+  }
+  refreshSyncStatus();
+  // Re-check every few seconds in case Firebase finishes initialising
+  // after this script runs (cold-load race)
+  let _syncCheckCount = 0;
+  const _syncCheckId = setInterval(function () {
+    refreshSyncStatus();
+    if (AnvBranding.isCloudReady() || ++_syncCheckCount > 10) clearInterval(_syncCheckId);
+  }, 1000);
+
+  // Re-sync form when another device pushes a change via onSnapshot
+  window.addEventListener('anv:branding-changed', function (e) {
+    const cloud = e.detail;
+    if (!cloud) return;
+    // Only update form if this user isn't actively editing (heuristic:
+    // updatedAt differs from current draft)
+    if (cloud.updatedAt !== draft.updatedAt) {
+      draft = cloud;
+      syncFormFromDraft();
+      renderPreview();
+    }
+  });
+
+  // Initial render
+  syncFormFromDraft();
+  renderPreview();
+})();
+</script>
+<script src="assets/js/anvinest-nav.js?v=20260530-qr-r1"></script>
+
+<!-- ─── PiChang platform attribution (Phase 1 design refresh) ─── -->
+<footer class="pi-powered-by">
+  <div class="pi-powered-by-inner">
+    <span class="pi-mark-th">พี่ช่าง</span>
+    <span class="pi-dot">·</span>
+    <span class="pi-mark">PiChang</span>
+    <span class="pi-dot">·</span>
+    <span class="pi-mark-by">by BuildFlow</span>
+  </div>
+</footer>
+</body>
+</html>
+
+
+
