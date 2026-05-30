@@ -1390,3 +1390,6 @@ exports.adminSetUserClaims = onCall(async (request) => {
   }, { merge: true });
   return { ok: true, claims: access.claims };
 });
+
+// LINE Messaging API webhook (v1: FAQ/pricing auto-reply) — implemented in ./line.js
+exports.cloudFn_lineWebhook = require("./line").cloudFn_lineWebhook;

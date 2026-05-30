@@ -1,0 +1,42 @@
+// LINE bot FAQ router — functional unit test (pure, no Firebase/LINE deps).
+// Run: node tests/line-faq-checks.js
+"use strict";
+
+const path = require("path");
+const faq = require(path.resolve(__dirname, "..", "functions/line-faq.js"));
+
+let pass = 0, fail = 0;
+function check(label, cond, detail) {
+  if (cond) { console.log("PASS:", label); pass++; }
+  else { console.error("FAIL:", label, detail != null ? "— " + detail : ""); fail++; }
+}
+function firstText(input) {
+  const msgs = faq.faqReply(input);
+  return msgs && msgs[0] && msgs[0].text || "";
+}
+
+// routing
+check("L1 'ราคา' → pricing (mentions 590)", /590/.test(firstText("ราคาเท่าไหร่")));
+check("L2 pricing also shows Enterprise 2,990", /2,990/.test(firstText("ราคา")));
+check("L3 'ทดลองใช้' → trial 30 วัน + app url", /30 วัน/.test(firstText("ทดลองใช้")) && /web\.app/.test(firstText("ทดลองใช้")));
+check("L4 'enterprise' → enterprise reply (2,990)", /2,990/.test(firstText("enterprise")));
+check("L5 'องค์กร' (thai) → enterprise", /Enterprise|องค์กร/i.test(firstText("สนใจแบบองค์กร")));
+check("L6 'วิธีใช้' → how-to (เช็กลิสต์)", /เช็กลิสต์|วิธีใช้/.test(firstText("ใช้ยังไง")));
+check("L7 'จ่ายเงิน/qr' → payment reply", /QR|พร้อมเพย์|ชำระ/i.test(firstText("จ่ายเงินยังไง")));
+check("L8 'คุยกับทีม' → human handoff", /ทีมงาน|แอดมิน/.test(firstText("ขอคุยกับทีม")));
+check("L9 unknown text → default menu reply (non-empty)", firstText("เฮลโหล่ าาา").length > 10);
+
+// every reply carries the quick-reply menu (4 items)
+const sample = faq.faqReply("ราคา")[0];
+check("L10 reply is type text", sample.type === "text");
+check("L11 reply has quickReply with 4 menu items",
+  sample.quickReply && Array.isArray(sample.quickReply.items) && sample.quickReply.items.length === 4);
+
+// welcome + content
+check("L12 welcomeMessages() returns 1 message", faq.welcomeMessages().length === 1);
+check("L13 pricingText has all 4 tiers", /ทดลองใช้/.test(faq.pricingText()) && /Free/.test(faq.pricingText()) && /Solo/.test(faq.pricingText()) && /Enterprise/.test(faq.pricingText()));
+check("L14 reply count never exceeds LINE's 5-message limit",
+  ["ราคา","ทดลอง","enterprise","วิธีใช้","คุยกับทีม","xyz"].every(function (q) { return faq.faqReply(q).length <= 5; }));
+
+console.log("\nLINE FAQ bot: " + pass + " passed, " + fail + " failed.");
+process.exit(fail > 0 ? 1 : 0);

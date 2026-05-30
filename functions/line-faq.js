@@ -1,0 +1,100 @@
+// LINE bot — pure FAQ/pricing routing (no Firebase/LINE deps → unit-testable).
+// faqReply(text) -> array of LINE message objects. Edit PRICING / MESSAGES freely.
+"use strict";
+
+const APP_URL = "https://retail-inspection-app-9783d.web.app";
+const LINE_OA = "@037phvik";
+
+// ── Editable content ──────────────────────────────────────────────
+const PRICING = {
+  free:       { name: "Free",        price: "฿0 ตลอดชีพ",   note: "PDF มีลายน้ำ" },
+  trial:      { name: "ทดลองใช้",     price: "ฟรี 30 วัน",   note: "ไม่มีลายน้ำ · ฟีเจอร์ครบ" },
+  solo:       { name: "Solo",        price: "฿590 / เดือน", note: "ไม่มีลายน้ำ · ฟีเจอร์ครบ" },
+  enterprise: { name: "Enterprise",  price: "฿2,990 / เดือน", note: "หลายผู้ใช้ · ดูแลพิเศษ" },
+};
+
+// quick-reply menu shown under most replies
+function menuQuickReply() {
+  function item(label, text) {
+    return { type: "action", action: { type: "message", label: label, text: text } };
+  }
+  return {
+    items: [
+      item("💰 ราคา", "ราคา"),
+      item("🆓 ทดลองใช้ฟรี", "ทดลองใช้"),
+      item("📋 วิธีใช้", "วิธีใช้"),
+      item("💬 คุยกับทีม", "คุยกับทีม"),
+    ],
+  };
+}
+function text(t) { return { type: "text", text: t, quickReply: menuQuickReply() }; }
+
+function welcomeMessages() {
+  return [text(
+    "สวัสดีครับ 🙏 PiChang Inspect — ระบบตรวจรับมอบห้อง/ยูนิต\n\n" +
+    "เลือกเมนูด้านล่าง หรือพิมพ์คำถามได้เลยครับ\n" +
+    "• ราคา/แพ็กเกจ\n• ทดลองใช้ฟรี\n• วิธีใช้งาน\n• คุยกับทีมงาน"
+  )];
+}
+
+function pricingText() {
+  var p = PRICING;
+  return (
+    "💰 แพ็กเกจ PiChang Inspect\n\n" +
+    "• " + p.trial.name + " — " + p.trial.price + "\n  " + p.trial.note + "\n\n" +
+    "• " + p.free.name + " — " + p.free.price + "\n  " + p.free.note + "\n\n" +
+    "• " + p.solo.name + " — " + p.solo.price + "\n  " + p.solo.note + "\n\n" +
+    "• " + p.enterprise.name + " — " + p.enterprise.price + "\n  " + p.enterprise.note + " (คุยกับทีม)\n\n" +
+    "เริ่มทดลองฟรี: " + APP_URL
+  );
+}
+
+// text -> messages. Pure + deterministic (keyword routing).
+function faqReply(input) {
+  var t = String(input == null ? "" : input).toLowerCase().trim();
+  var has = function (re) { return re.test(t); };
+
+  if (has(/ราคา|เท่าไห?ร่|กี่บาท|price|cost|แพ็?กเกจ|package|plan|แพลน/)) {
+    return [text(pricingText())];
+  }
+  if (has(/enterprise|องค์กร|บริษัทใหญ่|หลายคน|หลายผู้ใช้|ทีม\b/)) {
+    return [text(
+      "🏢 Enterprise — " + PRICING.enterprise.price + "\n" +
+      PRICING.enterprise.note + "\nรองรับหลายผู้ใช้/หลายโครงการ + ดูแลเฉพาะทาง\n\n" +
+      "สนใจแพ็กเกจองค์กร พิมพ์ \"คุยกับทีม\" ได้เลยครับ ทีมงานจะติดต่อกลับ"
+    )];
+  }
+  if (has(/ทดลอง|trial|ฟรี|free|ลองใช้/)) {
+    return [text(
+      "🆓 ทดลองใช้ฟรี 30 วัน — ไม่มีลายน้ำ ฟีเจอร์ครบ ไม่ต้องผูกบัตร\n\n" +
+      "เริ่มเลย: " + APP_URL + "\nสมัครด้วยอีเมล/Google แล้วใช้งานได้ทันที"
+    )];
+  }
+  if (has(/วิธี|ใช้ยัง?ไง|how|สอน|เริ่มยังไง|ขั้นตอน/)) {
+    return [text(
+      "📋 วิธีใช้ PiChang Inspect\n" +
+      "1) เพิ่มห้อง/ยูนิต\n2) ตรวจตามเช็กลิสต์ (ผ่าน/ไม่ผ่าน + ถ่ายรูป)\n" +
+      "3) ส่งผล → defect ขึ้นอัตโนมัติ\n4) เซ็นรับมอบ → ออก PDF + QR\n\n" +
+      "ลองเลย: " + APP_URL
+    )];
+  }
+  if (has(/จ่าย|โอน|ชำระ|qr|พร้อมเพย์|promptpay|สลิป/)) {
+    return [text(
+      "💳 ชำระเงิน: แจ้งแพ็กเกจที่ต้องการ ทีมงานจะส่ง QR PromptPay (ระบุยอด) ให้\n" +
+      "โอนแล้วส่งสลิปในแชตนี้ได้เลย — แอดมินจะเปิดสิทธิ์ให้ครับ\n\n" +
+      "พิมพ์ \"คุยกับทีม\" เพื่อให้แอดมินส่ง QR ครับ"
+    )];
+  }
+  if (has(/คุยกับทีม|แอดมิน|admin|ติดต่อ|เจ้าหน้าที่|human|คน\b|พนักงาน/)) {
+    return [text(
+      "💬 รับทราบครับ — ทีมงานจะตอบในแชตนี้เร็ว ๆ นี้ 🙏\n" +
+      "พิมพ์รายละเอียด/คำถามทิ้งไว้ได้เลย เดี๋ยวแอดมินติดต่อกลับ"
+    )];
+  }
+  // default
+  return [text(
+    "ขอบคุณที่ทักมาครับ 🙏 เลือกเมนูด้านล่าง หรือพิมพ์: ราคา / ทดลองใช้ / วิธีใช้ / คุยกับทีม"
+  )];
+}
+
+module.exports = { faqReply, welcomeMessages, pricingText, PRICING, APP_URL, LINE_OA, menuQuickReply };
