@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PiChang Inspect — ระบบตรวจรับมอบห้องสำหรับมืออาชีพ</title>
+<meta name="description" content="เลิกใช้ Excel + LINE — ตรวจ → defect → ส่งช่างแก้ → ตรวจซ้ำ → sign-off → PDF report ครบลายเซ็น 2 ฝ่าย + QR verify ในขั้นตอนเดียว. ทดลองฟรี 30 วัน.">
+<meta property="og:title" content="PiChang Inspect — ระบบตรวจรับมอบห้อง">
+<meta property="og:description" content="ตรวจรับห้องอย่างมืออาชีพ — workflow ครบจาก inspection ถึง sign-off">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ================================================================
+   PiChang Inspect — Scrollable 3D Landing Page
+   • Palette: navy #0D1D3D / teal #2C7D7B / gold #D4AF37
+   • 3D effects via CSS perspective + transforms (no WebGL)
+   • Scroll-driven via IntersectionObserver + CSS scroll-timeline
+   • Real responsive (mobile breakpoint at 860px)
+   ================================================================ */
+
+:root {
+  /* ── Brand palette ───────────────────────────── */
+  --navy-abyss:   #050913;
+  --navy:         #0D1D3D;
+  --navy-2:       #16294F;
+  --navy-3:       #1f3460;
+  --navy-glow:    #244073;
+  --teal:         #2C7D7B;
+  --teal-2:       #1F5E5C;
+  --teal-glow:    #56C9C5;
+  --teal-soft:    rgba(86,201,197,.14);
+  --gold:         #D4AF37;
+  --gold-hot:     #F1CF63;
+  --gold-2:       #B58E1F;
+  --cream:        #F4ECDF;
+  --ink:          #E8EEF8;
+  --ink-soft:     rgba(232,238,248,.72);
+  --ink-mute:     rgba(232,238,248,.46);
+  --rule:         rgba(86,201,197,.18);
+  --rule-strong:  rgba(86,201,197,.34);
+
+  /* ── Type ───────────────────────────────────── */
+  --f-display:    "Space Grotesk","Sarabun",sans-serif;
+  --f-serif:      "Instrument Serif","Sarabun",serif;
+  --f-mono:       "JetBrains Mono",monospace;
+
+  /* ── Motion ─────────────────────────────────── */
+  --ease:         cubic-bezier(.16,1,.3,1);
+  --d-fast:       .35s;
+  --d-norm:       .7s;
+  --d-slow:       1.1s;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+html {
+  scroll-behavior: smooth;
+  /* IMPORTANT: keep overflow auto for natural scrolling (do NOT lock like slide deck) */
+}
+body {
+  font-family: var(--f-display);
+  color: var(--ink);
+  background: var(--navy-abyss);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+/* Selection + scroll-bar refinement */
+::selection { background: var(--gold); color: var(--navy); }
+::-webkit-scrollbar { width: 10px; background: var(--navy-abyss); }
+::-webkit-scrollbar-thumb { background: var(--navy-glow); border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: var(--teal); }
+
+/* Reduced-motion respect */
+@media (prefers-reduced-motion: reduce) {
+  *,*::before,*::after { animation-duration:.01ms!important; transition-duration:.2s!important }
+}
+
+/* ================================================================
+   ATMOSPHERE LAYERS (fixed background, parallax-ish)
+   ================================================================ */
+.atmos {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(1100px 800px at 20% 12%, rgba(44,125,123,.20), transparent 60%),
+    radial-gradient(900px 700px at 85% 28%, rgba(212,175,55,.13), transparent 55%),
+    radial-gradient(1200px 900px at 50% 96%, rgba(86,201,197,.10), transparent 70%),
+    linear-gradient(180deg, var(--navy-abyss) 0%, var(--navy) 55%, #020610 100%);
+}
+.atmos .grid-floor {
+  position: absolute; left: 50%; bottom: -200px; width: 3200px; height: 1200px;
+  margin-left: -1600px;
+  background-image:
+    linear-gradient(rgba(86,201,197,.18) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(86,201,197,.18) 1px, transparent 1px);
+  background-size: 90px 90px;
+  transform: perspective(1200px) rotateX(72deg);
+  transform-origin: 50% 0%;
+  mask-image: linear-gradient(180deg, transparent 0%, #000 30%, #000 65%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 30%, #000 65%, transparent 100%);
+  opacity: .5;
+}
+.atmos .dust { position:absolute; inset:0; overflow:hidden }
+.atmos .dust span {
+  position:absolute; width:5px; height:5px; border-radius:50%;
+  background: radial-gradient(circle, var(--teal-glow), transparent 70%);
+  filter: blur(1px);
+  animation: drift 12s ease-in-out infinite;
+  opacity: 0;
+}
+.atmos .dust span:nth-child(1){ left:14%; top:22%; animation-delay:-1s }
+.atmos .dust span:nth-child(2){ left:78%; top:18%; animation-delay:-5s; background:radial-gradient(circle,var(--gold-hot),transparent 70%) }
+.atmos .dust span:nth-child(3){ left:32%; top:64%; animation-delay:-8s }
+.atmos .dust span:nth-child(4){ left:88%; top:72%; animation-delay:-3s; background:radial-gradient(circle,var(--gold),transparent 70%) }
+.atmos .dust span:nth-child(5){ left:48%; top:84%; animation-delay:-11s }
+.atmos .dust span:nth-child(6){ left:62%; top:36%; animation-delay:-2s }
+@keyframes drift {
+  0%,100% { opacity:.2; transform: translateY(0) }
+  50%     { opacity:.9; transform: translateY(-26px) }
+}
+
+/* ================================================================
+   GLOBAL CONTAINERS & UTILITY
+   ================================================================ */
+.wrap { position: relative; z-index: 1; max-width: 1240px; margin: 0 auto; padding: 0 28px; }
+section { position: relative; z-index: 1; padding: 120px 0; }
+@media (max-width: 860px) { section { padding: 80px 0; } }
+
+.eyebrow {
+  display: inline-flex; align-items: center; gap: 10px;
+  font-family: var(--f-mono); font-size: 12px;
+  letter-spacing: .28em; text-transform: uppercase;
+  color: var(--teal-glow);
+  padding: 6px 14px;
+  background: var(--teal-soft);
+  border: 1px solid rgba(86,201,197,.32);
+  border-radius: 999px;
+  backdrop-filter: blur(8px);
+}
+.eyebrow::before { content:""; width:7px; height:7px; border-radius:50%; background: var(--teal-glow); box-shadow:0 0 12px var(--teal-glow) }
+
+h1, h2, h3 { margin: 0; font-family: var(--f-display); font-weight: 700; color: var(--ink); letter-spacing: -.02em; line-height: 1.05; }
+h1 { font-size: clamp(44px, 6.4vw, 92px); letter-spacing: -.032em; line-height: .98; }
+h2 { font-size: clamp(34px, 4.4vw, 60px); }
+h3 { font-size: clamp(20px, 2vw, 26px); }
+.serif-em {
+  font-family: var(--f-serif);
+  font-style: italic; font-weight: 400;
+  background: linear-gradient(180deg, var(--gold-hot) 0%, var(--gold) 100%);
+  background-clip: text; -webkit-background-clip: text; color: transparent;
+  letter-spacing: -.01em;
+}
+
+p { margin: 0; color: var(--ink-soft); line-height: 1.65; }
+.lead {
+  font-size: clamp(17px, 1.55vw, 21px);
+  color: var(--ink-soft);
+  max-width: 720px;
+}
+
+/* ── Buttons ─────────────────────────────── */
+.btn {
+  display: inline-flex; align-items: center; gap: 9px;
+  padding: 15px 26px; border-radius: 10px;
+  font-family: var(--f-display); font-weight: 700; font-size: 15px;
+  letter-spacing: .02em;
+  text-decoration: none; cursor: pointer;
+  transition: transform var(--d-fast) var(--ease), box-shadow var(--d-fast) var(--ease), background var(--d-fast);
+  border: 1px solid transparent;
+}
+.btn-gold {
+  background: linear-gradient(180deg, var(--gold-hot), var(--gold));
+  color: var(--navy);
+  box-shadow:
+    0 14px 38px -8px rgba(212,175,55,.55),
+    inset 0 1px 0 rgba(255,255,255,.4);
+}
+.btn-gold:hover { transform: translateY(-2px); box-shadow: 0 20px 48px -8px rgba(212,175,55,.7), inset 0 1px 0 rgba(255,255,255,.4); }
+.btn-ghost {
+  background: rgba(255,255,255,.06); color: var(--ink);
+  border-color: rgba(255,255,255,.18);
+  backdrop-filter: blur(8px);
+}
+.btn-ghost:hover { background: rgba(255,255,255,.10); border-color: var(--teal-glow); transform: translateY(-2px); }
+.btn-line { background: #06C755; color: #fff; border-color: #06C755; }
+.btn-line:hover { background: #00B900; transform: translateY(-2px); }
+
+/* ================================================================
+   NAV (sticky, glassy)
+   ================================================================ */
+.nav {
+  position: sticky; top: 0; z-index: 50;
+  background: rgba(5,9,19,.62);
+  backdrop-filter: saturate(180%) blur(14px);
+  -webkit-backdrop-filter: saturate(180%) blur(14px);
+  border-bottom: 1px solid var(--rule);
+}
+.nav-inner { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; }
+.nav-logo {
+  display: inline-flex; align-items: center; gap: 11px;
+  font-family: var(--f-display); font-weight: 700; font-size: 19px;
+  color: var(--ink); letter-spacing: -.01em; text-decoration: none;
+}
+.nav-logo .lmark {
+  width: 36px; height: 36px; border-radius: 9px;
+  background: linear-gradient(160deg, var(--navy-glow), var(--navy));
+  border: 1px solid rgba(86,201,197,.32);
+  display: inline-flex; align-items: center; justify-content: center;
+  box-shadow: 0 8px 22px -8px rgba(86,201,197,.35);
+}
+.nav-logo .lmark svg { width: 20px; height: 20px; }
+.nav-logo .sub { font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .26em; text-transform: uppercase; color: var(--teal-glow); align-self: center; }
+.nav-links { display: flex; gap: 26px; align-items: center; font-size: 14px; }
+.nav-links a { color: var(--ink-mute); text-decoration: none; font-weight: 500; transition: color .2s; }
+.nav-links a:hover { color: var(--ink); }
+.nav-links .cta {
+  background: linear-gradient(180deg, var(--gold-hot), var(--gold));
+  color: var(--navy);
+  padding: 9px 18px; border-radius: 8px; font-weight: 700;
+  box-shadow: 0 8px 22px -6px rgba(212,175,55,.5);
+}
+.nav-links .cta:hover { transform: translateY(-1px); color: var(--navy); }
+@media (max-width: 720px) { .nav-links a:not(.cta) { display: none; } .nav-logo .sub { display:none } }
+
+/* ================================================================
+   HERO — depth-stage with floating phone + KPI cards
+   ================================================================ */
+.hero {
+  padding: 120px 0 80px;
+  perspective: 1800px;
+  perspective-origin: 50% 55%;
+}
+.hero-grid {
+  display: grid;
+  grid-template-columns: 1fr 540px;
+  gap: 50px;
+  align-items: center;
+  transform-style: preserve-3d;
+}
+@media (max-width: 1024px) { .hero-grid { grid-template-columns: 1fr; gap: 64px; } }
+
+.hero-copy h1 { margin: 22px 0 24px; }
+.hero-copy .lead { margin-bottom: 32px; max-width: 580px; }
+.hero-copy .lead b { color: var(--ink); font-weight: 600; }
+.hero-meta {
+  display: flex; gap: 24px; flex-wrap: wrap;
+  margin-top: 26px; font-size: 13.5px;
+  color: var(--ink-mute); font-family: var(--f-mono); letter-spacing: .02em;
+}
+.hero-meta span::before { content:"✓ "; color: var(--gold); font-weight:700; margin-right:4px }
+.hero-ctas { display: flex; gap: 12px; flex-wrap: wrap; }
+
+/* Floating phone + KPI stack */
+.hero-scene {
+  position: relative;
+  transform-style: preserve-3d;
+  min-height: 560px;
+}
+.phone {
+  position: relative; width: 280px; height: 560px;
+  margin: 0 auto;
+  border-radius: 38px;
+  background: linear-gradient(165deg, #1B3257 0%, var(--navy) 100%);
+  padding: 12px;
+  border: 1px solid rgba(86,201,197,.28);
+  box-shadow:
+    0 80px 140px -30px rgba(0,0,0,.7),
+    0 40px 70px -20px rgba(44,125,123,.35),
+    inset 0 1px 0 rgba(255,255,255,.08);
+  transform: rotateY(-16deg) rotateX(6deg) translateZ(40px);
+  transform-style: preserve-3d;
+  transition: transform .9s var(--ease);
+}
+.phone::before {
+  content:""; position:absolute; top:24px; left:50%; transform:translateX(-50%);
+  width: 86px; height: 5px; background: rgba(255,255,255,.18); border-radius:999px; z-index:2;
+}
+.phone img {
+  width: 100%; height: 100%;
+  border-radius: 28px;
+  object-fit: cover; object-position: top center;
+  display: block;
+  background: var(--cream);
+}
+.phone .reflect {
+  position:absolute; inset:0;
+  border-radius: 38px;
+  background: linear-gradient(135deg, rgba(255,255,255,.10) 0%, transparent 35%, transparent 70%, rgba(86,201,197,.08) 100%);
+  pointer-events: none;
+}
+
+/* KPI cards floating around phone */
+.kpi-card {
+  position: absolute;
+  background: linear-gradient(165deg, var(--navy-3), var(--navy-2));
+  border: 1px solid rgba(86,201,197,.24);
+  border-radius: 18px;
+  padding: 18px 22px;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 40px 70px -20px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.06);
+  transform-style: preserve-3d;
+}
+.kpi-card .label {
+  font-family: var(--f-mono); font-size: 10px; letter-spacing: .26em; text-transform: uppercase;
+  color: var(--teal-glow); margin-bottom: 8px;
+}
+.kpi-card .val {
+  font-family: var(--f-serif); font-size: 46px; line-height: 1;
+  background: linear-gradient(180deg, var(--gold-hot), var(--gold));
+  background-clip:text; -webkit-background-clip:text; color:transparent;
+}
+.kpi-card .sub { font-size: 12px; color: var(--ink-mute); margin-top: 6px; }
+.kpi-card.k1 { top: -10px; left: -50px; transform: rotateY(-16deg) rotateX(6deg) translateZ(120px); }
+.kpi-card.k2 { top: 230px; right: -70px; transform: rotateY(-16deg) rotateX(6deg) translateZ(180px); }
+.kpi-card.k2 .val { background: linear-gradient(180deg, var(--teal-glow), var(--teal)); background-clip:text; -webkit-background-clip:text; color:transparent }
+.kpi-card.k3 { bottom: 20px; left: -30px; transform: rotateY(-16deg) rotateX(6deg) translateZ(80px); }
+@media (max-width: 1024px) {
+  .hero-scene { min-height: 540px; }
+  .kpi-card.k1 { left: 10%; }
+  .kpi-card.k2 { right: 5%; }
+  .kpi-card.k3 { left: 8%; }
+}
+@media (max-width: 640px) {
+  .phone { width: 230px; height: 460px; }
+  .kpi-card { padding: 12px 16px; }
+  .kpi-card .val { font-size: 32px; }
+  .kpi-card.k1 { left: 0; top:0 }
+  .kpi-card.k2 { right: 0; top: 180px }
+  .kpi-card.k3 { left: 0; bottom: 10px }
+}
+
+/* ================================================================
+   GENERIC SECTION HEAD
+   ================================================================ */
+.shead { text-align: center; max-width: 760px; margin: 0 auto 64px; }
+.shead .eyebrow { margin-bottom: 18px; }
+.shead h2 { margin-bottom: 16px; }
+.shead p { color: var(--ink-soft); }
+
+/* ================================================================
+   SCROLL-DRIVEN REVEALS
+   ================================================================ */
+.reveal {
+  opacity: 0;
+  transform: translateY(40px) translateZ(-50px);
+  transition: opacity var(--d-norm) var(--ease), transform var(--d-norm) var(--ease);
+}
+.reveal.in {
+  opacity: 1;
+  transform: translateY(0) translateZ(0);
+}
+.reveal.d1 { transition-delay: .08s }
+.reveal.d2 { transition-delay: .16s }
+.reveal.d3 { transition-delay: .24s }
+.reveal.d4 { transition-delay: .32s }
+
+/* ================================================================
+   PAIN POINTS — 3 floating cards in 3D arc
+   ================================================================ */
+.pain {
+  perspective: 1400px; perspective-origin: 50% 50%;
+}
+.pain-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px;
+  transform-style: preserve-3d;
+}
+@media (max-width: 920px) { .pain-grid { grid-template-columns: 1fr; max-width: 480px; margin: 0 auto; } }
+.pain-card {
+  background: linear-gradient(165deg, var(--navy-3) 0%, var(--navy) 100%);
+  border: 1px solid rgba(86,201,197,.22);
+  border-radius: 16px;
+  padding: 28px 26px;
+  transform-style: preserve-3d;
+  transition: transform var(--d-norm) var(--ease), border-color .35s, box-shadow .35s;
+  box-shadow: 0 30px 60px -20px rgba(0,0,0,.5);
+}
+.pain-card:hover {
+  transform: translateY(-6px) translateZ(40px);
+  border-color: rgba(212,175,55,.42);
+  box-shadow: 0 44px 80px -24px rgba(0,0,0,.7);
+}
+/* Arc tilt: left tilts right, right tilts left → camera-facing arc */
+.pain-card:nth-child(1) { transform: rotateY(8deg) translateZ(0); }
+.pain-card:nth-child(2) { transform: rotateY(0) translateZ(20px); }
+.pain-card:nth-child(3) { transform: rotateY(-8deg) translateZ(0); }
+@media (max-width: 920px) { .pain-card,.pain-card:nth-child(1),.pain-card:nth-child(2),.pain-card:nth-child(3) { transform: none; } }
+
+.pain-card .ic {
+  width: 50px; height: 50px; border-radius: 13px;
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(180deg, rgba(212,175,55,.18), rgba(212,175,55,.06));
+  border: 1px solid rgba(212,175,55,.36);
+  color: var(--gold-hot);
+  margin-bottom: 18px;
+}
+.pain-card h3 { margin-bottom: 10px; font-size: 22px; }
+.pain-card p { font-size: 14.5px; color: var(--ink-soft); }
+
+/* ================================================================
+   WORKFLOW — sticky 3D phone with steps scrolling past
+   ================================================================ */
+.workflow {
+  padding: 0;
+  background: linear-gradient(180deg, transparent 0%, rgba(13,29,61,.4) 12%, rgba(13,29,61,.4) 88%, transparent 100%);
+}
+.workflow-rail {
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  gap: 70px;
+  align-items: start;
+  padding: 80px 0 60px;
+}
+@media (max-width: 1024px) { .workflow-rail { grid-template-columns: 1fr; padding: 60px 0; } }
+
+.workflow-steps { display: flex; flex-direction: column; gap: 28px; max-width: 540px; }
+.step {
+  display: grid; grid-template-columns: 60px 1fr; gap: 22px;
+  padding: 24px 26px;
+  background: rgba(13,29,61,.46);
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  backdrop-filter: blur(8px);
+}
+.step .n {
+  width: 48px; height: 48px; border-radius: 12px;
+  background: linear-gradient(180deg, var(--gold-hot), var(--gold));
+  color: var(--navy);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--f-serif); font-style: italic; font-size: 26px; font-weight: 600;
+  box-shadow: 0 10px 22px -6px rgba(212,175,55,.45);
+}
+.step h3 { margin: 0 0 4px; font-size: 19px; }
+.step p { font-size: 14px; }
+
+/* Sticky phone stage */
+.workflow-stage {
+  position: sticky; top: 100px;
+  height: 600px;
+  perspective: 1500px;
+  perspective-origin: 50% 50%;
+}
+.workflow-phone {
+  position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+  width: 290px; height: 580px;
+  border-radius: 40px;
+  background: linear-gradient(165deg, #1B3257 0%, var(--navy) 100%);
+  padding: 12px;
+  border: 1px solid rgba(86,201,197,.32);
+  box-shadow:
+    0 80px 140px -30px rgba(0,0,0,.7),
+    0 40px 70px -20px rgba(44,125,123,.4);
+  transform: translateX(-50%) rotateY(14deg) rotateX(4deg);
+  transform-style: preserve-3d;
+  transition: transform 1s var(--ease);
+}
+.workflow-phone::before {
+  content:""; position:absolute; top:24px; left:50%; transform:translateX(-50%);
+  width: 86px; height: 5px; background: rgba(255,255,255,.18); border-radius:999px; z-index:2;
+}
+.workflow-phone img {
+  width:100%; height:100%; border-radius:30px; object-fit:cover; object-position:top center; display:block; background: var(--cream);
+}
+@media (max-width: 1024px) {
+  .workflow-stage { position: static; height: 540px; margin: 0 auto; }
+  .workflow-phone { width: 260px; height: 520px; }
+}
+
+/* ================================================================
+   FEATURES — 6-card 3D grid with depth
+   ================================================================ */
+.features { perspective: 1600px; }
+.feat-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px;
+  transform-style: preserve-3d;
+}
+@media (max-width: 980px) { .feat-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 620px) { .feat-grid { grid-template-columns: 1fr; } }
+.feat-card {
+  background: linear-gradient(170deg, var(--navy-2) 0%, var(--navy) 100%);
+  border: 1px solid var(--rule);
+  border-radius: 18px;
+  padding: 30px 26px;
+  transform-style: preserve-3d;
+  transition: transform var(--d-fast) var(--ease), border-color .3s, box-shadow .3s;
+  position: relative; overflow: hidden;
+}
+.feat-card::before {
+  content:""; position:absolute; top:0; left:0; right:0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--teal-glow), transparent);
+  opacity: .4;
+}
+.feat-card:hover {
+  transform: translateY(-6px) translateZ(30px) rotateX(-2deg);
+  border-color: rgba(212,175,55,.42);
+  box-shadow: 0 40px 80px -20px rgba(0,0,0,.6);
+}
+.feat-card .ic {
+  width: 48px; height: 48px; border-radius: 12px;
+  background: var(--teal-soft);
+  border: 1px solid rgba(86,201,197,.32);
+  color: var(--teal-glow);
+  display: flex; align-items: center; justify-content: center;
+  margin-bottom: 18px;
+}
+.feat-card h3 { font-size: 18px; margin-bottom: 8px; }
+.feat-card p { font-size: 14px; line-height: 1.65; }
+
+/* ================================================================
+   CASE STUDY — Anvinest stats with big serif numbers
+   ================================================================ */
+.case {
+  padding: 100px 0;
+}
+.case-card {
+  background: linear-gradient(165deg, rgba(212,175,55,.06), rgba(13,29,61,.5));
+  border: 1px solid rgba(212,175,55,.3);
+  border-radius: 24px;
+  padding: 60px 50px;
+  text-align: center;
+  position: relative; overflow: hidden;
+}
+.case-card::before {
+  content:""; position:absolute; top:-100px; left:-100px;
+  width: 320px; height: 320px; border-radius:50%;
+  background: radial-gradient(circle, rgba(212,175,55,.18), transparent 70%);
+}
+.case-card::after {
+  content:""; position:absolute; bottom:-120px; right:-80px;
+  width: 360px; height: 360px; border-radius:50%;
+  background: radial-gradient(circle, rgba(86,201,197,.14), transparent 70%);
+}
+.case-eyebrow { font-family: var(--f-mono); font-size: 11.5px; letter-spacing: .26em; text-transform: uppercase; color: var(--gold); margin-bottom: 12px; }
+.case-card h2 { margin: 0 auto 16px; }
+.case-card .lead { margin: 0 auto 36px; max-width: 620px; }
+.case-stats {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px;
+  max-width: 760px; margin: 0 auto;
+  position: relative;
+}
+@media (max-width: 720px) { .case-stats { grid-template-columns: repeat(2, 1fr); } }
+.stat {
+  background: rgba(5,9,19,.5);
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  padding: 22px 14px;
+  backdrop-filter: blur(8px);
+}
+.stat .num {
+  font-family: var(--f-serif); font-style: italic; font-weight: 400;
+  font-size: 58px; line-height: 1;
+  background: linear-gradient(180deg, var(--gold-hot), var(--gold));
+  background-clip:text; -webkit-background-clip:text; color:transparent;
+}
+.stat .lbl { display: block; font-size: 12px; color: var(--ink-mute); margin-top: 8px; font-family: var(--f-mono); letter-spacing: .14em; }
+
+/* ================================================================
+   PRICING — 3 tier cards in 3D (middle popped forward)
+   ================================================================ */
+.pricing { perspective: 1800px; }
+.price-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px;
+  align-items: stretch; transform-style: preserve-3d;
+  max-width: 1080px; margin: 0 auto;
+}
+@media (max-width: 920px) { .price-grid { grid-template-columns: 1fr; max-width: 460px; } }
+.price-card {
+  background: linear-gradient(170deg, var(--navy-2), var(--navy));
+  border: 1px solid var(--rule);
+  border-radius: 20px;
+  padding: 36px 30px;
+  display: flex; flex-direction: column;
+  transform-style: preserve-3d;
+  transition: transform var(--d-norm) var(--ease), border-color .35s, box-shadow .35s;
+  position: relative;
+}
+.price-card.feat {
+  border: 1.5px solid var(--gold);
+  background: linear-gradient(170deg, #1c2f57, var(--navy));
+  transform: translateZ(60px) scale(1.04);
+  box-shadow:
+    0 60px 100px -30px rgba(0,0,0,.7),
+    0 30px 60px -20px rgba(212,175,55,.28),
+    inset 0 1px 0 rgba(212,175,55,.18);
+  z-index: 2;
+}
+@media (max-width: 920px) { .price-card.feat { transform: none; } }
+.price-card.feat::before {
+  content: "แนะนำ · ฟรีแลนซ์"; position: absolute; top: -14px; left: 50%;
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, var(--gold-hot), var(--gold));
+  color: var(--navy);
+  padding: 5px 18px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; letter-spacing: .12em;
+}
+.p-name { font-family: var(--f-serif); font-style: italic; font-size: 32px; color: var(--gold-hot); margin-bottom: 4px; }
+.p-tag { font-size: 13px; color: var(--ink-mute); margin-bottom: 22px; min-height: 36px; }
+.p-amount {
+  font-family: var(--f-display); font-weight: 700; font-size: 56px; line-height: 1; color: var(--ink);
+  letter-spacing: -.02em; margin-bottom: 6px;
+}
+.p-period { font-size: 13px; color: var(--ink-mute); margin-bottom: 24px; }
+.p-list { list-style: none; padding: 0; margin: 0 0 26px; flex: 1; }
+.p-list li {
+  font-size: 14px; color: var(--ink-soft);
+  padding: 8px 0 8px 28px; position: relative;
+  border-bottom: 1px solid rgba(86,201,197,.08);
+}
+.p-list li:last-child { border-bottom: none; }
+.p-list li::before {
+  content: "✓"; position: absolute; left: 0; top: 8px;
+  color: var(--gold); font-weight: 700;
+}
+.p-list li.mute { color: var(--ink-mute); }
+.p-list li.mute::before { content: "—"; color: rgba(86,201,197,.4); }
+.p-cta { display: block; text-align: center; }
+
+/* ================================================================
+   FINAL CTA — orbit rings
+   ================================================================ */
+.final {
+  text-align: center;
+  position: relative;
+  padding: 140px 0 120px;
+  overflow: hidden;
+}
+.orbit {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+  width: 900px; height: 900px;
+  border-radius: 50%;
+  border: 1px solid rgba(212,175,55,.2);
+  animation: spin 32s linear infinite;
+  pointer-events: none;
+}
+.orbit::before, .orbit::after {
+  content:""; position:absolute; width: 10px; height: 10px; border-radius:50%;
+  background: var(--gold-hot); box-shadow: 0 0 16px var(--gold-hot);
+}
+.orbit::before { top: -5px; left: 50%; transform: translateX(-50%) }
+.orbit::after  { bottom: -5px; right: 50%; transform: translateX(50%); background: var(--teal-glow); box-shadow: 0 0 16px var(--teal-glow) }
+.orbit.r2 {
+  width: 1200px; height: 1200px;
+  border-color: rgba(86,201,197,.16);
+  animation: spin 50s linear infinite reverse;
+}
+@keyframes spin { from { transform: translate(-50%,-50%) rotate(0) } to { transform: translate(-50%,-50%) rotate(360deg) } }
+@media (max-width: 720px) {
+  .orbit { width: 600px; height: 600px; }
+  .orbit.r2 { width: 850px; height: 850px; }
+}
+
+.final h2 { font-size: clamp(36px, 5.4vw, 76px); margin-bottom: 18px; max-width: 920px; margin-left:auto; margin-right:auto }
+.final .lead { margin: 0 auto 36px; }
+.final-ctas { display: inline-flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+
+/* ================================================================
+   FOOTER
+   ================================================================ */
+footer {
+  position: relative; z-index: 1;
+  background: var(--navy-abyss);
+  border-top: 1px solid var(--rule);
+  padding: 52px 0 36px;
+  text-align: center;
+  color: var(--ink-mute);
+}
+footer .fbrand { display: inline-flex; align-items: baseline; gap: 10px; font-family: var(--f-display); font-weight: 700; font-size: 19px; color: var(--ink); margin-bottom: 8px; }
+footer .fbrand .dot { color: var(--gold); }
+footer .fsub { font-family: var(--f-mono); font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--teal-glow); }
+footer .flinks { margin-top: 18px; font-size: 13px; }
+footer .flinks a { color: var(--ink-soft); margin: 0 9px; text-decoration: none; font-weight: 500; }
+footer .flinks a:hover { color: var(--gold-hot); }
+footer .copy { margin-top: 22px; font-size: 11px; color: rgba(232,238,248,.3); }
+</style>
+</head>
+<body>
+
+<!-- ────────────────────────────────────────────────────────────
+     ATMOSPHERE (fixed background, parallax depth)
+     ──────────────────────────────────────────────────────────── -->
+<div class="atmos">
+  <div class="grid-floor"></div>
+  <div class="dust"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+</div>
+
+<!-- ────────────────────────────────────────────────────────────
+     NAV
+     ──────────────────────────────────────────────────────────── -->
+<nav class="nav">
+  <div class="wrap nav-inner">
+    <a href="#" class="nav-logo">
+      <span class="lmark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#D4AF37" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V8l9-5 9 5v13"/><path d="M3 12h18M9 21v-6h6v6"/></svg>
+      </span>
+      PiChang Inspect
+      <span class="sub">by BuildFlow</span>
+    </a>
+    <div class="nav-links">
+      <a href="#workflow">Workflow</a>
+      <a href="#features">ฟีเจอร์</a>
+      <a href="#case">ตัวอย่าง</a>
+      <a href="#pricing">ราคา</a>
+      <a href="/?utm_source=landing3d&utm_campaign=trial" class="cta">ทดลองฟรี</a>
+    </div>
+  </div>
+</nav>
+
+<!-- ────────────────────────────────────────────────────────────
+     HERO — 3D floating phone + KPI cards
+     ──────────────────────────────────────────────────────────── -->
+<section class="hero">
+  <div class="wrap">
+    <div class="hero-grid">
+      <div class="hero-copy">
+        <span class="eyebrow reveal">ระบบตรวจรับมอบห้อง · Inspection → Sign-off</span>
+        <h1 class="reveal d1">เลิกใช้ Excel + LINE<br>ตรวจรับห้องอย่าง<span class="serif-em">มืออาชีพ</span></h1>
+        <p class="lead reveal d2">
+          ตรวจ <b>⇒</b> บันทึก defect <b>⇒</b> ส่งผู้รับเหมา <b>⇒</b> ตรวจซ้ำ <b>⇒</b> <b>sign-off</b> <b>⇒</b> ออก <b>PDF report พร้อมลายเซ็น 2 ฝ่าย + QR verify</b> ครบในขั้นตอนเดียว.
+        </p>
+        <div class="hero-ctas reveal d3">
+          <a href="/?utm_source=landing3d&utm_campaign=trial" class="btn btn-gold">🔑 ทดลองฟรี 30 วัน</a>
+          <a href="#workflow" class="btn btn-ghost">ดูวิธีใช้งาน ↓</a>
+        </div>
+        <div class="hero-meta reveal d4">
+          <span>ฟรี 30 วัน · ไม่มีลายน้ำ</span>
+          <span>ไม่ต้องใส่บัตรเครดิต</span>
+          <span>เริ่ม ฿590/เดือน</span>
+        </div>
+      </div>
+
+      <div class="hero-scene reveal d2">
+        <div class="phone" id="heroPhone">
+          <img src="assets/img/marketing/03-mobile-home-welcome.jpg" alt="หน้าจอ PiChang Inspect — Welcome">
+          <div class="reflect"></div>
+        </div>
+        <div class="kpi-card k1">
+          <div class="label">ผ่านการตรวจ</div>
+          <div class="val">100%</div>
+          <div class="sub">2 ลายเซ็น + QR · ทุกห้อง</div>
+        </div>
+        <div class="kpi-card k2">
+          <div class="label">Defect Tracking</div>
+          <div class="val">7</div>
+          <div class="sub">สถานะ workflow ครบ</div>
+        </div>
+        <div class="kpi-card k3">
+          <div class="label">เริ่มต้น</div>
+          <div class="val">฿590</div>
+          <div class="sub">/ เดือน</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ────────────────────────────────────────────────────────────
+     PAIN POINTS — 3D arc of cards
+     ──────────────────────────────────────────────────────────── -->
+<section class="pain">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow reveal">ทำไมต้องเปลี่ยน</span>
+      <h2 class="reveal d1">ตรวจรับห้องด้วย Excel + LINE<br>= เสียเวลา + ของหาย</h2>
+      <p class="reveal d2">ทุกคนที่ตรวจรับห้องเจอ pattern เดียวกัน — แก้แล้วลืม, ส่งรูปกลับไปกลับมา, รายงานไม่เป็นมาตรฐาน. เราออกแบบมาเพื่อแก้ 3 จุดนี้.</p>
+    </div>
+    <div class="pain-grid">
+      <div class="pain-card reveal d1">
+        <div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M9 14h2M9 18h6"/></svg></div>
+        <h3>Defect หาย / ลืมแก้</h3>
+        <p>รูปและ defect กระจัดกระจายใน LINE group, Drive, โน้ตของแต่ละคน. ผู้รับเหมาแก้แล้วลืมบอก, ผู้ตรวจไม่รู้ว่าตรวจซ้ำเมื่อไหร่.</p>
+      </div>
+      <div class="pain-card reveal d2">
+        <div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18 18 3a2 2 0 1 1 3 3L6 21H3z"/><path d="M14 7l3 3"/></svg></div>
+        <h3>ลายเซ็นเก็บไม่ครบ</h3>
+        <p>รับงานเสร็จต้องวิ่งหาเซ็นผู้ส่งมอบ + ผู้รับมอบ + พยาน. กระดาษหาย, สแกนซ้ำ, ผู้รับเหมาเถียงทีหลังว่าไม่ได้เซ็น.</p>
+      </div>
+      <div class="pain-card reveal d3">
+        <div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="14" x2="15" y2="14"/></svg></div>
+        <h3>รายงานไม่เป็นมาตรฐาน</h3>
+        <p>ทุกคนทำ format ตัวเอง. ลูกค้าได้รายงานไม่เหมือนกัน. ภาพประกอบบาง defect มี บางอันไม่มี. ดูไม่มืออาชีพ.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ────────────────────────────────────────────────────────────
+     WORKFLOW — sticky phone + scrolling steps
+     ──────────────────────────────────────────────────────────── -->
+<section id="workflow" class="workflow">
+  <div class="wrap">
+    <div class="shead" style="text-align:left;margin-bottom:40px">
+      <span class="eyebrow reveal">Workflow ครบในที่เดียว</span>
+      <h2 class="reveal d1" style="max-width:680px">จาก inspection<br>ถึง sign-off <span class="serif-em">ในขั้นตอนเดียว</span></h2>
+    </div>
+    <div class="workflow-rail">
+      <div class="workflow-steps">
+        <div class="step reveal d1"><div class="n">1</div><div><h3>ตรวจห้องบนมือถือ</h3><p>เปิดแอป → เลือกห้อง → ทำ checklist ทุก item (Pass / Fail / N/A). Photo + comment ติด defect ได้ทันที.</p></div></div>
+        <div class="step reveal d2"><div class="n">2</div><div><h3>บันทึก defect 7 สถานะ</h3><p>open → assigned → in_progress → fixed → closed / rejected / accepted_with_condition. ผูกกับห้องและรอบตรวจ.</p></div></div>
+        <div class="step reveal d3"><div class="n">3</div><div><h3>ส่งให้ผู้รับเหมาแก้</h3><p>Share link ให้ผู้รับเหมาดู defect รายการของห้องตัวเอง อัปโหลดรูปก่อน/หลังการแก้ได้.</p></div></div>
+        <div class="step reveal d4"><div class="n">4</div><div><h3>ตรวจซ้ำ — Multi-round</h3><p>รอบที่ 2, 3 → Final inspection. Carry forward defect ที่ยังไม่ผ่านอัตโนมัติ. History ครบทุกรอบ.</p></div></div>
+        <div class="step reveal d4"><div class="n">5</div><div><h3>Sign-off + ออก PDF</h3><p>ลายเซ็นดิจิทัล 2 ฝ่าย (ผู้ส่งมอบ + ผู้รับมอบ) + พยาน → PDF report พร้อม QR verify โลโก้บริษัทคุณ.</p></div></div>
+      </div>
+      <div class="workflow-stage">
+        <div class="workflow-phone">
+          <img src="assets/img/marketing/04-mobile-room-list.jpg" alt="หน้าจอ PiChang Inspect — Room list">
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ────────────────────────────────────────────────────────────
+     FEATURES — 6-card 3D grid
+     ──────────────────────────────────────────────────────────── -->
+<section id="features" class="features">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow reveal">ฟีเจอร์หลัก</span>
+      <h2 class="reveal d1">ครบทุก step ของ <span class="serif-em">handover</span></h2>
+      <p class="reveal d2">ไม่ใช่แอปตรวจอย่างเดียว — เป็น workflow ตั้งแต่ตรวจครั้งแรกถึง sign-off จบงาน.</p>
+    </div>
+    <div class="feat-grid">
+      <div class="feat-card reveal d1">
+        <div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><polyline points="21 4 21 10 15 10"/></svg></div>
+        <h3>Multi-round inspection</h3>
+        <p>ตรวจรอบแรก → reinspect → Final. History ครบ. Carry-forward defect อัตโนมัติ.</p>
+      </div>
+      <div class="feat-card reveal d2">
+        <div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="14" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="M21 14l-5-5L5 20"/></svg></div>
+        <h3>Defect + รูปประกอบ</h3>
+        <p>7 สถานะ (open → fixed → closed) ติดรูปได้ ส่งให้ผู้รับเหมาแก้ผ่าน link.</p>
+      </div>
+      <div class="feat-card reveal d3">
+        <div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="15" y2="17"/></svg></div>
+        <h3>PDF report มืออาชีพ</h3>
+        <p>ลายเซ็นผู้ส่งมอบ + ผู้รับมอบ + พยาน ในไฟล์เดียว มี QR verify โลโก้บริษัทคุณได้.</p>
+      </div>
+      <div class="feat-card reveal d1">
+        <div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><line x1="10" y1="18" x2="14" y2="18"/></svg></div>
+        <h3>Mobile + LINE first</h3>
+        <p>ใช้บน iPhone Safari + LINE in-app browser + Android Chrome. Offline queue ภาพไม่หายแม้เน็ตหลุด.</p>
+      </div>
+      <div class="feat-card reveal d2">
+        <div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></div>
+        <h3>Share link + QR verify</h3>
+        <p>ส่ง link ลูกค้าดูแบบ read-only. สแกน QR ตรวจสอบลายเซ็นเป็นของจริง.</p>
+      </div>
+      <div class="feat-card reveal d3">
+        <div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/></svg></div>
+        <h3>Multi-tenant + โลโก้</h3>
+        <p>แต่ละบริษัทมีพื้นที่แยกใน Firestore ใส่โลโก้ + ชื่อบริษัทใน PDF + UI ของคุณเอง.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ────────────────────────────────────────────────────────────
+     CASE STUDY — Anvinest
+     ──────────────────────────────────────────────────────────── -->
+<section id="case" class="case">
+  <div class="wrap">
+    <div class="case-card reveal">
+      <div class="case-eyebrow">Case Study · ลูกค้าทดสอบของเรา</div>
+      <h2><span class="serif-em">Anvinest</span> Development Partners</h2>
+      <p class="lead">เราใช้ระบบกับลูกค้าทดสอบรายแรกใน production จริง — multi-tenant isolation, audit log, role permissions ทำงานครบทุกฟังก์ชัน.</p>
+      <div class="case-stats">
+        <div class="stat reveal d1"><div class="num">04</div><span class="lbl">ห้องตรวจครบ</span></div>
+        <div class="stat reveal d2"><div class="num">60</div><span class="lbl">รายการ Pass</span></div>
+        <div class="stat reveal d3"><div class="num">100%</div><span class="lbl">PDF ออกครบ</span></div>
+        <div class="stat reveal d4"><div class="num">02</div><span class="lbl">ลายเซ็น + QR</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ────────────────────────────────────────────────────────────
+     PRICING — 3 tier 3D cards
+     ──────────────────────────────────────────────────────────── -->
+<section id="pricing" class="pricing">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow reveal">ราคา</span>
+      <h2 class="reveal d1">เริ่ม<span class="serif-em">ฟรี 30 วัน</span> · จ่ายเมื่อมั่นใจ</h2>
+      <p class="reveal d2">ไม่ต้องใส่บัตรเครดิต. ทดลองทำ handover จริงให้จบรอบก่อน. ถ้าถูกใจ ค่อยจ่าย ฿590 ผ่าน PromptPay หรือโอนธนาคาร.</p>
+    </div>
+    <div class="price-grid">
+      <div class="price-card reveal d1">
+        <div class="p-name">Free</div>
+        <div class="p-tag">ลองดูก่อนตัดสินใจ</div>
+        <div class="p-amount">฿0</div>
+        <div class="p-period">5 inspection events ตลอดชีพ</div>
+        <ul class="p-list">
+          <li>ตรวจห้องจริง 5 ครั้ง</li>
+          <li>PDF report (มีลายน้ำ)</li>
+          <li>Defect + ภาพประกอบ</li>
+          <li>ลายเซ็น 2 ฝ่าย</li>
+          <li class="mute">โลโก้บริษัท</li>
+          <li class="mute">Multi-round</li>
+        </ul>
+        <a href="/?utm_source=landing3d&utm_campaign=free" class="btn btn-ghost p-cta">เริ่มใช้ฟรี</a>
+      </div>
+
+      <div class="price-card feat reveal d2">
+        <div class="p-name">Solo</div>
+        <div class="p-tag">สำหรับฟรีแลนซ์ตรวจรับห้อง</div>
+        <div class="p-amount">฿590</div>
+        <div class="p-period">ต่อเดือน · หรือ ฿5,900/ปี (ประหยัด 2 เดือน)</div>
+        <ul class="p-list">
+          <li><b>25 inspection events / เดือน</b></li>
+          <li>PDF report ปลอดลายน้ำ</li>
+          <li>โลโก้บริษัทใน PDF</li>
+          <li>Multi-round inspection</li>
+          <li>Defect tagging + assignment</li>
+          <li>Share link + QR verify</li>
+          <li>Storage 2 GB</li>
+        </ul>
+        <a href="/?utm_source=landing3d&utm_campaign=trial_solo" class="btn btn-gold p-cta">เริ่มทดลองฟรี 30 วัน</a>
+      </div>
+
+      <div class="price-card reveal d3">
+        <div class="p-name">Enterprise</div>
+        <div class="p-tag">บริษัทอสังหาฯ · PM · ผู้รับเหมา</div>
+        <div class="p-amount">฿2,990</div>
+        <div class="p-period">เริ่มต้น · สำหรับ 5 คน</div>
+        <ul class="p-list">
+          <li>ทุกอย่างของ Solo</li>
+          <li>5+ ผู้ใช้พร้อมกัน</li>
+          <li>Manager dashboard</li>
+          <li>User management</li>
+          <li>Audit log + roles</li>
+          <li>Onboarding + ฝึกอบรม</li>
+          <li>Priority support</li>
+        </ul>
+        <a href="https://line.me/R/ti/p/@037phvik" target="_blank" rel="noopener" class="btn btn-ghost p-cta">ติดต่อ LINE</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ────────────────────────────────────────────────────────────
+     FINAL CTA — orbiting depth
+     ──────────────────────────────────────────────────────────── -->
+<section class="final">
+  <div class="orbit"></div>
+  <div class="orbit r2"></div>
+  <div class="wrap" style="position:relative;z-index:2">
+    <span class="eyebrow reveal">เริ่มวันนี้</span>
+    <h2 class="reveal d1" style="margin-top:18px">ทดลองฟรี 30 วัน — <span class="serif-em">ออก PDF จริง</span> ในรอบเดียว</h2>
+    <p class="lead reveal d2">ไม่ต้องใส่บัตรเครดิต · admin อนุมัติให้ภายใน 24 ชม. · ยกเลิกเมื่อไหร่ก็ได้.</p>
+    <div class="final-ctas reveal d3" style="margin-top:36px">
+      <a href="/?utm_source=landing3d&utm_campaign=final_cta" class="btn btn-gold">🔑 เริ่มทดลองฟรี 30 วัน</a>
+      <a href="https://line.me/R/ti/p/@037phvik" target="_blank" rel="noopener" class="btn btn-line">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63h-1.756v1.125h1.756c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63h2.386c.346 0 .627.285.627.63 0 .349-.281.63-.63.63h-1.755v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63.346 0 .628.285.628.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.282.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314"/></svg>
+        ทักทาย LINE — @037phvik
+      </a>
+      <a href="pricing.html" class="btn btn-ghost">ดูราคาทั้งหมด</a>
+    </div>
+  </div>
+</section>
+
+<!-- ────────────────────────────────────────────────────────────
+     FOOTER
+     ──────────────────────────────────────────────────────────── -->
+<footer>
+  <div class="wrap">
+    <div class="fbrand">PiChang Inspect <span class="dot">·</span> <span class="fsub">by BuildFlow</span></div>
+    <div style="font-size:13px">ระบบตรวจรับมอบห้องสำหรับมืออาชีพ · ออกแบบในประเทศไทย</div>
+    <div class="flinks">
+      <a href="/?utm_source=landing3d&utm_campaign=trial">เข้าสู่ระบบ</a> ·
+      <a href="pricing.html">ราคา</a> ·
+      <a href="https://line.me/R/ti/p/@037phvik" target="_blank" rel="noopener" style="color:#06C755">LINE OA</a> ·
+      <a href="mailto:phoohats@gmail.com">Email</a>
+    </div>
+    <div class="copy">© 2026 PiChang Inspect · by BuildFlow. All rights reserved.</div>
+  </div>
+</footer>
+
+<script>
+/* ================================================================
+   SCROLL-DRIVEN REVEALS + HERO PARALLAX
+   ================================================================ */
+(function(){
+  // Reveal-on-scroll via IntersectionObserver
+  const obs = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (e.isIntersecting) {
+        e.target.classList.add('in');
+        obs.unobserve(e.target);
+      }
+    }
+  }, { threshold: 0.12, rootMargin: '0px 0px -8% 0px' });
+
+  document.querySelectorAll('.reveal').forEach(el => obs.observe(el));
+
+  // Hero phone subtle mouse parallax (desktop only)
+  const phone = document.getElementById('heroPhone');
+  if (phone && matchMedia('(min-width: 1025px)').matches) {
+    let raf = null;
+    document.addEventListener('mousemove', (e) => {
+      if (raf) cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const rx = ((e.clientY / innerHeight) - 0.5) * 6;
+        const ry = ((e.clientX / innerWidth) - 0.5) * -10;
+        phone.style.transform = `rotateY(${-16 + ry}deg) rotateX(${6 + rx}deg) translateZ(40px)`;
+      });
+    });
+  }
+})();
+</script>
+
+</body>
+</html>

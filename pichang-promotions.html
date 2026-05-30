@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PiChang Inspect — Promotions & Plans</title>
+<meta name="description" content="Free for 30 days, no credit card. Keep the free plan forever, or scale to Solo and Enterprise as your team grows." />
+
+<!-- Tailwind Play CDN -->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- React 18 + ReactDOM + Babel standalone (pinned) -->
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+<!-- Framer Motion (UMD) -->
+<script src="https://unpkg.com/framer-motion@11.11.17/dist/framer-motion.js"></script>
+<script>window.Motion = window.FramerMotion || window.Motion;</script>
+
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Barlow:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          heading: ["'Instrument Serif'", "serif"],
+          body: ["'Barlow'", "sans-serif"],
+        },
+        borderRadius: { DEFAULT: "9999px" },
+      },
+    },
+  };
+</script>
+
+<style>
+  html, body { background: #000; margin: 0; }
+
+  .liquid-glass {
+    background: rgba(255, 255, 255, 0.01);
+    background-blend-mode: luminosity;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    border: none;
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.1);
+    position: relative;
+    overflow: hidden;
+  }
+  .liquid-glass::before {
+    content: "";
+    position: absolute; inset: 0;
+    border-radius: inherit;
+    padding: 1.4px;
+    background: linear-gradient(180deg,
+      rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.15) 20%,
+      rgba(255,255,255,0) 40%, rgba(255,255,255,0) 60%,
+      rgba(255,255,255,0.15) 80%, rgba(255,255,255,0.45) 100%);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude;
+    pointer-events: none;
+  }
+  .liquid-glass-strong {
+    background: rgba(255, 255, 255, 0.01);
+    background-blend-mode: luminosity;
+    backdrop-filter: blur(50px);
+    -webkit-backdrop-filter: blur(50px);
+    border: none;
+    box-shadow: 4px 4px 4px rgba(0,0,0,0.05), inset 0 1px 1px rgba(255,255,255,0.15);
+    position: relative; overflow: hidden;
+  }
+  .liquid-glass-strong::before {
+    content: ""; position: absolute; inset: 0;
+    border-radius: inherit; padding: 1.4px;
+    background: linear-gradient(180deg,
+      rgba(255,255,255,0.5) 0%, rgba(255,255,255,0.2) 20%,
+      rgba(255,255,255,0) 40%, rgba(255,255,255,0) 60%,
+      rgba(255,255,255,0.2) 80%, rgba(255,255,255,0.5) 100%);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude;
+    pointer-events: none;
+  }
+  ::-webkit-scrollbar { width: 0; background: transparent; }
+</style>
+</head>
+<body class="font-body text-white">
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react">
+const { useEffect, useRef, useState } = React;
+const FM = window.Motion || window.FramerMotion || {};
+const motion = FM.motion;
+
+const _origError = console.error;
+console.error = function (...args) {
+  const f = args[0];
+  if (typeof f === "string" && f.indexOf('unique "key"') !== -1) return;
+  _origError.apply(console, args);
+};
+
+const HERO_VIDEO =
+  "https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260418_080021_d598092b-c4c2-4e53-8e46-94cf9064cd50.mp4";
+const PLANS_VIDEO =
+  "https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260418_094631_d30ab262-45ee-4b7d-99f3-5d5848c8ef13.mp4";
+
+const LINE_OA = "https://line.me/R/ti/p/@037phvik";
+
+/* ── Icons ── */
+function ArrowUpRight({ className }) {
+  return (<svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7" /><path d="M7 7h10v10" /></svg>);
+}
+function Check({ className }) {
+  return (<svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>);
+}
+function ClockIcon({ className }) {
+  return (<svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>);
+}
+function InfinityIcon({ className }) {
+  return (<svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 12c-2-2.7-4-4-6-4a4 4 0 0 0 0 8c2 0 4-1.3 6-4Zm0 0c2 2.7 4 4 6 4a4 4 0 0 0 0-8c-2 0-4 1.3-6 4Z" /></svg>);
+}
+
+/* ── FadingVideo (rAF crossfade, manual loop) ── */
+function FadingVideo({ src, className, style }) {
+  const ref = useRef(null), rafRef = useRef(null), fadingOutRef = useRef(false);
+  useEffect(() => {
+    const video = ref.current; if (!video) return;
+    const FADE_MS = 500, LEAD = 0.55;
+    const fadeTo = (target, duration = FADE_MS) => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      const start = performance.now();
+      const from = parseFloat(video.style.opacity || "0") || 0;
+      const delta = target - from; if (delta === 0) return;
+      const tick = (now) => {
+        const t = Math.min(1, (now - start) / duration);
+        video.style.opacity = String(from + delta * t);
+        if (t < 1) rafRef.current = requestAnimationFrame(tick); else rafRef.current = null;
+      };
+      rafRef.current = requestAnimationFrame(tick);
+    };
+    const onLoaded = () => { video.style.opacity = "0"; const p = video.play(); if (p && p.catch) p.catch(()=>{}); fadingOutRef.current = false; fadeTo(1); };
+    const onTime = () => { if (fadingOutRef.current) return; const r = video.duration - video.currentTime; if (r <= LEAD && r > 0) { fadingOutRef.current = true; fadeTo(0); } };
+    const onEnded = () => { if (rafRef.current) cancelAnimationFrame(rafRef.current); video.style.opacity = "0"; setTimeout(() => { video.currentTime = 0; const p = video.play(); if (p && p.catch) p.catch(()=>{}); fadingOutRef.current = false; fadeTo(1); }, 100); };
+    video.style.opacity = "0";
+    video.addEventListener("loadeddata", onLoaded);
+    video.addEventListener("timeupdate", onTime);
+    video.addEventListener("ended", onEnded);
+    return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current); video.removeEventListener("loadeddata", onLoaded); video.removeEventListener("timeupdate", onTime); video.removeEventListener("ended", onEnded); };
+  }, []);
+  return (<video ref={ref} src={src} autoPlay muted playsInline preload="auto" className={className} style={{ opacity: 0, ...(style || {}) }} />);
+}
+
+/* ── BlurText (word-by-word blur-in) ── */
+function BlurText({ text, className }) {
+  const ref = useRef(null); const [show, setShow] = useState(false);
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { setShow(true); io.disconnect(); } }), { threshold: 0.1 });
+    io.observe(el); return () => io.disconnect();
+  }, []);
+  return (
+    <p ref={ref} className={className} style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", rowGap: "0.1em" }}>
+      {text.split(" ").map((w, i) => (
+        <motion.span key={i}
+          initial={{ filter: "blur(10px)", opacity: 0, y: 50 }}
+          animate={show ? { filter: ["blur(10px)", "blur(5px)", "blur(0px)"], opacity: [0, 0.5, 1], y: [50, -5, 0] } : {}}
+          transition={{ duration: 0.7, times: [0, 0.5, 1], ease: "easeOut", delay: (i * 100) / 1000 }}
+          style={{ display: "inline-block", marginRight: "0.28em" }}>
+          {w}
+        </motion.span>
+      ))}
+    </p>
+  );
+}
+
+const blurUp = (delay) => ({
+  initial: { filter: "blur(10px)", opacity: 0, y: 20 },
+  animate: { filter: "blur(0px)", opacity: 1, y: 0 },
+  transition: { duration: 0.7, ease: "easeOut", delay },
+});
+
+/* ── Navbar ── */
+function Navbar() {
+  return (
+    <nav className="fixed top-4 left-0 right-0 z-50 px-8 lg:px-16">
+      <div className="flex items-center justify-between">
+        <a href="pichang-home.html" className="liquid-glass rounded-full w-12 h-12 flex items-center justify-center">
+          <span className="font-heading italic text-white text-2xl leading-none lowercase">p</span>
+        </a>
+        <div className="hidden lg:flex liquid-glass rounded-full px-1.5 py-1.5 items-center gap-1">
+          <a href="pichang-home.html" className="px-3 py-2 text-sm font-medium text-white/90 font-body hover:text-white transition-colors">Home</a>
+          <a href="#plans" className="px-3 py-2 text-sm font-medium text-white/90 font-body hover:text-white transition-colors">Plans</a>
+          <a href="pichang-compare.html" className="px-3 py-2 text-sm font-medium text-white/90 font-body hover:text-white transition-colors">Compare</a>
+          <a href={LINE_OA} target="_blank" rel="noopener" className="px-3 py-2 text-sm font-medium text-white/90 font-body hover:text-white transition-colors">Contact</a>
+          <a href="#plans" className="ml-1 inline-flex items-center gap-1 bg-white text-black rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap hover:bg-white/90 transition-colors">
+            Choose a plan <ArrowUpRight className="h-4 w-4" />
+          </a>
+        </div>
+        <div className="w-12 h-12" aria-hidden="true" />
+      </div>
+    </nav>
+  );
+}
+
+/* ── Hero ── */
+function Hero() {
+  return (
+    <section className="relative h-screen min-h-[680px] w-full overflow-hidden bg-black">
+      <FadingVideo src={HERO_VIDEO} className="absolute left-1/2 top-0 -translate-x-1/2 object-cover object-top z-0" style={{ width: "120%", height: "120%" }} />
+      <div className="relative z-10 flex flex-col h-full">
+        <div className="flex-1 flex flex-col items-center justify-center text-center pt-24 px-4">
+          <motion.div {...blurUp(0.4)} className="liquid-glass rounded-full inline-flex items-center gap-2 pl-1.5 pr-3 py-1.5">
+            <span className="bg-white text-black rounded-full px-3 py-1 text-xs font-semibold">30 Days</span>
+            <span className="text-sm text-white/90">Free trial — no credit card, no watermark</span>
+          </motion.div>
+
+          <BlurText text="Pick Your Plan, Start Free" className="mt-6 text-6xl md:text-7xl lg:text-[5.5rem] font-heading italic text-white leading-[0.8] max-w-2xl tracking-[-4px]" />
+
+          <motion.p {...blurUp(0.8)} className="mt-4 text-sm md:text-base text-white max-w-2xl font-body font-light leading-tight">
+            Try every feature free for 30 days — no watermark, no card. Keep the free plan forever,
+            or scale to Solo and Enterprise as your team grows.
+          </motion.p>
+
+          <motion.div {...blurUp(1.1)} className="flex items-center gap-6 mt-6">
+            <a href="#plans" className="liquid-glass-strong rounded-full inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white hover:bg-white/5 transition-colors">
+              Choose a plan <ArrowUpRight className="h-5 w-5" />
+            </a>
+            <a href="#plans" className="inline-flex items-center gap-2 text-sm font-medium text-white">
+              See all plans ↓
+            </a>
+          </motion.div>
+
+          <motion.div {...blurUp(1.3)} className="flex items-stretch gap-4 mt-8">
+            <div className="liquid-glass rounded-[1.25rem] p-5 w-[220px] flex flex-col justify-between">
+              <ClockIcon className="w-7 h-7 text-white" />
+              <div>
+                <div className="font-heading italic text-white text-4xl tracking-[-1px] leading-none">30 Days</div>
+                <div className="text-xs text-white font-body font-light mt-2">Full trial, no credit card</div>
+              </div>
+            </div>
+            <div className="liquid-glass rounded-[1.25rem] p-5 w-[220px] flex flex-col justify-between">
+              <InfinityIcon className="w-7 h-7 text-white" />
+              <div>
+                <div className="font-heading italic text-white text-4xl tracking-[-1px] leading-none">฿0</div>
+                <div className="text-xs text-white font-body font-light mt-2">Free plan, kept forever</div>
+              </div>
+            </div>
+          </motion.div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ── Promotion plans ── */
+const PLANS = [
+  {
+    name: "Free", tagline: "Try it before you commit",
+    price: "฿0", period: "forever",
+    features: ["5 inspection events (lifetime)", "Watermarked PDF report", "Defect tracking + photos", "2-party signatures"],
+    cta: { label: "Start Free", href: "/?utm_source=promo&utm_campaign=free" },
+    featured: false,
+  },
+  {
+    name: "Solo", tagline: "For freelance inspectors",
+    price: "฿490", oldPrice: "฿590", period: "/ month",
+    badge: "Most popular",
+    features: ["25 inspection events / month", "No-watermark PDF + your logo", "Multi-round inspection", "Defect assignment + notify", "Share link + QR verify", "2 GB storage"],
+    cta: { label: "Start 30-Day Free Trial", href: "/?utm_source=promo&utm_campaign=trial_solo" },
+    featured: true,
+  },
+  {
+    name: "Enterprise", tagline: "For developers, PM & QC teams",
+    price: "฿1,990", oldPrice: "฿2,990", period: "/ month",
+    features: ["Everything in Solo", "5+ concurrent users", "Manager dashboard", "User management + roles", "Audit log + permissions", "Onboarding + priority support"],
+    cta: { label: "Talk to Us", href: LINE_OA },
+    featured: false,
+  },
+];
+
+function PlanCard({ plan, delay }) {
+  const featuredStyle = plan.featured
+    ? { boxShadow: "inset 0 0 0 1.5px rgba(212,175,55,0.55), 0 24px 70px -24px rgba(212,175,55,0.30)" }
+    : {};
+  return (
+    <motion.div
+      initial={{ filter: "blur(10px)", opacity: 0, y: 20 }}
+      whileInView={{ filter: "blur(0px)", opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.25 }}
+      transition={{ duration: 0.7, ease: "easeOut", delay }}
+      className="liquid-glass rounded-[1.25rem] p-6 min-h-[480px] flex flex-col"
+      style={featuredStyle}
+    >
+      {/* Header */}
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h3 className="font-heading italic text-white text-3xl md:text-4xl tracking-[-1px] leading-none">{plan.name}</h3>
+          <p className="mt-1.5 text-xs text-white/70 font-body font-light">{plan.tagline}</p>
+        </div>
+        {plan.badge && (
+          <span className="liquid-glass rounded-full px-3 py-1 text-[11px] text-white/90 font-body whitespace-nowrap" style={{ color: "#F1CF63" }}>
+            {plan.badge}
+          </span>
+        )}
+      </div>
+
+      {/* Price (with optional struck-through original price = discount) */}
+      <div className="mt-5">
+        {plan.oldPrice && (
+          <div className="flex items-center gap-2 mb-1">
+            <span className="line-through text-white/40 text-xl font-heading italic leading-none">{plan.oldPrice}</span>
+            <span className="liquid-glass rounded-full px-2.5 py-0.5 text-[10px] font-body whitespace-nowrap" style={{ color: "#F1CF63" }}>ลดราคา</span>
+          </div>
+        )}
+        <div className="flex items-end gap-1.5">
+          <span className="font-heading italic text-white text-5xl leading-none tracking-[-1px]">{plan.price}</span>
+          <span className="text-xs text-white/70 font-body font-light mb-1">{plan.period}</span>
+        </div>
+      </div>
+
+      {/* Features */}
+      <ul className="mt-6 space-y-2.5 flex-1">
+        {plan.features.map((f) => (
+          <li key={f} className="flex items-start gap-2.5 text-sm text-white/90 font-body font-light">
+            <Check className="h-4 w-4 mt-0.5 flex-shrink-0" style={{ color: "#F1CF63" }} />
+            <span>{f}</span>
+          </li>
+        ))}
+      </ul>
+
+      {/* CTA */}
+      <a
+        href={plan.cta.href}
+        {...(plan.cta.href.indexOf("http") === 0 ? { target: "_blank", rel: "noopener" } : {})}
+        className={
+          (plan.featured ? "liquid-glass-strong" : "liquid-glass") +
+          " rounded-full px-5 py-3 text-sm font-medium text-white text-center mt-6 hover:bg-white/5 transition-colors"
+        }
+      >
+        {plan.cta.label}
+      </a>
+    </motion.div>
+  );
+}
+
+function Plans() {
+  return (
+    <section id="plans" className="relative min-h-screen w-full overflow-hidden bg-black">
+      <FadingVideo src={PLANS_VIDEO} className="absolute inset-0 w-full h-full object-cover z-0" />
+      <div className="relative z-10 px-8 md:px-16 lg:px-20 pt-24 pb-16 flex flex-col min-h-screen">
+        <div className="mb-auto">
+          <motion.div {...blurUp(0)} className="text-sm font-body text-white/80 mb-6">// Plans</motion.div>
+          <motion.h2 {...blurUp(0.1)} className="font-heading italic text-white text-6xl md:text-7xl lg:text-[6rem] leading-[0.9] tracking-[-3px]">
+            Promotions<br />for every team
+          </motion.h2>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-16 items-stretch">
+          {PLANS.map((p, i) => <PlanCard key={p.name} plan={p} delay={i * 0.12} />)}
+        </div>
+
+        <motion.p {...blurUp(0.3)} className="mt-10 text-center text-xs text-white/60 font-body font-light">
+          All paid plans billed via PromptPay or bank transfer · Tax invoice available for companies · Cancel anytime.{" "}
+          <a href="pichang-compare.html" className="underline hover:text-white">See full comparison →</a>
+          <br />
+          <a href={LINE_OA} target="_blank" rel="noopener" className="underline" style={{ color: "#06C755" }}>วิธีใช้งาน / สอบถามขั้นตอน → แชต LINE พี่ช่าง</a>
+        </motion.p>
+      </div>
+    </section>
+  );
+}
+
+function App() {
+  return (
+    <div className="font-body text-white bg-black">
+      <Navbar />
+      <Hero />
+      <Plans />
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>

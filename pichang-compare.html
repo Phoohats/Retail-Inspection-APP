@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PiChang Inspect — Compare Plans</title>
+<meta name="description" content="Compare every plan, feature, and limit — then pick what fits your team. Free, Solo, and Enterprise." />
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/framer-motion@11.11.17/dist/framer-motion.js"></script>
+<script>window.Motion = window.FramerMotion || window.Motion;</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Almarai:wght@300;400;700;800&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet" />
+
+<script>
+  tailwind.config = {
+    theme: { extend: {
+      colors: { primary: "#DEDBC8" },
+      fontFamily: { serif: ['"Instrument Serif"', "serif"] },
+    } },
+  };
+</script>
+
+<style>
+  * { font-family: 'Almarai', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif; }
+  html, body { background: #000; margin: 0; }
+  ::-webkit-scrollbar { width: 0; background: transparent; }
+
+  /* Liquid glass (small accents, e.g. icon circle) */
+  .liquid-glass {
+    background: rgba(255,255,255,0.02); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+    border: none; box-shadow: inset 0 1px 1px rgba(255,255,255,0.1); position: relative; overflow: hidden;
+  }
+  .liquid-glass::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.2px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.4) 0%, rgba(255,255,255,0.1) 30%, rgba(255,255,255,0) 50%, rgba(255,255,255,0.1) 70%, rgba(255,255,255,0.4) 100%);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none;
+  }
+
+  /* Noise textures (fractal feTurbulence) */
+  .noise-overlay {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 220px 220px;
+  }
+  .bg-noise {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3C/svg%3E");
+    background-size: 200px 200px;
+  }
+</style>
+</head>
+<body style="background:#000">
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react">
+const { useRef } = React;
+const FM = window.Motion || window.FramerMotion || {};
+const motion = FM.motion;
+const useInView = FM.useInView;
+const useScroll = FM.useScroll;
+const useTransform = FM.useTransform;
+
+/* Suppress benign framer-motion list-key dev warnings (per spec note). */
+const _origError = console.error;
+console.error = function (...args) {
+  const f = args[0];
+  if (typeof f === "string" && f.indexOf('unique "key"') !== -1) return;
+  _origError.apply(console, args);
+};
+
+const CREAM = "#E1E0CC";
+const LINE_OA = "https://line.me/R/ti/p/@037phvik";
+const EASE = [0.16, 1, 0.3, 1];
+
+/* ── Icons ── */
+function ArrowRight({ className, style }) {
+  return (<svg className={className} style={style} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>);
+}
+function Check({ className }) {
+  return (<svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>);
+}
+
+/* ── WordsPullUp: words slide up, staggered, on in-view ── */
+function WordsPullUp({ text, className, style, showAsterisk }) {
+  const ref = useRef(null);
+  const inView = useInView ? useInView(ref, { once: true }) : true;
+  const words = text.split(" ");
+  return (
+    <span ref={ref} className={className} style={{ display: "inline-block", ...(style || {}) }}>
+      {words.map((w, i) => (
+        <motion.span key={i} style={{ display: "inline-block", position: "relative" }}
+          initial={{ y: 20, opacity: 0 }}
+          animate={inView ? { y: 0, opacity: 1 } : {}}
+          transition={{ delay: i * 0.08, duration: 0.6, ease: EASE }}>
+          {w}{i < words.length - 1 ? " " : ""}
+          {showAsterisk && i === words.length - 1 && (
+            <sup style={{ position: "absolute", top: "0.65em", right: "-0.3em", fontSize: "0.31em" }}>*</sup>
+          )}
+        </motion.span>
+      ))}
+    </span>
+  );
+}
+
+/* ── WordsPullUpMultiStyle: per-segment className, word-staggered ── */
+function WordsPullUpMultiStyle({ segments, className, style }) {
+  const ref = useRef(null);
+  const inView = useInView ? useInView(ref, { once: true }) : true;
+  const words = [];
+  segments.forEach((seg) => seg.text.split(" ").forEach((w) => words.push({ w, cls: seg.className })));
+  return (
+    <span ref={ref} className={className} style={{ display: "inline-flex", flexWrap: "wrap", justifyContent: "center", ...(style || {}) }}>
+      {words.map((it, i) => (
+        <motion.span key={i} className={it.cls} style={{ display: "inline-block", marginRight: "0.25em" }}
+          initial={{ y: 20, opacity: 0 }}
+          animate={inView ? { y: 0, opacity: 1 } : {}}
+          transition={{ delay: i * 0.08, duration: 0.6, ease: EASE }}>
+          {it.w}
+        </motion.span>
+      ))}
+    </span>
+  );
+}
+
+/* ── AnimatedLetter: scroll-linked per-character opacity reveal ── */
+function AnimatedLetter({ char, index, total, progress }) {
+  const start = Math.max(0, index / total - 0.1);
+  const end = Math.min(1, index / total + 0.05);
+  const opacity = useTransform ? useTransform(progress, [start, end], [0.2, 1]) : 1;
+  return <motion.span style={{ opacity }}>{char === " " ? " " : char}</motion.span>;
+}
+function ScrollRevealText({ text, className, style }) {
+  const ref = useRef(null);
+  const sc = useScroll ? useScroll({ target: ref, offset: ["start 0.8", "end 0.2"] }) : { scrollYProgress: 0 };
+  const chars = text.split("");
+  return (
+    <p ref={ref} className={className} style={style}>
+      {chars.map((c, i) => <AnimatedLetter key={i} char={c} index={i} total={chars.length} progress={sc.scrollYProgress} />)}
+    </p>
+  );
+}
+
+/* ── Navbar (PiChang links, prompt's hanging-pill style) ── */
+function Navbar() {
+  const items = [["Home", "pichang-home.html"], ["Features", "pichang-features.html"], ["Pricing", "pichang-promotions.html"], ["About", "pichang-about.html"]];
+  return (
+    <div className="absolute top-0 left-1/2 -translate-x-1/2 z-20 bg-black rounded-b-2xl md:rounded-b-3xl px-4 py-2 md:px-8">
+      <div className="flex items-center gap-3 sm:gap-6 md:gap-12 lg:gap-14">
+        {items.map(([label, href]) => (
+          <a key={label} href={href} className="text-[10px] sm:text-xs md:text-sm transition-colors"
+            style={{ color: "rgba(225,224,204,0.8)" }}
+            onMouseEnter={(e) => (e.currentTarget.style.color = CREAM)}
+            onMouseLeave={(e) => (e.currentTarget.style.color = "rgba(225,224,204,0.8)")}>
+            {label}
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ── SECTION 1: Hero ── */
+function Hero() {
+  return (
+    <section className="h-screen p-4 md:p-6">
+      <div className="relative w-full h-full rounded-2xl md:rounded-[2rem] overflow-hidden">
+        <video className="absolute inset-0 w-full h-full object-cover" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260405_170732_8a9ccda6-5cff-4628-b164-059c500a2b41.mp4" autoPlay loop muted playsInline preload="auto" />
+        <div className="noise-overlay absolute inset-0 opacity-[0.7] mix-blend-overlay pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/60 pointer-events-none" />
+
+        <Navbar />
+
+        <div className="absolute bottom-0 left-0 right-0 p-6 md:p-10">
+          <div className="grid grid-cols-12 gap-4 items-end">
+            <div className="col-span-12 lg:col-span-8">
+              <h1 className="font-medium leading-[0.85] tracking-[-0.07em] text-[26vw] sm:text-[24vw] md:text-[22vw] lg:text-[14vw] xl:text-[13vw]" style={{ color: CREAM }}>
+                <WordsPullUp text="Compare" showAsterisk />
+              </h1>
+            </div>
+            <div className="col-span-12 lg:col-span-4 flex flex-col gap-5">
+              <motion.p className="text-primary/70 text-xs sm:text-sm md:text-base" style={{ lineHeight: 1.2 }}
+                initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.5, duration: 0.8, ease: EASE }}>
+                Every PiChang plan in one place — Free, Solo, and Enterprise. See exactly what each one includes, where the limits are, and which one fits your team before you pay a baht.
+              </motion.p>
+              <motion.a href="pichang-promotions.html#plans"
+                initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.7, duration: 0.8, ease: EASE }}
+                className="group inline-flex items-center justify-between gap-2 hover:gap-3 transition-all bg-primary rounded-full pl-6 pr-1.5 py-1.5 w-fit text-black font-medium text-sm sm:text-base">
+                Choose a plan
+                <span className="bg-black rounded-full w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center transition-transform group-hover:scale-110">
+                  <ArrowRight className="w-4 h-4" style={{ color: CREAM }} />
+                </span>
+              </motion.a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ── SECTION 2: About / positioning ── */
+function About() {
+  return (
+    <section className="bg-black px-4 md:px-6 py-16 md:py-24">
+      <div className="bg-[#101010] rounded-2xl md:rounded-[2rem] max-w-6xl mx-auto px-6 py-16 md:py-24 text-center">
+        <div className="text-primary text-[10px] sm:text-xs tracking-widest uppercase mb-6">Choosing a plan</div>
+        <div className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl xl:text-7xl max-w-3xl mx-auto leading-[0.95] sm:leading-[0.9]" style={{ color: CREAM }}>
+          <WordsPullUpMultiStyle segments={[
+            { text: "PiChang Inspect is", className: "font-normal" },
+            { text: "built for the trade.", className: "italic font-serif text-primary/70" },
+            { text: "Compare every plan, feature, and limit — then pick what fits your team.", className: "font-normal" },
+          ]} />
+        </div>
+        <div className="mt-10 max-w-2xl mx-auto">
+          <ScrollRevealText
+            text="Free keeps you going forever with watermarked reports. Solo unlocks no-watermark PDFs, your own logo, and multi-round inspection. Enterprise adds a manager dashboard, roles, and an audit log for whole teams. Same engine, different ceilings."
+            className="text-xs sm:text-sm md:text-base" style={{ color: "#DEDBC8" }} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ── SECTION 3: Features → plan comparison cards ── */
+const PLAN_CARDS = [
+  {
+    num: "01", name: "Free", price: "฿0", period: "forever",
+    icon: "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260405_171918_4a5edc79-d78f-4637-ac8b-53c43c220606.png&w=1280&q=85",
+    items: ["5 inspection events (lifetime)", "Watermarked PDF report", "Defect tracking + photos", "2-party signatures"],
+    cta: { label: "Start free", href: "/?utm_source=compare&utm_campaign=free" },
+  },
+  {
+    num: "02", name: "Solo", price: "฿490", oldPrice: "฿590", period: "/ month",
+    icon: "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260405_171741_ed9845ab-f5b2-4018-8ce7-07cc01823522.png&w=1280&q=85",
+    items: ["25 inspection events / month", "No-watermark PDF + your logo", "Multi-round inspection", "Share link + QR verify"],
+    cta: { label: "Start 30-day trial", href: "/?utm_source=compare&utm_campaign=trial_solo" },
+  },
+  {
+    num: "03", name: "Enterprise", price: "฿1,990", oldPrice: "฿2,990", period: "/ month",
+    icon: "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260405_171809_f56666dc-c099-4778-ad82-9ad4f209567b.png&w=1280&q=85",
+    items: ["Everything in Solo", "5+ concurrent users", "Manager dashboard + roles", "Audit log + permissions"],
+    cta: { label: "Talk to us", href: LINE_OA },
+  },
+];
+
+function PlanCardItem({ card, idx }) {
+  return (
+    <motion.div className="bg-[#212121] rounded-2xl p-5 sm:p-6 flex flex-col"
+      initial={{ scale: 0.95, opacity: 0 }} whileInView={{ scale: 1, opacity: 1 }} viewport={{ once: true, margin: "-100px" }}
+      transition={{ duration: 0.7, delay: idx * 0.15, ease: [0.22, 1, 0.36, 1] }}>
+      <img src={card.icon} alt="" className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg object-cover" />
+      <div className="mt-5 flex items-baseline justify-between">
+        <h3 className="text-xl sm:text-2xl" style={{ color: CREAM }}>{card.name}</h3>
+        <span className="text-gray-500 text-xs">{card.num}</span>
+      </div>
+      {/* Price with optional struck original */}
+      <div className="mt-3">
+        {card.oldPrice && (
+          <span className="line-through text-gray-500 text-sm mr-2">{card.oldPrice}</span>
+        )}
+        <span className="text-3xl sm:text-4xl" style={{ color: CREAM }}>{card.price}</span>
+        <span className="text-gray-400 text-xs ml-1">{card.period}</span>
+        {card.oldPrice && <span className="ml-2 text-[10px] uppercase tracking-widest" style={{ color: "#9ec5a0" }}>ลดราคา</span>}
+      </div>
+      <ul className="mt-5 space-y-2.5 flex-1">
+        {card.items.map((it) => (
+          <li key={it} className="flex items-start gap-2.5 text-sm text-gray-400">
+            <Check className="w-4 h-4 mt-0.5 flex-shrink-0 text-primary" />
+            <span>{it}</span>
+          </li>
+        ))}
+      </ul>
+      <a href={card.cta.href} {...(card.cta.href.indexOf("http") === 0 ? { target: "_blank", rel: "noopener" } : {})}
+        className="mt-6 inline-flex items-center gap-2 text-sm text-primary hover:gap-3 transition-all">
+        {card.cta.label}
+        <ArrowRight className="w-4 h-4" style={{ transform: "rotate(-45deg)" }} />
+      </a>
+    </motion.div>
+  );
+}
+
+function Features() {
+  return (
+    <section className="min-h-screen bg-black px-4 md:px-6 py-20 md:py-28 relative overflow-hidden">
+      <div className="bg-noise absolute inset-0 opacity-[0.15] pointer-events-none" />
+      <div className="max-w-6xl mx-auto relative">
+        <div className="text-center mb-12 md:mb-16">
+          <div className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-normal">
+            <WordsPullUpMultiStyle segments={[
+              { text: "Studio-grade workflows for serious inspectors.", className: "text-primary" },
+              { text: "Built for the field. Priced for every team.", className: "text-gray-500" },
+            ]} />
+          </div>
+        </div>
+
+        {/* 4-col grid: 1 video card + 3 plan cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-2 md:gap-1 lg:h-[480px]">
+          {/* Video card */}
+          <motion.div className="relative rounded-2xl overflow-hidden min-h-[260px] lg:min-h-0"
+            initial={{ scale: 0.95, opacity: 0 }} whileInView={{ scale: 1, opacity: 1 }} viewport={{ once: true, margin: "-100px" }}
+            transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}>
+            <video className="absolute inset-0 w-full h-full object-cover" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260406_133058_0504132a-0cf3-4450-a370-8ea3b05c95d4.mp4" autoPlay loop muted playsInline preload="auto" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+            <div className="absolute bottom-0 left-0 right-0 p-5 sm:p-6 text-lg sm:text-xl" style={{ color: CREAM }}>
+              See PiChang in action.
+            </div>
+          </motion.div>
+
+          {PLAN_CARDS.map((c, i) => <PlanCardItem key={c.name} card={c} idx={i + 1} />)}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function App() {
+  return (
+    <div style={{ background: "#000" }}>
+      <Hero />
+      <About />
+      <Features />
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>

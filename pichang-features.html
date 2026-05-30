@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PiChang Inspect — Features</title>
+<meta name="description" content="Everything in one flow — inspect on mobile, track every defect, export a signed PDF with QR verify." />
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/framer-motion@11.11.17/dist/framer-motion.js"></script>
+<script>window.Motion = window.FramerMotion || window.Motion;</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Barlow:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+<script>
+  tailwind.config = {
+    theme: { extend: {
+      fontFamily: { heading: ["'Instrument Serif'", "serif"], body: ["'Barlow'", "sans-serif"] },
+      borderRadius: { DEFAULT: "9999px" },
+    } },
+  };
+</script>
+
+<style>
+  html, body { background: #000; margin: 0; }
+  .liquid-glass {
+    background: rgba(255,255,255,0.01); background-blend-mode: luminosity;
+    backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+    border: none; box-shadow: inset 0 1px 1px rgba(255,255,255,0.1);
+    position: relative; overflow: hidden;
+  }
+  .liquid-glass::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.4px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.15) 20%, rgba(255,255,255,0) 40%, rgba(255,255,255,0) 60%, rgba(255,255,255,0.15) 80%, rgba(255,255,255,0.45) 100%);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none;
+  }
+  ::-webkit-scrollbar { width: 0; background: transparent; }
+</style>
+</head>
+<body class="font-body text-white">
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react">
+const { useRef } = React;
+const FM = window.Motion || window.FramerMotion || {};
+const motion = FM.motion;
+const LINE_OA = "https://line.me/R/ti/p/@037phvik";
+
+function ArrowUpRight({ className }) {
+  return (<svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7" /><path d="M7 7h10v10" /></svg>);
+}
+
+/* Shared nav (consistent across all sub-pages) */
+function Navbar({ active }) {
+  const link = (label, href) =>
+    <a key={label} href={href} className={"px-3 py-2 text-sm font-medium font-body transition-colors " + (active === label ? "text-white" : "text-white/90 hover:text-white")}>{label}</a>;
+  return (
+    <nav className="fixed top-4 left-0 right-0 z-50 px-8 lg:px-16">
+      <div className="flex items-center justify-between">
+        <a href="pichang-home.html" className="liquid-glass rounded-full w-12 h-12 flex items-center justify-center">
+          <span className="font-heading italic text-white text-2xl leading-none lowercase">p</span>
+        </a>
+        <div className="hidden lg:flex liquid-glass rounded-full px-1.5 py-1.5 items-center gap-1">
+          {link("Home", "pichang-home.html")}
+          {link("Features", "pichang-features.html")}
+          {link("Pricing", "pichang-promotions.html")}
+          {link("About", "pichang-about.html")}
+          <a href="pichang-promotions.html#plans" className="ml-1 inline-flex items-center gap-1 bg-white text-black rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap hover:bg-white/90 transition-colors">
+            Choose a plan <ArrowUpRight className="h-4 w-4" />
+          </a>
+        </div>
+        <div className="w-12 h-12" aria-hidden="true" />
+      </div>
+    </nav>
+  );
+}
+
+/* Page intro header */
+function PageHero() {
+  return (
+    <section className="bg-black pt-40 md:pt-52 pb-6 px-6 overflow-hidden text-center relative">
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(255,255,255,0.04)_0%,_transparent_70%)]" />
+      <motion.div className="relative" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
+        <div className="text-white/40 text-sm tracking-widest uppercase mb-5">// Features</div>
+      </motion.div>
+      <motion.h1 className="relative text-5xl md:text-7xl lg:text-8xl text-white tracking-tight leading-[1.05]"
+        initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.1 }}
+        style={{ fontFamily: "'Instrument Serif', serif" }}>
+        Everything in <em className="italic text-white/60">one flow</em>
+      </motion.h1>
+    </section>
+  );
+}
+
+/* SECTION 3 — Featured video */
+function FeaturedVideoSection() {
+  return (
+    <section className="bg-black pt-6 md:pt-10 pb-20 md:pb-32 px-6 overflow-hidden">
+      <motion.div className="max-w-6xl mx-auto relative rounded-3xl overflow-hidden aspect-video"
+        initial={{ opacity: 0, y: 60 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-100px" }} transition={{ duration: 0.9 }}>
+        <video className="w-full h-full object-cover" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260402_054547_9875cfc5-155a-4229-8ec8-b7ba7125cbf8.mp4" muted autoPlay loop playsInline preload="auto" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+        <div className="absolute bottom-0 left-0 right-0 p-6 md:p-10 flex flex-col md:flex-row md:items-end md:justify-between gap-6">
+          <div className="liquid-glass rounded-2xl p-6 md:p-8 max-w-md">
+            <div className="text-white/50 text-xs tracking-widest uppercase mb-3">How it works</div>
+            <p className="text-white text-sm md:text-base leading-relaxed font-body font-light">
+              PiChang turns a messy handover into one clean flow — inspect on mobile, track every defect to closure, then export a signed PDF with QR verify. No spreadsheets, no lost photos.
+            </p>
+          </div>
+          <motion.a href="pichang-promotions.html" whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
+            className="liquid-glass rounded-full px-8 py-3 text-white text-sm font-medium self-start md:self-auto whitespace-nowrap inline-block">
+            Explore plans
+          </motion.a>
+        </div>
+      </motion.div>
+    </section>
+  );
+}
+
+/* SECTION 5 — Services / What we do */
+const SERVICES = [
+  {
+    video: "https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260314_131748_f2ca2a28-fed7-44c8-b9a9-bd9acdd5ec31.mp4",
+    tag: "Inspect", title: "Multi-Round Inspection",
+    desc: "Inspect on mobile, log defects with photos, and re-check across rounds. Failed items carry forward automatically with full history on every unit.",
+  },
+  {
+    video: "https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260324_151826_c7218672-6e92-402c-9e45-f1e0f454bdc4.mp4",
+    tag: "Report", title: "Signed PDF + QR Verify",
+    desc: "Two-party digital signatures and a QR verify stamp, exported as a branded A4 report with your company logo in a single tap.",
+  },
+];
+
+function ServicesSection() {
+  return (
+    <section className="bg-black py-28 md:py-40 px-6 overflow-hidden relative">
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_rgba(255,255,255,0.02)_0%,_transparent_60%)]" />
+      <div className="max-w-6xl mx-auto relative">
+        <motion.div className="flex items-end justify-between mb-12 md:mb-16"
+          initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-100px" }} transition={{ duration: 0.7 }}>
+          <h2 className="text-3xl md:text-5xl text-white tracking-tight" style={{ fontFamily: "'Instrument Serif', serif" }}>What you get</h2>
+          <span className="text-white/40 text-sm hidden md:block">Core capabilities</span>
+        </motion.div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
+          {SERVICES.map((s, i) => (
+            <motion.div key={s.title} className="liquid-glass rounded-3xl overflow-hidden group"
+              initial={{ opacity: 0, y: 50 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-100px" }} transition={{ duration: 0.8, delay: i * 0.15 }}>
+              <div className="relative aspect-video overflow-hidden">
+                <video className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" src={s.video} muted autoPlay loop playsInline preload="auto" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
+              </div>
+              <div className="p-6 md:p-8">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="uppercase tracking-widest text-white/40 text-xs">{s.tag}</span>
+                  <span className="liquid-glass rounded-full p-2 inline-flex"><ArrowUpRight className="h-4 w-4 text-white" /></span>
+                </div>
+                <h3 className="text-white text-xl md:text-2xl mb-3 tracking-tight" style={{ fontFamily: "'Instrument Serif', serif" }}>{s.title}</h3>
+                <p className="text-white/50 text-sm leading-relaxed font-body font-light">{s.desc}</p>
+              </div>
+            </motion.div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Footer() {
+  return (
+    <footer className="bg-black border-t border-white/10 py-12 px-6 text-center">
+      <div className="font-heading italic text-white text-2xl">PiChang Inspect</div>
+      <div className="mt-4 flex items-center justify-center gap-6 text-sm text-white/60 font-body">
+        <a href="pichang-home.html" className="hover:text-white">Home</a>
+        <a href="pichang-promotions.html" className="hover:text-white">Pricing</a>
+        <a href="pichang-about.html" className="hover:text-white">About</a>
+        <a href={LINE_OA} target="_blank" rel="noopener" className="hover:text-white" style={{ color: "#06C755" }}>วิธีใช้งาน / ขอความช่วยเหลือ → LINE</a>
+      </div>
+    </footer>
+  );
+}
+
+function App() {
+  return (
+    <div className="font-body text-white bg-black">
+      <Navbar active="Features" />
+      <PageHero />
+      <FeaturedVideoSection />
+      <ServicesSection />
+      <Footer />
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
