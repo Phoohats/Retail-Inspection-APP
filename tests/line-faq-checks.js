@@ -24,7 +24,7 @@ check("L5 'องค์กร' (thai) → enterprise", /Enterprise|องค์�
 check("L6 'วิธีใช้' → how-to (เช็กลิสต์)", /เช็กลิสต์|วิธีใช้/.test(firstText("ใช้ยังไง")));
 check("L7 'จ่ายเงิน/qr' → payment reply", /QR|พร้อมเพย์|ชำระ/i.test(firstText("จ่ายเงินยังไง")));
 check("L8 'คุยกับทีม' → human handoff", /ทีมงาน|แอดมิน/.test(firstText("ขอคุยกับทีม")));
-check("L9 unknown text → default menu reply (non-empty)", firstText("เฮลโหล่ าาา").length > 10);
+check("L9 unknown text → null (so the AI fallback handles it)", faq.faqReply("เฮลโหล่ าาา") === null);
 
 // every reply carries the quick-reply menu (4 items)
 const sample = faq.faqReply("ราคา")[0];
@@ -35,8 +35,14 @@ check("L11 reply has quickReply with 4 menu items",
 // welcome + content
 check("L12 welcomeMessages() returns 1 message", faq.welcomeMessages().length === 1);
 check("L13 pricingText has all 4 tiers", /ทดลองใช้/.test(faq.pricingText()) && /Free/.test(faq.pricingText()) && /Solo/.test(faq.pricingText()) && /Enterprise/.test(faq.pricingText()));
-check("L14 reply count never exceeds LINE's 5-message limit",
-  ["ราคา","ทดลอง","enterprise","วิธีใช้","คุยกับทีม","xyz"].every(function (q) { return faq.faqReply(q).length <= 5; }));
+check("L14 matched reply count never exceeds LINE's 5-message limit",
+  ["ราคา","ทดลอง","enterprise","วิธีใช้","คุยกับทีม"].every(function (q) { return faq.faqReply(q).length <= 5; }));
+
+// AI-fallback wiring: no-match → null; default + grounding prompt present
+check("L15 defaultMessages() = 1 text with the 4-item menu",
+  faq.defaultMessages().length === 1 && faq.defaultMessages()[0].type === "text" && faq.defaultMessages()[0].quickReply.items.length === 4);
+check("L16 SYSTEM_PROMPT grounds pricing (590 + 2,990) + handoff + no-negotiate rule",
+  /590/.test(faq.SYSTEM_PROMPT) && /2,990/.test(faq.SYSTEM_PROMPT) && /คุยกับทีม/.test(faq.SYSTEM_PROMPT) && /ห้ามต่อรอง/.test(faq.SYSTEM_PROMPT));
 
 console.log("\nLINE FAQ bot: " + pass + " passed, " + fail + " failed.");
 process.exit(fail > 0 ? 1 : 0);

@@ -1,8 +1,10 @@
-# LINE Bot (FAQ/pricing) — Setup & Deploy
+# LINE Bot (FAQ/pricing + AI fallback) — Setup & Deploy
 
-v1 = auto-reply FAQ/pricing bot on the existing LINE OA **@037phvik**.
+v1 = auto-reply bot on the existing LINE OA **@037phvik**: keyword router first
+(ราคา/ทดลอง/วิธีใช้/จ่ายเงิน/คุยกับทีม), and if nothing matches it falls back to
+**Gemini Flash** answering from a grounded prompt (`SYSTEM_PROMPT` in `line-faq.js`).
 Code is ready (`functions/line.js` + `functions/line-faq.js`, webhook `cloudFn_lineWebhook`).
-Remaining steps need things only you can do in the LINE console + 2 secrets.
+Remaining steps need things only you can do in the LINE/Google console + 3 secrets.
 
 ## 1. Enable Messaging API on the OA (you)
 
@@ -12,13 +14,19 @@ Remaining steps need things only you can do in the LINE console + 2 secrets.
    - (Basic settings tab) **Channel secret** → copy.
 3. **Messaging API tab → turn OFF "Auto-reply messages" and "Greeting messages"** (so the bot controls replies). Keep **"Use webhook" = ON**.
 
-## 2. Store the two secrets (me, with your values)
+## 1b. Get a Gemini API key (you) — for the AI fallback
+
+1. https://aistudio.google.com/apikey (a.k.a. ai.google.dev) → **Create API key** → copy.
+2. Free tier is enough to start; gemini-2.0-flash is cheap. Key stays in Secret Manager (never in git).
+
+## 2. Store the three secrets (me, with your values)
 
 ```
 firebase functions:secrets:set LINE_CHANNEL_ACCESS_TOKEN   # paste the access token
 firebase functions:secrets:set LINE_CHANNEL_SECRET         # paste the channel secret
+firebase functions:secrets:set GEMINI_API_KEY             # paste the Gemini API key
 ```
-(Or you paste them and I deploy.)
+(Or you paste them and I deploy.) All three are required — the webhook declares all three in its `secrets:[...]`.
 
 ## 3. Deploy the function (me)
 
@@ -50,7 +58,7 @@ Add the OA as a friend → it greets you. Send "ราคา" / "ทดลอง
 | วิธีใช้ / how | 4-step how-it-works + app link |
 | จ่ายเงิน / qr / สลิป | how to pay (admin sends QR) |
 | คุยกับทีม / admin | human handoff (admin replies in the OA) |
-| anything else | default menu |
+| anything else | **Gemini Flash** answers from the grounded prompt; if AI is down/errors → default menu |
 
 Every reply carries a quick-reply menu (ราคา · ทดลองใช้ฟรี · วิธีใช้ · คุยกับทีม).
 
@@ -59,6 +67,10 @@ Every reply carries a quick-reply menu (ราคา · ทดลองใช้
 - Always returns 200 on valid calls so LINE doesn't disable the webhook.
 - Raw `fetch` to the LINE reply API (no SDK dependency); reply capped at 5 messages (LINE limit).
 - Pure router `faqReply()` is unit-tested in `tests/line-faq-checks.js` (in `npm run check`).
+- **AI fallback safety:** `SYSTEM_PROMPT` forbids the model from negotiating/promising prices,
+  confirming entitlement, or accepting payment — those escalate to "คุยกับทีม". `aiReply()` never
+  throws: any Gemini error/timeout/empty answer → `null` → the bot shows the default menu instead.
+  User text is capped at 500 chars, temperature 0.3, maxOutputTokens 300.
 
 ## Next (v2 ideas — not built)
 Lead capture (log LINE userId + interest to Firestore for admin), account-linking (LINE ↔ tenant),

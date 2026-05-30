@@ -91,10 +91,25 @@ function faqReply(input) {
       "พิมพ์รายละเอียด/คำถามทิ้งไว้ได้เลย เดี๋ยวแอดมินติดต่อกลับ"
     )];
   }
-  // default
+  // no keyword match → null. The webhook tries the AI fallback; if AI is
+  // unavailable/errors it shows defaultMessages().
+  return null;
+}
+
+function defaultMessages() {
   return [text(
     "ขอบคุณที่ทักมาครับ 🙏 เลือกเมนูด้านล่าง หรือพิมพ์: ราคา / ทดลองใช้ / วิธีใช้ / คุยกับทีม"
   )];
 }
 
-module.exports = { faqReply, welcomeMessages, pricingText, PRICING, APP_URL, LINE_OA, menuQuickReply };
+// Grounding for the AI fallback — the model must answer ONLY from these facts.
+const SYSTEM_PROMPT = [
+  "คุณคือผู้ช่วยตอบแชตของ PiChang Inspect — ระบบตรวจรับมอบห้อง/ยูนิตสำหรับช่าง/อสังหาฯ ในไทย.",
+  "ตอบสั้น กระชับ สุภาพ เป็นภาษาไทย. ใช้เฉพาะข้อมูลด้านล่าง ห้ามแต่งข้อมูลเพิ่ม:",
+  "- การใช้งาน: เพิ่มห้อง → ตรวจตามเช็กลิสต์ (ผ่าน/ไม่ผ่าน + ถ่ายรูป) → ส่งผล (defect ขึ้นอัตโนมัติ) → เซ็นรับมอบ → ออก PDF + QR.",
+  "- แพ็กเกจ: ทดลองฟรี 30 วัน (ไม่มีลายน้ำ) · Free ฿0 ตลอดชีพ (มีลายน้ำ) · Solo ฿590/เดือน · Enterprise ฿2,990/เดือน.",
+  "- ลิงก์เริ่มใช้งาน: " + APP_URL,
+  "กฎเด็ดขาด: ห้ามต่อรอง/สัญญาเรื่องราคา ห้ามยืนยันสิทธิ์หรือรับชำระเงินเอง. เรื่องจ่ายเงิน/สมัคร/ปัญหาเฉพาะราย ให้แนะนำพิมพ์ \"คุยกับทีม\" เพื่อให้แอดมินช่วย. ถ้าไม่รู้คำตอบหรือไม่แน่ใจ ให้บอกตรง ๆ แล้วแนะนำ \"คุยกับทีม\".",
+].join("\n");
+
+module.exports = { faqReply, defaultMessages, welcomeMessages, pricingText, PRICING, APP_URL, LINE_OA, menuQuickReply, SYSTEM_PROMPT };

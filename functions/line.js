@@ -9,6 +9,37 @@ const faq = require("./line-faq");
 
 const LINE_CHANNEL_ACCESS_TOKEN = defineSecret("LINE_CHANNEL_ACCESS_TOKEN");
 const LINE_CHANNEL_SECRET = defineSecret("LINE_CHANNEL_SECRET");
+const GEMINI_API_KEY = defineSecret("GEMINI_API_KEY"); // AI fallback (Gemini Flash)
+
+// AI fallback — answer free-form questions with Gemini Flash, grounded in
+// faq.SYSTEM_PROMPT. Returns a string, or null on ANY failure (→ caller shows
+// the default menu). Never throws. Only called when no keyword matched.
+async function aiReply(userText) {
+  try {
+    const key = GEMINI_API_KEY.value();
+    if (!key) return null;
+    const res = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" + encodeURIComponent(key),
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: faq.SYSTEM_PROMPT }] },
+          contents: [{ role: "user", parts: [{ text: String(userText || "").slice(0, 500) }] }],
+          generationConfig: { temperature: 0.3, maxOutputTokens: 300 },
+        }),
+      }
+    );
+    if (!res.ok) { console.error("[line-ai] gemini", res.status); return null; }
+    const j = await res.json();
+    const t = j && j.candidates && j.candidates[0] && j.candidates[0].content
+      && j.candidates[0].content.parts && j.candidates[0].content.parts[0] && j.candidates[0].content.parts[0].text;
+    return (t && t.trim()) || null;
+  } catch (e) {
+    console.error("[line-ai] error", e && e.message);
+    return null;
+  }
+}
 
 // Reply via LINE Messaging API (raw fetch — Node 20 global fetch, no SDK dep).
 async function lineReply(replyToken, messages) {
@@ -32,7 +63,12 @@ async function handleEvent(ev) {
       return await lineReply(ev.replyToken, faq.welcomeMessages());
     }
     if (ev.type === "message" && ev.message && ev.message.type === "text") {
-      return await lineReply(ev.replyToken, faq.faqReply(ev.message.text));
+      const matched = faq.faqReply(ev.message.text);
+      if (matched) return await lineReply(ev.replyToken, matched);
+      // no keyword match → Gemini AI fallback; if AI unavailable/errors → default menu
+      const ai = await aiReply(ev.message.text);
+      if (ai) return await lineReply(ev.replyToken, [{ type: "text", text: ai, quickReply: faq.menuQuickReply() }]);
+      return await lineReply(ev.replyToken, faq.defaultMessages());
     }
     if (ev.type === "message" && ev.replyToken) {
       // non-text (image/sticker/slip etc.) — acknowledge; admin sees it in the OA.
@@ -57,7 +93,7 @@ function verify(rawBody, signature, secret) {
 }
 
 exports.cloudFn_lineWebhook = onRequest(
-  { secrets: [LINE_CHANNEL_ACCESS_TOKEN, LINE_CHANNEL_SECRET], cors: false },
+  { secrets: [LINE_CHANNEL_ACCESS_TOKEN, LINE_CHANNEL_SECRET, GEMINI_API_KEY], cors: false },
   async (req, res) => {
     // LINE verifies the endpoint with a POST (empty events) — must answer 200.
     const raw = req.rawBody || Buffer.from(JSON.stringify(req.body || {}));
