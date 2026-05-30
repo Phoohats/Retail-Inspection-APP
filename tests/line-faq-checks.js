@@ -16,10 +16,10 @@ function firstText(input) {
 }
 
 // routing
-check("L1 'ราคา' → pricing (mentions 590)", /590/.test(firstText("ราคาเท่าไหร่")));
-check("L2 pricing also shows Enterprise 2,990", /2,990/.test(firstText("ราคา")));
+check("L1 'ราคา' → pricing (Solo promo ฿490)", /490/.test(firstText("ราคาเท่าไหร่")));
+check("L2 pricing also shows Enterprise ฿1,990 promo", /1,990/.test(firstText("ราคา")));
 check("L3 'ทดลองใช้' → trial 30 วัน + app url", /30 วัน/.test(firstText("ทดลองใช้")) && /web\.app/.test(firstText("ทดลองใช้")));
-check("L4 'enterprise' → enterprise reply (2,990)", /2,990/.test(firstText("enterprise")));
+check("L4 'enterprise' → enterprise reply (฿1,990 promo)", /1,990/.test(firstText("enterprise")));
 check("L5 'องค์กร' (thai) → enterprise", /Enterprise|องค์กร/i.test(firstText("สนใจแบบองค์กร")));
 check("L6 'วิธีใช้' → how-to (เช็กลิสต์)", /เช็กลิสต์|วิธีใช้/.test(firstText("ใช้ยังไง")));
 check("L7 'จ่ายเงิน/qr' → payment reply", /QR|พร้อมเพย์|ชำระ/i.test(firstText("จ่ายเงินยังไง")));
@@ -41,8 +41,8 @@ check("L14 matched reply count never exceeds LINE's 5-message limit",
 // AI-fallback wiring: no-match → null; default + grounding prompt present
 check("L15 defaultMessages() = 1 text with the 4-item menu",
   faq.defaultMessages().length === 1 && faq.defaultMessages()[0].type === "text" && faq.defaultMessages()[0].quickReply.items.length === 4);
-check("L16 SYSTEM_PROMPT grounds pricing (590 + 2,990) + handoff + no-negotiate rule",
-  /590/.test(faq.SYSTEM_PROMPT) && /2,990/.test(faq.SYSTEM_PROMPT) && /คุยกับทีม/.test(faq.SYSTEM_PROMPT) && /ห้ามต่อรอง/.test(faq.SYSTEM_PROMPT));
+check("L16 SYSTEM_PROMPT grounds promo pricing (490 + 1,990) + handoff + no-negotiate rule",
+  /490/.test(faq.SYSTEM_PROMPT) && /1,990/.test(faq.SYSTEM_PROMPT) && /คุยกับทีม/.test(faq.SYSTEM_PROMPT) && /ห้ามต่อรอง/.test(faq.SYSTEM_PROMPT));
 // the trial CTA MUST carry ?utm_campaign=trial — that flag is what grants the 30-day no-watermark
 // trial server-side; a bare APP_URL would silently provision the watermarked Free tier instead.
 check("L17 trial reply links carry the ?utm_campaign=trial flag (grants 30-day trial)",
