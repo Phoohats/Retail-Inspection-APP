@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Defect Punch List — PiChang Inspect</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/base.css?v=20260530-logo-r1">
+<link rel="stylesheet" href="assets/css/components.css?v=20260530-logo-r1">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260530-logo-r1">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260530-logo-r1">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
+<style>
+.filter-bar{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:12px 16px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px}
+.filter-bar .filter-group{min-width:130px}
+.filter-search{flex:1;min-width:200px}
+.defect-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);margin-bottom:10px;overflow:hidden}
+.defect-card.overdue{border-left:4px solid var(--red)}
+.defect-card.critical{border-left:4px solid var(--red)}
+.defect-card.major{border-left:4px solid var(--yellow,#f59e0b)}
+.defect-card.minor{border-left:4px solid var(--blue)}
+.defect-head{padding:12px 14px;display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.defect-head:hover{background:var(--hover)}
+.defect-info{flex:1;min-width:0}
+.defect-name{font-size:13px;font-weight:700;line-height:1.4;overflow-wrap:anywhere}
+.defect-meta{font-size:11px;color:var(--text-muted);margin-top:3px;display:flex;gap:8px;flex-wrap:wrap}
+.defect-body{padding:12px 14px;border-top:1px solid var(--border);display:none}
+.defect-body.open{display:block}
+.defect-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.status-flow{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.status-step{font-size:11px;padding:3px 9px;border-radius:999px;background:var(--hover);color:var(--text-muted);white-space:nowrap}
+.status-step.active{background:var(--blue);color:#fff;font-weight:700}
+.status-step.done{background:var(--green,#22c55e);color:#fff}
+.status-step.waived{background:var(--gray-lt);color:var(--text-muted);text-decoration:line-through}
+.waive-row{display:none;margin-top:8px}
+.kpi-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.kpi-mini{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);padding:10px 14px;min-width:90px;text-align:center}
+.kpi-mini-num{font-size:22px;font-weight:800;line-height:1}
+.kpi-mini-label{font-size:10px;color:var(--text-muted);margin-top:2px}
+.overdue-flag{font-size:10px;background:var(--red);color:#fff;padding:2px 7px;border-radius:999px;font-weight:700}
+@media(max-width:640px){
+  .filter-bar{padding:12px;gap:12px;align-items:stretch}
+  .filter-bar .filter-group,.filter-search{min-width:100%;width:100%}
+  .filter-bar>.btn{width:100%}
+  .defect-head{align-items:flex-start}
+  .defect-actions{display:grid;grid-template-columns:1fr 1fr}
+  .kpi-row{gap:8px}
+  .kpi-mini{padding:9px 10px;min-width:70px}
+}
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="header-left">
+    <button class="btn btn-white btn-sm" onclick="location.href='index.html'">← Back</button>
+    <div class="header-logo" aria-label="PiChang Inspect"></div>
+    <div class="header-title">
+      <h1>Defect Punch List</h1>
+      <p id="headerSub">Loading...</p>
+    </div>
+  </div>
+  <div class="header-right">
+    <button class="btn btn-white btn-sm" onclick="location.href='dashboard.html'">📊 Dashboard</button>
+  </div>
+</header>
+
+<div class="status-bar">
+  <div class="status-dot" id="statusDot"></div>
+  <span id="statusText">Loading...</span>
+</div>
+
+<main class="main">
+
+  <!-- KPI row -->
+  <div class="kpi-row" id="kpiRow">
+    <div class="kpi-mini"><div class="kpi-mini-num" id="kpiTotal">—</div><div class="kpi-mini-label">Total</div></div>
+    <div class="kpi-mini"><div class="kpi-mini-num" id="kpiOpen" style="color:var(--red)">—</div><div class="kpi-mini-label">Open</div></div>
+    <div class="kpi-mini"><div class="kpi-mini-num" id="kpiInFix" style="color:var(--yellow,#f59e0b)">—</div><div class="kpi-mini-label">In Fix</div></div>
+    <div class="kpi-mini"><div class="kpi-mini-num" id="kpiFixed" style="color:var(--blue)">—</div><div class="kpi-mini-label">Fixed</div></div>
+    <div class="kpi-mini"><div class="kpi-mini-num" id="kpiVerified" style="color:var(--green,#22c55e)">—</div><div class="kpi-mini-label">Verified</div></div>
+    <div class="kpi-mini"><div class="kpi-mini-num" id="kpiOverdue" style="color:var(--red)">—</div><div class="kpi-mini-label">Overdue</div></div>
+  </div>
+
+  <!-- Filters -->
+  <div class="filter-bar">
+    <div class="filter-search">
+      <label class="form-label">Search</label>
+      <input class="form-input" id="searchInput" placeholder="Item name, description…" oninput="applyFilters()">
+    </div>
+    <div class="filter-group">
+      <label class="form-label">Severity</label>
+      <select class="form-select" id="filterSeverity" onchange="applyFilters()">
+        <option value="">All</option>
+        <option value="critical">Critical</option>
+        <option value="major">Major</option>
+        <option value="minor">Minor</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label class="form-label">Status</label>
+      <!-- Phase 2 (2026-05-21): 7-state filter. Values are the new
+           7-state names; legacy 5-state docs match via the shim
+           inside applyFilters(). -->
+      <select class="form-select" id="filterStatus" onchange="applyFilters()">
+        <option value="">All</option>
+        <option value="open">เปิดเรื่อง</option>
+        <option value="assigned">มอบหมายแล้ว</option>
+        <option value="in_progress">กำลังแก้ไข</option>
+        <option value="fixed_pending_recheck">รอตรวจซ้ำ</option>
+        <option value="closed">ปิดเรื่อง</option>
+        <option value="rejected">ถูกตีกลับ</option>
+        <option value="accepted_with_condition">รับโดยมีเงื่อนไข</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label class="form-label">Project</label>
+      <select class="form-select" id="filterProject" onchange="applyFilters()">
+        <option value="">All Projects</option>
+      </select>
+    </div>
+    <button class="btn btn-outline btn-sm" onclick="clearFilters()">Clear</button>
+  </div>
+
+  <div id="defectList"><div class="empty-state">Loading defects…</div></div>
+</main>
+
+<!-- Reason modal — used for rejected (≥ 5 chars) and accepted_with_condition
+     (≥ 10 chars). Phase 2 (2026-05-21) generalised from the older waive
+     modal. Title + hint are set dynamically by openReasonModal. -->
+<div class="confirm-overlay" id="waiveOverlay">
+  <div class="confirm-box" style="text-align:left">
+    <h3 style="margin-bottom:8px" id="waiveModalTitle">เหตุผล</h3>
+    <p style="margin-bottom:12px;font-size:12px;color:var(--text-muted)" id="waiveModalHint">ระบุเหตุผล (จะถูกบันทึก audit log)</p>
+    <textarea class="form-textarea" id="waiveReason" placeholder="ระบุเหตุผล…" style="margin-bottom:12px"></textarea>
+    <div style="display:flex;gap:10px;justify-content:flex-end">
+      <button class="btn btn-outline btn-sm" onclick="closeWaiveModal()">ยกเลิก</button>
+      <button class="btn btn-danger btn-sm" onclick="confirmReasonTransition()">ยืนยัน</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="src/config/firebase.js?v=20260530-logo-r1"></script>
+<script src="src/data/firestore.js?v=20260530-logo-r1"></script>
+<script src="src/data/firestore-units.js?v=20260530-logo-r1"></script>
+<script src="src/data/firestore-defects.js?v=20260530-logo-r1"></script>
+<script src="src/data/firestore-inspections.js?v=20260530-logo-r1"></script>
+<script src="src/data/firestore-finals.js?v=20260530-logo-r1"></script>
+<script src="src/data/defect-lifecycle.js?v=20260530-logo-r1"></script>
+<script>
+const params = new URLSearchParams(location.search);
+const UNIT_ID = params.get('unitId');
+const PROJECT_ID = params.get('projectId');
+
+let allDefects = [];
+let waiveTargetId = null;
+
+const STATUS_ORDER = ['open','in_fix','fixed','verified','waived'];
+const STATUS_NEXT = { open:'in_fix', in_fix:'fixed', fixed:'verified' };
+const STATUS_LABEL = { open:'Open', in_fix:'In Fix', fixed:'Fixed', verified:'Verified', waived:'Waived' };
+const today = () => new Date().toISOString().split('T')[0];
+
+document.addEventListener('DOMContentLoaded', init);
+
+async function init() {
+  const { connected } = getFirebaseStatus();
+  document.getElementById('statusDot').className = connected ? 'status-dot' : 'status-dot offline';
+  document.getElementById('statusText').textContent = connected ? 'Firebase connected' : 'Local fallback mode';
+
+  const subtitle = UNIT_ID ? `Unit ${UNIT_ID}` : PROJECT_ID ? `Project ${PROJECT_ID}` : 'All Defects';
+  document.getElementById('headerSub').textContent = subtitle;
+
+  allDefects = await getDefects({
+    ...(UNIT_ID ? { unitId: UNIT_ID } : {}),
+    ...(PROJECT_ID && !UNIT_ID ? { projectId: PROJECT_ID } : {})
+  });
+
+  populateProjectFilter();
+  applyFilters();
+  updateKPIs(allDefects);
+}
+
+function populateProjectFilter() {
+  const projects = [...new Set(allDefects.map(d => d.projectId).filter(Boolean))];
+  const sel = document.getElementById('filterProject');
+  projects.forEach(p => {
+    const opt = document.createElement('option');
+    opt.value = p; opt.textContent = p;
+    sel.appendChild(opt);
+  });
+  if (PROJECT_ID) sel.value = PROJECT_ID;
+}
+
+function applyFilters() {
+  const search = document.getElementById('searchInput').value.toLowerCase();
+  const severity = document.getElementById('filterSeverity').value;
+  const status = document.getElementById('filterStatus').value;
+  const project = document.getElementById('filterProject').value;
+  const todayStr = today();
+
+  const haveLifecycle = typeof normalizeStatus === 'function';
+  let filtered = allDefects.filter(d => {
+    if (severity && d.severity !== severity) return false;
+    // Phase 2: compare normalized 7-state so legacy data matches new filter values.
+    if (status) {
+      const ns = haveLifecycle ? normalizeStatus(d.status) : d.status;
+      if (ns !== status) return false;
+    }
+    if (project && d.projectId !== project) return false;
+    if (search) {
+      const hay = [d.name, d.description, d.itemId, d.category, d.assignedTo].join(' ').toLowerCase();
+      if (!hay.includes(search)) return false;
+    }
+    return true;
+  });
+
+  updateKPIs(filtered);
+  renderList(filtered, todayStr);
+}
+
+function updateKPIs(defects) {
+  const todayStr = today();
+  // Phase 2 (2026-05-21): KPIs use normalizeStatus so the legacy
+  // 5-state docs are counted in the same bucket as new 7-state docs.
+  // Mapping per locked decision #2: in_fix→in_progress, fixed→pending_recheck,
+  // verified→closed, waived→closed. KPI labels keep their old EN names
+  // for now (UI rename is a separate phase to keep this commit surgical).
+  const ns = (d) => typeof normalizeStatus === 'function' ? normalizeStatus(d.status) : d.status;
+  document.getElementById('kpiTotal').textContent = defects.length;
+  document.getElementById('kpiOpen').textContent = defects.filter(d => ns(d) === 'open').length;
+  document.getElementById('kpiInFix').textContent = defects.filter(d => ns(d) === 'in_progress').length;
+  document.getElementById('kpiFixed').textContent = defects.filter(d => ns(d) === 'fixed_pending_recheck').length;
+  document.getElementById('kpiVerified').textContent = defects.filter(d => ns(d) === 'closed').length;
+  // Phase 2 (2026-05-21): use isTerminal() so legacy 5-state +
+  // new 7-state both count overdue correctly.
+  document.getElementById('kpiOverdue').textContent = defects.filter(d =>
+    d.dueDate && d.dueDate < todayStr && (typeof isTerminal === 'function' ? !isTerminal(d.status) : !['verified','waived'].includes(d.status))
+  ).length;
+}
+
+function renderList(defects, todayStr) {
+  const list = document.getElementById('defectList');
+  if (!defects.length) {
+    list.innerHTML = '<div class="empty-state">No defects match the current filters.</div>';
+    return;
+  }
+
+  // Phase 2 (2026-05-21): 7-state lifecycle UI. Replaces linear "Advance"
+  // with state-aware action buttons sourced from DEFECT_TRANSITIONS.
+  // Legacy 5-state docs render via the shim — no migration needed.
+  const haveLifecycle = typeof normalizeStatus === 'function';
+
+  list.innerHTML = defects.map(d => {
+    const rawStatus = d.status || 'open';
+    const normalized = haveLifecycle ? normalizeStatus(rawStatus) : rawStatus;
+    const isOverdue = d.dueDate && d.dueDate < todayStr
+      && (haveLifecycle ? !isTerminal(rawStatus) : !['verified','waived'].includes(rawStatus));
+    const severityClass = d.severity || 'minor';
+    const cardClass = isOverdue ? 'overdue' : severityClass;
+
+    const pillColor = haveLifecycle ? statusBadgeColor(rawStatus) : { bg: '#e5e7eb', fg: '#374151' };
+    const pillLabel = haveLifecycle ? statusLabel(rawStatus) : (STATUS_LABEL[rawStatus] || rawStatus);
+    const statusPill = `<span class="badge" style="background:${pillColor.bg};color:${pillColor.fg};border:0">${escHtml(pillLabel)}</span>`;
+
+    // Allowed transitions from current state. rejected + accepted_with_condition
+    // route through the reason modal; everything else is a direct quick action.
+    const transitions = (haveLifecycle && window.DEFECT_TRANSITIONS[normalized]) || [];
+    const actionBtns = transitions.map(target => {
+      const label = escHtml(statusLabel(target));
+      const needsReason = (target === 'accepted_with_condition' || target === 'rejected');
+      if (needsReason) {
+        return `<button class="btn btn-outline btn-sm" onclick="openReasonModal('${d.id}','${target}')">${label}…</button>`;
+      }
+      return `<button class="btn btn-primary btn-sm" onclick="quickTransition('${d.id}','${target}')">→ ${label}</button>`;
+    }).join('');
+
+    return `
+    <div class="defect-card ${cardClass}" id="dc-${d.id}">
+      <div class="defect-head" onclick="toggleCard('${d.id}')">
+        <div class="defect-info">
+          <div class="defect-name">${escHtml(d.name || d.itemId)}
+            ${isOverdue ? '<span class="overdue-flag">OVERDUE</span>' : ''}
+          </div>
+          <div class="defect-meta">
+            <span class="badge badge-${d.severity === 'critical' ? 'fail' : d.severity === 'major' ? 'pending' : 'blue'}">${d.severity || 'minor'}</span>
+            ${statusPill}
+            <span>${d.projectId || ''}</span>
+            <span>Round ${d.round || 1}</span>
+            ${d.dueDate ? `<span>Due ${d.dueDate}</span>` : ''}
+          </div>
+        </div>
+      </div>
+      <div class="defect-body" id="db-${d.id}">
+        ${d.description ? `<p style="font-size:12px;color:var(--text-muted);margin-bottom:8px">${escHtml(d.description)}</p>` : ''}
+        <div class="form-grid" style="margin-bottom:8px">
+          <div class="form-group">
+            <label class="form-label">Assigned To</label>
+            <input class="form-input" value="${escHtml(d.assignedTo||'')}" placeholder="Contractor / person"
+              onchange="updateField('${d.id}','assignedTo',this.value)">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Due Date</label>
+            <input class="form-input" type="date" value="${d.dueDate||''}"
+              onchange="updateField('${d.id}','dueDate',this.value)">
+          </div>
+          <div class="form-group full">
+            <label class="form-label">Fix Notes</label>
+            <textarea class="form-textarea" placeholder="Fix progress notes…"
+              onchange="updateField('${d.id}','fixNotes',this.value)">${escHtml(d.fixNotes||'')}</textarea>
+          </div>
+        </div>
+        <div class="defect-actions">
+          ${actionBtns}
+          <a class="btn btn-ghost btn-sm" href="inspect.html?unitId=${d.unitId}">View Unit</a>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleCard(id) {
+  document.getElementById(`db-${id}`).classList.toggle('open');
+}
+
+// Phase 2 (2026-05-21): unified transition entry points. quickTransition
+// for states that need no reason; openReasonModal for rejected (≥5) and
+// accepted_with_condition (≥10). transitionDefect handles validation +
+// statusHistory + audit log.
+async function quickTransition(defectId, toStatus) {
+  const defect = allDefects.find(d => d.id === defectId);
+  if (!defect) return;
+  try {
+    const updated = await transitionDefect(defectId, toStatus);
+    Object.assign(defect, updated);
+    applyFilters();
+    showToast(`→ ${statusLabel(toStatus)}`, 'success');
+  } catch (e) {
+    showToast('Update failed: ' + (e.reason || e.message), 'error');
+  }
+}
+
+let reasonTarget = { defectId: null, toStatus: null };
+function openReasonModal(defectId, toStatus) {
+  reasonTarget = { defectId, toStatus };
+  const minLen = toStatus === 'accepted_with_condition' ? 10 : 5;
+  const titleEl = document.getElementById('waiveModalTitle');
+  if (titleEl) titleEl.textContent = 'เหตุผล: ' + statusLabel(toStatus);
+  const hintEl = document.getElementById('waiveModalHint');
+  if (hintEl) hintEl.textContent = 'ระบุเหตุผล ≥ ' + minLen + ' ตัวอักษร';
+  document.getElementById('waiveReason').value = '';
+  document.getElementById('waiveOverlay').classList.add('active');
+}
+async function confirmReasonTransition() {
+  const reason = document.getElementById('waiveReason').value.trim();
+  if (!reasonTarget.defectId) return;
+  closeWaiveModal();
+  try {
+    const updated = await transitionDefect(reasonTarget.defectId, reasonTarget.toStatus, { reason });
+    const defect = allDefects.find(d => d.id === reasonTarget.defectId);
+    if (defect) Object.assign(defect, updated);
+    applyFilters();
+    showToast('→ ' + statusLabel(reasonTarget.toStatus), 'success');
+  } catch (e) {
+    if (e.reason === 'reason_required' || e.reason === 'reason_too_short') {
+      // Re-open modal so user can fix their reason
+      document.getElementById('waiveOverlay').classList.add('active');
+      showToast(e.reason === 'reason_required' ? 'ต้องระบุเหตุผล' : 'เหตุผลสั้นเกินไป', 'error');
+    } else {
+      showToast('Update failed: ' + (e.reason || e.message), 'error');
+    }
+  }
+}
+
+// Back-compat alias — old advanceStatus call sites in case any survived.
+async function advanceStatus(defectId, newStatus) {
+  return quickTransition(defectId, newStatus);
+}
+
+async function updateField(defectId, field, value) {
+  const defect = allDefects.find(d => d.id === defectId);
+  if (!defect) return;
+  defect[field] = value;
+  try {
+    await updateDefectStatus(defectId, defect.status, { [field]: value });
+  } catch (e) {
+    showToast('Save failed: ' + e.message, 'error');
+  }
+}
+
+// Phase 2 (2026-05-21): old openWaiveModal redirects to the generic
+// reason modal — keeps any legacy call sites alive while routing
+// through the new 7-state path.
+function openWaiveModal(defectId) {
+  openReasonModal(defectId, 'accepted_with_condition');
+}
+
+function closeWaiveModal() {
+  reasonTarget = { defectId: null, toStatus: null };
+  document.getElementById('waiveOverlay').classList.remove('active');
+}
+
+function confirmWaive() {
+  return confirmReasonTransition();
+}
+
+function clearFilters() {
+  document.getElementById('searchInput').value = '';
+  document.getElementById('filterSeverity').value = '';
+  document.getElementById('filterStatus').value = '';
+  document.getElementById('filterProject').value = PROJECT_ID || '';
+  applyFilters();
+}
+
+function showToast(msg, type = 'default') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = type === 'error' ? 'error' : type === 'success' ? 'success' : '';
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+function escHtml(v) {
+  return String(v||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+</script>
+<script src="assets/js/anvinest-branding.js?v=20260530-logo-r1"></script>
+<script src="assets/js/anvinest-auth.js?v=20260530-logo-r1"></script>
+<script src="src/payments/promptpay.js?v=20260530-logo-r1"></script>
+<script src="assets/js/anvinest-billing.js?v=20260530-logo-r1"></script>
+<script src="assets/js/anvinest-tenant-switcher.js?v=20260530-logo-r1"></script>
+<script src="assets/js/anvinest-nav.js?v=20260530-logo-r1"></script>
+
+<!-- ─── PiChang platform attribution (Phase 1 design refresh) ─── -->
+<footer class="pi-powered-by">
+  <div class="pi-powered-by-inner">
+    <span class="pi-mark-th">พี่ช่าง</span>
+    <span class="pi-dot">·</span>
+    <span class="pi-mark">PiChang</span>
+    <span class="pi-dot">·</span>
+    <span class="pi-mark-by">by BuildFlow</span>
+  </div>
+</footer>
+</body>
+</html>
+
+

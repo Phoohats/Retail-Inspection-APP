@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>พี่ช่าง Inspect — Line Icons (premium)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#0D1D3D; --navy-2:#13294f; --teal:#2C7D7B; --teal-d:#216260; --teal-t:#E7F1F0;
+    --gold:#D4AF37; --gold-d:#A9821F; --gold-t:#FBF3DC;
+    --bg:#F5F7F8; --surface:#fff; --ink:#0F1C2E; --soft:#64748B; --border:#E5EBEF;
+    --pass:#1E7D44; --pass-t:#E5F3EA; --fail:#C0392B; --fail-t:#F8E7E4; --warn:#B07A12; --warn-t:#FBF0D8;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Inter','Sarabun',-apple-system,sans-serif;background:#e9edf0;color:var(--ink);line-height:1.5}
+  .page{max-width:1080px;margin:0 auto;padding:26px 18px 60px}
+  .head{text-align:center;margin-bottom:6px}
+  .head h1{margin:0 0 4px;font-size:23px;font-weight:800;color:var(--navy)}
+  .head p{margin:0;color:var(--soft);font-size:14px}
+  svg{display:block}
+  .ic{stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;fill:none}
+  /* before/after strip */
+  .ba{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin:22px auto;max-width:760px}
+  .bacard{background:#fff;border-radius:14px;padding:14px 16px;box-shadow:0 4px 16px rgba(20,40,70,.07);flex:1;min-width:280px}
+  .bacard .lab{font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;margin-bottom:10px}
+  .bacard.bad .lab{color:var(--fail)}.bacard.good .lab{color:var(--teal)}
+  .navdemo{display:flex;background:#fff;border:1px solid var(--border);border-radius:12px;padding:8px 0;overflow:hidden}
+  .navdemo .it{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10px;color:var(--soft);font-weight:600}
+  .navdemo .it.on{color:var(--teal)}
+  .navdemo .emo{font-size:20px}
+  /* phone */
+  .row{display:flex;gap:26px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+  .col{width:310px}
+  .col h3{text-align:center;font-size:13px;color:var(--navy);font-weight:700;margin:0 0 10px}
+  .phone{background:#1a2233;border-radius:30px;padding:9px;box-shadow:0 18px 46px rgba(13,29,61,.26)}
+  .scr{background:var(--bg);border-radius:23px;overflow:hidden;height:620px;display:flex;flex-direction:column;position:relative}
+  /* header navy */
+  .bar{background:var(--navy);color:#fff;padding:13px 15px;display:flex;align-items:center;justify-content:space-between}
+  .bl{display:flex;align-items:center;gap:10px}
+  .logo{height:26px}
+  .br{display:flex;align-items:center;gap:6px}
+  .iconbtn{width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.09);display:flex;align-items:center;justify-content:center;color:#fff;position:relative}
+  .dot{position:absolute;top:7px;right:8px;width:7px;height:7px;border-radius:50%;background:var(--gold);border:1.5px solid var(--navy)}
+  .upg{display:flex;align-items:center;gap:5px;background:var(--gold);color:var(--navy);font-weight:700;font-size:11.5px;padding:6px 11px;border-radius:20px}
+  .upg svg{width:14px;height:14px}
+  .body{flex:1;overflow:hidden;padding:14px 13px}
+  .seg{font-size:11.5px;color:var(--soft);font-weight:600;margin-bottom:9px;display:flex;align-items:center;gap:6px}
+  .seg svg{width:14px;height:14px;color:var(--teal)}
+  .chips{display:flex;gap:6px;margin-bottom:12px}
+  .chip{font-size:11px;padding:5px 12px;border-radius:20px;background:#fff;border:1px solid var(--border);color:var(--soft);font-weight:600}
+  .chip.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+  .card{background:var(--surface);border-radius:14px;padding:12px 13px;margin-bottom:10px;box-shadow:0 2px 10px rgba(20,40,70,.06);display:flex;align-items:center;gap:11px}
+  .thumb{width:42px;height:42px;border-radius:11px;background:var(--teal-t);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+  .thumb.f{background:var(--fail-t);color:var(--fail)}
+  .thumb svg{width:21px;height:21px}
+  .cc{flex:1;min-width:0}
+  .nm{font-weight:700;font-size:14px;color:var(--ink)}
+  .m2{font-size:11px;color:var(--soft);margin-top:2px;display:flex;align-items:center;gap:4px}
+  .m2 svg{width:12px;height:12px;color:var(--soft)}
+  .pill{font-size:10.5px;font-weight:700;padding:3px 10px;border-radius:20px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+  .pill svg{width:12px;height:12px}
+  .pill.pass{background:var(--pass-t);color:var(--pass)}
+  .pill.fail{background:var(--fail-t);color:var(--fail)}
+  .pill.pend{background:var(--warn-t);color:var(--warn)}
+  .prog{height:6px;border-radius:4px;background:#E6EBEE;margin-top:7px;overflow:hidden;width:100%}
+  .prog>i{display:block;height:100%;background:var(--teal);border-radius:4px}
+  /* FAB */
+  .fab{position:absolute;right:16px;bottom:96px;width:54px;height:54px;border-radius:17px;background:var(--teal);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 22px rgba(44,125,123,.42)}
+  .fab svg{width:26px;height:26px;stroke-width:2.2}
+  /* trial status bar */
+  .trial{padding:9px 14px;background:#fff;border-top:1px solid var(--border)}
+  .trial .tt{display:flex;justify-content:space-between;font-size:10.5px;margin-bottom:5px}
+  .trial .tt b{color:var(--navy);font-weight:700;display:flex;align-items:center;gap:4px}
+  .trial .tt b svg{width:12px;height:12px;color:var(--gold-d)}
+  .trial .tt a{color:var(--gold-d);font-weight:700;text-decoration:none}
+  .tbar{height:7px;border-radius:5px;background:#EEF1F3;overflow:hidden}
+  .tbar>i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--gold-d));border-radius:5px}
+  /* bottom nav line icons */
+  .nav{display:flex;background:#fff;border-top:1px solid var(--border);padding:8px 0 10px}
+  .nav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:9.5px;color:var(--soft);font-weight:600;text-decoration:none}
+  .nav a svg{width:22px;height:22px}
+  .nav a.on{color:var(--teal)}
+  .rationale{max-width:760px;margin:30px auto 0;background:#fff;border-radius:14px;padding:16px 18px;box-shadow:0 4px 16px rgba(20,40,70,.07)}
+  .rationale h3{margin:0 0 8px;color:var(--navy);font-size:15px}
+  .rationale ul{margin:6px 0 0;padding-left:18px;font-size:13.5px}
+  .rationale li{margin:5px 0}
+  .rationale b{color:var(--teal-d)}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="head">
+    <h1>พี่ช่าง Inspect — Emoji → Line Icons</h1>
+    <p>สีเดิม (navy / teal / gold) · เปลี่ยนไอคอนเป็นเส้น Lucide สไตล์ Inter → ดูพรีเมียม เป็นแอปจริง</p>
+  </div>
+
+  <!-- BEFORE / AFTER nav -->
+  <div class="ba">
+    <div class="bacard bad">
+      <div class="lab">✕ ก่อน · emoji (ดูเล่น ๆ ไม่นิ่ง)</div>
+      <div class="navdemo">
+        <div class="it on"><span class="emo">🏠</span>ห้อง</div>
+        <div class="it"><span class="emo">📋</span>Defect</div>
+        <div class="it"><span class="emo">📊</span>Dashboard</div>
+        <div class="it"><span class="emo">⚙️</span>จัดการ</div>
+      </div>
+    </div>
+    <div class="bacard good">
+      <div class="lab">✓ เสนอ · line icons (คม นิ่ง พรีเมียม)</div>
+      <div class="navdemo">
+        <div class="it on"><svg class="ic" width="22" height="22" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>ห้อง</div>
+        <div class="it"><svg class="ic" width="22" height="22" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 9h6M9 13h6M9 17h4"/></svg>Defect</div>
+        <div class="it"><svg class="ic" width="22" height="22" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Dashboard</div>
+        <div class="it"><svg class="ic" width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.2a1.6 1.6 0 0 0-2.7-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 4.6 15H4a2 2 0 1 1 0-4h.2a1.6 1.6 0 0 0 1.1-2.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 11 4.6V4a2 2 0 1 1 4 0v.2a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.6 1.6 0 0 0 21.4 11H21a2 2 0 1 1 0 4h-.2"/></svg>จัดการ</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FULL SCREEN -->
+  <div class="row">
+    <div class="col">
+      <h3>หน้าหลัก · ไอคอนเส้นทั้งจอ</h3>
+      <div class="phone"><div class="scr">
+        <!-- navy header -->
+        <div class="bar">
+          <div class="bl">
+            <svg class="logo" viewBox="0 0 140 30"><g class="ic" stroke="#fff" stroke-width="2"><path d="M6 24V12l9-6v18"/><path d="M15 9l7 4v11h-7"/><path d="M3 22l6-4 5 4"/></g><g transform="translate(20 6)" fill="none" stroke="#D4AF37" stroke-width="3" stroke-linecap="round"><path d="M2 9l4 4 7-9"/></g><text x="40" y="14" fill="#fff" font-size="13" font-weight="800" font-family="Inter">PiChang</text><text x="40" y="26" fill="#2C7D7B" font-size="11" font-weight="600" font-family="Inter">Inspect</text></svg>
+          </div>
+          <div class="br">
+            <div class="iconbtn"><span class="dot"></span><svg class="ic" width="19" height="19" viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></div>
+            <div class="upg"><svg class="ic" viewBox="0 0 24 24" stroke="#0D1D3D"><path d="m12 3 2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 17l-5.3 2.1 1-5.8L3.5 9.2l5.9-.9z"/></svg>อัปเกรด</div>
+          </div>
+        </div>
+        <div class="body">
+          <div class="seg"><svg class="ic" viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 21v-5h6v5"/></svg>บ้านสวนริมคลอง · 24 ห้อง</div>
+          <div class="chips"><span class="chip on">ทั้งหมด</span><span class="chip">รอตรวจ</span><span class="chip">ผ่าน</span><span class="chip">ไม่ผ่าน</span></div>
+
+          <div class="card">
+            <div class="thumb"><svg class="ic" viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14"/><rect x="9" y="12" width="2.5" height="2.5"/><rect x="13" y="12" width="2.5" height="2.5"/></svg></div>
+            <div class="cc"><div class="nm">ห้อง A-101</div><div class="m2"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v4M16 3v4"/></svg>รอบ 2 · 14 พ.ค.</div></div>
+            <span class="pill pass"><svg class="ic" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>ผ่าน</span>
+          </div>
+
+          <div class="card">
+            <div class="thumb"><svg class="ic" viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14"/><rect x="9" y="12" width="2.5" height="2.5"/></svg></div>
+            <div class="cc"><div class="nm">ห้อง A-102</div><div class="m2">กำลังตรวจ · 42/60 จุด</div><div class="prog"><i style="width:70%"></i></div></div>
+            <span class="pill pend">70%</span>
+          </div>
+
+          <div class="card">
+            <div class="thumb f"><svg class="ic" viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14"/><rect x="9" y="12" width="2.5" height="2.5"/></svg></div>
+            <div class="cc"><div class="nm">ห้อง A-103</div><div class="m2"><svg class="ic" viewBox="0 0 24 24"><path d="M10.3 3.8 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.8a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h0"/></svg>พบ 5 defect</div></div>
+            <span class="pill fail"><svg class="ic" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>ไม่ผ่าน</span>
+          </div>
+        </div>
+
+        <div class="fab"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div>
+
+        <!-- trial status bar (subscription remaining in %) -->
+        <div class="trial">
+          <div class="tt"><b><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>ทดลองใช้ · เหลือ 7 วัน 5 ชม.</b><a href="#">ต่ออายุ →</a></div>
+          <div class="tbar"><i style="width:23%"></i></div>
+        </div>
+
+        <div class="nav">
+          <a class="on"><svg class="ic" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>ห้อง</a>
+          <a><svg class="ic" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 9h6M9 13h6M9 17h4"/></svg>Defect</a>
+          <a><svg class="ic" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Dashboard</a>
+          <a><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8 2 2 0 1 1-2.8 2.8 1.6 1.6 0 0 0-2.7 1.1 2 2 0 1 1-4 0 1.6 1.6 0 0 0-2.7-1.1 2 2 0 1 1-2.8-2.8A1.6 1.6 0 0 0 4.6 15a2 2 0 1 1 0-4 1.6 1.6 0 0 0 1.1-2.7 2 2 0 1 1 2.8-2.8A1.6 1.6 0 0 0 11 4.6a2 2 0 1 1 4 0 1.6 1.6 0 0 0 2.7 1.1 2 2 0 1 1 2.8 2.8A1.6 1.6 0 0 0 21.4 11a2 2 0 1 1 0 4z"/></svg>จัดการ</a>
+        </div>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="rationale">
+    <h3>ทำไม line icons ดู "เป็นแอป" กว่า</h3>
+    <ul>
+      <li><b>นิ่ง คุมโทนได้:</b> emoji เรนเดอร์ต่างกันทุกเครื่อง (iOS/Android/Windows คนละชุด) + มีหลายสีในตัว → ดูเล่น ๆ. line icon เป็น <b>เส้นสีเดียว</b> ปรับเป็น teal/navy/gold ได้ตามแบรนด์ — เหมือนแอประดับ Linear / Things / Notion</li>
+      <li><b>stroke เดียวกันทั้งแอป:</b> ทุกไอคอน 1.9px rounded → รู้สึก "ออกแบบมา" ไม่ใช่หยิบ emoji มาแปะ</li>
+      <li><b>ใช้สีสื่อความหมายได้:</b> ✓ teal/เขียว = ผ่าน, ✕ แดง = ไม่ผ่าน, ดาว gold = พรีเมียม — emoji ทำแบบนี้ไม่ได้</li>
+      <li><b>คมทุกขนาด:</b> SVG เวกเตอร์ ชัดทั้งจอเล็ก/retina, ไฟล์เบา (ไม่ต้องโหลด font emoji)</li>
+      <li><b>แนะนำชุด:</b> <b>Lucide</b> (โอเพนซอร์ส MIT, เข้ากับ Inter, มี ~1,500 ไอคอน) — home, clipboard-list, bar-chart-3, settings, bell, sparkles, camera, check, x, calendar, building, alert-triangle, clock</li>
+    </ul>
+    <p style="margin:10px 0 0;font-size:12.5px;color:var(--soft)">+ ใส่ <b>แถบทดลอง/ต่ออายุ</b> ที่ล่างจอ (เหนือ nav) แสดงเวลาเหลือ + % แท่ง gold — ตามที่ขอ. ตอนนี้โชว์ "เหลือ 7 วัน 5 ชม." แท่ง 23%. <b>ยืนยันหน่อยครับว่าใช่แบบที่ต้องการไหม</b> (5 ชม. + 1 สัปดาห์ = เวลาเหลือของ trial?)</p>
+  </div>
+</div>
+</body>
+</html>
