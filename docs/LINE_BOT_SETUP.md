@@ -17,7 +17,8 @@ Remaining steps need things only you can do in the LINE/Google console + 3 secre
 ## 1b. Get a Gemini API key (you) — for the AI fallback
 
 1. https://aistudio.google.com/apikey (a.k.a. ai.google.dev) → **Create API key** → copy.
-2. Free tier is enough to start; gemini-2.0-flash is cheap. Key stays in Secret Manager (never in git).
+2. Free tier is enough to start; gemini-2.5-flash is cheap. Key stays in Secret Manager (never in git).
+   (Note: `gemini-2.0-flash` is closed to new API keys — the code uses `gemini-2.5-flash`.)
 
 ## 2. Store the three secrets (me, with your values)
 
