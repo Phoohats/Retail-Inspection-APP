@@ -698,9 +698,11 @@ input.form-input,
 .anv-auth-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(15, 30, 27, 0.55);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  /* Bug fix (2026-05-31): backdrop-filter: blur() on this overlay made the
+     auth/signup modal FLICKER on desktop Chrome every keystroke — the input
+     caret forces the blurred backdrop to repaint per character. Dropping the
+     blur removes the flicker; the darker dim below keeps the focus effect. */
+  background: rgba(15, 30, 27, 0.72);
   z-index: 9999;
   display: none;
   align-items: center;

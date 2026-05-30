@@ -342,6 +342,23 @@
       await auth.signOut();
       showPanel('verify-sent');
     } catch (err) {
+      // Bug fix (2026-05-31): an email that already has a Firebase Auth
+      // account (e.g. signed up earlier, then Denied/Revoked by an admin —
+      // revoke clears claims but KEEPS the Auth account) cannot sign up
+      // again — Firebase throws auth/email-already-in-use, leaving the user
+      // stuck on the signup form. Re-route them to SIGN IN instead: signing
+      // in with no org claim self-provisions a fresh org (immediate access),
+      // so a denied user can return. Prefill the email for convenience.
+      if (err && err.code === 'auth/email-already-in-use') {
+        showPanel('signin');
+        try {
+          var signinEmail = document.querySelector('.anv-auth-panel[data-panel="signin"] input[name="email"]');
+          if (signinEmail) signinEmail.value = email;
+        } catch (_) {}
+        setMsg('anvAuthSigninMsg',
+          'อีเมลนี้มีบัญชีอยู่แล้ว — เข้าสู่ระบบเพื่อใช้งานต่อได้เลย (ลืมรหัสผ่าน? ใช้ลิงก์ด้านล่าง)', 'error');
+        return;
+      }
       setMsg('anvAuthSignupMsg', _fbErrorTH(err), 'error');
     }
   }
