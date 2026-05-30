@@ -233,14 +233,14 @@ function Hero() {
           </motion.div>
 
           <motion.div {...blurUp(1.3)} className="flex items-stretch gap-4 mt-8">
-            <a href="#plans" className="liquid-glass rounded-[1.25rem] p-5 w-[220px] flex flex-col justify-between hover:bg-white/5 transition-colors cursor-pointer">
+            <a href="#plan-solo" className="liquid-glass rounded-[1.25rem] p-5 w-[220px] flex flex-col justify-between hover:bg-white/5 transition-colors cursor-pointer">
               <ClockIcon className="w-7 h-7 text-white" />
               <div>
                 <div className="font-heading italic text-white text-4xl tracking-[-1px] leading-none">30 Days</div>
                 <div className="text-xs text-white font-body font-light mt-2">Full trial, no credit card</div>
               </div>
             </a>
-            <a href="#plans" className="liquid-glass rounded-[1.25rem] p-5 w-[220px] flex flex-col justify-between hover:bg-white/5 transition-colors cursor-pointer">
+            <a href="#plan-free" className="liquid-glass rounded-[1.25rem] p-5 w-[220px] flex flex-col justify-between hover:bg-white/5 transition-colors cursor-pointer">
               <InfinityIcon className="w-7 h-7 text-white" />
               <div>
                 <div className="font-heading italic text-white text-4xl tracking-[-1px] leading-none">฿0</div>
@@ -286,11 +286,12 @@ function PlanCard({ plan, delay }) {
     : {};
   return (
     <motion.div
+      id={"plan-" + plan.name.toLowerCase()}
       initial={{ filter: "blur(10px)", opacity: 0, y: 20 }}
       whileInView={{ filter: "blur(0px)", opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.25 }}
       transition={{ duration: 0.7, ease: "easeOut", delay }}
-      className="liquid-glass rounded-[1.25rem] p-6 min-h-[480px] flex flex-col"
+      className="liquid-glass rounded-[1.25rem] p-6 min-h-[480px] flex flex-col scroll-mt-24"
       style={featuredStyle}
     >
       {/* Header */}
