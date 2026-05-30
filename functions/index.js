@@ -1,6 +1,6 @@
 const crypto = require("node:crypto");
 const admin = require("firebase-admin");
-const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { onCall, onRequest, HttpsError } = require("firebase-functions/v2/https");
 
 admin.initializeApp();
 const db = admin.firestore();
@@ -12,6 +12,16 @@ const TENANT_ORG_ALIASES = Object.freeze({
 const TENANT_CANONICAL_ALIASES = Object.freeze({
   org_anvinest: ["org_anvinest_001"]
 });
+
+// 2026-05-30 (Phase 3a) — PromptPay plan catalog (server-side source of truth).
+// Amounts are in satang (100 satang = 1 THB).
+const PLAN_CATALOG = {
+  solo_monthly: { amount: 59000, currency: "thb", cycle: "month", sub: "solo" },
+  solo_annual:  { amount: 590000, currency: "thb", cycle: "year",  sub: "solo" },
+};
+
+const { defineSecret } = require("firebase-functions/params");
+const OMISE_SECRET_KEY = defineSecret("OMISE_SECRET_KEY");
 
 // 2026-05-22 (Phase 11.1 follow-up #4) — Authentication is now required
 // for every state-mutating cloudFn_*. The pre-fix `roleFrom()` defaulted
@@ -213,6 +223,124 @@ exports.cloudFn_submitInspection = onCall(async (request) => {
   });
 
   return resultPayload;
+});
+
+// 2026-05-30 (Phase 3a) — Create a PromptPay charge via Omise.
+// Admin-only. The webhook handler (senior-owned) will update the
+// tenant subscription once the user pays.
+exports.cloudFn_createPromptPayCharge = onCall({ secrets: [OMISE_SECRET_KEY] }, async (request) => {
+  const { callerOrg } = assertRole(request, ["admin"]);
+  const planId = request.data && request.data.planId;
+  const plan = PLAN_CATALOG[planId];
+  if (!plan) {
+    throw new HttpsError("invalid-argument", "Unknown plan");
+  }
+
+  // Omise client init (using the secret from request.secrets)
+  const omise = require("omise")({
+    secretKey: OMISE_SECRET_KEY.value(),
+    omiseVersion: "2019-05-29"
+  });
+
+  try {
+    const charge = await omise.charges.create({
+      amount: plan.amount, // anti-tamper: server-side amount ONLY
+      currency: plan.currency,
+      source: { type: "promptpay" },
+      metadata: {
+        orgId: callerOrg,
+        planId: planId
+      }
+    });
+
+    return {
+      chargeId: charge.id,
+      amount: plan.amount,
+      qrImage: charge.source && charge.source.scannable_code && charge.source.scannable_code.image
+               && charge.source.scannable_code.image.download_uri
+    };
+  } catch (e) {
+    console.error("[billing] Omise charge creation failed:", e && e.message);
+    // Do NOT leak the provider's raw message to the client.
+    throw new HttpsError("internal", "Payment provider error.");
+  }
+});
+
+// 2026-05-30 (Phase 3a · SENIOR-OWNED) — Omise/Opn webhook.
+// PromptPay charges confirm asynchronously: client shows the QR, the bank
+// notifies Omise, Omise POSTs charge.complete here. We DO NOT trust the
+// payload — we re-GET the charge with the secret key (authoritative), then
+// extend the tenant subscription. Idempotent via tenants/{orgId}/payments/{chargeId}.
+// Register this function's URL in the Opn dashboard → Webhooks.
+const CYCLE_MS = { month: 30 * 24 * 60 * 60 * 1000, year: 365 * 24 * 60 * 60 * 1000 };
+exports.cloudFn_omiseWebhook = onRequest({ secrets: [OMISE_SECRET_KEY] }, async (req, res) => {
+  try {
+    const event = req.body || {};
+    const chargeId = event && event.data && event.data.id;
+    if (!chargeId || typeof chargeId !== "string" || chargeId.indexOf("chrg") !== 0) {
+      res.status(400).send("bad event");
+      return;
+    }
+    // Re-GET the charge — authoritative. Never trust the webhook body alone.
+    const omise = require("omise")({ secretKey: OMISE_SECRET_KEY.value(), omiseVersion: "2019-05-29" });
+    const charge = await omise.charges.retrieve(chargeId);
+    if (!charge || charge.status !== "successful") {
+      res.status(200).send("ignored (not successful)"); // ack, no-op
+      return;
+    }
+    const meta = charge.metadata || {};
+    const orgId = canonicalOrgId(meta.orgId || "");
+    const planId = meta.planId || "";
+    const plan = PLAN_CATALOG[planId];
+    if (!orgId || !plan) {
+      res.status(200).send("ignored (no orgId/plan in metadata)");
+      return;
+    }
+    const tenantSnap = await getTenantSnapshotForOrg(orgId);
+    if (!tenantSnap) {
+      res.status(200).send("ignored (tenant not found)");
+      return;
+    }
+    const tenantRef = tenantSnap.ref;
+    const payRef = tenantRef.collection("payments").doc(chargeId);
+
+    // Idempotency: this charge already extended the subscription → no-op.
+    const already = await payRef.get();
+    if (already.exists && already.data() && already.data().processed) {
+      res.status(200).send("already processed");
+      return;
+    }
+
+    const now = Date.now();
+    const cur = Number((tenantSnap.data() || {}).subscriptionExpiresAt || 0);
+    const base = cur > now ? cur : now; // stack onto remaining time if still active
+    const newExpiry = base + (CYCLE_MS[plan.cycle] || CYCLE_MS.month);
+
+    await tenantRef.set({
+      subscription: plan.sub,
+      subscriptionExpiresAt: newExpiry,
+      paymentStatus: "active",
+      lastChargeId: chargeId,
+      updatedAt: FieldValue.serverTimestamp()
+    }, { merge: true });
+
+    await payRef.set({
+      processed: true,
+      chargeId: chargeId,
+      orgId: orgId,
+      planId: planId,
+      amount: plan.amount,
+      currency: plan.currency,
+      method: "promptpay",
+      paidAt: FieldValue.serverTimestamp()
+    }, { merge: true });
+
+    res.status(200).send("ok");
+  } catch (e) {
+    console.error("[billing] omise webhook error:", e && e.message);
+    // 500 so Omise retries on a transient error rather than silently dropping a paid charge.
+    res.status(500).send("error");
+  }
 });
 
 exports.cloudFn_signOffInspection = onCall(async (request) => {

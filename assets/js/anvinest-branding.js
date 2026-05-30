@@ -63,6 +63,7 @@
     secondary: '#0D1D3D',
     gold: '#D4AF37',
     logoDataUrl: '',
+    promptPayId: '',
     updatedAt: null,
     updatedBy: ''
   });

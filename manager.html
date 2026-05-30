@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260529-selfserve-r2">
-<link rel="stylesheet" href="assets/css/components.css?v=20260529-selfserve-r2">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260529-selfserve-r2">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260529-selfserve-r2">
+<link rel="stylesheet" href="assets/css/base.css?v=20260530-ppid-r1">
+<link rel="stylesheet" href="assets/css/components.css?v=20260530-ppid-r1">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260530-ppid-r1">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260530-ppid-r1">
 
 <!-- Firebase SDKs -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -325,6 +325,12 @@
           <input type="text" id="anvFieldAppName" class="input" placeholder="ระบบตรวจรับมอบห้อง · Retail Inspection" maxlength="80">
         </div>
 
+        <div class="anv-field">
+          <label for="anvFieldPromptPay">PromptPay ID (เบอร์มือถือ / เลขบัตร ปชช.) — สำหรับ QR ต่ออายุ</label>
+          <input type="text" id="anvFieldPromptPay" class="input" inputmode="numeric" placeholder="เช่น 0812345678" maxlength="15">
+          <small style="color:var(--text-muted);font-size:11px">ลูกค้ากด “แสดง QR ระบุยอด” แล้วโอนเข้าเลขนี้ · เว้นว่าง = ใช้ช่องทาง LINE OA แทน</small>
+        </div>
+
         <div class="anv-color-row">
           <div class="anv-field">
             <label for="anvFieldPrimary">สีหลัก · Primary</label>
@@ -499,17 +505,18 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="src/config/firebase.js?v=20260529-selfserve-r2"></script>
-<script src="src/data/firestore.js?v=20260529-selfserve-r2"></script>
-<script src="src/data/firestore-units.js?v=20260529-selfserve-r2"></script>
-<script src="src/data/firestore-defects.js?v=20260529-selfserve-r2"></script>
-<script src="src/data/firestore-inspections.js?v=20260529-selfserve-r2"></script>
-<script src="src/data/firestore-finals.js?v=20260529-selfserve-r2"></script>
-<script src="src/data/defect-lifecycle.js?v=20260529-selfserve-r2"></script>
-<script src="assets/js/anvinest-branding.js?v=20260529-selfserve-r2"></script>
-<script src="assets/js/anvinest-auth.js?v=20260529-selfserve-r2"></script>
-<script src="assets/js/anvinest-billing.js?v=20260529-selfserve-r2"></script>
-<script src="assets/js/anvinest-tenant-switcher.js?v=20260529-selfserve-r2"></script>
+<script src="src/config/firebase.js?v=20260530-ppid-r1"></script>
+<script src="src/data/firestore.js?v=20260530-ppid-r1"></script>
+<script src="src/data/firestore-units.js?v=20260530-ppid-r1"></script>
+<script src="src/data/firestore-defects.js?v=20260530-ppid-r1"></script>
+<script src="src/data/firestore-inspections.js?v=20260530-ppid-r1"></script>
+<script src="src/data/firestore-finals.js?v=20260530-ppid-r1"></script>
+<script src="src/data/defect-lifecycle.js?v=20260530-ppid-r1"></script>
+<script src="assets/js/anvinest-branding.js?v=20260530-ppid-r1"></script>
+<script src="assets/js/anvinest-auth.js?v=20260530-ppid-r1"></script>
+<script src="src/payments/promptpay.js?v=20260530-ppid-r1"></script>
+<script src="assets/js/anvinest-billing.js?v=20260530-ppid-r1"></script>
+<script src="assets/js/anvinest-tenant-switcher.js?v=20260530-ppid-r1"></script>
 
 <script>
 let allInspections = [];
@@ -1474,6 +1481,7 @@ function showToast(msg, type = 'default') {
     primary:   $('anvFieldPrimary'),
     secondary: $('anvFieldSecondary'),
     gold:      $('anvFieldGold'),
+    promptPay: $('anvFieldPromptPay'),
     logo:      $('anvFieldLogo')
   };
   const previews = {
@@ -1509,6 +1517,7 @@ function showToast(msg, type = 'default') {
     inputs.primary.value   = draft.primary || '#176A61';
     inputs.secondary.value = draft.secondary || '#0F4E49';
     inputs.gold.value      = draft.gold || '#B88A44';
+    if (inputs.promptPay) inputs.promptPay.value = draft.promptPayId || '';
     previews.hexPri.textContent  = inputs.primary.value.toUpperCase();
     previews.hexSec.textContent  = inputs.secondary.value.toUpperCase();
     previews.hexGold.textContent = inputs.gold.value.toUpperCase();
@@ -1561,6 +1570,7 @@ function showToast(msg, type = 'default') {
   bindLiveInput(inputs.nameTh, 'companyNameTh');
   bindLiveInput(inputs.subtitle, 'subtitle');
   bindLiveInput(inputs.appName, 'appName');
+  bindLiveInput(inputs.promptPay, 'promptPayId');
   bindLiveInput(inputs.primary, 'primary', true);
   bindLiveInput(inputs.secondary, 'secondary', true);
   bindLiveInput(inputs.gold, 'gold', true);
@@ -1664,7 +1674,7 @@ function showToast(msg, type = 'default') {
   renderPreview();
 })();
 </script>
-<script src="assets/js/anvinest-nav.js?v=20260529-selfserve-r2"></script>
+<script src="assets/js/anvinest-nav.js?v=20260530-ppid-r1"></script>
 
 <!-- ─── PiChang platform attribution (Phase 1 design refresh) ─── -->
 <footer class="pi-powered-by">
