@@ -26,7 +26,9 @@ async function aiReply(userText) {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: faq.SYSTEM_PROMPT }] },
           contents: [{ role: "user", parts: [{ text: String(userText || "").slice(0, 500) }] }],
-          generationConfig: { temperature: 0.3, maxOutputTokens: 300 },
+          // thinkingBudget:0 disables gemini-2.5-flash's default "thinking" tokens
+          // (they otherwise eat the maxOutputTokens budget and truncate the Thai answer).
+          generationConfig: { temperature: 0.3, maxOutputTokens: 512, thinkingConfig: { thinkingBudget: 0 } },
         }),
       }
     );
