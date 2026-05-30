@@ -1,0 +1,3289 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Retail Unit Inspection - PiChang Inspect</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/base.css?v=20260530-logo-r1">
+<link rel="stylesheet" href="assets/css/components.css?v=20260530-logo-r1">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260530-logo-r1">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260530-logo-r1">
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
+<style>
+.unit-strip{background:var(--surface);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.unit-title{font-size:20px;font-weight:800;color:var(--text-primary)}
+.unit-meta{font-size:12px;color:var(--text-muted)}
+/* Round tabs (Phase 1 — re-inspection rounds). Distinct from .tabs (category
+   tabs) below. Horizontal scroll on mobile; pill-style; current round filled. */
+.round-tabs{display:flex;gap:8px;overflow-x:auto;background:var(--surface);border-bottom:1px solid var(--border);padding:8px 24px;align-items:center}
+.round-tab{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:#fff;color:var(--text-primary);font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer;text-decoration:none}
+.round-tab:hover{background:#f9fafb}
+.round-tab.is-active{background:var(--blue);color:#fff;border-color:var(--blue)}
+.round-tab.is-final{background:#15803d;color:#fff;border-color:#15803d}
+.round-tab .round-tab-date{font-size:10px;opacity:.85;font-weight:500}
+.round-tab .round-tab-icon{font-size:11px}
+.round-tab-divider{flex:1}
+.round-tab-action{margin-left:auto;padding:6px 12px;border-radius:6px;border:1px solid #15803d;background:#15803d;color:#fff;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+.round-tab-action:disabled{background:#e5e7eb;border-color:#d1d5db;color:#9ca3af;cursor:not-allowed}
+.carry-badge{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:4px;border:1px solid #fcd34d;margin-left:6px}
+.tabs{display:flex;overflow-x:auto;background:var(--surface);border-bottom:2px solid var(--border);padding:0 24px}
+.tab{padding:10px 14px;border:0;border-bottom:2px solid transparent;background:transparent;font-family:inherit;font-size:12px;font-weight:700;white-space:nowrap;color:var(--text-muted);cursor:pointer}
+.tab.active{color:var(--blue);border-bottom-color:var(--blue)}
+/* Tab completion state colours */
+.tab.tab-done{color:#15803d;background:#f0fdf4}
+.tab.tab-done.active{border-bottom-color:#16a34a;color:#15803d}
+.tab.tab-partial{color:#92400e;background:#fffbeb}
+.tab.tab-partial.active{border-bottom-color:#f59e0b;color:#92400e}
+.inspection-shell{padding-bottom:96px}
+.check-section{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;margin-bottom:16px}
+.check-head{background:var(--gray-lt);padding:12px 14px;font-weight:800;display:flex;justify-content:space-between}
+.item{padding:12px 14px;border-top:1px solid var(--border)}
+/* 2026-05-19 v2: visual lock state for items in submitted/signed inspections.
+   Form controls inside are also disabled at the HTML level so they
+   cannot receive focus / typing. */
+.item-locked{background:#fafafa;opacity:0.85}
+.item-locked .form-textarea,.item-locked .form-select,.item-locked .status-btn{cursor:not-allowed}
+.item-locked .form-textarea:disabled,.item-locked .form-select:disabled{background:#f1f5f9;color:#64748b}
+.item-top{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+.item-name{font-size:13px;font-weight:650;line-height:1.45}
+.item-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.item-detail{margin-top:10px;padding:10px;background:var(--hover);border-radius:var(--radius-md)}
+.severity-row{display:none;margin-bottom:8px}
+.item.fail .severity-row{display:block}
+.photo-grid{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.photo-thumb{position:relative;width:74px;height:74px;border-radius:8px;overflow:hidden;border:1px solid var(--border);background:#fff}
+.photo-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.photo-wrap{position:relative;width:74px}
+.photo-remove{position:absolute;top:-7px;right:-7px;width:24px;height:24px;border:0;border-radius:50%;background:#dc2626;color:#fff;font-size:13px;font-weight:800;line-height:24px;cursor:pointer;box-shadow:0 2px 8px rgba(15,23,42,.25);z-index:2}
+.photo-caption{margin-top:3px;font-size:9px;color:var(--text-muted);text-align:center}
+.photo-add{width:74px;height:74px;border:1px dashed var(--border);border-radius:8px;background:#fff;color:var(--text-muted);font-size:18px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1}
+.photo-add span{font-size:9px;color:var(--text-muted)}
+.photo-btns{display:flex;gap:4px;margin-top:4px}
+.photo-btns button{flex:1;padding:5px 4px;font-size:10px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;white-space:nowrap}
+/* Force-pass banner */
+.force-pass-banner{background:#fef9c3;border:1px solid #fbbf24;border-radius:8px;padding:8px 12px;font-size:11px;color:#92400e;margin-top:6px;display:flex;align-items:center;gap:6px}
+/* Custom item indicator */
+.item-custom-badge{font-size:9px;font-weight:700;background:#dbeafe;color:#1d4ed8;padding:2px 6px;border-radius:4px;white-space:nowrap}
+.custom-count-chip{font-size:11px;font-weight:800;background:#dbeafe;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:999px;padding:3px 8px;white-space:nowrap}
+.custom-row-meta{font-size:11px;color:var(--text-muted);margin-top:4px}
+/* Add topic section */
+.add-topic-card{background:var(--surface);border:2px dashed var(--border);border-radius:var(--radius-lg);padding:16px;margin-bottom:16px;text-align:center}
+.sticky-bar{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--border);padding:10px 24px;display:flex;align-items:center;gap:12px;z-index:40;box-shadow:0 -4px 16px rgba(0,0,0,.06);max-width:100vw}
+.submit-step{padding:6px 0;color:#64748b;border-bottom:1px dashed #e5e7eb;font-family:inherit}
+.submit-step:last-child{border-bottom:0}
+.submit-step.done{color:#15803d}
+.submit-step.fail{color:#b91c1c}
+.submit-step.active{color:#1e3a8a;font-weight:600}
+.sticky-progress{flex:1;min-width:0}
+.sticky-progress-text{display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-bottom:4px}
+.sticky-actions{display:flex;gap:8px;align-items:center}
+.sticky-print-btn{min-width:92px}
+#lightbox{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:500;display:none;align-items:center;justify-content:center}
+#lightbox.active{display:flex}
+#lightbox img{max-width:92vw;max-height:92vh;border-radius:8px}
+@media (max-width: 640px) {
+  .unit-strip{padding:10px 14px;gap:8px;align-items:flex-start}
+  .unit-title{font-size:18px;line-height:1.2}
+  .unit-meta{font-size:11px;line-height:1.35;overflow-wrap:anywhere}
+  .tabs{padding:0 8px;position:sticky;top:106px;z-index:35}
+  .tab{padding:10px 12px;min-height:42px}
+  .inspection-shell{padding-bottom:118px}
+  .check-head{align-items:flex-start;gap:8px;flex-wrap:wrap}
+  .item{padding:12px}
+  .item-top{display:block}
+  .item-name{font-size:14px}
+  .item-actions{display:grid;grid-template-columns:repeat(3,1fr);margin-top:10px;justify-content:stretch}
+  .item-detail{padding:10px;margin-top:8px}
+  .photo-thumb,.photo-add{width:68px;height:68px}
+  .photo-wrap{width:68px}
+  .sticky-bar{
+    padding:10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    display:grid;
+    grid-template-columns:1fr auto;
+    align-items:end;
+  }
+  .sticky-bar .btn{width:auto;min-width:84px}
+  .sticky-actions{display:grid;grid-template-columns:auto auto;gap:8px}
+  .sticky-print-btn{min-width:44px}
+  .print-lbl{display:none}
+  #lightbox img{max-width:96vw;max-height:80vh}
+  /* Compact header — icon-only buttons on mobile.
+     EXCEPTION: .btn-lbl-always stays visible on every viewport so that
+     critical state-change buttons (Force Pass, Commit) keep their text
+     label even on small screens — users can't tell apart bare-icon
+     buttons at a glance. */
+  .btn-lbl{display:none}
+  .btn-lbl-always{display:inline}
+  .header-right{gap:4px;flex-wrap:wrap;justify-content:flex-end}
+  .header-right .btn{min-width:36px;padding:6px 8px}
+}
+@media (max-width: 380px) {
+  .sticky-bar{grid-template-columns:1fr}
+  .sticky-bar .btn{width:100%}
+  .header-right{gap:3px}
+}
+/* ── Photo action sheet ────────────────────────────────────── */
+#photoSheet{position:fixed;inset:0;background:rgba(0,0,0,.52);z-index:600;display:none;align-items:flex-end;justify-content:center}
+#photoSheet.active{display:flex}
+#photoSheetBox{background:var(--surface);border-radius:20px 20px 0 0;width:100%;max-width:480px;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px}
+#photoSheetBox button{width:100%;padding:14px;border:none;border-radius:12px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:10px}
+.sheet-btn-cam{background:#1e3a8a;color:#fff}
+.sheet-btn-gal{background:#f0f4ff;color:#1e3a8a}
+.sheet-btn-cancel{background:var(--gray-lt);color:var(--text-muted);font-weight:500}
+/* ── Full-screen Signature Pad ───────────────────────────────
+   2026-05-19: layout strategy changed. Previously the WHOLE overlay
+   had touch-action:none, so a user who happened to have the page
+   pinch-zoomed before tapping "Sign" was stuck — the entire screen
+   became drawing area and they could not pinch-out to reach the
+   Confirm button. The viewport meta also disabled zoom globally
+   (an accessibility regression).
+   New strategy: touch-action:none ONLY on the canvas itself.
+   Header + footer + a small bottom "release strip" inside the body
+   allow native pinch-zoom so the user can always rescale to find
+   the Confirm button. */
+#sigPadOverlay{position:fixed;inset:0;z-index:700;background:#fff;display:none;flex-direction:column;width:100vw;height:100vh;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:auto}
+#sigPadOverlay.active{display:flex}
+#sigPadHeader{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--border);flex-shrink:0;touch-action:auto}
+#sigPadHeader h3{font-size:16px;font-weight:700;color:var(--text-primary)}
+#sigPadClose{border:none;background:none;font-size:22px;cursor:pointer;padding:4px 8px;color:var(--text-muted)}
+#sigPadBody{position:relative;flex:1;min-height:240px;height:calc(100dvh - 132px);overflow:hidden;touch-action:auto;display:flex;flex-direction:column}
+/* 2026-05-19 v2 (user feedback): canvas was full-bleed which made the
+   pad feel huge. New layout: canvas is a clearly-bounded rectangle in
+   the UPPER half of sigPadBody (with a visible red border so the user
+   knows exactly where to sign), and the entire lower half is a
+   pinch-zoom-allowed "release area". */
+#sigPadDrawWrap{position:relative;flex:0 0 auto;height:min(45%, 300px);min-height:200px;margin:8px 12px 0;border:2px solid #ef4444;border-radius:8px;background:#fafafa;overflow:hidden;touch-action:none}
+#sigPadCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair;touch-action:none;background:transparent}
+/* The release area is everything BELOW the draw wrap. */
+#sigPadReleaseStrip{flex:1;display:flex;align-items:flex-start;justify-content:center;padding:12px 12px 0;font-size:12px;color:#64748b;font-style:italic;touch-action:pinch-zoom;user-select:none}
+.sig-guide-line{position:absolute;left:5%;right:5%;border-top:1px dashed #ccc;pointer-events:none}
+#sigPadFooter{position:relative;z-index:3;background:#fff;display:flex;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border);flex-shrink:0;touch-action:auto}
+#sigPadFooter .btn{flex:1;padding:13px}
+body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overscroll-behavior:none}
+/* Signature preview thumbnail in sign-off form */
+#sigPreviewWrap{margin-top:8px;display:none}
+#sigPreview{border:1px solid var(--border);border-radius:8px;max-width:100%;max-height:120px;display:block}
+#sigSignBtn{width:100%;padding:14px;background:#f0f4ff;border:2px dashed #93c5fd;border-radius:12px;font-size:14px;font-weight:600;color:#1e3a8a;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+.sig-card{margin:14px 0;padding:10px;border:1px solid var(--border);border-radius:12px;background:#fff}
+.sig-card label{margin-bottom:6px;display:block}
+.sig-preview-wrap{margin-top:8px;display:none}
+.sig-preview-wrap img{border:1px solid var(--border);border-radius:8px;max-width:100%;max-height:120px;display:block;background:#fff}
+.sig-status{font-size:11px;color:var(--text-muted);display:block;margin-top:4px}
+/* ── PRINT: hide everything, show only #printDoc ── */
+@media print {
+  @page { size: A4 portrait; margin: 12mm 14mm; }
+  body > *:not(#printDoc) { display: none !important; }
+  #printDoc { display: block !important; }
+}
+/* ── PRINT DOC styles (visible only on print) ── */
+#printDoc {
+  display: none;
+  font-family: 'Sarabun', sans-serif;
+  font-size: 10pt;
+  color: #111;
+  background: #fff;
+}
+#printDoc .pd-header {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  border-bottom: 2px solid #1e3a8a; padding-bottom: 8px; margin-bottom: 10px;
+}
+#printDoc .pd-company { font-size: 13pt; font-weight: 800; color: #1e3a8a; }
+#printDoc .pd-subtitle { font-size: 9pt; color: #555; margin-top: 2px; }
+#printDoc .pd-docno { text-align: right; font-size: 9pt; color: #555; }
+#printDoc .pd-docno strong { font-size: 11pt; color: #1e3a8a; }
+/* 2026-05-19 v4: corporate green palette (per user spec) — opaque
+   hex only so old browsers + Excel + pdfmake all render identically.
+   Tones derived from the Anvinest brand but kept light + readable.  */
+#printDoc .pd-info-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 9.5pt; }
+#printDoc .pd-info-table td { padding: 6px 8px; border: 1px solid #B7D8D2; vertical-align: top; color: #111827; }
+#printDoc .pd-info-table td:nth-child(odd) {
+  background: #EAF4F2; font-weight: 700; width: 22%; color: #0F5B55;
+}
+#printDoc .pd-section-title {
+  background: #DDEDEA; color: #0B4F4A;
+  font-weight: 700; font-size: 10pt;
+  padding: 6px 10px; margin: 12px 0 0;
+  border-bottom: 2px solid #0F5B55;
+  letter-spacing: .04em;
+}
+#printDoc .pd-items-table { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+#printDoc .pd-items-table thead { display: table-header-group; }
+#printDoc .pd-items-table th {
+  background: #DDEDEA; color: #0B4F4A;
+  border-top: 1px solid #C9DDDA; border-bottom: 2px solid #0F5B55;
+  border-left: 1px solid #C9DDDA; border-right: 1px solid #C9DDDA;
+  padding: 6px 8px; text-align: left; font-weight: 700;
+  letter-spacing: .02em;
+}
+#printDoc .pd-items-table td {
+  border: 1px solid #C9DDDA; padding: 5px 7px; vertical-align: top;
+  color: #111827; background: #FFFFFF;
+}
+#printDoc .pd-items-table tr:nth-child(even) td { background: #FAFBFC; }
+#printDoc .pd-items-table tr { page-break-inside: avoid; }
+/* Status pills — soft fill + matching dark text (user palette) */
+#printDoc .pd-result-pass   { background: #E8F5E9 !important; color: #1E7D34 !important; font-weight: 700; text-align: center; }
+#printDoc .pd-result-fail   { background: #FDECEC !important; color: #C62828 !important; font-weight: 700; text-align: center; }
+#printDoc .pd-result-na     { background: #F1F3F4 !important; color: #5F6368 !important; font-weight: 700; text-align: center; }
+#printDoc .pd-result-pend   { background: #FFF4E0 !important; color: #C06A00 !important; font-weight: 700; text-align: center; }
+#printDoc .pd-photo-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+#printDoc .pd-photo-row img { width: 56px; height: 56px; object-fit: cover; border: 1px solid #C9DDDA; border-radius: 3px; }
+#printDoc .pd-photo-card { width: 68px; font-size: 6.5pt; color: #666; overflow-wrap: anywhere; }
+#printDoc .pd-photo-card img { width: 64px; height: 64px; object-fit: cover; border: 1px solid #C9DDDA; border-radius: 4px; display: block; margin-bottom: 2px; }
+#printDoc .pd-force-pass { background: #FFF4E0; color: #C06A00; font-size: 8pt; padding: 2px 5px; border-radius: 3px; }
+#printDoc .pd-cat-row td {
+  background: #E6F1EF !important;
+  font-weight: 700; color: #0F5B55;
+  padding: 6px 10px;
+  border-left: 3px solid #B7D8D2;
+  border-bottom: 1px solid #B7D8D2;
+  letter-spacing: .02em;
+}
+.pd-qr-row { text-align:center; margin: 14px 0 6px; }
+#printDoc .pd-sign-section {
+  margin-top: 16px; display: grid; grid-template-columns: 1fr 1fr;
+  gap: 20px; page-break-inside: avoid;
+}
+#printDoc .pd-sign-box { border: 1px solid #ccc; border-radius: 6px; padding: 10px 14px; }
+#printDoc .pd-sign-title { font-weight: 700; font-size: 9.5pt; color: #1e3a8a; margin-bottom: 8px; }
+#printDoc .pd-sign-image { height: 58px; display: flex; align-items: center; justify-content: center; }
+#printDoc .pd-sign-image img { max-width: 100%; max-height: 54px; object-fit: contain; }
+#printDoc .pd-sign-line { border-top: 1px solid #555; margin: 28px 0 4px; }
+#printDoc .pd-sign-name { font-size: 8.5pt; color: #555; }
+#printDoc .pd-footer { margin-top: 10px; font-size: 8pt; color: #999; text-align: center; border-top: 1px solid #eee; padding-top: 6px; }
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="header-left">
+    <button class="btn btn-white btn-sm" onclick="goBack()">Back</button>
+    <div class="header-logo" aria-label="PiChang Inspect"></div>
+    <div class="header-title">
+      <h1 id="headerTitle">Retail Unit Inspection</h1>
+      <p id="headerSub">Loading...</p>
+    </div>
+  </div>
+  <!-- 2026-05-19 — header reorganized to 3 primary + overflow menu.
+       Before: 10 buttons cramped at ~32 px each on iPhone 390 px.
+       Now: Save · Review&Sign (primary) + ⋯ (everything else) — all
+       buttons reach Apple HIG 44 px touch target. -->
+  <div class="header-right">
+    <button class="btn btn-white btn-sm" id="saveDraftBtn" onclick="saveDraft()" title="Save Draft" aria-label="Save">💾<span class="btn-lbl-always"> Save</span></button>
+    <button class="btn btn-success btn-sm" id="submitBtn" onclick="openSignOff()" title="Review &amp; Sign" aria-label="Review and Sign" disabled>✓<span class="btn-lbl-always"> Review &amp; Sign</span></button>
+    <button class="btn btn-primary btn-sm" id="signOffBtn" onclick="openSignOff()" title="Sign submitted inspection" aria-label="Sign" style="display:none">🤝<span class="btn-lbl-always"> Sign</span></button>
+
+    <!-- Overflow menu: secondary actions (Print/Excel) + destructive
+         (Force Pass / Back-to-Edit). Always 44 px wide. -->
+    <div class="header-overflow">
+      <button class="btn btn-white btn-sm header-overflow-trigger" id="headerMoreBtn" type="button" title="เมนูเพิ่มเติม" aria-label="เมนูเพิ่มเติม" aria-haspopup="true" aria-expanded="false" onclick="toggleHeaderOverflow()">⋯</button>
+      <div class="header-overflow-menu" id="headerOverflowMenu" role="menu" hidden>
+        <button type="button" role="menuitem" onclick="closeHeaderOverflow();printOrShare()">🖨️ <span>Print / PDF</span></button>
+        <button type="button" role="menuitem" onclick="closeHeaderOverflow();exportThisInspection()">📥 <span>Export Excel</span></button>
+        <button type="button" role="menuitem" id="forcePassBtn" onclick="closeHeaderOverflow();openForcePass()" style="display:none">⚡ <span>Force Pass</span></button>
+        <button type="button" role="menuitem" id="unlockEditBtn" onclick="closeHeaderOverflow();openUnlockEdit()" style="display:none">↩ <span>กลับไปแก้ไข</span></button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="status-bar" id="statusBar">
+  <div class="status-dot" id="statusDot"></div>
+  <span id="statusText">Loading...</span>
+  <span id="initProgress" style="margin-left:12px;font-size:11px;color:#1e3a8a;display:none"></span>
+  <span style="margin-left:auto;font-size:10px;color:var(--text-muted)" id="saveState"></span>
+  <span id="queueBadge" style="display:none;margin-left:8px;font-size:10px;font-weight:700;color:#ef4444">🔴 <span id="queueCount">0</span> unsynced</span>
+  <!-- Retry Sync stays visible (auto-shows when queue > 0 via JS) -->
+  <button id="retrySyncBtn" type="button" onclick="manualRetrySync()" style="display:none;margin-left:8px;font-size:10px;font-weight:700;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;border-radius:4px;padding:2px 8px;cursor:pointer">🔄 Retry sync</button>
+  <!-- Diag Print = dev-only. Visible only with ?debug=1 in URL. -->
+  <button id="diagPrintBtn" type="button" onclick="diagnosePrintIssues()" style="display:none;margin-left:8px;font-size:10px;font-weight:700;background:#eef2ff;color:#3730a3;border:1px solid #818cf8;border-radius:4px;padding:2px 8px;cursor:pointer" title="ตรวจสอบสาเหตุ PDF ภาพไม่ขึ้น">🔍 ตรวจ Print</button>
+</div>
+
+<div class="unit-strip" id="unitStrip" style="display:none">
+  <div>
+    <div class="unit-title" id="unitTitle">-</div>
+    <div class="unit-meta" id="unitMeta">-</div>
+  </div>
+  <span class="badge badge-blue" id="overallBadge">Draft</span>
+</div>
+
+<!-- Phase 1 (2026-05-20) — Re-inspection round selector. One pill per round
+     inspection found in history; trailing button starts the next round if
+     gate allows. populated by renderRoundTabs(). -->
+<div class="round-tabs" id="roundTabs" role="tablist" aria-label="Inspection rounds" style="display:none"></div>
+
+<div class="tabs" id="catTabs"></div>
+
+<main class="main inspection-shell">
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-head"><h3>Inspection Information</h3></div>
+    <div class="card-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Handover Stage *</label>
+          <select class="form-select" id="metaHandoverStage" onchange="autoSaveDraft()">
+            <option value="before">Before Handover</option>
+            <option value="after">After Handover</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Inspection Type *</label>
+          <select class="form-select" id="metaInspectionType" onchange="autoSaveDraft()">
+            <option value="initial">Initial</option>
+            <option value="follow_up">Follow-up</option>
+            <option value="final">Final</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Inspector *</label>
+          <input class="form-input" id="metaInspector" placeholder="Inspector name" oninput="autoSaveDraft()">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Owner / Receiver</label>
+          <input class="form-input" id="metaOwner" placeholder="Owner or receiver name" oninput="autoSaveDraft()">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Repair Assignee <span style="font-weight:400;color:var(--text-muted);font-size:11px">/ ผู้รับผิดชอบแก้ไข</span></label>
+          <input class="form-input" id="metaRepairAssignee" placeholder="Contractor / ผู้รับเหมา ที่จะเก็บงาน defect" oninput="autoSaveDraft()">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Inspected Date</label>
+          <input class="form-input" id="metaDate" type="date" onchange="autoSaveDraft()">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Appointment Date</label>
+          <input class="form-input" id="metaAppt" type="date" onchange="autoSaveDraft()">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Electric Meter</label>
+          <input class="form-input" id="metaElec" type="number" placeholder="0000.0" oninput="autoSaveDraft()">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Water Meter</label>
+          <input class="form-input" id="metaWater" type="number" placeholder="000.000" oninput="autoSaveDraft()">
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Notes</label>
+          <textarea class="form-textarea" id="metaNotes" placeholder="General notes..." oninput="autoSaveDraft()"></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2026-05-19 — search + filter chips for long checklists -->
+  <div class="checklist-toolbar" id="checklistToolbar">
+    <div class="checklist-search-wrap">
+      <span class="checklist-search-icon" aria-hidden="true">🔍</span>
+      <input type="search" id="checklistSearch" class="checklist-search-input" placeholder="ค้นหารายการ..." oninput="onChecklistSearchInput(this.value)" autocomplete="off">
+      <button type="button" id="checklistSearchClear" class="checklist-search-clear" onclick="clearChecklistSearch()" style="display:none" aria-label="ล้างคำค้น">✕</button>
+    </div>
+    <div class="checklist-chips" role="tablist" aria-label="กรองตามผลการตรวจ">
+      <button type="button" class="checklist-chip active" data-filter="all"     role="tab" onclick="setChecklistFilter('all')">ทั้งหมด <span class="chip-count" id="chipCountAll">0</span></button>
+      <button type="button" class="checklist-chip pending" data-filter="pending" role="tab" onclick="setChecklistFilter('pending')">⏳ Pending <span class="chip-count" id="chipCountPending">0</span></button>
+      <button type="button" class="checklist-chip fail" data-filter="fail" role="tab" onclick="setChecklistFilter('fail')">✕ Fail <span class="chip-count" id="chipCountFail">0</span></button>
+      <button type="button" class="checklist-chip pass" data-filter="pass" role="tab" onclick="setChecklistFilter('pass')">✓ Pass <span class="chip-count" id="chipCountPass">0</span></button>
+    </div>
+  </div>
+
+  <div id="checklistArea"></div>
+</main>
+
+<div class="sticky-bar">
+  <div class="sticky-progress">
+    <div class="sticky-progress-text">
+      <span id="progLabel">Progress</span>
+      <span id="progPct">0%</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill blue" id="progFill" style="width:0%"></div></div>
+  </div>
+  <div class="sticky-actions">
+    <button class="btn btn-ghost btn-sm sticky-print-btn" onclick="printOrShare()" title="Print / Save PDF">🖨️<span class="print-lbl"> PDF</span></button>
+    <button class="btn btn-primary" id="stickyPrimaryBtn" onclick="onStickyPrimary()">Save</button>
+  </div>
+</div>
+
+<!-- Sign-off panel (shown after submitted) -->
+<!-- ADR-001 (2026-05-20) — Force-Not-Pass modal
+     Lets the inspector close the current draft round as "Not Pass"
+     atomically and jump straight to the next round. Acknowledgement
+     checkbox is required before the confirm button enables. -->
+<div class="confirm-overlay" id="forceNotPassOverlay">
+  <div class="confirm-box" style="max-width:520px;text-align:left;max-height:92vh;overflow-y:auto">
+    <h3 style="margin-bottom:4px">⚠ ปิด Round <span id="fnpRound">1</span> เป็น Not Pass + เริ่ม Round <span id="fnpNextRound">2</span></h3>
+    <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px">
+      Round นี้ยังตรวจไม่ครบ. ระบบจะปิดรอบเป็น "ไม่ผ่าน" + carry-forward รายการที่เหลือไปยัง Round ถัดไปอัตโนมัติ
+    </p>
+
+    <div style="background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:10px 12px;margin-bottom:14px;font-size:13px">
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px">
+        <div>ทั้งหมด</div>          <div style="text-align:right;font-weight:700"><span id="fnpTotal">0</span> รายการ</div>
+        <div style="color:#15803d">✓ ผ่าน</div>       <div style="text-align:right;color:#15803d"><span id="fnpPass">0</span></div>
+        <div style="color:#b91c1c">✗ ไม่ผ่าน</div>   <div style="text-align:right;color:#b91c1c"><span id="fnpFail">0</span></div>
+        <div style="color:#6b7280">N/A</div>           <div style="text-align:right;color:#6b7280"><span id="fnpNa">0</span></div>
+        <div style="color:#92400e;font-weight:700">⏳ ยังไม่ตรวจ</div>
+        <div style="text-align:right;color:#92400e;font-weight:700"><span id="fnpPending">0</span></div>
+      </div>
+    </div>
+
+    <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;padding:10px;border:1px solid var(--border);border-radius:8px;margin-bottom:14px">
+      <input type="checkbox" id="fnpAck" style="margin-top:3px;flex-shrink:0">
+      <span style="font-size:13px;line-height:1.5">
+        <strong>ลงนามว่า Round นี้ไม่ผ่าน (Sign as Not Pass)</strong><br>
+        <span style="color:var(--text-muted)">
+          — Items ที่ยังไม่ตรวจ จะถูก mark เป็น "ไม่ผ่าน" (severity: minor)<br>
+          — สร้าง defect แล้ว carry-forward ไป Round ถัดไป<br>
+          — ลายเซ็น inspector ใช้ user ปัจจุบันอัตโนมัติ<br>
+          — Round นี้จะ lock — แก้ไขไม่ได้หลัง confirm
+        </span>
+      </span>
+    </label>
+
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button type="button" class="btn btn-white" onclick="closeForceNotPassModal()">ยกเลิก</button>
+      <button type="button" class="btn btn-danger" id="fnpConfirmBtn" onclick="confirmForceNotPass()" disabled>
+        ลงนาม Not Pass + เริ่ม Round ถัดไป
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="confirm-overlay" id="signOffOverlay">
+  <div class="confirm-box" id="signOffBox" style="max-width:500px;text-align:left;max-height:92vh;overflow-y:auto">
+    <h3 style="margin-bottom:4px">🤝 ลงนามรับมอบห้อง</h3>
+    <p style="font-size:12px;color:var(--text-muted);margin-bottom:14px">ทั้งสองฝ่ายลงนามยืนยันร่วมกัน — เมื่อยืนยันแล้วจะล็อกเอกสาร</p>
+
+    <!-- »» ผู้ส่งมอบ (Staff) -->
+    <div class="sig-card" style="margin-bottom:14px">
+      <label class="form-label" style="font-size:12px;font-weight:700;color:#1e3a8a">👷 ผู้ส่งมอบ / พนักงาน *</label>
+      <input class="form-input" id="soStaffName" placeholder="ชื่อ-นามสกุล ผู้ส่งมอบ / ผู้ตรวจ" style="margin-bottom:8px">
+      <input class="form-input" id="soStaffOrg" placeholder="หน่วยงาน / บริษัท ผู้ส่งมอบ" style="margin-bottom:8px">
+      <button class="btn btn-outline" style="width:100%;justify-content:center" onclick="openSigPad('staff')">✏️ แตะเพื่อเซ็นชื่อผู้ส่งมอบ</button>
+      <div id="staffSigPreviewWrap" class="sig-preview-wrap">
+        <img id="staffSigPreview" src="" alt="ลายเซ็นผู้ส่งมอบ">
+        <button class="btn btn-ghost btn-sm" style="margin-top:6px" onclick="clearSignatureAndPreview('staff')">🗑️ ลบลายเซ็น</button>
+      </div>
+      <span id="staffSigStatus" class="sig-status"></span>
+    </div>
+
+    <!-- »» ผู้รับมอบ (Owner) -->
+    <div class="sig-card" style="margin-bottom:14px">
+      <label class="form-label" style="font-size:12px;font-weight:700;color:#1e3a8a">🏠 ผู้รับมอบ / เจ้าของ *</label>
+      <input class="form-input" id="soOwnerName" placeholder="ชื่อ-นามสกุล ผู้รับมอบ" style="margin-bottom:8px">
+      <input class="form-input" id="soOwnerOrg" placeholder="หน่วยงาน / บริษัท ผู้รับมอบ" style="margin-bottom:8px">
+      <div style="margin-bottom:8px">
+        <label class="form-label" style="font-size:11px">ผลที่ยอมรับ *</label>
+        <select class="form-select" id="soAcceptedResult" onchange="onAcceptedResultChange()">
+          <option value="">— เลือกผลที่ยอมรับ —</option>
+          <option value="pass">✅ ผ่าน — รับมอบห้องปกติ</option>
+          <option value="conditional_pass">⚠️ ผ่านมีเงื่อนไข — รับโดยมีเงื่อนไข</option>
+          <option value="fail">❌ ไม่ผ่าน (บันทึกปัญหา)</option>
+        </select>
+        <!-- 2026-05-20: warning banner shown when ownerAcceptedResult=fail —
+             tells the inspector that "ยืนยันการรับมอบ" with a fail verdict
+             will lock R as fail and redirect to start the next round. -->
+        <div id="soFailWarning" style="display:none;margin-top:10px;padding:10px 12px;background:#fef3c7;border:1px solid #fcd34d;border-radius:8px;font-size:12px;line-height:1.5">
+          <strong style="color:#92400e">⚠ การลงนามแบบ "ไม่ผ่าน"</strong><br>
+          <span style="color:#78350f">
+            Round นี้จะถูก lock เป็น <strong>fail</strong> · หลังลงนามสำเร็จ ระบบจะนำคุณไปเริ่ม <strong>Round ตรวจถัดไป</strong> อัตโนมัติ
+          </span>
+        </div>
+      </div>
+      <button id="sigSignBtn" class="btn btn-outline" style="width:100%;justify-content:center" onclick="openSigPad('owner')">✏️ แตะเพื่อเซ็นชื่อผู้รับมอบ</button>
+      <div id="sigPreviewWrap" class="sig-preview-wrap">
+        <img id="sigPreview" src="" alt="ลายเซ็นผู้รับมอบ">
+        <button class="btn btn-ghost btn-sm" style="margin-top:6px" onclick="clearSignatureAndPreview('owner')">🗑️ ลบลายเซ็น</button>
+      </div>
+      <span id="sigStatus" class="sig-status"></span>
+    </div>
+
+    <!-- »» ผู้ตรวจสอบร่วม (Third Party) -->
+    <div style="margin-bottom:14px">
+      <label class="form-label" style="font-size:12px;font-weight:700;color:#1e3a8a">🔍 ผู้ตรวจสอบร่วม (Third Party) — ไม่บังคับ</label>
+      <div id="witnessListContainer"></div>
+      <button class="btn btn-outline btn-sm" onclick="addWitness()" style="width:100%;margin-top:8px;border-style:dashed">+ เพิ่มผู้ตรวจสอบร่วม</button>
+    </div>
+
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap">
+      <button class="btn btn-outline btn-sm" onclick="closeSignOff()">ยกเลิก</button>
+      <button class="btn btn-success" id="signOffConfirmBtn" onclick="confirmSignOff()">🤝 ยืนยันการรับมอบ</button>
+      <!-- 2026-05-20: alternate label rendered by onAcceptedResultChange()
+           when ownerAcceptedResult=fail. Same button id so the existing
+           submit handler works unchanged. -->
+    </div>
+  </div>
+</div>
+
+<!-- Full-screen Signature Pad -->
+<div id="sigPadOverlay">
+  <div id="sigPadHeader">
+    <h3>✏️ วาดลายเซ็น</h3>
+    <button id="sigPadClose" onclick="closeSigPad()">✕</button>
+  </div>
+  <div id="sigPadBody">
+    <!-- 2026-05-19 v2: canvas is now a clearly-bounded rectangle (red
+         border) in the upper area; everything below is pinch-zoom
+         enabled so the user can always rescale to reach Confirm. -->
+    <div id="sigPadDrawWrap">
+      <canvas id="sigPadCanvas"></canvas>
+      <div class="sig-guide-line" style="top:65%"></div>
+    </div>
+    <div id="sigPadReleaseStrip" aria-hidden="true">↕ พื้นที่ด้านล่างนี้ใช้นิ้วบีบเพื่อย่อ/ขยายได้</div>
+  </div>
+  <div id="sigPadFooter">
+    <button class="btn btn-outline" onclick="clearSigPad()">🗑️ ล้าง</button>
+    <button class="btn btn-success" id="sigPadConfirmBtn" onclick="confirmSigPad()">✓ ยืนยันลายเซ็น</button>
+  </div>
+</div>
+
+<!-- Print Document (hidden, shown only on @media print) -->
+<div id="printDoc"></div>
+
+<!-- Submit Stepper Modal (Save & Submit / Pending photos warn) -->
+<div class="confirm-overlay" id="submitOverlay">
+  <div class="confirm-box" style="max-width:480px;text-align:left">
+    <h3 id="submitTitle" style="margin-bottom:4px">📤 Save &amp; Submit Inspection?</h3>
+    <p id="submitSub" style="font-size:13px;color:var(--text-muted);margin-bottom:14px">
+      ระบบจะบันทึกร่าง แล้ว Submit เพื่อสร้างรายการบกพร่อง (defect) อัตโนมัติ
+    </p>
+    <div id="submitWarn" style="display:none;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;border-radius:6px;padding:10px;margin-bottom:14px;font-size:12.5px">
+      <b>⚠️ มีภาพที่ยังอัปโหลดไม่เสร็จ <span id="submitWarnCount">0</span> ภาพ</b><br>
+      ถ้า Submit ตอนนี้ รายงาน/PDF อาจไม่แสดงภาพเหล่านั้นในตอนแรก
+    </div>
+    <div id="submitDiag" style="display:none;background:#eff6ff;color:#1e3a8a;border:1px solid #93c5fd;border-radius:6px;padding:10px;margin-bottom:14px;font-size:12.5px;white-space:pre-line"></div>
+    <div id="submitSteps" style="margin-bottom:14px;font-size:13px;display:none">
+      <div class="submit-step" data-step="save">⏳ Saving draft…</div>
+      <div class="submit-step" data-step="submit">⏳ Submitting inspection…</div>
+      <div class="submit-step" data-step="reload">⏳ Refreshing result…</div>
+      <div class="submit-step" data-step="done">⏳ Done</div>
+    </div>
+    <div id="submitError" style="display:none;background:#fee2e2;color:#991b1b;border:1px solid #ef4444;border-radius:6px;padding:10px;margin-bottom:14px;font-size:12.5px;white-space:pre-line"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+      <button class="btn btn-ghost" id="submitRetryBtn" onclick="onSubmitRetrySync()" style="display:none">🔄 Retry sync first</button>
+      <button class="btn btn-ghost" id="submitCancelBtn" onclick="closeSubmitOverlay()">Cancel</button>
+      <button class="btn btn-primary" id="submitConfirmBtn" onclick="onSubmitConfirm()">✓ Save &amp; Submit</button>
+    </div>
+  </div>
+</div>
+
+<!-- Commit / Sign-off pre-submit Modal (replaces native confirm) -->
+<div class="confirm-overlay" id="commitOverlay">
+  <div class="confirm-box" style="max-width:480px;text-align:left">
+    <h3 style="margin-bottom:4px">🤝 Review & Sign?</h3>
+    <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px">
+      ระบบจะตรวจข้อมูล ส่งขึ้น cloud แล้วเปิดหน้าลงนามให้ต่อทันที<br>
+      ถ้า cloud ช้า ให้ Retry หรือเปิดใน Safari/Chrome แทน LINE
+    </p>
+    <div id="commitWarn" style="display:none;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;border-radius:6px;padding:10px;margin-bottom:14px;font-size:12.5px">
+      <b>⚠️ มีภาพที่ยังอัปโหลดไม่เสร็จ <span id="commitWarnCount">0</span> ภาพ</b>
+    </div>
+    <div id="commitDiag" style="display:none;background:#eff6ff;color:#1e3a8a;border:1px solid #93c5fd;border-radius:6px;padding:10px;margin-bottom:14px;font-size:12.5px;white-space:pre-line"></div>
+    <div id="commitSteps" style="margin-bottom:14px;font-size:13px;display:none">
+      <div class="submit-step" data-step="save">⏳ Saving draft…</div>
+      <div class="submit-step" data-step="submit">⏳ Submitting inspection…</div>
+      <div class="submit-step" data-step="reload">⏳ Refreshing result…</div>
+      <div class="submit-step" data-step="signoff">⏳ Opening sign-off…</div>
+    </div>
+    <div id="commitError" style="display:none;background:#fee2e2;color:#991b1b;border:1px solid #ef4444;border-radius:6px;padding:10px;margin-bottom:14px;font-size:12.5px;white-space:pre-line"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+      <button class="btn btn-ghost" id="commitRetryBtn" onclick="onCommitRetrySync()" style="display:none">🔄 Retry sync first</button>
+      <button class="btn btn-ghost" id="commitCancelBtn" onclick="closeCommitOverlay()">Cancel</button>
+      <button class="btn btn-primary" id="commitConfirmBtn" onclick="onCommitConfirm()">✓ Continue to Sign</button>
+    </div>
+  </div>
+</div>
+
+<!-- Back to Edit / Unlock Modal -->
+<div class="confirm-overlay" id="unlockOverlay">
+  <div class="confirm-box" style="max-width:460px;text-align:left">
+    <h3 style="margin-bottom:4px">↩ Back to Edit?</h3>
+    <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px">
+      ใช้เมื่อต้องแก้รายงานหลัง Submit หรือหลังลงนามแล้ว ระบบจะเก็บลายเซ็นเดิมไว้ในประวัติ
+    </p>
+    <div class="form-group" style="margin-bottom:10px">
+      <label class="form-label" for="unlockUser">User *</label>
+      <input class="form-input" id="unlockUser" autocomplete="username" placeholder="User">
+    </div>
+    <div class="form-group" style="margin-bottom:10px">
+      <label class="form-label" for="unlockPassword">Password *</label>
+      <input class="form-input" id="unlockPassword" type="password" autocomplete="current-password" placeholder="Password">
+    </div>
+    <div class="form-group" style="margin-bottom:10px">
+      <label class="form-label" for="unlockReason">Reason * (อย่างน้อย 10 ตัวอักษร)</label>
+      <textarea class="form-textarea" id="unlockReason" rows="3" placeholder="เช่น แก้ไขชื่อผู้รับมอบ / เพิ่มข้อมูลหน่วยงาน / แก้รายละเอียดรายงาน"></textarea>
+    </div>
+    <div id="unlockError" style="display:none;background:#fee2e2;color:#991b1b;border:1px solid #ef4444;border-radius:6px;padding:10px;margin-bottom:14px;font-size:12.5px;white-space:pre-line"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+      <button class="btn btn-ghost" id="unlockCancelBtn" onclick="closeUnlockEdit()">Cancel</button>
+      <button class="btn btn-warning" id="unlockConfirmBtn" onclick="confirmUnlockEdit()">↩ Back to Edit</button>
+    </div>
+  </div>
+</div>
+
+<!-- Force Pass Overlay (Issue #6) -->
+<div class="confirm-overlay" id="forcePassOverlay">
+  <div class="confirm-box" style="max-width:440px;text-align:left">
+    <h3 style="margin-bottom:4px;color:#b45309">⚡ Force Pass Inspection</h3>
+    <p style="font-size:12px;color:var(--text-muted);margin-bottom:14px">
+      ใช้เมื่อมีข้อตกลงรับห้องตามสภาพที่ตกลงกัน (Landlord / Tenant Agreement)
+      ข้อมูลนี้จะถูกบันทึกในรายงาน
+    </p>
+    <div class="form-group" style="margin-bottom:10px">
+      <label class="form-label" for="fpBy">ผู้อนุมัติ / ชื่อผู้มีอำนาจ *</label>
+      <input class="form-input" id="fpBy" placeholder="ชื่อ-นามสกุล" oninput="_validateForcePass()">
+    </div>
+    <div class="form-group" style="margin-bottom:10px">
+      <label class="form-label" for="fpReason">เหตุผล / ข้อตกลง * (อย่างน้อย 5 ตัวอักษร)</label>
+      <textarea class="form-textarea" id="fpReason" rows="3" oninput="_validateForcePass()"
+        placeholder="เช่น: ผู้เช่ายืนยันรับห้องตามสภาพที่ตกลงกันแล้ว ลงวันที่ ..."></textarea>
+    </div>
+    <div style="background:#fef3c7;border-radius:6px;padding:8px 10px;font-size:11px;color:#92400e;margin-bottom:12px">
+      ⚠️ การ Force Pass จะเปลี่ยนทุก item ที่เหลือให้เป็น Pass พร้อมบันทึกเหตุผล
+    </div>
+    <!-- Confirmation checkbox required by spec — OK disabled until ticked.
+         Prevents accidental Force Pass when user mis-taps the modal button. -->
+    <div class="form-group" style="margin-bottom:14px;background:#fff7ed;border:1px solid #fb923c;border-radius:6px;padding:10px 12px">
+      <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;font-size:13px;color:#9a3412">
+        <input type="checkbox" id="fpConfirmCheckbox" onchange="_validateForcePass()" style="margin-top:3px;flex-shrink:0;width:18px;height:18px;cursor:pointer">
+        <span><b>ยืนยัน Force Pass</b> และเข้าใจว่ารายการนี้จะถูกนับเป็น Pass</span>
+      </label>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end">
+      <button class="btn btn-outline btn-sm" onclick="closeForcePass()" aria-label="Cancel Force Pass">Cancel</button>
+      <button class="btn btn-sm" id="fpConfirmBtn" style="background:#b45309;color:#fff;opacity:.55;cursor:not-allowed" onclick="confirmForcePass()" disabled aria-label="Confirm Force Pass">⚡ ยืนยัน Force Pass</button>
+    </div>
+  </div>
+</div>
+
+<!-- Photo Action Sheet (Camera vs Gallery) -->
+<div id="photoSheet" onclick="if(event.target===this)closePhotoSheet()">
+  <div id="photoSheetBox">
+    <div style="text-align:center;font-size:13px;font-weight:700;color:var(--text-muted);padding-bottom:4px">เพิ่มรูปภาพ</div>
+    <button class="sheet-btn-cam" onclick="triggerCamera()">📷 ถ่ายรูปจากกล้อง</button>
+    <button class="sheet-btn-gal" onclick="triggerGallery()">🖼️ เลือกรูปจาก Smart Phone / iPad</button>
+    <button class="sheet-btn-cancel" onclick="closePhotoSheet()">ยกเลิก</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
+
+<script src="src/config/firebase.js?v=20260530-logo-r1"></script>
+<script src="src/data/firestore.js?v=20260530-logo-r1"></script>
+<script src="src/data/firestore-units.js?v=20260530-logo-r1"></script>
+<script src="src/data/firestore-defects.js?v=20260530-logo-r1"></script>
+<script src="src/data/firestore-inspections.js?v=20260530-logo-r1"></script>
+<script src="src/data/firestore-finals.js?v=20260530-logo-r1"></script>
+<script src="src/data/round-lifecycle.js?v=20260530-logo-r1"></script>
+<script src="src/data/defect-lifecycle.js?v=20260530-logo-r1"></script>
+<script src="src/data/storage.js?v=20260530-logo-r1"></script>
+<script src="src/data/checklist-template.js?v=20260530-logo-r1"></script>
+<script src="src/print/pdfFonts.js?v=20260530-logo-r1"></script>
+<script src="src/print/pdfImages.js?v=20260530-logo-r1"></script>
+<script src="src/print/signatureAdapter.js?v=20260530-logo-r1"></script>
+<script src="src/print/pdfDocDef.js?v=20260530-logo-r1"></script>
+<script src="src/print/pdfReport.js?v=20260530-logo-r1"></script>
+<script src="src/print/pdfShare.js?v=20260530-logo-r1"></script>
+<script src="src/print/legacyBrowserPrint.js?v=20260530-logo-r1"></script>
+<script src="src/export/inspectionExcel.js?v=20260530-logo-r1"></script>
+<script>
+const params = new URLSearchParams(location.search);
+const UNIT_ID = params.get('unitId') || params.get('roomId');
+let currentUnit = null;
+let inspection = null;
+// Fix 2 (revised 2026-05-18): monotonic edit-revision counter — bumped on every
+// local mutation BEFORE the autosave debounce, so a stale background cloud
+// response cannot overwrite edits made during the debounce window. saveDraft
+// captures the value at the moment the cloud sync starts; the .then() callback
+// must see the same value to safely apply cloudSaved back to `inspection`.
+let _editRevision = 0;
+let activeCatId = CHECKLIST_TEMPLATE[0].id;
+let saveTimer = null;
+
+// ── Global concurrency guards ────────────────────────────────────────────
+// operationLock: a single in-flight write op (save/submit/commit/sign-off).
+//   While set, all primary-action buttons are disabled and autosave is
+//   blocked, so user clicks and the autosave timer cannot stack writes.
+// syncInFlight: a separate guard for processPendingQueue() so a manual
+//   "Retry sync" press during an autosave sync doesn't run twice in parallel.
+let operationLock = null; // null | 'save' | 'submit' | 'commit' | 'signoff'
+let syncInFlight = false;
+// ── Timeout budget (2026-05-19) ─────────────────────────────────────────
+// Architectural invariant: every outer withTimeout(...) MUST be ≥ the
+// worst-case sum of inner per-operation timeouts so the inner verify-
+// after-timeout recovery can run. Violating this re-introduces fake-fail
+// toasts on slow LINE WebView submits (the bug we've now fixed 4 times).
+//
+// Inner stack worst case (from src/data/firestore.js):
+//   submitInspection:
+//     - Promise.all(defects, 20 s each, parallel)            → up to 20 s
+//     - saveInspection({strict, 30 s})                       → up to 30 s
+//     - verify-after-timeout getInspectionById (inner 8 s)   → up to 8 s
+//     - updateUnitStatus({strict, 8 s}, best-effort)         → up to 8 s
+//     ──────────────────────────────────────────────────────────────────
+//     SUBMIT_INNER_MAX                                       = ~66 s
+//   signOffInspection:
+//     - set(patch, {merge:true}) wrapped 20 s                → up to 20 s
+//     - verify-after-timeout getInspectionById               → up to 8 s
+//     ──────────────────────────────────────────────────────────────────
+//     SIGNOFF_INNER_MAX                                      = ~28 s
+//
+// Outer budgets are inner-max + 25 % safety margin, rounded to a friendly
+// number. The regression test `outer-budget-covers-inner-stack` in
+// tests/photo-queue-checks.js asserts these stay ≥ the formula.
+const CLOUD_SAVE_TIMEOUT_MS    = 90000;  // Save Draft strict mode
+const CLOUD_SUBMIT_TIMEOUT_MS  = 90000;  // submit: 20+30+8+8 = 66 → 90 (35 % margin)
+const CLOUD_SIGNOFF_TIMEOUT_MS = 40000;  // sign-off: 20+8 = 28 → 40 (43 % margin)
+const CLOUD_RELOAD_TIMEOUT_MS  = 25000;
+const DOC_SIZE_WARN_BYTES = 700 * 1024;
+
+// Wraps cloud saves so a network/offline-persistence timeout falls back
+// to localStorage instead of blocking the user on "save draft timed out".
+// Returns { inspection, strictOk: boolean, error?: string }.
+//
+// Fix 2026-05-18: pass timeoutMs: CLOUD_SAVE_TIMEOUT_MS directly into
+// saveInspection so the inner _queueWithTimeout runs at the intended 90 s
+// instead of the 60 s strict-mode default.  The previous code wrapped
+// saveInspection with an outer withTimeout(90s) but the inner
+// _queueWithTimeout(60s) always fired first, reporting the wrong timeout
+// value in the user-facing diagnostic and in window.__lastFirestoreError.
+// Using a single inner timeout also gives us the structured
+// { code: 'firestore/timeout', timeoutLabel, timeoutMs } error object that
+// _cloudWriteErrorMessage needs to name the stalled operation correctly.
+async function _strictSaveOrFallback(insp, label) {
+  try {
+    const saved = await saveInspection(insp, {
+      strict: true,
+      timeoutMs: CLOUD_SAVE_TIMEOUT_MS
+    });
+    return { inspection: saved, strictOk: true };
+  } catch (e) {
+    console.warn('[_strictSaveOrFallback] strict save failed (' + label + '):', e && e.message);
+    try {
+      const fallback = await saveInspection(insp, { localOnly: true });
+      // Honest message: localOnly save does NOT auto-sync unless an inspection_draft
+      // queue entry was added by saveInspection's Firebase-failed non-strict path.
+      // _strictSaveOrFallback uses localOnly: true directly, so there is no queue
+      // entry here.  Tell the user to retry manually.
+      return { inspection: fallback, strictOk: false, error: (e && e.message) || String(e) };
+    } catch (e2) {
+      throw e2;
+    }
+  }
+}
+
+function isLocked() { return operationLock !== null; }
+
+function setOperationLock(reason) {
+  operationLock = reason;
+  applyLockToButtons(true);
+}
+
+function clearOperationLock() {
+  operationLock = null;
+  applyLockToButtons(false);
+}
+
+function applyLockToButtons(locked) {
+  const ids = ['saveDraftBtn', 'submitBtn', 'signOffBtn', 'unlockEditBtn', 'stickyPrimaryBtn', 'forcePassBtn'];
+  ids.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (locked) {
+      el.dataset.prevDisabled = el.disabled ? '1' : '0';
+      el.disabled = true;
+    } else if (el.dataset.prevDisabled !== undefined) {
+      el.disabled = el.dataset.prevDisabled === '1';
+      delete el.dataset.prevDisabled;
+    } else {
+      el.disabled = false;
+    }
+  });
+}
+
+document.addEventListener('DOMContentLoaded', init);
+window.addEventListener('online', () => {
+  // Single entry point — updateStatusBar() also calls syncPendingQueueAndRefresh()
+  // when connected, so do NOT call it twice here. The syncInFlight guard inside
+  // syncPendingQueueAndRefresh() further protects against parallel runs.
+  updateStatusBar();
+  showToast('กลับมาออนไลน์แล้ว — กำลัง sync...', 'success');
+});
+window.addEventListener('offline', () => {
+  document.getElementById('statusDot').className = 'status-dot offline';
+  document.getElementById('statusText').textContent = 'Offline — บันทึกใน queue';
+});
+
+// 2026-05-19: header overflow menu toggle + outside-click dismiss
+function toggleHeaderOverflow() {
+  const menu = document.getElementById('headerOverflowMenu');
+  const trigger = document.getElementById('headerMoreBtn');
+  if (!menu || !trigger) return;
+  const open = !menu.hidden;
+  if (open) closeHeaderOverflow();
+  else {
+    menu.hidden = false;
+    trigger.setAttribute('aria-expanded', 'true');
+    // Defer outside-click handler so the click that opened doesn't close it
+    setTimeout(function () {
+      document.addEventListener('click', _onHeaderOverflowOutside, { once: true });
+    }, 0);
+  }
+}
+function closeHeaderOverflow() {
+  const menu = document.getElementById('headerOverflowMenu');
+  const trigger = document.getElementById('headerMoreBtn');
+  if (menu) menu.hidden = true;
+  if (trigger) trigger.setAttribute('aria-expanded', 'false');
+}
+function _onHeaderOverflowOutside(e) {
+  const menu = document.getElementById('headerOverflowMenu');
+  const trigger = document.getElementById('headerMoreBtn');
+  if (!menu || menu.hidden) return;
+  if (menu.contains(e.target) || trigger.contains(e.target)) {
+    document.addEventListener('click', _onHeaderOverflowOutside, { once: true });
+    return;
+  }
+  closeHeaderOverflow();
+}
+
+async function init() {
+  // ?debug=1 in URL → show developer-only buttons (Diag Print etc.)
+  if (params.get('debug') === '1') {
+    const diag = document.getElementById('diagPrintBtn');
+    if (diag) diag.style.display = '';
+  }
+  updateStatusBar();
+  if (!UNIT_ID) return showToast('Missing unit id', 'error');
+
+  // 2026-05-22 — Pre-warm the org claim BEFORE any write happens. On
+  // iOS LINE WebView the synchronous `_currentOrgId()` reads from a
+  // private SDK field (stsTokenManager.claims) that isn't reliably
+  // populated. Awaiting `_refreshCurrentOrgId()` here primes the cache
+  // + localStorage so every downstream `saveInspection` /
+  // `createDefectFromItem` write gets the right organizationId and
+  // doesn't get rejected by the Phase 2.5 rule `creatingInOwnOrg()`.
+  if (typeof _refreshCurrentOrgId === 'function') {
+    try { await _refreshCurrentOrgId(); } catch (_) { /* swallow */ }
+  }
+
+  // Visible progress for cold opens — getRoomById has an 8 s inner cap
+  // now, but cellular cold-start can still feel like a hang without
+  // text feedback. Update once per step.
+  _setInitProgress('กำลังโหลดข้อมูลห้อง...');
+  currentUnit = await getRoomById(UNIT_ID);
+  if (!currentUnit) {
+    _setInitProgress('');
+    return showToast('Unit not found', 'error');
+  }
+  renderUnitInfo();
+
+  // FIX #7: Load inspection by inspectionId param first (for direct history links),
+  // then fall back to latest draft for this unit.
+  // Do NOT auto-create a new draft if there is a submitted/final inspection —
+  // that would discard the completed work from dashboard view.
+  _setInitProgress('กำลังโหลดข้อมูลการตรวจ...');
+  const inspId = params.get('inspectionId');
+  if (inspId) {
+    inspection = await getInspectionById(inspId);
+  }
+  if (!inspection) {
+    inspection = await getInspection(UNIT_ID);  // latest for this unit
+  }
+
+  if (!inspection) {
+    // No existing inspection at all — create new draft
+    inspection = makeDraftInspection();
+    await saveInspection(inspection);
+  } else if (inspection.workflowStatus === 'draft') {
+    // Existing draft — resume editing
+  } else {
+    // Submitted/final — show in read-only view, offer new round button
+    showToast(`Inspection ${inspection.workflowStatus} — เปิดดูประวัติ`, 'default');
+  }
+
+  _setInitProgress(''); // clear the loading text — checklist about to render
+  populateMeta();
+  buildCategoryTabs();
+  renderChecklist(activeCatId);
+  updateProgress();
+  await hydratePendingPhotoPreviews();
+  // Phase 1: render round tab strip after inspection is settled. Best-effort
+  // — failure must not break the checklist. Feature-flag escape hatch:
+  // localStorage.__pt_disable_round_tabs__ === '1' hides the entire strip.
+  try { await renderRoundTabs(); } catch (e) { console.warn('renderRoundTabs:', e && e.message); }
+}
+
+// Phase 1 (2026-05-20) — Re-inspection round selector
+// Reads getInspectionHistory(UNIT_ID), renders one pill per inspection,
+// asc by round. Click → reload page with ?inspectionId=<that round>.
+// Trailing "Start Next Round" button visible only when guard allows.
+async function renderRoundTabs() {
+  const box = document.getElementById('roundTabs');
+  if (!box) return;
+  if (typeof localStorage !== 'undefined' &&
+      localStorage.getItem('__pt_disable_round_tabs__') === '1') {
+    box.style.display = 'none';
+    return;
+  }
+  if (!UNIT_ID || !inspection) { box.style.display = 'none'; return; }
+  let history = [];
+  try { history = await getInspectionHistory(UNIT_ID); }
+  catch (e) { console.warn('getInspectionHistory:', e && e.message); }
+  if (!history.length) { box.style.display = 'none'; return; }
+  // Asc by round for the pill strip (history is desc).
+  const asc = history.slice().sort((a, b) => (a.round || 0) - (b.round || 0));
+  const currentId = inspection.id;
+  const pills = asc.map(insp => {
+    const isCurrent = insp.id === currentId;
+    const isFinal   = Boolean(insp.isFinal);
+    const label     = roundLabel(insp.round, isFinal);
+    const icon      = insp.workflowStatus === 'signed' ? '✅'
+                    : insp.workflowStatus === 'submitted' ? '🔵'
+                    : '🟡';
+    const date      = insp.inspectedAt
+      ? `<span class="round-tab-date">${escapeHtml(insp.inspectedAt)}</span>`
+      : '';
+    const cls = 'round-tab'
+      + (isCurrent ? ' is-active' : '')
+      + (isFinal   ? ' is-final'  : '');
+    const href = `inspect.html?unitId=${encodeURIComponent(UNIT_ID)}&inspectionId=${encodeURIComponent(insp.id)}`;
+    return `<a class="${cls}" href="${href}" role="tab" aria-selected="${isCurrent}">`
+         + `<span class="round-tab-icon">${icon}</span>`
+         + `<span>${escapeHtml(label)}</span>${date}</a>`;
+  }).join('');
+  // Trailing action button — only when the LATEST inspection (history[0])
+  // allows a new round. Block reasons surface via title tooltip.
+  const latest = history[0];
+  let defects = [];
+  try { defects = await getDefects({ inspectionId: latest.id }); }
+  catch (e) { console.warn('getDefects(latest):', e && e.message); }
+  // ADR-001 (2026-05-20): button is enabled in two cases:
+  //   (1) latest round signed + has open defects → normal flow
+  //   (2) latest round draft/submitted + has pending/fail items → force-not-pass flow
+  // Disabled only when blocked outright (already_final, no_inspection,
+  // all_items_pass, no_open_defects).
+  const gate = canStartNextRound({ id: UNIT_ID }, latest, defects);
+  const actionLabel = gate.allowed
+    ? `➕ Start Round ${gate.nextRound}`
+    : '➕ Start Next Round';
+  const tooltipText = gate.allowed
+    ? (gate.mode === 'force_not_pass'
+        ? 'Round ปัจจุบันยังไม่เสร็จ — กดเพื่อปิด Not Pass + เริ่มรอบใหม่'
+        : 'Begin a new inspection round')
+    : 'Blocked: ' + (gate.reason || 'unknown');
+  const action = `<button id="btnStartNextRound" type="button" class="round-tab-action"`
+    + ` onclick="handleStartNextRound()"`
+    + ` ${gate.allowed ? '' : 'disabled'}`
+    + ` data-mode="${gate.mode || ''}"`
+    + ` title="${escapeHtml(tooltipText)}">`
+    + `${escapeHtml(actionLabel)}</button>`;
+  box.innerHTML = pills + '<span class="round-tab-divider"></span>' + action;
+  box.style.display = '';
+}
+
+async function handleStartNextRound() {
+  const btn = document.getElementById('btnStartNextRound');
+  // Re-read latest to decide flow (state may have changed since last render).
+  let history = [];
+  try { history = await getInspectionHistory(UNIT_ID); }
+  catch (e) { return showToast('โหลด history ไม่สำเร็จ', 'error'); }
+  const latest = history[0];
+  if (!latest) return showToast('ไม่พบ inspection', 'error');
+  if (latest.isFinal) return showToast('รอบนี้ปิด Final แล้ว', 'error');
+
+  let defects = [];
+  try { defects = await getDefects({ inspectionId: latest.id }); }
+  catch (e) { console.warn('getDefects(latest):', e && e.message); }
+  const gate = canStartNextRound({ id: UNIT_ID }, latest, defects);
+  if (!gate.allowed) {
+    return showToast('เริ่มรอบใหม่ไม่ได้: ' + (gate.reason || 'unknown'), 'error');
+  }
+
+  if (gate.mode === 'force_not_pass') {
+    // Round still draft → open Force-Not-Pass modal (acknowledgement required)
+    openForceNotPassModal(latest, gate);
+    return;
+  }
+
+  // Normal flow — round already signed
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Starting…'; }
+  try {
+    if (!confirm('เริ่มรอบตรวจถัดไป? ระบบจะคัดลอก defect ที่ยังไม่ปิดมายังรอบใหม่')) {
+      if (btn) { btn.disabled = false; btn.textContent = '➕ Start Next Round'; }
+      return;
+    }
+    const result = await startNextRound(UNIT_ID);
+    showToast(`เริ่ม Round ${result.newInspection.round} แล้ว — โหลด ${result.carriedDefects.length} รายการต่อ`, 'success');
+    setTimeout(() => {
+      window.location.href = `inspect.html?unitId=${encodeURIComponent(UNIT_ID)}`
+        + `&inspectionId=${encodeURIComponent(result.newInspection.id)}`;
+    }, 600);
+  } catch (e) {
+    console.error('handleStartNextRound:', e);
+    showToast('เริ่มรอบใหม่ไม่สำเร็จ: ' + (e && e.reason ? e.reason : (e && e.message || 'error')), 'error');
+    if (btn) { btn.disabled = false; btn.textContent = '➕ Start Next Round'; }
+  }
+}
+
+// ADR-001 (2026-05-20) — Force-Not-Pass modal
+// Opens when user wants to start the next round but the current round
+// is still draft/submitted. Shows stats + a "Sign as Not Pass" checkbox
+// that must be ticked before the action is committed.
+function openForceNotPassModal(latest, gate) {
+  document.getElementById('fnpRound').textContent     = latest.round || 1;
+  document.getElementById('fnpNextRound').textContent = gate.nextRound;
+  document.getElementById('fnpTotal').textContent     = gate.totalCount;
+  document.getElementById('fnpPass').textContent      = gate.passCount;
+  document.getElementById('fnpFail').textContent      = gate.failCount;
+  document.getElementById('fnpNa').textContent        = gate.naCount;
+  document.getElementById('fnpPending').textContent   = gate.pendingCount;
+  const ack = document.getElementById('fnpAck');
+  const btn = document.getElementById('fnpConfirmBtn');
+  ack.checked = false;
+  btn.disabled = true;
+  ack.onchange = () => { btn.disabled = !ack.checked; };
+  document.getElementById('forceNotPassOverlay').classList.add('active');
+}
+
+function closeForceNotPassModal() {
+  document.getElementById('forceNotPassOverlay').classList.remove('active');
+}
+
+async function confirmForceNotPass() {
+  const btn = document.getElementById('fnpConfirmBtn');
+  if (!document.getElementById('fnpAck').checked) return;
+  btn.disabled = true; btn.textContent = '⏳ กำลังปิด Round + เริ่มรอบใหม่…';
+  try {
+    const result = await startNextRound(UNIT_ID, { forceNotPass: true });
+    closeForceNotPassModal();
+    showToast(`เริ่ม Round ${result.newInspection.round} แล้ว — carry ${result.carriedDefects.length} รายการ`, 'success');
+    setTimeout(() => {
+      window.location.href = `inspect.html?unitId=${encodeURIComponent(UNIT_ID)}`
+        + `&inspectionId=${encodeURIComponent(result.newInspection.id)}`;
+    }, 600);
+  } catch (e) {
+    console.error('confirmForceNotPass:', e);
+    showToast('ปิดรอบไม่สำเร็จ: ' + (e && e.reason ? e.reason : (e && e.message || 'error')), 'error');
+    btn.disabled = false; btn.textContent = 'ลงนาม Not Pass + เริ่ม Round ถัดไป';
+  }
+}
+
+// Show a one-line progress message in the initial loading area.
+// Inserted between getRoomById and getInspection so the user has visible
+// feedback during the 0–16 s window before the checklist renders, instead
+// of staring at the static "Loading..." empty state.
+function _setInitProgress(text) {
+  const el = document.getElementById('initProgress');
+  if (el) { el.textContent = text || ''; el.style.display = text ? '' : 'none'; }
+}
+
+function makeDraftInspection() {
+  return {
+    id: createInspectionId(),
+    unitId: UNIT_ID,
+    roomId: UNIT_ID,
+    projectId: currentUnit.projectId || 'default-project',
+    templateId: 'standard-retail',
+    templateVersionId: 'local-v1',
+    round: (currentUnit.currentRound || 0) + 1,
+    inspectionType: 'initial',
+    handoverStage: 'before',
+    workflowStatus: 'draft',
+    isFinal: false,
+    inspectedBy: '',
+    inspectedByUid: currentUid(),
+    ownerName: '',
+    repairAssignee: '',
+    appointmentAt: currentUnit.scheduledDate || '',
+    inspectedAt: today(),
+    overallResult: 'pending',
+    overallResultSource: 'computed',
+    electricStart: '',
+    waterStart: '',
+    notes: '',
+    items: initItemsFromTemplate(),
+    createdBy: currentUid(),
+    updatedBy: currentUid()
+  };
+}
+
+function updateStatusBar() {
+  const { connected } = getFirebaseStatus();
+  document.getElementById('statusDot').className = connected ? 'status-dot' : 'status-dot offline';
+  document.getElementById('statusText').textContent = connected ? 'Firebase connected' : 'Local fallback mode';
+  updateQueueBadge();
+  if (connected && typeof processPendingQueue === 'function') {
+    syncPendingQueueAndRefresh();
+  }
+}
+
+function updateQueueBadge() {
+  const count = typeof getPendingQueueCount === 'function' ? getPendingQueueCount() : 0;
+  const badge = document.getElementById('queueBadge');
+  const retryBtn = document.getElementById('retrySyncBtn');
+  document.getElementById('queueCount').textContent = count;
+  badge.style.display = count > 0 ? '' : 'none';
+  if (retryBtn) retryBtn.style.display = count > 0 ? '' : 'none';
+}
+
+async function manualRetrySync() {
+  const btn = document.getElementById('retrySyncBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Syncing…'; }
+  try {
+    const before = typeof getPendingQueueCount === 'function' ? getPendingQueueCount() : 0;
+    await syncPendingQueueAndRefresh();
+    const after = typeof getPendingQueueCount === 'function' ? getPendingQueueCount() : 0;
+    if (after === 0 && before > 0) {
+      showToast('All photos synced to cloud', 'success');
+    } else if (after < before) {
+      showToast(`${before - after} synced, ${after} still pending`, 'success');
+    } else {
+      // Surface queue-level error first (specific to the stuck job), then
+      // fall back to last storage SDK error.
+      const queueErr = (typeof window !== 'undefined' && window.__lastQueueError) || null;
+      const storeErr = (typeof window !== 'undefined' && window.__lastStorageError) || null;
+      // Orphaned photo_retry — offer one-tap purge SCOPED to that type +
+      // error. Without scoping, an offline checklist edit (set/update) that
+      // happens to share retries >= 1 would also be dropped silently (P1).
+      if (queueErr && /Pending photo placeholder not found/i.test(queueErr.error || '')) {
+        const ok = confirm(
+          `${after} photo(s) ติดอยู่ในคิวเพราะหา placeholder ไม่เจอ\n` +
+          'อาจเป็นเพราะลบภาพไปแล้วหรือ inspection ถูกเขียนทับโดยเครื่องอื่น\n\n' +
+          'กด OK เพื่อล้างเฉพาะคิว photo_retry ที่ค้าง (ไม่กระทบงาน save/edit อื่น)'
+        );
+        if (ok && typeof purgeStuckQueueEntries === 'function') {
+          const r = await purgeStuckQueueEntries(1, {
+            typeFilter: 'photo_retry',
+            errorPattern: /Pending photo placeholder not found/i
+          });
+          updateQueueBadge();
+          const keptMsg = r.kept > 0 ? ` (เก็บ ${r.kept} งานอื่นไว้)` : '';
+          showToast(`ล้างคิว photo_retry แล้ว ${r.purged} รายการ${keptMsg}`, 'success');
+          return;
+        }
+      }
+      const code = queueErr ? ` (${queueErr.error})` :
+                   storeErr ? ` (${storeErr.code})` : '';
+      showToast(`${after} photo(s) still pending${code}`, 'error');
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = '🔄 Retry sync'; }
+  }
+}
+
+async function syncPendingQueueAndRefresh() {
+  if (typeof processPendingQueue !== 'function') return { processed: 0, failed: 0 };
+  // Re-entry guard — both online-event and updateStatusBar() will call us, plus
+  // manual Retry sync. Without this they could run two queue passes in parallel.
+  if (syncInFlight) return { processed: 0, failed: 0, skipped: true };
+  syncInFlight = true;
+  try {
+    const result = await processPendingQueue();
+    updateQueueBadge();
+    if (result.processed > 0 && inspection && inspection.id) {
+      const refreshed = await getInspectionById(inspection.id);
+      if (refreshed) {
+        inspection = refreshed;
+        populateMeta();
+        renderChecklist(activeCatId);
+        updateProgress();
+        await hydratePendingPhotoPreviews();
+      }
+      showToast('Photo sync completed', 'success');
+    }
+    return result;
+  } catch (e) {
+    updateQueueBadge();
+    console.warn('syncPendingQueueAndRefresh:', e.message);
+    return { processed: 0, failed: 0, error: e.message };
+  } finally {
+    syncInFlight = false;
+  }
+}
+
+function renderUnitInfo() {
+  document.getElementById('headerTitle').textContent = `Unit ${currentUnit.unitNumber}`;
+  document.getElementById('headerSub').textContent = currentUnit.projectName || currentUnit.project || '';
+  document.getElementById('unitTitle').textContent = `Unit ${currentUnit.unitNumber}`;
+  document.getElementById('unitMeta').textContent = [
+    currentUnit.projectName || currentUnit.project,
+    currentUnit.building,
+    currentUnit.floor ? `Floor ${currentUnit.floor}` : '',
+    currentUnit.type
+  ].filter(Boolean).join(' · ');
+  document.getElementById('unitStrip').style.display = '';
+}
+
+function populateMeta() {
+  document.getElementById('metaHandoverStage').value = inspection.handoverStage || 'before';
+  document.getElementById('metaInspectionType').value = inspection.inspectionType || 'initial';
+  document.getElementById('metaInspector').value = inspection.inspectedBy || '';
+  document.getElementById('metaOwner').value = inspection.ownerName || '';
+  document.getElementById('metaRepairAssignee').value = inspection.repairAssignee || '';
+  document.getElementById('metaDate').value = (inspection.inspectedAt || today()).split('T')[0];
+  document.getElementById('metaAppt').value = (inspection.appointmentAt || '').split('T')[0];
+  document.getElementById('metaElec').value = inspection.electricStart || '';
+  document.getElementById('metaWater').value = inspection.waterStart || '';
+  document.getElementById('metaNotes').value = inspection.notes || '';
+}
+
+function collectMeta() {
+  inspection.handoverStage = document.getElementById('metaHandoverStage').value;
+  inspection.inspectionType = document.getElementById('metaInspectionType').value;
+  inspection.inspectedBy = document.getElementById('metaInspector').value.trim();
+  inspection.inspectedByUid = currentUid();
+  inspection.ownerName = document.getElementById('metaOwner').value.trim();
+  inspection.repairAssignee = document.getElementById('metaRepairAssignee').value.trim();
+  inspection.inspectedAt = document.getElementById('metaDate').value || today();
+  inspection.appointmentAt = document.getElementById('metaAppt').value || '';
+  inspection.electricStart = document.getElementById('metaElec').value;
+  inspection.waterStart = document.getElementById('metaWater').value;
+  inspection.notes = document.getElementById('metaNotes').value;
+  inspection.unitId = UNIT_ID;
+  inspection.roomId = UNIT_ID;
+  inspection.projectId = inspection.projectId || currentUnit.projectId || 'default-project';
+  inspection.updatedBy = currentUid();
+}
+
+function switchCat(catId) {
+  activeCatId = catId;
+  buildCategoryTabs();
+  renderChecklist(catId);
+}
+
+// 2026-05-19: Defense-in-depth guard. After Submit & Sign the inspection
+// must be read-only unless the user goes through the "Back to Edit"
+// password+reason flow (which sets workflowStatus back to 'draft' and
+// pushes the previous sign into signHistory). Without this guard the
+// UI would let a user tap Pass/Fail on items in a submitted/signed
+// state — the autosave would then try to write to a non-draft doc and
+// hit a server-side rule rejection (silent or visible depending on
+// Firestore rules). Refuse the mutation up-front with a clear toast.
+function _isInspectionEditable() {
+  if (!inspection) return false;
+  if (inspection.workflowStatus !== 'draft') return false;
+  if (_isInspectionFinal(inspection)) return false;
+  return true;
+}
+
+function _refuseEditWithToast() {
+  const status = (inspection && inspection.workflowStatus) || 'unknown';
+  showToast(
+    'แก้ไขไม่ได้: รายงานอยู่ในสถานะ ' + status + ' — กด ↩ Edit (ต้องใช้รหัสและเหตุผล) เพื่อแก้',
+    'error'
+  );
+}
+
+function setResult(itemId, result) {
+  if (!_isInspectionEditable()) return _refuseEditWithToast();
+  const item = findItem(itemId);
+  if (!item) return;
+  const current = item.result || item.status || 'pending';
+  const next = current === result && !item.forcedPass ? 'pending' : result;
+  // No-op — same result, same forcedPass
+  if (current === next) return;
+  item.result = next;
+  item.status = next;
+  item.severity = next === 'fail' ? (item.severity || 'minor') : null;
+  renderChecklist(activeCatId);
+  buildCategoryTabs();
+  updateProgress();
+  autoSaveDraft();
+  // 2026-05-20: removed undo toast on pass/fail/N/A toggle per user
+  // feedback — toast appearing after every tap was annoying. Tap-again
+  // already restores prior state (current === next → no-op), so undo is
+  // redundant here. Undo on destructive ops (delete photo, force pass
+  // batch) is preserved.
+}
+
+function setSeverity(itemId, severity) {
+  if (!_isInspectionEditable()) return _refuseEditWithToast();
+  const item = findItem(itemId);
+  if (!item) return;
+  if (!['minor', 'major', 'critical'].includes(severity)) return;
+  item.severity = severity;
+  autoSaveDraft();
+}
+
+function setNote(itemId, note) {
+  if (!_isInspectionEditable()) return _refuseEditWithToast();
+  const item = findItem(itemId);
+  if (!item) return;
+  item.note = note;
+  autoSaveDraft();
+}
+
+let photoSheetItemId = null;
+
+function openPhotoSheet(itemId) {
+  photoSheetItemId = itemId;
+  document.getElementById('photoSheet').classList.add('active');
+}
+
+function closePhotoSheet() {
+  document.getElementById('photoSheet').classList.remove('active');
+}
+
+function triggerCamera() {
+  const input = photoSheetItemId ? document.getElementById(`cam-${photoSheetItemId}`) : null;
+  closePhotoSheet();
+  if (input) input.click();
+}
+
+function triggerGallery() {
+  const input = photoSheetItemId ? document.getElementById(`file-${photoSheetItemId}`) : null;
+  closePhotoSheet();
+  if (input) input.click();
+}
+
+function queuePhotoRetry(photo, itemId, file, photoType) {
+  if (!photo || !photo.photoId || typeof enqueuePendingWrite !== 'function') return;
+  enqueuePendingWrite({
+    type: 'photo_retry',
+    inspectionId: inspection.id,
+    unitId: UNIT_ID,
+    projectId: inspection.projectId,
+    itemId,
+    photoId: photo.photoId,
+    photoType,
+    fileName: file && file.name ? file.name : photo.name || `${photo.photoId}.jpg`,
+    fileSize: file && file.size ? file.size : photo.sizeBytes || photo.size || 0,
+    fileType: file && file.type ? file.type : 'image/jpeg'
+  });
+  updateQueueBadge();
+}
+
+async function handlePhoto(itemId, input) {
+  if (!_isInspectionEditable()) { input.value = ''; return _refuseEditWithToast(); }
+  const files = Array.from(input.files || []);
+  input.value = '';
+  if (!files.length) return;
+  const item = findItem(itemId);
+  item.photos = item.photos || [];
+  const roomLeft = MAX_PHOTOS_ITEM - item.photos.length;
+  if (roomLeft <= 0) return showToast('Max photos reached', 'error');
+
+  const uploadFiles = files.slice(0, roomLeft);
+  if (files.length > uploadFiles.length) showToast(`Only ${roomLeft} more photo(s) can be added`, 'error');
+  showToast(uploadFiles.length > 1 ? `Uploading ${uploadFiles.length} photos...` : 'Uploading photo...');
+
+  let added = 0;
+  let pending = 0;
+  for (const file of uploadFiles) {
+    const photoType = item.result === 'fail' ? 'defect_before' : 'inspection';
+    let localPhoto = null;
+    try {
+      localPhoto = localPhotoFromFile(file, itemId, photoType);
+      item.photos.push(localPhoto);
+      added += 1;
+      const box = document.getElementById(`photos-${itemId}`);
+      if (box) box.innerHTML = renderPhotoGrid(item);
+      if (typeof cachePendingPhotoBlob === 'function') {
+        await cachePendingPhotoBlob(localPhoto.photoId, file, {
+          inspectionId: inspection.id,
+          unitId: UNIT_ID,
+          projectId: inspection.projectId,
+          itemId,
+          photoType
+        });
+      }
+
+      // 25 s tolerates cellular uploads of a 960-px JPEG. Below 20 s, weak 3G
+      // routinely times out before the SDK returns getDownloadURL().
+      const photo = await withTimeout(uploadPhoto(file, inspection.id, itemId, {
+        photoId: localPhoto.photoId,
+        projectId: inspection.projectId,
+        unitId: UNIT_ID,
+        photoType
+      }), 25000, 'photo upload');
+      if (photo.uploadFailed) {
+        // storage.js internal fallback fired (Firebase unavailable at upload time).
+        // Keep the blob-URL preview alive — do NOT revoke it.
+        // Mark as pending so the retry queue can re-attempt.
+        Object.assign(localPhoto, photo, {
+          downloadUrl: localPhoto.localUrl || localPhoto.downloadUrl || '',
+          url:         localPhoto.localUrl || localPhoto.downloadUrl || '',
+          dataUrl:     '',
+          localUrl:    localPhoto.localUrl || localPhoto.downloadUrl || '',
+          previewOnly: true,
+          uploadFailed:  true,
+          pendingUpload: true
+        });
+        queuePhotoRetry(localPhoto, itemId, file, photoType);
+        pending += 1;
+      } else {
+        revokePhotoPreview(localPhoto);
+        Object.assign(localPhoto, photo, {
+          downloadUrl: photo.downloadUrl || photo.url || localPhoto.downloadUrl,
+          url: photo.url || photo.downloadUrl || localPhoto.url,
+          dataUrl: photo.dataUrl || '',
+          localUrl: '',
+          previewOnly: false
+        });
+        if (typeof removePendingPhotoBlob === 'function') {
+          await removePendingPhotoBlob(localPhoto.photoId);
+        }
+      }
+      if (box) box.innerHTML = renderPhotoGrid(item);
+    } catch (e) {
+      if (!localPhoto) {
+        showToast('Photo preview failed - please try again', 'error');
+        continue;
+      }
+      console.warn('Photo cloud upload deferred:', e.message);
+      // DO NOT call fallbackPhotoFromFile() — it encodes a base64 dataUrl into
+      // the photo object which can overflow the Firestore 1 MiB document limit.
+      // Keep the blob-URL preview that localPhotoFromFile() already created.
+      // Mark as pendingUpload so the retry queue can re-attempt later.
+      localPhoto.uploadFailed  = true;
+      localPhoto.pendingUpload = true;
+      localPhoto.dataUrl       = ''; // ensure no stale base64 reaches Firestore
+      const box = document.getElementById(`photos-${itemId}`);
+      if (box) box.innerHTML = renderPhotoGrid(item);
+      showToast('Photo preview ready — cloud upload will retry on reconnect', 'error');
+      queuePhotoRetry(localPhoto, itemId, file, photoType);
+      pending += 1;
+    }
+  }
+
+  if (added) {
+    // Fix 2 (revised): handlePhoto mutates inspection.items[].photos directly
+    // and calls saveDraft without going through autoSaveDraft. Bump the edit
+    // revision here so a concurrent in-flight bg cloud sync from an earlier
+    // saveDraft cannot overwrite the freshly-added photos.
+    _editRevision++;
+    document.getElementById(`photos-${itemId}`).innerHTML = renderPhotoGrid(item);
+    await saveDraft();
+    if (pending > 0) {
+      // Append the real Firebase Storage error code (if any) so a user with
+      // DevTools — or a tech support reader of the toast — can self-diagnose
+      // the difference between rules / bucket / network failures.
+      const lastErr = (typeof window !== 'undefined' && window.__lastStorageError) || null;
+      const codeSuffix = lastErr && lastErr.code ? ` (${lastErr.code})` : '';
+      showToast(`${pending} photo(s) saved on this device - cloud upload pending${codeSuffix}`, 'error');
+      syncPendingQueueAndRefresh();
+    } else {
+      showToast(added > 1 ? `${added} photos added` : 'Photo added', 'success');
+    }
+  }
+}
+
+// Terminal-state predicate. Sign-off writes workflowStatus:'signed' + isFinal:true.
+// Earlier code paths checked === 'final' which never matched the actual value, so
+// every "should be hidden after sign-off" UI affordance leaked through.
+// Treat both 'signed' and 'final' (legacy) as the same terminal state, and trust
+// isFinal as the authoritative flag.
+function _isInspectionFinal(insp) {
+  if (!insp) return false;
+  if (insp.isFinal === true) return true;
+  return insp.workflowStatus === 'signed' || insp.workflowStatus === 'final';
+}
+
+function updateProgress() {
+  const total = inspection.items.length;
+  const done = inspection.items.filter(i => i.result !== 'pending').length;
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  const result = calcOverallResult(inspection.items);
+  inspection.overallResult = result;
+  document.getElementById('progLabel').textContent = `${done}/${total} reviewed`;
+  document.getElementById('progPct').textContent = `${pct}%`;
+  document.getElementById('progFill').style.width = `${pct}%`;
+  document.getElementById('progFill').className = `progress-fill ${result === 'fail' ? 'red' : pct === 100 ? 'green' : 'blue'}`;
+  const badge = document.getElementById('overallBadge');
+  badge.className = `badge ${result === 'pass' ? 'badge-pass' : result === 'fail' ? 'badge-fail' : 'badge-pending'}`;
+  badge.textContent = result;
+  const isDraft     = inspection.workflowStatus === 'draft' && !inspection.isFinal;
+  const isSubmitted = inspection.workflowStatus === 'submitted' && !inspection.isFinal;
+  const isFinal     = _isInspectionFinal(inspection);
+  const allDone     = done === total && total > 0;
+  document.getElementById('submitBtn').disabled = !allDone || !isDraft;
+  document.getElementById('submitBtn').style.display    = isDraft ? '' : 'none';
+  document.getElementById('saveDraftBtn').style.display = isDraft ? '' : 'none';
+  // Sign button is only meaningful after a cloud submit and before final.
+  // Draft users should see one primary path: Review & Sign.
+  document.getElementById('signOffBtn').style.display   = isSubmitted ? '' : 'none';
+  // Phase 1 (2026-05-20) — relabel sign button when this is the explicit
+  // Final round so the inspector knows they're closing out, not just signing
+  // an interim follow-up. Plain "🤝 Sign" otherwise.
+  const signLbl = document.querySelector('#signOffBtn .btn-lbl-always');
+  if (signLbl) signLbl.textContent = inspection.isFinal ? ' Sign Final Handover' : ' Sign';
+  // Phase 2.5 (2026-05-22) — role gate for destructive ops. Hide the
+  // button if the user's role cannot perform the action. Defense in
+  // depth: Firestore rules also block, but hiding the button avoids
+  // server-rejected surprises.
+  const _role = currentRole();
+  const canUnlock = ['manager', 'admin'].indexOf(_role) !== -1;
+  const canForcePass = ['inspector', 'manager', 'admin'].indexOf(_role) !== -1;
+
+  const unlockBtn = document.getElementById('unlockEditBtn');
+  if (unlockBtn) unlockBtn.style.display = ((isSubmitted || isFinal) && canUnlock) ? '' : 'none';
+  // Force Pass button: only in draft mode when there are still pending/fail items
+  const hasIssues = isDraft && (!allDone || inspection.items.some(i => (i.result||'pending') === 'fail'));
+  const fpBtn = document.getElementById('forcePassBtn');
+  if (fpBtn) fpBtn.style.display = (hasIssues && canForcePass) ? '' : 'none';
+  updateStickyPrimary();
+}
+
+// Phase 2.5 (2026-05-22) — read role from the cache populated by
+// assets/js/anvinest-auth.js (window.__anvAuth). That module listens
+// to Firebase Auth state changes + force-refreshes the ID token so
+// custom claims show up here. Falls back to 'admin' before rules
+// cut-over (public-link backwards compat).
+function currentRole() {
+  try {
+    if (window.__anvAuth && window.__anvAuth.role) return window.__anvAuth.role;
+  } catch (_) { /* swallow */ }
+  return 'admin';
+}
+
+// Drives the single primary action button in the mobile sticky bar so the
+// user does not have to scroll back up to the header to advance state.
+function updateStickyPrimary() {
+  const btn = document.getElementById('stickyPrimaryBtn');
+  if (!btn || !inspection) return;
+  const total = inspection.items.length;
+  const done = (inspection.items || []).filter(i => i.result !== 'pending').length;
+  const allDone = total > 0 && done === total;
+  const status = inspection.workflowStatus || 'draft';
+  const isFinal = _isInspectionFinal(inspection);
+  let label = 'Save', handler = 'save';
+  if (isFinal) {
+    // Terminal state — only Print remains useful. Covers 'signed', 'final',
+    // or isFinal:true with any workflowStatus value.
+    label = '🖨️ Print / PDF'; handler = 'print';
+  } else if (status === 'submitted') {
+    label = '🤝 Sign'; handler = 'commit';
+  } else if (allDone) {
+    label = '🤝 Review & Sign'; handler = 'commit';
+  } else {
+    label = '💾 Save'; handler = 'save';
+  }
+  btn.textContent = label;
+  btn.dataset.action = handler;
+  btn.disabled = isLocked();
+}
+
+function onStickyPrimary() {
+  const btn = document.getElementById('stickyPrimaryBtn');
+  if (!btn || isLocked()) return;
+  const action = btn.dataset.action || 'save';
+  if (action === 'print')  return printOrShare();
+  if (action === 'commit') return openSignOff();
+  if (action === 'submit') return submitCurrentInspection();
+  return saveDraft();
+}
+
+const UNLOCK_EDIT_USER = 'Phoohats';
+const UNLOCK_EDIT_HASH = 'dc8d97a23c9a4749a7dcb1fe8a602c626f88f490056546016394895be4bddd70';
+
+function openUnlockEdit() {
+  if (!inspection || inspection.workflowStatus === 'draft') return;
+  document.getElementById('unlockUser').value = '';
+  document.getElementById('unlockPassword').value = '';
+  document.getElementById('unlockReason').value = '';
+  document.getElementById('unlockError').style.display = 'none';
+  document.getElementById('unlockOverlay').classList.add('active');
+}
+
+function closeUnlockEdit() {
+  document.getElementById('unlockOverlay').classList.remove('active');
+}
+
+async function _sha256Hex(text) {
+  if (!window.crypto || !window.crypto.subtle) throw new Error('secure hash is not available in this browser');
+  const data = new TextEncoder().encode(text);
+  const buf = await window.crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function confirmUnlockEdit() {
+  if (!inspection || isLocked()) return;
+  const user = document.getElementById('unlockUser').value.trim();
+  const pass = document.getElementById('unlockPassword').value;
+  const reason = document.getElementById('unlockReason').value.trim();
+  const errBox = document.getElementById('unlockError');
+  const btn = document.getElementById('unlockConfirmBtn');
+  const cancelBtn = document.getElementById('unlockCancelBtn');
+  errBox.style.display = 'none';
+  if (user !== UNLOCK_EDIT_USER || !pass) {
+    errBox.textContent = 'User หรือ Password ไม่ถูกต้อง';
+    errBox.style.display = '';
+    return;
+  }
+  if (reason.length < 10) {
+    errBox.textContent = 'กรุณาระบุเหตุผลอย่างน้อย 10 ตัวอักษร';
+    errBox.style.display = '';
+    return;
+  }
+  setOperationLock('unlock');
+  btn.disabled = true; cancelBtn.disabled = true; btn.textContent = 'Unlocking...';
+  try {
+    const hash = await _sha256Hex(user + ':' + pass);
+    if (hash !== UNLOCK_EDIT_HASH) throw new Error('User หรือ Password ไม่ถูกต้อง');
+    await unlockInspection(inspection.id, reason + ' | approvedBy=' + user);
+    const refreshed = await getInspectionById(inspection.id);
+    if (refreshed) inspection = refreshed;
+    populateMeta();
+    buildCategoryTabs();
+    renderChecklist(activeCatId);
+    updateProgress();
+    closeUnlockEdit();
+    showToast('Back to Edit แล้ว — เก็บลายเซ็นเดิมไว้ในประวัติ', 'success');
+  } catch (e) {
+    errBox.textContent = 'Back to Edit failed: ' + (e && e.message ? e.message : e);
+    errBox.style.display = '';
+  } finally {
+    btn.disabled = false; cancelBtn.disabled = false; btn.textContent = '↩ Back to Edit';
+    clearOperationLock();
+    updateStickyPrimary();
+  }
+}
+
+function autoSaveDraft() {
+  // Fix 2 (revised): bump edit-revision IMMEDIATELY, not in the debounce
+  // timeout. The 3 s window between this call and the actual saveDraft tick
+  // is exactly where stale-bg-callback overwrite races used to slip in. By
+  // moving the bump here, any in-flight saveDraft started 3 s ago will see
+  // _myEditRevision !== _editRevision and refuse to overwrite the newer edit.
+  _editRevision++;
+  clearTimeout(saveTimer);
+  document.getElementById('saveState').textContent = 'Unsaved changes';
+  saveTimer = setTimeout(() => {
+    // Skip the autosave tick if a manual op is mid-flight; saveDraft itself
+    // also re-checks the lock so a stacked timer cannot win.
+    if (isLocked()) return;
+    saveDraft();
+  }, 3000);
+}
+
+// Helper used by saveDraft: re-apply transient blob/localUrl previews that
+// _normalizePhoto strips for Firestore safety, so the thumbnail strip
+// keeps showing during a save.
+function _reapplyLivePhotoMap(insp, liveMap) {
+  (insp.items || []).forEach(function(item) {
+    var origList = liveMap[item.id] || [];
+    (item.photos || []).forEach(function(p) {
+      var orig = origList.find(function(x) { return x.photoId === p.photoId; });
+      if (orig && !p.downloadUrl && (orig.downloadUrl || orig.localUrl || orig.previewUrl)) {
+        p.downloadUrl = orig.downloadUrl || orig.localUrl || orig.previewUrl || '';
+        p.url         = p.downloadUrl;
+        p.localUrl    = orig.localUrl  || orig.downloadUrl || '';
+        p.previewUrl  = orig.previewUrl || '';
+      }
+    });
+  });
+}
+
+async function saveDraft() {
+  // Cancel any pending autosave so two writes don't race.
+  clearTimeout(saveTimer);
+  if (isLocked()) {
+    // Do not throw — a queued autosave or a fast user re-tap is benign.
+    return inspection;
+  }
+  setOperationLock('save');
+  collectMeta();
+  const btn = document.getElementById('saveDraftBtn');
+  btn.innerHTML = '💾<span class="btn-lbl"> Saving…</span>';
+  document.getElementById('saveState').textContent = 'Saving...';
+  // Snapshot in-memory photo URLs (blob:/localUrl) before save normalises them
+  const _liveMap = {};
+  (inspection.items || []).forEach(function(item) {
+    if (Array.isArray(item.photos)) {
+      _liveMap[item.id] = item.photos.map(function(p) { return Object.assign({}, p); });
+    }
+  });
+  try {
+    // ── Local-first save (instant, no network) ──────────────────────────
+    // Codex review 2026-05-17: 10 s wait on cloud-first save felt like a
+    // hang on mobile. Switch to local-first: persist to localStorage now,
+    // unlock the button immediately, then run cloud sync in the background.
+    inspection = await saveInspection(inspection, { localOnly: true });
+    _reapplyLivePhotoMap(inspection, _liveMap);
+    await hydratePendingPhotoPreviews();
+    document.getElementById('saveState').textContent = 'Saved locally — syncing…';
+    showToast('💾 บันทึกในเครื่องแล้ว — กำลัง sync', 'success');
+    btn.innerHTML = '💾<span class="btn-lbl"> Draft</span>';
+    clearOperationLock();
+    updateStickyPrimary();
+
+    // ── Background cloud sync (fire-and-forget) ─────────────────────────
+    // Don't await — let the user keep editing. saveInspection in non-strict
+    // mode has its own inner 10 s timeout + localStorage fallback baked in.
+    // Fix 2 (revised 2026-05-18): capture _editRevision (NOT a save-side
+    // counter). Any user mutation between now and the cloud response will
+    // increment _editRevision via autoSaveDraft (or the direct mutation
+    // paths in handlePhoto / addCustomItem / removeCustomItem /
+    // removeItemPhoto, which also bump it). If the captured value no longer
+    // matches, the cloud snapshot is stale w.r.t. local memory and must NOT
+    // overwrite `inspection`.
+    const _myEditRevision = _editRevision;
+    saveInspection(inspection).then(function(cloudSaved) {
+      // Update only if user hasn't started another op AND no edit landed
+      // during the cloud roundtrip AND the cloud doc id still matches.
+      if (!isLocked() && _myEditRevision === _editRevision &&
+          cloudSaved && cloudSaved.id === inspection.id) {
+        // Re-apply previews because cloud save normalised photos again.
+        _reapplyLivePhotoMap(cloudSaved, _liveMap);
+        inspection = cloudSaved;
+        document.getElementById('saveState').textContent = 'Saved ' + new Date().toLocaleTimeString();
+      } else {
+        // Stale or superseded — do NOT clobber in-memory edits. Just note
+        // the cloud sync landed; the next autosave will carry forward.
+        document.getElementById('saveState').textContent = 'Synced (local has newer edits)';
+      }
+    }).catch(function(e) {
+      console.warn('saveDraft background cloud sync deferred:', e && e.message);
+      document.getElementById('saveState').textContent = 'บันทึกในเครื่อง — จะ sync เมื่อระบบพร้อม';
+    });
+  } catch (e) {
+    // localStorage write itself failed (quota / disabled storage)
+    document.getElementById('saveState').textContent = 'Save failed';
+    showToast('Save failed: ' + (e && e.message ? e.message : e), 'error');
+    btn.innerHTML = '💾<span class="btn-lbl"> Draft</span>';
+    clearOperationLock();
+    updateStickyPrimary();
+  }
+  return inspection;
+}
+
+// Open the Save & Submit modal. Keeps the user on-page and shows pending-
+// photo warnings + a 4-step stepper instead of a raw native dialog.
+function submitCurrentInspection() {
+  collectMeta();
+  if (!inspection || !inspection.inspectedBy) return showToast('Inspector name is required', 'error');
+  // Hard-stop: if the inspection has reached a terminal state, the server
+  // would reject this with "Inspection is locked". Tell the user up-front
+  // rather than running through the modal stepper to fail at submit step.
+  if (_isInspectionFinal(inspection)) {
+    return showToast('การตรวจนี้เสร็จสิ้นและลงนามแล้วไม่สามารถ Submit ใหม่ได้', 'error');
+  }
+  if (inspection.workflowStatus === 'submitted') {
+    return showToast('การตรวจนี้ Submit แล้ว — กด Commit เพื่อลงนาม', 'success');
+  }
+  if (isLocked()) return; // a save/submit/commit is already in flight
+  // Reset modal UI
+  const ov = document.getElementById('submitOverlay');
+  document.getElementById('submitTitle').textContent = '📤 Save & Submit Inspection?';
+  document.getElementById('submitSub').textContent = 'ระบบจะบันทึกร่าง แล้ว Submit เพื่อสร้างรายการบกพร่อง (defect) อัตโนมัติ';
+  _resetStepper('submitSteps');
+  document.getElementById('submitSteps').style.display = 'none';
+  document.getElementById('submitError').style.display = 'none';
+  _showSubmitDiagnostics('submitDiag');
+  document.getElementById('submitConfirmBtn').disabled = false;
+  document.getElementById('submitConfirmBtn').textContent = '✓ Save & Submit';
+  document.getElementById('submitCancelBtn').disabled = false;
+  // Pending-photo warning
+  const pending = _countPendingPhotos();
+  document.getElementById('submitWarn').style.display = pending > 0 ? '' : 'none';
+  document.getElementById('submitWarnCount').textContent = pending;
+  document.getElementById('submitRetryBtn').style.display = pending > 0 ? '' : 'none';
+  ov.classList.add('active');
+}
+
+function closeSubmitOverlay() {
+  document.getElementById('submitOverlay').classList.remove('active');
+}
+
+async function onSubmitRetrySync() {
+  const btn = document.getElementById('submitRetryBtn');
+  btn.disabled = true; btn.textContent = '⏳ Syncing…';
+  try {
+    await syncPendingQueueAndRefresh();
+    const pending = _countPendingPhotos();
+    document.getElementById('submitWarn').style.display = pending > 0 ? '' : 'none';
+    document.getElementById('submitWarnCount').textContent = pending;
+    if (pending === 0) {
+      btn.style.display = 'none';
+      showToast('Photos synced — ready to submit', 'success');
+    } else {
+      showToast(pending + ' photo(s) still pending', 'error');
+    }
+  } finally {
+    btn.disabled = false; btn.textContent = '🔄 Retry sync first';
+  }
+}
+
+async function onSubmitConfirm() {
+  if (isLocked()) return;
+  setOperationLock('submit');
+  const confirmBtn = document.getElementById('submitConfirmBtn');
+  const cancelBtn = document.getElementById('submitCancelBtn');
+  const errBox = document.getElementById('submitError');
+  confirmBtn.disabled = true; cancelBtn.disabled = true;
+  errBox.style.display = 'none';
+  document.getElementById('submitSteps').style.display = '';
+  _resetStepper('submitSteps');
+  try {
+    // 2026-05-18: collapse the old "pre-save + submit-save" double write
+    // into one authoritative cloud transition. 'Preparing…' is the local
+    // collectMeta() step — instantaneous — so the stepper moves visibly
+    // within milliseconds instead of waiting 90 s on a pre-save that the
+    // submit-save will redo anyway.
+    _setStep('submitSteps', 'save', 'active', '⏳ Preparing…');
+    clearTimeout(saveTimer);
+    collectMeta();
+    _setStep('submitSteps', 'save', 'done', '✅ Prepared');
+
+    _setStep('submitSteps', 'submit', 'active', '⏳ Submitting inspection…');
+    // Pass the in-memory inspection so submitInspection skips the round-trip
+    // re-read and does exactly ONE strict cloud write of the inspection doc.
+    // Strict mode inside submitInspection still rethrows on cloud failure,
+    // so the cloud-authoritative invariant is preserved (no fake "Done").
+    const res = await withTimeout(
+      submitInspection(inspection.id, { inspectionOverride: inspection }),
+      CLOUD_SUBMIT_TIMEOUT_MS,
+      'submit'
+    );
+    _setStep('submitSteps', 'submit', 'done', '✅ Submitted (' + res.overallResult + (res.defectCount ? ' · ' + res.defectCount + ' defect' : '') + (res.unitStatusSynced === false ? ' · unit status syncing' : '') + ')');
+
+    _setStep('submitSteps', 'reload', 'active', '⏳ Refreshing result…');
+    const refreshed = await withTimeout(getInspectionById(inspection.id), CLOUD_RELOAD_TIMEOUT_MS, 'reload inspection');
+    if (refreshed) inspection = refreshed;
+    updateProgress();
+    await hydratePendingPhotoPreviews();
+    _setStep('submitSteps', 'reload', 'done', '✅ Result refreshed');
+
+    _setStep('submitSteps', 'done', 'done', '✅ Done');
+    confirmBtn.textContent = 'Close';
+    confirmBtn.onclick = () => { closeSubmitOverlay(); confirmBtn.onclick = onSubmitConfirm; };
+    confirmBtn.disabled = false;
+    showToast('Submitted: ' + res.overallResult, 'success');
+  } catch (e) {
+    // Mark the step that was active as failed
+    const active = document.querySelector('#submitSteps .submit-step.active');
+    if (active) { active.classList.remove('active'); active.classList.add('fail'); active.textContent = '❌ ' + (active.dataset.step || '') + ' failed'; }
+    errBox.textContent = _cloudWriteErrorMessage(e, 'Submit');
+    errBox.style.display = '';
+    _showSubmitDiagnostics('submitDiag');
+    confirmBtn.disabled = false; cancelBtn.disabled = false;
+    confirmBtn.textContent = 'Retry';
+    showToast('Submit failed: ' + (e.message || e), 'error');
+  } finally {
+    clearOperationLock();
+    updateStickyPrimary();
+  }
+}
+
+function _resetStepper(containerId) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  container.querySelectorAll('.submit-step').forEach(el => {
+    el.classList.remove('active', 'done', 'fail');
+    const k = el.dataset.step;
+    const labels = {
+      save:    '⏳ Saving draft…',
+      submit:  '⏳ Submitting inspection…',
+      reload:  '⏳ Refreshing result…',
+      signoff: '⏳ Opening sign-off…',
+      done:    '⏳ Done'
+    };
+    el.textContent = labels[k] || el.textContent;
+  });
+}
+
+function _setStep(containerId, stepKey, state, label) {
+  const el = document.querySelector('#' + containerId + ' .submit-step[data-step="' + stepKey + '"]');
+  if (!el) return;
+  el.classList.remove('active', 'done', 'fail');
+  if (state) el.classList.add(state);
+  if (label) el.textContent = label;
+}
+
+function findItem(itemId) {
+  return inspection.items.find(i => i.id === itemId);
+}
+
+// ── Force Pass (Issue #6) ────────────────────────────────────
+function categoryName(catId) {
+  if (catId === '__custom__') return 'Custom';
+  const cat = CHECKLIST_TEMPLATE.find(c => c.id === catId);
+  return cat ? cat.name : (catId || 'Custom');
+}
+
+function photoSrc(photo) {
+  if (!photo) return '';
+  if (typeof photo === 'string') return photo;
+  return photo.downloadUrl || photo.url || photo.dataUrl || photo.localUrl || photo.previewUrl || '';
+}
+
+function isCloudPhotoUrl(value) {
+  return typeof value === 'string' && value.startsWith('https://');
+}
+
+async function hydratePendingPhotoPreviews() {
+  if (!inspection || typeof getPendingPhotoObjectUrl !== 'function') return 0;
+  let restored = 0;
+  for (const item of inspection.items || []) {
+    for (const photo of item.photos || []) {
+      const hasCloud = isCloudPhotoUrl(photo.downloadUrl) || isCloudPhotoUrl(photo.url);
+      if (hasCloud || !(photo.pendingUpload || photo.uploadFailed || photo.previewOnly) || !photo.photoId) continue;
+      if (photo.localUrl || photo.previewUrl) continue;
+      const url = await getPendingPhotoObjectUrl(photo.photoId);
+      if (url) {
+        photo.localUrl = url;
+        photo.previewUrl = url;
+        restored += 1;
+      } else {
+        photo.missingLocalFile = true;
+      }
+    }
+  }
+  if (restored > 0) renderChecklist(activeCatId);
+  return restored;
+}
+
+function withTimeout(promise, timeoutMs, label = 'operation') {
+  let timer;
+  return Promise.race([
+    Promise.resolve(promise).finally(() => clearTimeout(timer)),
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`${label} timed out`)), timeoutMs);
+    })
+  ]);
+}
+
+function _estimateInspectionBytes(insp = inspection) {
+  try {
+    return new Blob([JSON.stringify(insp || {})]).size;
+  } catch (e) {
+    return 0;
+  }
+}
+
+function _isLineInAppBrowser() {
+  return /Line\//i.test(navigator.userAgent || '');
+}
+
+function _formatBytes(bytes) {
+  if (!bytes) return '0 KB';
+  if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+  return Math.ceil(bytes / 1024) + ' KB';
+}
+
+function _submitDiagnostics() {
+  const notes = [];
+  const bytes = _estimateInspectionBytes();
+  if (_isLineInAppBrowser()) {
+    notes.push('LINE in-app browser detected. If Save times out, open this link in Safari/Chrome and retry.');
+  }
+  if (bytes >= DOC_SIZE_WARN_BYTES) {
+    notes.push('Inspection document is large (' + _formatBytes(bytes) + '). Old embedded photos can slow Firebase saves.');
+  }
+  const pending = _countPendingPhotos();
+  if (pending > 0) {
+    notes.push(pending + ' photo(s) are still pending cloud upload.');
+  }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    notes.push('Device reports offline. Save/Submit needs a live Firebase connection.');
+  }
+  const lastStorage = (typeof window !== 'undefined' && window.__lastStorageError) || null;
+  if (lastStorage && lastStorage.code) {
+    notes.push('Last Storage error: ' + lastStorage.code);
+  }
+  const lastFirestore = (typeof window !== 'undefined' && window.__lastFirestoreError) || null;
+  if (lastFirestore && lastFirestore.code) {
+    // 2026-05-18: surface where/message/timeout duration so the user can tell
+    // a real Firestore rejection apart from our own intent-aware timeout.
+    let line = 'Last Firestore error: ' + lastFirestore.code;
+    if (lastFirestore.where) {
+      line += ' @ ' + lastFirestore.where;
+    }
+    if (lastFirestore.timeoutMs) {
+      line += ' (timeout ' + lastFirestore.timeoutMs + 'ms)';
+    }
+    if (lastFirestore.message) {
+      line += ' — ' + lastFirestore.message;
+    }
+    notes.push(line);
+    if (lastFirestore.code === 'firestore/timeout') {
+      notes.push('Tip: cloud is slow. If you are inside LINE, open this page in Safari/Chrome and retry.');
+    }
+  }
+  return notes;
+}
+
+function _showSubmitDiagnostics(boxId) {
+  const box = document.getElementById(boxId);
+  if (!box) return;
+  const notes = _submitDiagnostics();
+  box.style.display = notes.length ? '' : 'none';
+  box.textContent = notes.join('\n');
+}
+
+function _cloudWriteErrorMessage(error, phase) {
+  const err = error || {};
+  const lines = [phase + ' failed: ' + (err.message || err)];
+  const lastFirestore = (typeof window !== 'undefined' && window.__lastFirestoreError) || null;
+  if (lastFirestore && lastFirestore.code) {
+    lines.push('Firestore: ' + lastFirestore.code + (lastFirestore.message ? ' - ' + lastFirestore.message : ''));
+  }
+  lines.push(..._submitDiagnostics());
+  if ((err.message || '').indexOf('timed out') !== -1) {
+    lines.push('Tip: keep this page open and retry once. If you are inside LINE, open in Safari/Chrome.');
+  }
+  return lines.filter(Boolean).join('\n');
+}
+
+function localPhotoFromFile(file, itemId, photoType = 'inspection') {
+  const url = URL.createObjectURL(file);
+  const now = new Date().toISOString();
+  const photoId = `preview_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  return {
+    photoId,
+    photoType,
+    itemId,
+    storagePath: '',
+    path: '',
+    downloadUrl: url,
+    url,
+    localUrl: url,
+    name: file.name,
+    sizeBytes: file.size,
+    size: file.size,
+    addedAt: now,
+    addedBy: currentUid(),
+    local: true,
+    previewOnly: true
+  };
+}
+
+function revokePhotoPreview(photo) {
+  const url = photo && (photo.localUrl || photo.previewUrl);
+  if (url && url.startsWith('blob:')) URL.revokeObjectURL(url);
+}
+
+function fallbackPhotoFromFile(file, itemId, photoType = 'inspection') {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = ev => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        const maxWidth = 900;
+        let w = img.width;
+        let h = img.height;
+        if (w > maxWidth) {
+          h = Math.round(h * maxWidth / w);
+          w = maxWidth;
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.66);
+        const now = new Date().toISOString();
+        const photoId = `local_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        resolve({
+          photoId,
+          photoType,
+          itemId,
+          storagePath: '',
+          path: '',
+          downloadUrl: dataUrl,
+          url: dataUrl,
+          dataUrl,
+          name: file.name,
+          sizeBytes: file.size,
+          size: file.size,
+          addedAt: now,
+          addedBy: currentUid(),
+          local: true
+        });
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function buildCategoryTabs() {
+  const standardTabs = CHECKLIST_TEMPLATE.map(cat => {
+    const items = inspection.items.filter(i => i.category === cat.id);
+    const done = items.filter(i => i.result !== 'pending').length;
+    const active = cat.id === activeCatId ? 'active' : '';
+    const completionClass = items.length === 0 ? '' : done === items.length ? 'tab-done' : done > 0 ? 'tab-partial' : '';
+    const customCount = items.filter(i => i.isCustom).length;
+    const customMark = customCount ? ` +${customCount} custom` : '';
+    return `<button class="tab ${active} ${completionClass}" onclick="switchCat('${cat.id}')">${cat.icon || ''} ${cat.name} ${done}/${items.length}${customMark}</button>`;
+  });
+  const customItems = inspection.items.filter(i => i.isCustom);
+  const customActive = activeCatId === '__custom__' ? 'active' : '';
+  const customDone = customItems.filter(i => i.result !== 'pending').length;
+  const customCompletion = customItems.length === 0 ? '' : customDone === customItems.length ? 'tab-done' : customDone > 0 ? 'tab-partial' : '';
+  const customTab = `<button class="tab ${customActive} ${customCompletion}" onclick="switchCat('__custom__')">➕ Custom ${customDone}/${customItems.length}</button>`;
+  document.getElementById('catTabs').innerHTML = [...standardTabs, customTab].join('');
+}
+
+// 2026-05-19: checklist search + filter state
+let _checklistQuery = '';
+let _checklistFilter = 'all';   // 'all' | 'pending' | 'fail' | 'pass'
+
+function onChecklistSearchInput(value) {
+  _checklistQuery = (value || '').trim().toLowerCase();
+  const clearBtn = document.getElementById('checklistSearchClear');
+  if (clearBtn) clearBtn.style.display = _checklistQuery ? '' : 'none';
+  renderChecklist(activeCatId);
+  _updateChipCounts();
+}
+function clearChecklistSearch() {
+  const el = document.getElementById('checklistSearch');
+  if (el) el.value = '';
+  onChecklistSearchInput('');
+}
+function setChecklistFilter(f) {
+  _checklistFilter = f;
+  document.querySelectorAll('.checklist-chip').forEach(function (b) {
+    b.classList.toggle('active', b.getAttribute('data-filter') === f);
+  });
+  renderChecklist(activeCatId);
+}
+function _passFilter(item) {
+  const r = item.result || item.status || 'pending';
+  if (_checklistFilter === 'all') return true;
+  if (_checklistFilter === 'pending') return r === 'pending' || (!item.result && !item.status);
+  if (_checklistFilter === 'fail') return r === 'fail';
+  if (_checklistFilter === 'pass') return r === 'pass';
+  return true;
+}
+function _passSearch(item) {
+  if (!_checklistQuery) return true;
+  const hay = ((item.name || '') + ' ' + (item.note || '')).toLowerCase();
+  return hay.indexOf(_checklistQuery) !== -1;
+}
+function _updateChipCounts() {
+  if (!inspection || !inspection.items) return;
+  const items = inspection.items.filter(_passSearch);
+  const counts = { all: items.length, pending: 0, fail: 0, pass: 0 };
+  items.forEach(function (it) {
+    const r = it.result || it.status || 'pending';
+    if (r === 'pending' || (!it.result && !it.status)) counts.pending++;
+    else if (r === 'fail') counts.fail++;
+    else if (r === 'pass') counts.pass++;
+  });
+  ['all','pending','fail','pass'].forEach(function (k) {
+    const el = document.getElementById('chipCount' + k.charAt(0).toUpperCase() + k.slice(1));
+    if (el) el.textContent = counts[k];
+  });
+}
+
+function renderChecklist(catId) {
+  catId = catId || activeCatId; // default to current tab
+  // Update chip counts (across all items, not just current category)
+  _updateChipCounts();
+  // 2026-05-20: when a result-filter chip is active (Pending/Fail/Pass),
+  // render across ALL categories — user mental model is that result
+  // chips are a global filter, not per-category. Category tabs become
+  // hint-only ("which category am I focused on") in that mode.
+  if (_checklistFilter !== 'all') {
+    return _renderChecklistFilteredAll();
+  }
+  if (catId === '__custom__') {
+    const items = inspection.items.filter(i => i.isCustom).filter(_passSearch).filter(_passFilter);
+    document.getElementById('checklistArea').innerHTML = `
+      <section class="check-section">
+        <div class="check-head"><span>➕ รายการกำหนดเอง</span><span class="custom-count-chip">${items.length} รายการ</span></div>
+        ${items.length ? items.map(renderItem).join('') : '<div class="empty-state" style="padding:18px"><h3>ยังไม่มีรายการกำหนดเอง</h3></div>'}
+      </section>
+      <div class="add-topic-card">
+        <p style="margin:0 0 10px;color:var(--text-muted);font-size:13px">เพิ่มหัวข้อตรวจแบบ Manual สำหรับเงื่อนไขพิเศษหรือข้อตกลง Tenant/Landlord</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
+          <input class="form-input" id="customItemName" placeholder="ชื่อหัวข้อ / ข้อตกลง..." style="max-width:320px">
+          <select class="form-select" id="customItemCategory" style="max-width:180px">
+            <option value="__custom__" selected>เฉพาะแท็บ Custom</option>
+            ${CHECKLIST_TEMPLATE.map(c => `<option value="${c.id}">${c.icon || ''} ${c.name}</option>`).join('')}
+          </select>
+          <button class="btn btn-primary btn-sm" onclick="addCustomItem()">+ เพิ่มหัวข้อ</button>
+        </div>
+        <div class="custom-row-meta">จำนวนอัปเดตทันที ชื่อซ้ำกันในหมวดหมู่เดียวกันจะถูกป้องกัน</div>
+      </div>`;
+    return;
+  }
+  const cat = CHECKLIST_TEMPLATE.find(c => c.id === catId);
+  if (!cat) { document.getElementById('checklistArea').innerHTML = ''; return; } // guard: unknown catId
+  const allItems = inspection.items.filter(i => i.category === catId);
+  // Apply search + filter on this category's items
+  const items = allItems.filter(_passSearch).filter(_passFilter);
+  const customCount = items.filter(i => i.isCustom).length;
+  const filterNote = (_checklistQuery || _checklistFilter !== 'all')
+    ? `<div class="checklist-filter-note">แสดง ${items.length} จาก ${allItems.length} รายการ${_checklistQuery ? ' · ค้น "' + escapeHtml(_checklistQuery) + '"' : ''}${_checklistFilter !== 'all' ? ' · กรอง ' + _checklistFilter : ''}</div>`
+    : '';
+  const emptyMsg = items.length === 0 && allItems.length > 0
+    ? `<div class="empty-state" style="padding:18px"><h3>ไม่พบรายการที่ตรงกับเงื่อนไข</h3><p style="font-size:12px;color:var(--text-muted);margin-top:6px">ลองล้างคำค้นหรือเปลี่ยน filter</p></div>`
+    : items.map(renderItem).join('');
+  document.getElementById('checklistArea').innerHTML = `
+    <section class="check-section">
+      <div class="check-head"><span>${cat.icon || ''} ${cat.name}</span><span>${items.length} items${customCount ? ` (${customCount} custom)` : ''}</span></div>
+      ${filterNote}
+      ${emptyMsg}
+    </section>`;
+}
+
+// 2026-05-20: aggregate-by-category renderer used when a result-filter
+// chip is active (Pending/Fail/Pass). Walks every category + custom
+// items, renders sections that have at least one match. Empty
+// categories are hidden so the inspector only sees relevant work.
+function _renderChecklistFilteredAll() {
+  const sections = [];
+  CHECKLIST_TEMPLATE.forEach(function (cat) {
+    const allItems = inspection.items.filter(function (i) { return i.category === cat.id; });
+    const items = allItems.filter(_passSearch).filter(_passFilter);
+    if (items.length === 0) return;
+    sections.push(
+      '<section class="check-section">'
+      + '<div class="check-head"><span>' + (cat.icon || '') + ' ' + escapeHtml(cat.name) + '</span>'
+      + '<span>' + items.length + ' items</span></div>'
+      + items.map(renderItem).join('')
+      + '</section>'
+    );
+  });
+  // Custom items as one extra section
+  const customItems = inspection.items.filter(function (i) { return i.isCustom; })
+                                       .filter(_passSearch).filter(_passFilter);
+  if (customItems.length) {
+    sections.push(
+      '<section class="check-section">'
+      + '<div class="check-head"><span>➕ รายการกำหนดเอง</span>'
+      + '<span>' + customItems.length + ' รายการ</span></div>'
+      + customItems.map(renderItem).join('')
+      + '</section>'
+    );
+  }
+  const note = '<div class="checklist-filter-note">กรอง <strong>' + escapeHtml(_checklistFilter) + '</strong> · ทุก category'
+    + (_checklistQuery ? ' · ค้น "' + escapeHtml(_checklistQuery) + '"' : '')
+    + '</div>';
+  const body = sections.length
+    ? note + sections.join('')
+    : note + '<div class="empty-state" style="padding:18px"><h3>ไม่มี item ที่ตรงกับเงื่อนไข</h3><p style="font-size:12px;color:var(--text-muted);margin-top:6px">ลองกด <strong>ทั้งหมด</strong> เพื่อดูทุกรายการ</p></div>';
+  document.getElementById('checklistArea').innerHTML = body;
+}
+
+function renderItem(item) {
+  const result = item.result || item.status || 'pending';
+  const isForced = item.forcedPass === true;
+  const failClass = result === 'fail' ? 'fail' : '';
+  const severity = item.severity || 'minor';
+  const customBadge = item.isCustom ? '<span class="item-custom-badge">Custom</span>' : '';
+  // Phase 1 (2026-05-20) — carry-forward visual: lockedFromPreviousRound is
+  // set on items that came from a prior round still-open defect. Show the
+  // origin so inspector knows this is a re-inspection of an unresolved item.
+  const carryBadge = item.lockedFromPreviousRound
+    ? `<span class="carry-badge" title="Carried forward from previous round">🔄 Carried from Round ${Math.max(1, (inspection && inspection.round || 1) - 1)}</span>`
+    : '';
+  const forcedBanner = isForced
+    ? `<div class="force-pass-banner">Force Pass - ${escapeHtml(item.forcePassReason || '')} (${escapeHtml(item.forcePassBy || '')})</div>`
+    : '';
+  // 2026-05-19 v2: when inspection is not editable (post-submit / signed),
+  // pass-through `disabled` on the form controls so user can't even type
+  // a note or open the photo picker. The JS guards in setResult /
+  // setNote / handlePhoto already refuse the mutation, but visual cues
+  // matter — without `disabled` the textarea looked tappable and the
+  // user wondered why their typed note "didn't save".
+  const locked = !_isInspectionEditable();
+  const disAttr = locked ? 'disabled' : '';
+  const lockedClass = locked ? ' item-locked' : '';
+  return `
+    <div class="item ${failClass}${lockedClass}" id="item-${item.id}">
+      <div class="item-top">
+        <div>
+          <div class="item-name">${customBadge}${carryBadge} ${escapeHtml(item.name)}</div>
+          ${item.isCustom ? `<div class="custom-row-meta">Custom category: ${escapeHtml(categoryName(item.category))}</div>` : ''}
+        </div>
+        <div class="item-actions">
+          <button class="status-btn ${result === 'pass' ? 'active-pass' + (isForced ? ' force-passed' : '') : ''}" ${disAttr} onclick="setResult('${item.id}','pass')">✓ Pass</button>
+          <button class="status-btn ${result === 'fail' ? 'active-fail' : ''}" ${disAttr} onclick="setResult('${item.id}','fail')">✗ Fail</button>
+          <button class="status-btn ${result === 'na' ? 'active-na' : ''}" ${disAttr} onclick="setResult('${item.id}','na')">N/A</button>
+          ${item.isCustom ? `<button class="status-btn" style="color:#dc2626" ${disAttr} onclick="removeCustomItem('${item.id}')">Delete</button>` : ''}
+        </div>
+      </div>
+      ${forcedBanner}
+      <div class="item-detail">
+        <div class="severity-row">
+          <label class="form-label">Severity</label>
+          <select class="form-select" ${disAttr} onchange="setSeverity('${item.id}', this.value)">
+            <option value="minor" ${severity === 'minor' ? 'selected' : ''}>Minor</option>
+            <option value="major" ${severity === 'major' ? 'selected' : ''}>Major</option>
+            <option value="critical" ${severity === 'critical' ? 'selected' : ''}>Critical</option>
+          </select>
+        </div>
+        <textarea class="form-textarea" placeholder="Note / defect details..." ${disAttr} oninput="setNote('${item.id}', this.value)">${escapeHtml(item.note || '')}</textarea>
+        <div class="photo-grid" id="photos-${item.id}">${renderPhotoGrid(item)}</div>
+        <input type="file" id="cam-${item.id}" accept="image/*" capture="environment" style="display:none" ${disAttr} onchange="handlePhoto('${item.id}', this)">
+        <input type="file" id="file-${item.id}" accept="image/*" multiple style="display:none" ${disAttr} onchange="handlePhoto('${item.id}', this)">
+      </div>
+    </div>`;
+}
+
+function renderPhotoGrid(item) {
+  const photos = item.photos || [];
+  // 2026-05-19 v2: hide the remove (✕) overlay and the Add Photo
+  // button when the inspection is locked (post-submit). Thumbnails
+  // remain visible (read-only viewing is fine).
+  const locked = !_isInspectionEditable();
+  const thumbs = photos.map((p, idx) => {
+    const src = photoSrc(p);
+    const pending = p.pendingUpload || p.uploadFailed || p.previewOnly;
+    const thumb = src
+      ? `<button class="photo-thumb" type="button" onclick="openLightbox('${escapeHtml(src)}')"><img src="${escapeHtml(src)}" alt="photo ${idx + 1}"></button>`
+      : `<div class="photo-thumb" style="display:flex;align-items:center;justify-content:center;text-align:center;color:#b45309;font-size:11px;padding:6px;background:#fffbeb;border-color:#facc15">Upload pending<br>Retake if needed</div>`;
+    const removeBtn = locked
+      ? ''
+      : `<button class="photo-remove" type="button" onclick="event.stopPropagation();removeItemPhoto('${escapeHtml(item.id)}', ${idx});" title="Delete photo">x</button>`;
+    return `
+      <div class="photo-wrap">
+        ${removeBtn}
+        ${thumb}
+        <div class="photo-caption">Photo ${idx + 1}${pending ? ' - pending' : ''}</div>
+      </div>`;
+  }).join('');
+  const canAdd = !locked && photos.length < MAX_PHOTOS_ITEM;
+  const addBtn = canAdd ? `
+    <button class="photo-add" onclick="openPhotoSheet('${escapeHtml(item.id)}')" title="Add photo">
+      <span style="font-size:22px;line-height:1">+</span>
+      <span>Photo</span>
+    </button>` : '';
+  return thumbs + addBtn;
+}
+
+async function removeItemPhoto(itemId, photoIndex) {
+  if (!_isInspectionEditable()) return _refuseEditWithToast();
+  const item = findItem(itemId);
+  if (!item || !Array.isArray(item.photos)) return;
+  // 2026-05-19: replaced confirm() with an undo toast. Removing a
+  // photo is now optimistic + undoable for 6 seconds. We hold the
+  // removed photo + its array index so the undo restores in-place.
+  const removed = item.photos.splice(photoIndex, 1)[0];
+  revokePhotoPreview(removed);
+  // Don't permanently delete the IndexedDB blob immediately — wait
+  // for the undo window to expire. If user undoes we can re-attach
+  // the photo with its blob still in IDB. If they let it lapse, the
+  // blob gets cleaned up by the next photo-queue purge.
+  const box = document.getElementById(`photos-${itemId}`);
+  if (box) box.innerHTML = renderPhotoGrid(item);
+  _editRevision++;
+  showUndoToast(
+    'ลบรูปแล้ว',
+    function () {
+      // Re-insert at original index (or append if list shrunk)
+      if (photoIndex <= item.photos.length) {
+        item.photos.splice(photoIndex, 0, removed);
+      } else {
+        item.photos.push(removed);
+      }
+      const box2 = document.getElementById('photos-' + itemId);
+      if (box2) box2.innerHTML = renderPhotoGrid(item);
+      _editRevision++;
+      autoSaveDraft();
+    }
+  );
+  // Schedule the permanent blob delete after the undo window
+  setTimeout(function () {
+    if (removed && removed.photoId && typeof removePendingPhotoBlob === 'function') {
+      removePendingPhotoBlob(removed.photoId).catch(function (e) {
+        console.warn('[undo-photo] blob delete failed:', e && e.message);
+      });
+    }
+  }, 6500);
+  // Bump edit revision + save so the deletion persists even if user
+  // doesn't undo. The undo callback bumps again and re-saves.
+  _editRevision++;
+  await saveDraft();
+}
+
+async function addCustomItem() {
+  if (!_isInspectionEditable()) return _refuseEditWithToast();
+  const nameEl = document.getElementById('customItemName');
+  const catEl  = document.getElementById('customItemCategory');
+  const name   = (nameEl.value || '').trim();
+  if (!name) return showToast('กรุณาใส่ชื่อหัวข้อ', 'error');
+  const catId  = catEl.value || '__custom__';
+  const normalizedName = name.toLowerCase().replace(/\s+/g, ' ');
+  const duplicate = inspection.items.find(i =>
+    i.isCustom && i.category === catId && String(i.name || '').trim().toLowerCase().replace(/\s+/g, ' ') === normalizedName
+  );
+  if (duplicate) return showToast('มีหัวข้อนี้อยู่แล้วในหมวดที่เลือก', 'error');
+
+  const id = 'cust_' + Date.now();
+  inspection.items.push({
+    id, category: catId, name,
+    result: 'pending', status: 'pending',
+    severity: null, note: '',
+    linkedDefectId: null, lockedFromPreviousRound: false,
+    photos: [], isCustom: true,
+    forcePassReason: null, forcePassBy: null, forcedPass: false
+  });
+  nameEl.value = '';
+  renderChecklist('__custom__');
+  buildCategoryTabs();
+  updateProgress();
+  _editRevision++;  // Fix 2 (revised): direct mutation path — guard bg cloud overwrite.
+  await saveDraft();
+  showToast(`เพิ่มหัวข้อ Custom แล้ว (รวม ${inspection.items.filter(i => i.isCustom).length} รายการ)`, 'success');
+}
+
+async function removeCustomItem(itemId) {
+  if (!_isInspectionEditable()) return _refuseEditWithToast();
+  const item = findItem(itemId);
+  if (!item || !item.isCustom) return;
+  if (!confirm(`ลบรายการ "${item.name}" หรือไม่?`)) return;
+  inspection.items = inspection.items.filter(i => i.id !== itemId);
+  renderChecklist(activeCatId);
+  buildCategoryTabs();
+  updateProgress();
+  _editRevision++;  // Fix 2 (revised): direct mutation path — guard bg cloud overwrite.
+  await saveDraft();
+  showToast(`ลบหัวข้อ Custom แล้ว (เหลือ ${inspection.items.filter(i => i.isCustom).length} รายการ)`, 'success');
+}
+
+let _forcePassTarget = null;  // 'all' = force-pass whole inspection
+
+function openForcePass() {
+  _forcePassTarget = 'all';
+  document.getElementById('fpReason').value = '';
+  document.getElementById('fpBy').value = inspection.inspectedBy || '';
+  const cb = document.getElementById('fpConfirmCheckbox');
+  if (cb) cb.checked = false;
+  document.getElementById('forcePassOverlay').classList.add('active');
+  _validateForcePass();
+}
+
+function closeForcePass() {
+  document.getElementById('forcePassOverlay').classList.remove('active');
+}
+
+// Enable Confirm only when ALL three gates pass:
+//   1. ผู้อนุมัติ name has content
+//   2. เหตุผล has at least 5 characters
+//   3. confirmation checkbox is ticked
+// Bound to oninput/onchange of each field so the button toggles live.
+function _validateForcePass() {
+  const reason  = (document.getElementById('fpReason').value || '').trim();
+  const byName  = (document.getElementById('fpBy').value || '').trim();
+  const checked = document.getElementById('fpConfirmCheckbox').checked;
+  const btn     = document.getElementById('fpConfirmBtn');
+  if (!btn) return;
+  const ok = byName.length > 0 && reason.length >= 5 && checked;
+  btn.disabled = !ok;
+  btn.style.opacity = ok ? '1' : '.55';
+  btn.style.cursor = ok ? 'pointer' : 'not-allowed';
+}
+
+function confirmForcePass() {
+  const reason = document.getElementById('fpReason').value.trim();
+  const byName = document.getElementById('fpBy').value.trim();
+  const checked = document.getElementById('fpConfirmCheckbox').checked;
+  if (!reason || reason.length < 5) return showToast('กรุณาระบุเหตุผลอย่างน้อย 5 ตัวอักษร', 'error');
+  if (!byName) return showToast('กรุณาระบุชื่อผู้อนุมัติ', 'error');
+  if (!checked) return showToast('กรุณาติ๊ก checkbox ยืนยัน Force Pass', 'error');
+
+  // 2026-05-19: snapshot all items BEFORE force-pass so we can fully
+  // undo if the user reconsiders. Force pass is high-impact — undo
+  // window is the same 6 sec.
+  const beforeSnapshots = inspection.items.map(_snapshotItem);
+  const beforeOverall = {
+    overallResult: inspection.overallResult,
+    overallResultSource: inspection.overallResultSource,
+    forcePassReason: inspection.forcePassReason,
+    forcePassBy: inspection.forcePassBy,
+    forcePassAt: inspection.forcePassAt
+  };
+
+  // Mark all pending items as force-passed
+  inspection.items.forEach(item => {
+    if ((item.result || 'pending') === 'pending') {
+      item.result = 'pass'; item.status = 'pass';
+    }
+    if ((item.result || 'pass') === 'fail') {
+      item.result = 'pass'; item.status = 'pass';
+      item.severity = null;
+    }
+    item.forcedPass = true;
+    item.forcePassReason = reason;
+    item.forcePassBy = byName;
+  });
+  inspection.overallResult = 'pass';
+  inspection.overallResultSource = 'force_pass';
+  inspection.forcePassReason = reason;
+  inspection.forcePassBy = byName;
+  inspection.forcePassAt = new Date().toISOString();
+
+  closeForcePass();
+  renderChecklist(activeCatId);
+  buildCategoryTabs();
+  updateProgress();
+  autoSaveDraft();
+  // Undo for the entire force-pass batch
+  showUndoToast(
+    '⚡ Force Pass บันทึกแล้ว — ต้องกด Submit เพื่อยืนยัน',
+    function () {
+      beforeSnapshots.forEach(function (snap) { _restoreItem(snap); });
+      Object.assign(inspection, beforeOverall);
+      renderChecklist(activeCatId);
+      buildCategoryTabs();
+      updateProgress();
+      autoSaveDraft();
+    },
+    8000  // longer window — force-pass is bigger decision
+  );
+}
+
+// ── Sign-off ──────────────────────────────────────────────────
+let sigDrawing = false;
+let sigHasMark = false;
+
+let sigPadCtx = null;
+let sigSignatureBlob = null;
+let sigSignatureDataUrl = '';
+
+// Commit / sign-off entry. Replaces the legacy native confirm() with an
+// app modal + 4-step stepper so the user has visible progress and lock.
+async function openSignOff() {
+  if (!inspection) {
+    return showToast('ยังไม่ได้โหลดข้อมูลการตรวจ', 'error');
+  }
+  // Use the unified terminal-state predicate — was previously checking only
+  // `=== 'final'`, which missed the actual sign-off value `'signed'` and let
+  // a fully-signed inspection re-enter the sign-off dialog (then fail at the
+  // server with "Inspection must be submitted before sign-off").
+  if (_isInspectionFinal(inspection)) {
+    return showToast('การตรวจนี้เสร็จสิ้นและลงนามแล้ว', 'error');
+  }
+  if (isLocked()) return;
+  // Phase 1 (2026-05-20) — when the user is signing off on an explicitly
+  // Final round, every critical AND major defect must be verified/waived.
+  // Minor defects don't block. canSignFinal lives in round-lifecycle.js.
+  if (inspection.isFinal === true && typeof canSignFinal === 'function') {
+    try {
+      const allDefects = await getDefects({ inspectionId: inspection.id });
+      const gate = canSignFinal(allDefects);
+      if (!gate.allowed) {
+        const n = gate.blockingDefects.length;
+        return showToast(`ลงนาม Final ไม่ได้ — ยังมี ${n} defect (critical/major) ที่ยังไม่ปิด`, 'error');
+      }
+    } catch (e) { console.warn('canSignFinal preflight:', e && e.message); }
+  }
+  if (inspection.workflowStatus === 'draft') {
+    _resetStepper('commitSteps');
+    document.getElementById('commitSteps').style.display = 'none';
+    document.getElementById('commitError').style.display = 'none';
+    _showSubmitDiagnostics('commitDiag');
+    document.getElementById('commitConfirmBtn').disabled = false;
+    document.getElementById('commitConfirmBtn').textContent = '✓ Continue to Sign';
+    document.getElementById('commitCancelBtn').disabled = false;
+    const pending = _countPendingPhotos();
+    document.getElementById('commitWarn').style.display = pending > 0 ? '' : 'none';
+    document.getElementById('commitWarnCount').textContent = pending;
+    document.getElementById('commitRetryBtn').style.display = pending > 0 ? '' : 'none';
+    document.getElementById('commitOverlay').classList.add('active');
+    return;
+  }
+  _openSignOffDialog();
+}
+
+function closeCommitOverlay() {
+  document.getElementById('commitOverlay').classList.remove('active');
+}
+
+async function onCommitRetrySync() {
+  const btn = document.getElementById('commitRetryBtn');
+  btn.disabled = true; btn.textContent = '⏳ Syncing…';
+  try {
+    await syncPendingQueueAndRefresh();
+    const pending = _countPendingPhotos();
+    document.getElementById('commitWarn').style.display = pending > 0 ? '' : 'none';
+    document.getElementById('commitWarnCount').textContent = pending;
+    if (pending === 0) btn.style.display = 'none';
+  } finally {
+    btn.disabled = false; btn.textContent = '🔄 Retry sync first';
+  }
+}
+
+async function onCommitConfirm() {
+  if (isLocked()) return;
+  setOperationLock('commit');
+  const confirmBtn = document.getElementById('commitConfirmBtn');
+  const cancelBtn  = document.getElementById('commitCancelBtn');
+  const errBox     = document.getElementById('commitError');
+  confirmBtn.disabled = true; cancelBtn.disabled = true;
+  errBox.style.display = 'none';
+  document.getElementById('commitSteps').style.display = '';
+  _resetStepper('commitSteps');
+  try {
+    // 2026-05-18: same single-authoritative-save refactor as onSubmitConfirm.
+    // The old pre-save was duplicating the strict write that submitInspection
+    // already performs internally, which made the stepper sit on "Saving
+    // draft…" for up to 90 s before the real submit even started.
+    _setStep('commitSteps', 'save', 'active', '⏳ Preparing…');
+    clearTimeout(saveTimer);
+    collectMeta();
+    _setStep('commitSteps', 'save', 'done', '✅ Prepared');
+
+    _setStep('commitSteps', 'submit', 'active', '⏳ Submitting inspection…');
+    const res = await withTimeout(
+      submitInspection(inspection.id, { inspectionOverride: inspection }),
+      CLOUD_SUBMIT_TIMEOUT_MS,
+      'submit before commit'
+    );
+    _setStep('commitSteps', 'submit', 'done', '✅ Submitted' + (res && res.unitStatusSynced === false ? ' · unit status syncing' : ''));
+
+    _setStep('commitSteps', 'reload', 'active', '⏳ Refreshing result…');
+    const refreshed = await withTimeout(getInspectionById(inspection.id), CLOUD_RELOAD_TIMEOUT_MS, 'reload inspection');
+    if (refreshed) inspection = refreshed;
+    updateProgress();
+    await hydratePendingPhotoPreviews();
+    _setStep('commitSteps', 'reload', 'done', '✅ Result refreshed');
+
+    _setStep('commitSteps', 'signoff', 'done', '✅ Opening sign-off');
+    closeCommitOverlay();
+    _openSignOffDialog();
+  } catch (e) {
+    const active = document.querySelector('#commitSteps .submit-step.active');
+    if (active) { active.classList.remove('active'); active.classList.add('fail'); active.textContent = '❌ ' + (active.dataset.step || '') + ' failed'; }
+    errBox.textContent = 'ไม่สามารถ Submit ได้: ' + (e.message || e);
+    errBox.style.display = '';
+    confirmBtn.disabled = false; cancelBtn.disabled = false;
+    confirmBtn.textContent = 'Retry';
+    errBox.textContent = _cloudWriteErrorMessage(e, 'Commit');
+    _showSubmitDiagnostics('commitDiag');
+    showToast('Commit failed: ' + (e.message || e), 'error');
+  } finally {
+    clearOperationLock();
+    updateStickyPrimary();
+  }
+}
+
+function _openSignOffDialog() {
+  if (inspection && inspection.workflowStatus !== 'submitted') {
+    showToast('ต้อง Review & Sign ให้ cloud ยืนยันก่อนลงนาม', 'error');
+    return;
+  }
+  const sign = inspection.sign || {};
+  document.getElementById('soStaffName').value = sign.staffName || inspection.inspectedBy || '';
+  document.getElementById('soStaffOrg').value = sign.staffOrganization || inspection.staffOrganization || '';
+  document.getElementById('soOwnerName').value = sign.ownerName || inspection.ownerName || '';
+  document.getElementById('soOwnerOrg').value = sign.ownerOrganization || inspection.ownerOrganization || '';
+  document.getElementById('soAcceptedResult').value = inspection.overallResult !== 'pending' ? inspection.overallResult : '';
+  clearSignatureAndPreview('all');
+  resetWitnesses();
+  document.getElementById('signOffOverlay').classList.add('active');
+}
+
+function closeSignOff() {
+  document.getElementById('signOffOverlay').classList.remove('active');
+}
+
+function closeSigPad() {
+  document.getElementById('sigPadOverlay').classList.remove('active');
+  unlockSigPadScroll();
+  // Always reset confirm button so it's ready next time
+  const btn = document.getElementById('sigPadConfirmBtn');
+  if (btn) { btn.disabled = false; btn.textContent = '✓ ยืนยันลายเซ็น'; }
+}
+
+// ── Third-party witness management ───────────────────────────
+function addWitness() {
+  var idx = thirdPartySigs.length;
+  thirdPartySigs.push({ name: '', organization: '', dataUrl: '', blob: null });
+  var c = document.getElementById('witnessListContainer');
+  if (!c) return;
+  var card = document.createElement('div');
+  card.className = 'sig-card';
+  card.id = 'witness-card-' + idx;
+  card.style.cssText = 'margin-bottom:10px';
+  // Use data-widx to avoid quote-in-quote problems with onclick
+  card.innerHTML = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">' +
+    '<input class="form-input" id="witness-name-' + idx + '" placeholder="ชื่อ-นามสกุล ผู้ตรวจสอบร่วม ' + (idx+1) + '" style="flex:1">' +
+    '<button class="btn btn-ghost btn-sm" data-widx="' + idx + '" onclick="removeWitness(+this.dataset.widx)" title="ลบ">✕</button></div>' +
+    '<input class="form-input" id="witness-org-' + idx + '" placeholder="หน่วยงาน / บริษัท ผู้ตรวจสอบร่วม ' + (idx+1) + '" style="margin-bottom:8px">' +
+    '<button class="btn btn-outline" style="width:100%;justify-content:center" data-widx="' + idx + '" onclick="openSigPadWitness(+this.dataset.widx)">✏️ เซ็นชื่อผู้ตรวจสอบร่วม ' + (idx+1) + '</button>' +
+    '<div id="witness-preview-wrap-' + idx + '" class="sig-preview-wrap" style="display:none">' +
+    '<img id="witness-preview-' + idx + '" src="" alt="ลายเซ็น">' +
+    '<button class="btn btn-ghost btn-sm" style="margin-top:6px" data-widx="' + idx + '" onclick="clearWitnessSig(+this.dataset.widx)">🗑️ ลบลายเซ็น</button></div>' +
+    '<span id="witness-status-' + idx + '" class="sig-status"></span>';
+  // sync name on input
+  card.querySelector('input').addEventListener('input', function() { thirdPartySigs[idx].name = this.value; });
+  var orgInput = document.getElementById('witness-org-' + idx);
+  if (orgInput) orgInput.addEventListener('input', function() { thirdPartySigs[idx].organization = this.value; });
+  c.appendChild(card);
+}
+
+function removeWitness(idx) {
+  var card = document.getElementById('witness-card-' + idx);
+  if (card) card.remove();
+  thirdPartySigs[idx] = null;
+}
+
+function clearWitnessSig(idx) {
+  if (thirdPartySigs[idx]) { thirdPartySigs[idx].dataUrl = ''; thirdPartySigs[idx].blob = null; }
+  var wp = document.getElementById('witness-preview-wrap-' + idx);
+  var pi = document.getElementById('witness-preview-' + idx);
+  var st = document.getElementById('witness-status-' + idx);
+  if (pi) pi.src = '';
+  if (wp) wp.style.display = 'none';
+  if (st) st.textContent = '';
+}
+
+function resetWitnesses() {
+  thirdPartySigs = [];
+  var c = document.getElementById('witnessListContainer');
+  if (c) c.innerHTML = '';
+}
+
+let sigPadScrollY = 0;
+function preventSigPadScroll(e) {
+  const overlay = document.getElementById('sigPadOverlay');
+  if (overlay && overlay.classList.contains('active')) e.preventDefault();
+}
+
+function lockSigPadScroll() {
+  sigPadScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+  document.body.style.top = '-' + sigPadScrollY + 'px';
+  document.body.classList.add('sig-pad-open');
+  var _soBox = document.getElementById('signOffBox');
+  if (_soBox) _soBox.style.overflow = 'hidden';
+  document.addEventListener('touchmove', preventSigPadScroll, { passive: false });
+}
+
+function unlockSigPadScroll() {
+  document.removeEventListener('touchmove', preventSigPadScroll);
+  document.body.classList.remove('sig-pad-open');
+  document.body.style.top = '';
+  var _soBox = document.getElementById('signOffBox');
+  if (_soBox) _soBox.style.overflow = '';
+  if (sigPadScrollY) window.scrollTo(0, sigPadScrollY);
+}
+
+function initSigPad() {
+  const canvas = document.getElementById('sigPadCanvas');
+  if (!canvas) { console.error("sigPadCanvas not found"); return; }
+  const dpr = window.devicePixelRatio || 1;
+  // 2026-05-19 v2: canvas now lives inside #sigPadDrawWrap (a bounded
+  // box with a visible border). Measure the wrap to get the right
+  // pixel size; fall back to the canvas / its parent if the wrap is
+  // not yet in the DOM (first render before layout settles).
+  const drawWrap = document.getElementById('sigPadDrawWrap');
+  let rect = drawWrap ? drawWrap.getBoundingClientRect() : canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) rect = canvas.parentElement.getBoundingClientRect();
+  const width = Math.max(Math.floor(rect.width), 260);
+  const height = Math.max(Math.floor(rect.height), 180);
+  canvas.width = Math.floor(width * dpr);
+  canvas.height = Math.floor(height * dpr);
+  canvas.style.width = width + 'px';
+  canvas.style.height = height + 'px';
+
+  // Clone canvas to wipe old event listeners
+  const fresh = canvas.cloneNode(true);
+  canvas.parentNode.replaceChild(fresh, canvas);
+  const cv = document.getElementById('sigPadCanvas');
+  sigPadCtx = cv.getContext('2d');
+  sigPadCtx.scale(dpr, dpr);
+  sigPadCtx.strokeStyle = '#111827';
+  sigPadCtx.lineWidth = 3;
+  sigPadCtx.lineCap = 'round';
+  sigPadCtx.lineJoin = 'round';
+  sigDrawing = false;
+  sigHasMark = false;
+
+  function getPoint(e) {
+    var src = (e.touches && e.touches.length) ? e.touches[0]
+             : (e.changedTouches && e.changedTouches.length) ? e.changedTouches[0]
+             : e;
+    var r = cv.getBoundingClientRect();
+    return { x: src.clientX - r.left, y: src.clientY - r.top };
+  }
+
+  // ── Drawing logic ─────────────────────────────────
+  function startDraw(e) {
+    e.preventDefault();
+    sigDrawing = true;
+    var p = getPoint(e);
+    sigPadCtx.beginPath();
+    sigPadCtx.moveTo(p.x, p.y);
+  }
+  function moveDraw(e) {
+    e.preventDefault();
+    if (!sigDrawing) return;
+    var p = getPoint(e);
+    sigPadCtx.lineTo(p.x, p.y);
+    sigPadCtx.stroke();
+    sigHasMark = true;
+  }
+  function endDraw(e) {
+    e.preventDefault();
+    sigDrawing = false;
+  }
+
+  // ── Touch events (primary for iOS/mobile) ─────────
+  cv.addEventListener('touchstart', startDraw, { passive: false });
+  cv.addEventListener('touchmove',  moveDraw,  { passive: false });
+  cv.addEventListener('touchend',   endDraw,   { passive: false });
+  cv.addEventListener('touchcancel',endDraw,   { passive: false });
+
+  // ── Pointer events (stylus + desktop mouse) ───────
+  cv.addEventListener('pointerdown', function(e) {
+    if (e.pointerType === 'touch') return; // handled by touch events above
+    startDraw(e);
+    if (cv.setPointerCapture) try { cv.setPointerCapture(e.pointerId); } catch(_){}
+  }, { passive: false });
+  cv.addEventListener('pointermove', function(e) {
+    if (e.pointerType === 'touch') return;
+    moveDraw(e);
+  }, { passive: false });
+  cv.addEventListener('pointerup',     function(e) { if (e.pointerType !== 'touch') endDraw(e); }, { passive: false });
+  cv.addEventListener('pointercancel', function(e) { if (e.pointerType !== 'touch') endDraw(e); }, { passive: false });
+}
+
+function clearSigPad() {
+  const canvas = document.getElementById('sigPadCanvas');
+  if (!canvas || !sigPadCtx) return;
+  sigPadCtx.clearRect(0, 0, canvas.width, canvas.height);
+  sigHasMark = false;
+}
+
+let sigTarget = 'owner';
+let sigThirdIdx = -1;          // index when signing third-party witness
+let thirdPartySigs = [];        // [{name, dataUrl, blob}]
+let ownerSignatureBlob = null;
+let ownerSignatureDataUrl = '';
+let staffSignatureBlob = null;
+let staffSignatureDataUrl = '';
+
+function openSigPadWitness(idx) { openSigPad("third", idx); }
+
+function openSigPad(target, thirdIdx) {
+  if (target === 'staff') { sigTarget = 'staff'; sigThirdIdx = -1; }
+  else if (target === 'third') { sigTarget = 'third'; sigThirdIdx = (typeof thirdIdx === 'number') ? thirdIdx : -1; }
+  else { sigTarget = 'owner'; sigThirdIdx = -1; }
+  var _titles = { staff: 'เซ็นชื่อผู้ส่งมอบ', owner: 'เซ็นชื่อผู้รับมอบ', third: 'เซ็นชื่อผู้ตรวจสอบร่วม' + (typeof thirdIdx==='number' ? ' (' + (thirdIdx+1) + ')' : '') };
+  var _title = document.querySelector('#sigPadHeader h3');
+  if (_title) _title.textContent = '✏️ ' + (_titles[sigTarget] || 'วาดลายเซ็น');
+  lockSigPadScroll();
+  document.getElementById('sigPadOverlay').classList.add('active');
+  requestAnimationFrame(initSigPad);
+}
+
+async function signatureCanvasSnapshot() {
+  const source = document.getElementById('sigPadCanvas');
+  const ratio = source.width / Math.max(source.height, 1);
+  const outW = Math.min(900, source.width);
+  const outH = Math.max(220, Math.round(outW / ratio));
+  const out = document.createElement('canvas');
+  out.width = outW;
+  out.height = outH;
+  const ctx = out.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, out.width, out.height);
+  ctx.drawImage(source, 0, 0, source.width, source.height, 0, 0, out.width, out.height);
+  const dataUrl = out.toDataURL('image/png');
+  // toBlob with 5s timeout — prevents infinite hang on some mobile browsers
+  const blob = await Promise.race([
+    new Promise(resolve => out.toBlob(resolve, 'image/png')),
+    new Promise(resolve => setTimeout(() => resolve(null), 5000))
+  ]);
+  return { dataUrl, blob };
+}
+
+async function confirmSigPad() {
+  if (!sigHasMark) return showToast('กรุณาวาดลายเซ็นก่อนกด ยืนยัน', 'error');
+  // Guard against double-tap
+  const confirmBtn = document.getElementById('sigPadConfirmBtn');
+  if (confirmBtn) { confirmBtn.disabled = true; confirmBtn.textContent = 'กำลังบันทึก...'; }
+  let dataUrl = '', blob = null;
+  try {
+    const snap = await signatureCanvasSnapshot();
+    dataUrl = snap.dataUrl; blob = snap.blob;
+  } catch(e) {
+    if (confirmBtn) { confirmBtn.disabled = false; confirmBtn.textContent = '✓ ยืนยันลายเซ็น'; }
+    return showToast('ไม่สามารถบันทึกลายเซ็นได้ กรุณาลองใหม่', 'error');
+  }
+  if (!dataUrl) {
+    if (confirmBtn) { confirmBtn.disabled = false; confirmBtn.textContent = '✓ ยืนยันลายเซ็น'; }
+    return showToast('ไม่สามารถบันทึกลายเซ็นได้ กรุณาลองใหม่', 'error');
+  }
+
+  if (sigTarget === 'staff') {
+    staffSignatureDataUrl = dataUrl; staffSignatureBlob = blob;
+    document.getElementById('staffSigPreview').src = dataUrl;
+    document.getElementById('staffSigPreviewWrap').style.display = 'block';
+    document.getElementById('staffSigStatus').textContent = 'บันทึกลายเซ็นผู้ส่งมอบแล้ว';
+  } else if (sigTarget === 'third' && sigThirdIdx >= 0) {
+    if (!thirdPartySigs[sigThirdIdx]) thirdPartySigs[sigThirdIdx] = {};
+    thirdPartySigs[sigThirdIdx].dataUrl = dataUrl; thirdPartySigs[sigThirdIdx].blob = blob;
+    var _wp=document.getElementById('witness-preview-wrap-'+sigThirdIdx);
+    var _pi=document.getElementById('witness-preview-'+sigThirdIdx);
+    var _st=document.getElementById('witness-status-'+sigThirdIdx);
+    if (_pi) _pi.src = dataUrl;
+    if (_wp) _wp.style.display = 'block';
+    if (_st) _st.textContent = 'บันทึกลายเซ็นผู้ตรวจสอบร่วมแล้ว';
+  } else {
+    ownerSignatureDataUrl = dataUrl; ownerSignatureBlob = blob;
+    sigSignatureDataUrl = dataUrl; sigSignatureBlob = blob;
+    document.getElementById('sigPreview').src = dataUrl;
+    document.getElementById('sigPreviewWrap').style.display = 'block';
+    document.getElementById('sigStatus').textContent = 'บันทึกลายเซ็นผู้รับมอบแล้ว';
+  }
+  closeSigPad();
+}
+
+function clearSignatureAndPreview(target = 'owner') {
+  const clearOwner = target === 'owner' || target === 'all';
+  const clearStaff = target === 'staff' || target === 'all';
+
+  sigDrawing = false;
+  sigHasMark = false;
+
+  if (clearOwner) {
+    ownerSignatureBlob = null;
+    ownerSignatureDataUrl = '';
+    sigSignatureBlob = null;
+    sigSignatureDataUrl = '';
+    const preview = document.getElementById('sigPreview');
+    if (preview) preview.src = '';
+    const wrap = document.getElementById('sigPreviewWrap');
+    if (wrap) wrap.style.display = 'none';
+    const status = document.getElementById('sigStatus');
+    if (status) status.textContent = '';
+  }
+
+  if (clearStaff) {
+    staffSignatureBlob = null;
+    staffSignatureDataUrl = '';
+    const preview = document.getElementById('staffSigPreview');
+    if (preview) preview.src = '';
+    const wrap = document.getElementById('staffSigPreviewWrap');
+    if (wrap) wrap.style.display = 'none';
+    const status = document.getElementById('staffSigStatus');
+    if (status) status.textContent = '';
+  }
+
+  clearSigPad();
+}
+
+async function uploadSignatureSafe(blob, dataUrl, signatureRole) {
+  if (typeof uploadSignature !== 'function') {
+    return { storagePath: '', path: '', downloadUrl: dataUrl, url: dataUrl, local: true };
+  }
+  try {
+    const payload = await withTimeout(uploadSignature(blob, inspection.id, {
+      projectId: inspection.projectId,
+      unitId: UNIT_ID,
+      signatureRole,
+      fallbackDataUrl: dataUrl
+    }), 9000, `${signatureRole} signature upload`);
+    return {
+      ...payload,
+      downloadUrl: payload.downloadUrl || payload.url || dataUrl,
+      url: payload.url || payload.downloadUrl || dataUrl
+    };
+  } catch (e) {
+    console.warn(`${signatureRole} signature cloud upload deferred:`, e.message);
+    return { storagePath: '', path: '', downloadUrl: dataUrl, url: dataUrl, local: true };
+  }
+}
+
+async function confirmSignOff() {
+  // 2026-05-19: ALWAYS refresh from cloud before signing, not only when
+  // local says not-submitted. Closes the race where admin unlocks
+  // (cloud=draft) while inspector's local copy still says submitted —
+  // previously the pre-flight skipped the refresh and let the inspector
+  // attempt a sign-off that would only fail at the server-side rules.
+  if (inspection && inspection.id) {
+    try {
+      const latest = await getInspectionById(inspection.id);
+      if (latest) inspection = latest;
+    } catch (_) { /* keep local copy on read failure; rules will catch */ }
+  }
+  if (!inspection || inspection.workflowStatus !== 'submitted') {
+    return showToast('ยังลงนามไม่ได้: กรุณากด Review & Sign ให้ Submit สำเร็จก่อน', 'error');
+  }
+  const staffName = document.getElementById('soStaffName').value.trim();
+  const staffOrganization = document.getElementById('soStaffOrg').value.trim();
+  const ownerName = document.getElementById('soOwnerName').value.trim();
+  const ownerOrganization = document.getElementById('soOwnerOrg').value.trim();
+  const acceptedResult = document.getElementById('soAcceptedResult').value;
+  if (!staffName) return showToast('กรุณากรอกชื่อผู้ส่งมอบ', 'error');
+  if (!ownerName) return showToast('กรุณากรอกชื่อผู้รับมอบ', 'error');
+  if (!acceptedResult) return showToast('กรุณาเลือกผลที่ผู้รับมอบยอมรับ', 'error');
+  if (!staffSignatureBlob) return showToast('กรุณาเซ็นชื่อผู้ส่งมอบก่อน', 'error');
+  if (!ownerSignatureBlob) return showToast('กรุณาเซ็นชื่อผู้รับมอบก่อน', 'error');
+
+  const btn = document.getElementById('signOffConfirmBtn');
+  btn.disabled = true;
+  btn.textContent = 'กำลังบันทึก...';
+
+  try {
+    let staffSignaturePath = '';
+    let staffSignatureUrl = staffSignatureDataUrl;
+    let ownerSignaturePath = '';
+    let ownerSignatureUrl = ownerSignatureDataUrl;
+
+    const staffSig = await uploadSignatureSafe(staffSignatureBlob, staffSignatureDataUrl, 'staff');
+    staffSignaturePath = staffSig.storagePath || staffSig.path || '';
+    staffSignatureUrl = staffSig.downloadUrl || staffSig.url || staffSignatureUrl;
+
+    const ownerSig = await uploadSignatureSafe(ownerSignatureBlob, ownerSignatureDataUrl, 'owner');
+    ownerSignaturePath = ownerSig.storagePath || ownerSig.path || '';
+    ownerSignatureUrl = ownerSig.downloadUrl || ownerSig.url || ownerSignatureUrl;
+
+        const witnessResults = [];
+    for (var _wi = 0; _wi < thirdPartySigs.length; _wi++) {
+      var _tw = thirdPartySigs[_wi];
+      if (!_tw || !_tw.blob) continue;
+      var _wnEl = document.getElementById('witness-name-' + _wi);
+      var _woEl = document.getElementById('witness-org-' + _wi);
+      var _wName = (_wnEl ? _wnEl.value.trim() : null) || _tw.name || ('Witness ' + (_wi + 1));
+      var _wOrg = (_woEl ? _woEl.value.trim() : null) || _tw.organization || '';
+      var _wSig = await uploadSignatureSafe(_tw.blob, _tw.dataUrl, 'witness' + _wi);
+      witnessResults.push({
+        name: _wName,
+        organization: _wOrg,
+        signatureUrl: _wSig.downloadUrl || _wSig.url || _tw.dataUrl,
+        signaturePath: _wSig.storagePath || ''
+      });
+    }
+    const signData = {
+      staffName,
+      staffOrganization,
+      ownerName,
+      ownerOrganization,
+      ownerAcceptedResult: acceptedResult,
+      ownerAcceptedDefectIds: [],
+      witnesses: witnessResults,
+      staffSignaturePath,
+      staffSignatureUrl,
+      ownerSignaturePath,
+      ownerSignatureUrl,
+      signedDeviceInfo: {
+        userAgent: navigator.userAgent,
+        platform: /iPhone|iPad|Android/.test(navigator.userAgent) ? 'Mobile' : 'Desktop',
+        screenWidth: screen.width,
+        screenHeight: screen.height
+      }
+    };
+
+    if (USE_FIREBASE && USE_CALLABLE_FUNCTIONS && typeof firebase !== 'undefined' && firebase.functions) {
+      const fn = firebase.functions().httpsCallable('cloudFn_signOffInspection');
+      await withTimeout(fn({ inspectionId: inspection.id, ...signData }), CLOUD_SIGNOFF_TIMEOUT_MS, 'sign-off');
+    } else {
+      await withTimeout(signOffInspection(inspection.id, signData), CLOUD_SIGNOFF_TIMEOUT_MS, 'sign-off');
+    }
+
+    const refreshed = await getInspectionById(inspection.id);
+    if (refreshed) inspection = refreshed;
+    updateProgress();
+    closeSignOff();
+    // Sign-off is a terminal user action. Always return to the room list
+    // after the lock is confirmed; starting a next round should be explicit
+    // so users do not think the final save is stuck on the same screen.
+    showToast('ลงนามรับมอบเรียบร้อย — กลับไปหน้าเริ่มต้น', 'success');
+    setTimeout(() => location.href = 'index.html', 1000);
+  } catch (e) {
+    showToast('Sign-off failed: ' + e.message, 'error');
+    btn.disabled = false;
+    btn.textContent = 'ยืนยันการรับมอบ';
+  }
+}
+
+// 2026-05-20: switch the confirm button label + warning visibility
+// based on the ownerAcceptedResult selection — closes the semantic
+// clash where "ไม่ผ่าน" + "ยืนยันการรับมอบ" said two opposite things.
+function onAcceptedResultChange() {
+  const sel  = document.getElementById('soAcceptedResult');
+  const warn = document.getElementById('soFailWarning');
+  const btn  = document.getElementById('signOffConfirmBtn');
+  if (!sel || !warn || !btn) return;
+  const v = sel.value;
+  if (v === 'fail') {
+    warn.style.display = '';
+    btn.classList.remove('btn-success');
+    btn.classList.add('btn-danger');
+    btn.innerHTML = '📝 ลงนาม (ไม่ผ่าน)';
+  } else {
+    warn.style.display = 'none';
+    btn.classList.remove('btn-danger');
+    btn.classList.add('btn-success');
+    btn.innerHTML = '🤝 ยืนยันการรับมอบ';
+  }
+}
+
+function openLightbox(url) {
+  if (!url) return;
+  document.getElementById('lightboxImg').src = url;
+  document.getElementById('lightbox').classList.add('active');
+}
+
+function closeLightbox() {
+  document.getElementById('lightbox').classList.remove('active');
+}
+
+function goBack() {
+  location.href = 'index.html';
+}
+
+// ── Print / PDF — Professional A4 Form ───────────────────
+
+// ── QR Code helper for print document ────────────────────────────
+function _buildQr(insp) {
+  try {
+    var baseUrl = 'https://retail-inspection-app-9783d.web.app/inspect.html';
+    var ts = new Date().getTime();
+    var url = baseUrl + '?id=' + encodeURIComponent(insp.id || '') + '&t=' + ts;
+    var qr = qrcode(0, 'M');
+    qr.addData(url);
+    qr.make();
+    var img = qr.createImgTag(3, 6);
+    return '<div style="text-align:center;margin:10px 0">' +
+      '<div style="font-size:9pt;color:#555;margin-bottom:4px">📱 สแกน QR เพื่อดูข้อมูลออนไลน์</div>' +
+      img +
+      '<div style="font-size:8pt;color:#94a3b8;margin-top:4px;word-break:break-all">' + url + '</div></div>';
+  } catch(e) {
+    return '<div style="font-size:9pt;color:#94a3b8">🔗 ' + (insp.id || '-') + '</div>';
+  }
+}
+// Excel export is isolated in src/export/inspectionExcel.js to keep inspect.html focused on inspection flow.
+
+function _countPendingPhotos() {
+  if (!inspection || !Array.isArray(inspection.items)) return 0;
+  var n = 0;
+  for (var i = 0; i < inspection.items.length; i++) {
+    var photos = inspection.items[i].photos || [];
+    for (var j = 0; j < photos.length; j++) {
+      var p = photos[j] || {};
+      var hasCloud = (p.downloadUrl && String(p.downloadUrl).indexOf('https://') === 0)
+                  || (p.url && String(p.url).indexOf('https://') === 0);
+      // A photo is "pending" only if it lacks a cloud URL AND has at least
+      // one explicit pending flag. Older check also tripped on `!storagePath`
+      // which over-counted legacy / partially-saved photos that DID have a
+      // valid downloadUrl already — leading to "6 pending" warnings even
+      // when all photos were really cloud-stored.
+      if (!hasCloud && (p.pendingUpload || p.uploadFailed || p.previewOnly)) n++;
+    }
+  }
+  return n;
+}
+
+// Legacy browser print fallback is isolated in src/print/legacyBrowserPrint.js.
+
+function showToast(msg, type = 'default') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = type === 'error' ? 'error' : type === 'success' ? 'success' : '';
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+// ────────────────────────────────────────────────────────────────
+// 2026-05-19 — Undo toast for destructive actions
+// Pattern: caller captures the "before" state (deep snapshot of the
+// relevant fields), performs the mutation, then calls showUndoToast()
+// with a callback that restores the snapshot. User has 6 seconds to
+// undo. If they tap "↶ Undo" we restore + re-render + persist.
+// ────────────────────────────────────────────────────────────────
+let _undoTimer = null;
+function showUndoToast(msg, undoFn, durationMs) {
+  durationMs = durationMs || 6000;
+  const t = document.getElementById('toast');
+  // Build inline content with undo button
+  t.innerHTML = '<span class="undo-msg">' + escapeHtml(msg) + '</span>'
+    + '<button class="undo-btn" type="button" id="undoToastBtn">↶ Undo</button>';
+  t.className = 'undo-toast show';
+  clearTimeout(t._timer);
+  clearTimeout(_undoTimer);
+  const btn = document.getElementById('undoToastBtn');
+  let consumed = false;
+  function dismiss() {
+    if (consumed) return;
+    consumed = true;
+    t.classList.remove('show');
+    setTimeout(function () { t.innerHTML = ''; t.className = ''; }, 250);
+  }
+  function fire() {
+    if (consumed) return;
+    consumed = true;
+    try { undoFn(); } catch (e) { console.warn('[undo] handler threw:', e && e.message); }
+    t.classList.remove('show');
+    setTimeout(function () { t.innerHTML = ''; t.className = ''; }, 250);
+    showToast('↶ ย้อนกลับเรียบร้อย', 'success');
+  }
+  if (btn) btn.addEventListener('click', fire);
+  _undoTimer = setTimeout(dismiss, durationMs);
+}
+
+// Capture a minimal "before" snapshot of a checklist item — enough
+// to restore the fields the user is likely to mutate (result,
+// severity, note, photos, forcedPass markers, isCustom flag).
+function _snapshotItem(item) {
+  if (!item) return null;
+  return {
+    id: item.id,
+    result: item.result,
+    status: item.status,
+    severity: item.severity,
+    note: item.note,
+    photos: (item.photos || []).slice(),
+    forcedPass: item.forcedPass,
+    forcePassReason: item.forcePassReason,
+    forcePassBy: item.forcePassBy,
+    isCustom: item.isCustom
+  };
+}
+function _restoreItem(snapshot) {
+  if (!snapshot) return;
+  const it = findItem(snapshot.id);
+  if (!it) return;
+  it.result          = snapshot.result;
+  it.status          = snapshot.status;
+  it.severity        = snapshot.severity;
+  it.note            = snapshot.note;
+  it.photos          = (snapshot.photos || []).slice();
+  it.forcedPass      = snapshot.forcedPass;
+  it.forcePassReason = snapshot.forcePassReason;
+  it.forcePassBy     = snapshot.forcePassBy;
+}
+
+function currentUid() {
+  if (typeof PUBLIC_USER_ID !== 'undefined' && PUBLIC_USER_ID) return PUBLIC_USER_ID;
+  return auth && auth.currentUser ? auth.currentUser.uid : 'local-user';
+}
+
+function today() {
+  return new Date().toISOString().split('T')[0];
+}
+
+function escapeHtml(value) {
+  return String(value || '').replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+}
+</script>
+<script src="assets/js/anvinest-branding.js?v=20260530-logo-r1"></script>
+<script src="assets/js/anvinest-auth.js?v=20260530-logo-r1"></script>
+<script src="src/payments/promptpay.js?v=20260530-logo-r1"></script>
+<script src="assets/js/anvinest-billing.js?v=20260530-logo-r1"></script>
+<script src="assets/js/anvinest-tenant-switcher.js?v=20260530-logo-r1"></script>
+<script src="assets/js/anvinest-nav.js?v=20260530-logo-r1"></script>
+
+<!-- ─── PiChang platform attribution (Phase 1 design refresh) ─── -->
+<footer class="pi-powered-by">
+  <div class="pi-powered-by-inner">
+    <span class="pi-mark-th">พี่ช่าง</span>
+    <span class="pi-dot">·</span>
+    <span class="pi-mark">PiChang</span>
+    <span class="pi-dot">·</span>
+    <span class="pi-mark-by">by BuildFlow</span>
+  </div>
+</footer>
+</body>
+</html>
+
+
