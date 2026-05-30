@@ -43,6 +43,12 @@ check("L15 defaultMessages() = 1 text with the 4-item menu",
   faq.defaultMessages().length === 1 && faq.defaultMessages()[0].type === "text" && faq.defaultMessages()[0].quickReply.items.length === 4);
 check("L16 SYSTEM_PROMPT grounds pricing (590 + 2,990) + handoff + no-negotiate rule",
   /590/.test(faq.SYSTEM_PROMPT) && /2,990/.test(faq.SYSTEM_PROMPT) && /คุยกับทีม/.test(faq.SYSTEM_PROMPT) && /ห้ามต่อรอง/.test(faq.SYSTEM_PROMPT));
+// the trial CTA MUST carry ?utm_campaign=trial — that flag is what grants the 30-day no-watermark
+// trial server-side; a bare APP_URL would silently provision the watermarked Free tier instead.
+check("L17 trial reply links carry the ?utm_campaign=trial flag (grants 30-day trial)",
+  /utm_campaign=trial/.test(firstText("ทดลองใช้")) && /utm_campaign=trial/.test(firstText("ราคา")));
+check("L18 SYSTEM_PROMPT hands AI the trial-flagged link, not a bare URL",
+  /utm_campaign=trial/.test(faq.SYSTEM_PROMPT));
 
 console.log("\nLINE FAQ bot: " + pass + " passed, " + fail + " failed.");
 process.exit(fail > 0 ? 1 : 0);

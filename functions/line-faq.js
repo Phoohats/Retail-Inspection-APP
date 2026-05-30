@@ -3,6 +3,11 @@
 "use strict";
 
 const APP_URL = "https://retail-inspection-app-9783d.web.app";
+// Trial CTA link — the ?utm_campaign=trial flag is what makes cloudFn_selfProvision
+// grant the 30-day, NO-watermark trial (index.html captures it → localStorage → self-provision).
+// Without it the signup falls through to the watermarked Free tier. Use this for every
+// "ทดลองฟรี" call-to-action so bot-driven signups actually land on the trial.
+const TRIAL_URL = APP_URL + "?utm_campaign=trial";
 const LINE_OA = "@037phvik";
 
 // ── Editable content ──────────────────────────────────────────────
@@ -45,7 +50,7 @@ function pricingText() {
     "• " + p.free.name + " — " + p.free.price + "\n  " + p.free.note + "\n\n" +
     "• " + p.solo.name + " — " + p.solo.price + "\n  " + p.solo.note + "\n\n" +
     "• " + p.enterprise.name + " — " + p.enterprise.price + "\n  " + p.enterprise.note + " (คุยกับทีม)\n\n" +
-    "เริ่มทดลองฟรี: " + APP_URL
+    "เริ่มทดลองฟรี 30 วัน (ไม่มีลายน้ำ): " + TRIAL_URL
   );
 }
 
@@ -67,7 +72,7 @@ function faqReply(input) {
   if (has(/ทดลอง|trial|ฟรี|free|ลองใช้/)) {
     return [text(
       "🆓 ทดลองใช้ฟรี 30 วัน — ไม่มีลายน้ำ ฟีเจอร์ครบ ไม่ต้องผูกบัตร\n\n" +
-      "เริ่มเลย: " + APP_URL + "\nสมัครด้วยอีเมล/Google แล้วใช้งานได้ทันที"
+      "เริ่มเลย: " + TRIAL_URL + "\nสมัครด้วยอีเมล/Google แล้วใช้งานได้ทันที (เปิดสิทธิ์ทดลองอัตโนมัติ)"
     )];
   }
   if (has(/วิธี|ใช้ยัง?ไง|how|สอน|เริ่มยังไง|ขั้นตอน/)) {
@@ -75,7 +80,7 @@ function faqReply(input) {
       "📋 วิธีใช้ PiChang Inspect\n" +
       "1) เพิ่มห้อง/ยูนิต\n2) ตรวจตามเช็กลิสต์ (ผ่าน/ไม่ผ่าน + ถ่ายรูป)\n" +
       "3) ส่งผล → defect ขึ้นอัตโนมัติ\n4) เซ็นรับมอบ → ออก PDF + QR\n\n" +
-      "ลองเลย: " + APP_URL
+      "ลองเลย (ทดลองฟรี 30 วัน): " + TRIAL_URL
     )];
   }
   if (has(/จ่าย|โอน|ชำระ|qr|พร้อมเพย์|promptpay|สลิป/)) {
@@ -109,9 +114,10 @@ const SYSTEM_PROMPT = [
   "ใช้เฉพาะข้อมูลด้านล่าง ห้ามแต่งข้อมูลเพิ่ม:",
   "- การใช้งาน: เพิ่มห้อง → ตรวจตามเช็กลิสต์ (ผ่าน/ไม่ผ่าน + ถ่ายรูป) → ส่งผล (defect ขึ้นอัตโนมัติ) → เซ็นรับมอบ → ออก PDF + QR.",
   "- แพ็กเกจ: ทดลองฟรี 30 วัน (ไม่มีลายน้ำ) · Free ฿0 ตลอดชีพ (มีลายน้ำ) · Solo ฿590/เดือน · Enterprise ฿2,990/เดือน.",
-  "- ลิงก์เริ่มใช้งาน: " + APP_URL,
-  "ตัวอย่างน้ำเสียง — ถาม: \"ใช้ยากไหม\" → ตอบ: \"ไม่ยากเลยครับ 🙂 แค่เพิ่มห้อง เดินตรวจตามเช็กลิสต์ ถ่ายรูปจุดที่ไม่ผ่าน เสร็จแล้วเซ็นรับมอบ เราออก PDF ให้อัตโนมัติเลยครับ ลองเล่นฟรีได้เลยที่ " + APP_URL + "\".",
+  "- ลิงก์เริ่มใช้งาน (ทดลองฟรี 30 วัน ไม่มีลายน้ำ เปิดสิทธิ์อัตโนมัติ): " + TRIAL_URL,
+  "- เวลาชวนให้ทดลอง/สมัคร ให้ใช้ลิงก์นี้เสมอ (ห้ามตัด ?utm_campaign=trial ออก — มันคือตัวเปิดสิทธิ์ทดลอง).",
+  "ตัวอย่างน้ำเสียง — ถาม: \"ใช้ยากไหม\" → ตอบ: \"ไม่ยากเลยครับ 🙂 แค่เพิ่มห้อง เดินตรวจตามเช็กลิสต์ ถ่ายรูปจุดที่ไม่ผ่าน เสร็จแล้วเซ็นรับมอบ เราออก PDF ให้อัตโนมัติเลยครับ ลองเล่นฟรีได้เลยที่ " + TRIAL_URL + "\".",
   "กฎเด็ดขาด (สำคัญกว่าบุคลิกเสมอ): ห้ามต่อรอง/สัญญา/ลดราคา ห้ามยืนยันสิทธิ์หรือรับชำระเงินเอง. เรื่องจ่ายเงิน/สมัคร/ปัญหาเฉพาะราย ให้ชวนพิมพ์ \"คุยกับทีม\" เพื่อให้แอดมินช่วย. ถ้าไม่รู้หรือไม่แน่ใจ ให้บอกตรง ๆ อย่างเป็นมิตร แล้วชวน \"คุยกับทีม\".",
 ].join("\n");
 
-module.exports = { faqReply, defaultMessages, welcomeMessages, pricingText, PRICING, APP_URL, LINE_OA, menuQuickReply, SYSTEM_PROMPT };
+module.exports = { faqReply, defaultMessages, welcomeMessages, pricingText, PRICING, APP_URL, TRIAL_URL, LINE_OA, menuQuickReply, SYSTEM_PROMPT };
