@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PiChang Inspect — How to Use / วิธีใช้งาน</title>
+<meta name="description" content="ดูภาพรวมการใช้งาน PiChang Inspect — ตรวจ → defect → sign-off → PDF report ครบในแอปเดียว." />
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/framer-motion@11.11.17/dist/framer-motion.js"></script>
+<script>window.Motion = window.FramerMotion || window.Motion;</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Barlow:wght@300;400;500;600;700&family=Sarabun:wght@400;600&display=swap" rel="stylesheet" />
+
+<script>
+  tailwind.config = { darkMode: 'class', theme: { extend: {
+    fontFamily: { heading: ["'Instrument Serif'", "serif"], body: ["'Barlow'", "'Sarabun'", "sans-serif"] },
+  } } };
+</script>
+
+<style>
+  html, body { background: #000; margin: 0; }
+  * { font-family: 'Barlow', 'Sarabun', sans-serif; }
+  .liquid-glass {
+    background: rgba(255,255,255,0.02); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+    border: none; box-shadow: inset 0 1px 1px rgba(255,255,255,0.1); position: relative; overflow: hidden;
+  }
+  .liquid-glass::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.4px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.15) 20%, rgba(255,255,255,0) 40%, rgba(255,255,255,0) 60%, rgba(255,255,255,0.15) 80%, rgba(255,255,255,0.45) 100%);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none;
+  }
+  ::-webkit-scrollbar { width: 0; }
+</style>
+</head>
+<body class="dark text-white">
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react">
+const { useRef, useState, useEffect } = React;
+const FM = window.Motion || window.FramerMotion || {};
+const { motion, useScroll, useTransform } = FM;
+const LINE_OA = "https://line.me/R/ti/p/@037phvik";
+
+/* ============================================================
+   ContainerScroll — Aceternity "Hero Scroll" component.
+   Ported from the shadcn/Next.js snippet to our CDN-React stack:
+   - next/image  → plain <img>
+   - @/components/ui import → inline (Header + Card here)
+   Logic preserved verbatim: rotateX 20→0, scale, translateY,
+   isMobile scale dimensions, the bordered #222 card + boxShadow.
+   ============================================================ */
+function ContainerScroll({ titleComponent, children }) {
+  const containerRef = useRef(null);
+  const { scrollYProgress } = useScroll({ target: containerRef });
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const checkMobile = () => setIsMobile(window.innerWidth <= 768);
+    checkMobile();
+    window.addEventListener("resize", checkMobile);
+    return () => window.removeEventListener("resize", checkMobile);
+  }, []);
+
+  const scaleDimensions = () => (isMobile ? [0.7, 0.9] : [1.05, 1]);
+  const rotate = useTransform(scrollYProgress, [0, 1], [20, 0]);
+  const scale = useTransform(scrollYProgress, [0, 1], scaleDimensions());
+  const translate = useTransform(scrollYProgress, [0, 1], [0, -100]);
+
+  return (
+    <div className="h-[60rem] md:h-[80rem] flex items-center justify-center relative p-2 md:p-20" ref={containerRef}>
+      <div className="py-10 md:py-40 w-full relative" style={{ perspective: "1000px" }}>
+        <Header translate={translate} titleComponent={titleComponent} />
+        <Card rotate={rotate} translate={translate} scale={scale}>{children}</Card>
+      </div>
+    </div>
+  );
+}
+function Header({ translate, titleComponent }) {
+  return (
+    <motion.div style={{ translateY: translate }} className="div max-w-5xl mx-auto text-center">
+      {titleComponent}
+    </motion.div>
+  );
+}
+function Card({ rotate, scale, children }) {
+  return (
+    <motion.div
+      style={{
+        rotateX: rotate, scale,
+        boxShadow: "0 0 #0000004d, 0 9px 20px #0000004a, 0 37px 37px #00000042, 0 84px 50px #00000026, 0 149px 60px #0000000a, 0 233px 65px #00000003",
+      }}
+      className="max-w-5xl -mt-12 mx-auto h-[30rem] md:h-[40rem] w-full border-4 border-[#6C6C6C] p-2 md:p-6 bg-[#222222] rounded-[30px] shadow-2xl">
+      <div className="h-full w-full overflow-hidden rounded-2xl bg-gray-100 dark:bg-zinc-900 md:rounded-2xl md:p-4">
+        {children}
+      </div>
+    </motion.div>
+  );
+}
+
+/* ── Icons ── */
+function ArrowUpRight({ className }) {
+  return (<svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7" /><path d="M7 7h10v10" /></svg>);
+}
+
+function Navbar() {
+  const items = [["Home","pichang-home.html"],["Features","pichang-features.html"],["Pricing","pichang-promotions.html"],["About","pichang-about.html"]];
+  return (
+    <nav className="fixed top-4 left-0 right-0 z-50 px-6 lg:px-16">
+      <div className="flex items-center justify-between">
+        <a href="pichang-home.html" className="liquid-glass rounded-full w-12 h-12 flex items-center justify-center">
+          <span className="font-heading italic text-white text-2xl leading-none lowercase">p</span>
+        </a>
+        <div className="hidden lg:flex liquid-glass rounded-full px-1.5 py-1.5 items-center gap-1">
+          {items.map(([l,h]) => <a key={l} href={h} className="px-3 py-2 text-sm font-medium text-white/90 hover:text-white transition-colors">{l}</a>)}
+          <a href="pichang-promotions.html#plans" className="ml-1 inline-flex items-center gap-1 bg-white text-black rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap hover:bg-white/90 transition-colors">
+            Choose a plan <ArrowUpRight className="h-4 w-4" />
+          </a>
+        </div>
+        <div className="w-12 h-12" aria-hidden="true" />
+      </div>
+    </nav>
+  );
+}
+
+function App() {
+  return (
+    <div className="bg-black text-white">
+      <Navbar />
+      <div className="flex flex-col overflow-hidden pb-[120px] pt-[80px]">
+        <ContainerScroll
+          titleComponent={
+            <>
+              <div className="text-white/50 text-xs tracking-[0.3em] uppercase mb-4">How to use · วิธีใช้งาน</div>
+              <h1 className="text-3xl md:text-4xl font-semibold text-white">
+                ตรวจรับห้องครบ จบในแอปเดียว <br />
+                <span className="font-heading italic text-4xl md:text-[6rem] font-bold mt-1 leading-none block">
+                  ตรวจ → เซ็น → PDF
+                </span>
+              </h1>
+            </>
+          }
+        >
+          {/* Real app screenshot inside the scroll-reveal card */}
+          <img
+            src="marketing/userguide/d3-dashboard.jpg"
+            alt="หน้าจอ PiChang Inspect — Dashboard"
+            className="mx-auto rounded-2xl object-cover h-full w-full object-left-top"
+            draggable={false}
+          />
+        </ContainerScroll>
+      </div>
+
+      {/* CTA — lead into the detailed step-by-step guide + LINE */}
+      <section className="bg-black border-t border-white/10 py-20 px-6 text-center -mt-[8rem] md:-mt-[16rem] relative z-10">
+        <h2 className="font-heading italic text-4xl md:text-5xl mb-4">อยากดูทีละขั้นตอน?</h2>
+        <p className="text-white/70 mb-8 text-sm md:text-base font-light max-w-xl mx-auto">
+          เลื่อนดูภาพรวมด้านบนแล้ว — เปิดคู่มือละเอียด 6 ขั้นตอน (พร้อมภาพแต่ละหน้าจอ) หรือถามพี่ช่างที่ LINE ได้เลย
+        </p>
+        <div className="flex items-center justify-center gap-4 flex-wrap">
+          <a href="pichang-userguide.html" className="liquid-glass rounded-full px-8 py-3 text-sm font-medium bg-white/5">คู่มือ 6 ขั้นตอน →</a>
+          <a href="pichang-promotions.html#plans" className="bg-white text-black rounded-full px-8 py-3 text-sm font-semibold">เริ่มทดลองฟรี</a>
+          <a href={LINE_OA} target="_blank" rel="noopener" className="liquid-glass rounded-full px-8 py-3 text-sm font-medium" style={{ color: "#06C755" }}>สอบถาม → LINE</a>
+        </div>
+        <div className="mt-12 text-xs text-white/40 font-heading italic">PiChang Inspect · by BuildFlow</div>
+      </section>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
