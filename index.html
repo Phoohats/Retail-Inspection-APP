@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260530-logo-r1">
-<link rel="stylesheet" href="assets/css/components.css?v=20260530-logo-r1">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260530-logo-r1">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260530-logo-r1">
+<link rel="stylesheet" href="assets/css/base.css?v=20260530-icons-r1">
+<link rel="stylesheet" href="assets/css/components.css?v=20260530-icons-r1">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260530-icons-r1">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260530-icons-r1">
 
 <!-- Firebase v10 compat SDK -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -262,14 +262,14 @@ body.boot-ready #bootSkeleton { display: none; }
 </div>
 
 <!-- ── SCRIPTS ── -->
-<script src="src/config/firebase.js?v=20260530-logo-r1"></script>
-<script src="src/data/firestore.js?v=20260530-logo-r1"></script>
-<script src="src/data/firestore-units.js?v=20260530-logo-r1"></script>
-<script src="src/data/firestore-defects.js?v=20260530-logo-r1"></script>
-<script src="src/data/firestore-inspections.js?v=20260530-logo-r1"></script>
-<script src="src/data/firestore-finals.js?v=20260530-logo-r1"></script>
-<script src="src/data/checklist-template.js?v=20260530-logo-r1"></script>
-<script src="src/ui/room-modal.js?v=20260530-logo-r1"></script>
+<script src="src/config/firebase.js?v=20260530-icons-r1"></script>
+<script src="src/data/firestore.js?v=20260530-icons-r1"></script>
+<script src="src/data/firestore-units.js?v=20260530-icons-r1"></script>
+<script src="src/data/firestore-defects.js?v=20260530-icons-r1"></script>
+<script src="src/data/firestore-inspections.js?v=20260530-icons-r1"></script>
+<script src="src/data/firestore-finals.js?v=20260530-icons-r1"></script>
+<script src="src/data/checklist-template.js?v=20260530-icons-r1"></script>
+<script src="src/ui/room-modal.js?v=20260530-icons-r1"></script>
 
 <script>
 // ── STATE ──────────────────────────────────────────────────
@@ -459,13 +459,13 @@ function _renderMockLanding() {
       'flex-wrap:wrap'
     ].join(';');
     banner.innerHTML = ''
-      + '<div style="font-family:\'Cormorant Garamond\',serif;font-weight:600;font-size:20px;color:var(--anv-brand-2,#0F4E49);line-height:1.15">👋 ยินดีต้อนรับ — นี่คือตัวอย่าง</div>'
+      + '<div style="font-family:\'Cormorant Garamond\',serif;font-weight:600;font-size:20px;color:var(--anv-brand-2,#0F4E49);line-height:1.15"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><path d="M12 3l1.6 4.8L18.4 9.4l-4.8 1.6L12 15.8l-1.6-4.8L5.6 9.4l4.8-1.6z"/><path d="M19 14l.8 2.2 2.2.8-2.2.8L19 20l-.8-2.2L16 17l2.2-.8z"/></svg>ยินดีต้อนรับ — นี่คือตัวอย่าง</div>'
       + '<div style="flex:1;min-width:240px;font-size:13px;color:var(--anv-ink-soft,#4A5856);line-height:1.5">'
-      +   'ข้อมูลที่แสดงด้านล่างเป็น <b>ตัวอย่าง</b> ไม่ใช่ของจริง — กดปุ่ม "🔑 Sign In" ที่มุมบนขวาเพื่อเข้าสู่ระบบจริง '
+      +   'ข้อมูลที่แสดงด้านล่างเป็น <b>ตัวอย่าง</b> ไม่ใช่ของจริง — กดปุ่ม "Sign In" ที่มุมบนขวาเพื่อเข้าสู่ระบบจริง '
       +   'หรือ <b>สมัครสมาชิกใหม่</b> ถ้ายังไม่มีบัญชี'
       + '</div>'
       + '<button class="btn btn-primary" onclick="document.getElementById(\'anvAuthBtn\') && document.getElementById(\'anvAuthBtn\').click()">'
-      +   '🔑 เข้าสู่ระบบ'
+      +   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 21 2M16 7l3 3M14 9l3 3"/></svg>เข้าสู่ระบบ'
       + '</button>';
     const main = document.querySelector('.main');
     if (main && main.parentNode) main.parentNode.insertBefore(banner, main);
@@ -609,7 +609,7 @@ function renderRooms(rooms) {
     return `
       <div class="project-section">
         <div class="project-header">
-          <span class="project-name">🏢 ${proj}</span>
+          <span class="project-name"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><rect x="4" y="2" width="16" height="20" rx="1"/><path d="M9 22v-4h6v4M9 6h.01M15 6h.01M9 10h.01M15 10h.01M9 14h.01M15 14h.01"/></svg>${proj}</span>
           <span class="project-stats">
             ${pass} ผ่าน / ${fail} ไม่ผ่าน / ${pRooms.length - pass - fail} รอ &nbsp;|&nbsp;
             <strong>${pct}%</strong>
@@ -638,16 +638,16 @@ function roomCard(r) {
     <div class="room-card status-${r.status}" onclick="openInspection('${r.id}')">
       <div class="room-card-top">
         <div>
-          <div class="room-unit">🏠 ${r.unitNumber}</div>
+          <div class="room-unit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><path d="M3 9.5 12 3l9 6.5"/><path d="M5 9V21h14V9"/><path d="M9.5 21v-6h5v6"/></svg>${r.unitNumber}</div>
           <div class="room-project">${r.building ? r.building + ' · ' : ''}${r.type || ''}</div>
         </div>
         <span class="badge ${s.cls}">${s.label}</span>
       </div>
       ${r.floor ? `<div style="font-size:11px;color:var(--text-muted)">ชั้น ${r.floor}</div>` : ''}
       <div class="action-col" onclick="event.stopPropagation()">
-        <button class="btn btn-outline btn-sm" onclick="openInspection('${r.id}')">🔍 ตรวจ</button>
-        <button class="btn btn-ghost btn-sm" onclick="editRoom('${r.id}')">✎ แก้ไข</button>
-        <button class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="confirmDeleteRoom('${r.id}','${r.unitNumber}')">🗑</button>
+        <button class="btn btn-outline btn-sm" onclick="openInspection('${r.id}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>ตรวจ</button>
+        <button class="btn btn-ghost btn-sm" onclick="editRoom('${r.id}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>แก้ไข</button>
+        <button class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="confirmDeleteRoom('${r.id}','${r.unitNumber}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/></svg></button>
       </div>
     </div>`;
 }
@@ -744,12 +744,12 @@ function showToast(msg, type = 'default') {
   </div>
 </nav>
 
-<script src="assets/js/anvinest-branding.js?v=20260530-logo-r1"></script>
-<script src="assets/js/anvinest-auth.js?v=20260530-logo-r1"></script>
-<script src="src/payments/promptpay.js?v=20260530-logo-r1"></script>
-<script src="assets/js/anvinest-billing.js?v=20260530-logo-r1"></script>
-<script src="assets/js/anvinest-tenant-switcher.js?v=20260530-logo-r1"></script>
-<script src="assets/js/anvinest-nav.js?v=20260530-logo-r1"></script>
+<script src="assets/js/anvinest-branding.js?v=20260530-icons-r1"></script>
+<script src="assets/js/anvinest-auth.js?v=20260530-icons-r1"></script>
+<script src="src/payments/promptpay.js?v=20260530-icons-r1"></script>
+<script src="assets/js/anvinest-billing.js?v=20260530-icons-r1"></script>
+<script src="assets/js/anvinest-tenant-switcher.js?v=20260530-icons-r1"></script>
+<script src="assets/js/anvinest-nav.js?v=20260530-icons-r1"></script>
 
 <!-- ─── PiChang platform attribution (Phase 1 design refresh) ─── -->
 <footer class="pi-powered-by">

@@ -34,16 +34,16 @@
   // active: regex matched against location.pathname so the right
   // item gets highlighted on each page.
   const NAV = [
-    { href: 'index.html',     icon: '🏠', label: 'ห้องทั้งหมด',  sub: 'Rooms',         active: /index\.html|inspect\.html|^\/$/i },
-    { href: 'dashboard.html', icon: '📊', label: 'Dashboard',  sub: 'ภาพรวม',         active: /dashboard\.html/i },
-    { href: 'defects.html',   icon: '⚠️', label: 'Defects',    sub: 'ปัญหาที่พบ',     active: /defects\.html/i },
-    { href: 'manager.html',   icon: '🔐', label: 'Manager',    sub: 'เครื่องมือ',     active: /manager\.html/i }
+    { href: 'index.html',     icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><path d="M3 9.5 12 3l9 6.5"/><path d="M5 9V21h14V9"/><path d="M9.5 21v-6h5v6"/></svg>', label: 'ห้องทั้งหมด',  sub: 'Rooms',         active: /index\.html|inspect\.html|^\/$/i },
+    { href: 'dashboard.html', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><path d="M3 3v18h18"/><path d="M7 16v-5M12 16V8M17 16v-3"/></svg>', label: 'Dashboard',  sub: 'ภาพรวม',         active: /dashboard\.html/i },
+    { href: 'defects.html',   icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><path d="M10.3 3.8 1.8 18a2 2 0 0 0 1.7 3h16.9a2 2 0 0 0 1.7-3L13.7 3.8a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>', label: 'Defects',    sub: 'ปัญหาที่พบ',     active: /defects\.html/i },
+    { href: 'manager.html',   icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>', label: 'Manager',    sub: 'เครื่องมือ',     active: /manager\.html/i }
   ];
 
   // Bottom secondary items (appears at the foot of the drawer)
   const NAV_FOOTER = [
     // Round 3 (2026-05-19): wired to manager.html#brand-settings anchor
-    { href: 'manager.html#brand-settings', icon: '🎨', label: 'Brand Settings',
+    { href: 'manager.html#brand-settings', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><circle cx="13.5" cy="6.5" r="1.3"/><circle cx="17.5" cy="11" r="1.3"/><circle cx="8" cy="7" r="1.3"/><circle cx="6.5" cy="12.5" r="1.3"/><path d="M12 2a10 10 0 0 0 0 20 2.5 2.5 0 0 0 2.5-2.5 2.4 2.4 0 0 0-.6-1.6 2.4 2.4 0 0 1 1.9-3.9H18a4 4 0 0 0 4-4 10 10 0 0 0-10-8z"/></svg>', label: 'Brand Settings',
       sub: 'ตั้งค่าตราบริษัท', active: /manager\.html#brand-settings/i }
   ];
 
