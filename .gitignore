@@ -53,3 +53,6 @@ marketing/*.png
 marketing/*.pdf
 marketing/userguide/
 
+
+# graphify knowledge-graph artifacts (regeneratable; curated layer lives in PT Brain)
+graphify-out/

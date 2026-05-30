@@ -1,5 +1,16 @@
 # Retail Inspection App - Phase Status
 
+> ⚠️ **HISTORICAL SNAPSHOT (2026-05-03) — SUPERSEDED.**
+> This file describes the early local-MVP era when the app was a public-link prototype
+> ("Firebase credentials are placeholders", "not yet a Git repository"). All of that is
+> now false. Since this snapshot the app shipped **Phase 2.5 multi-tenancy**,
+> **Phase 11.1 security hardening** (150/150 rule+CF tests), and **Layer A/B/C
+> go-to-market** with self-serve onboarding. It is a live multi-tenant SaaS.
+> **Authoritative current status:** the PT Brain Master Note
+> (`01-Projects/Retail-Inspection-APP/Retail-Inspection-APP Master Note.md`),
+> `docs/THREAT_MODEL.md` (Phase 12 open gaps), and `docs/PROGRESS_LOG.md`.
+> Kept for historical accuracy of the build phase only.
+
 Last updated: 2026-05-03 (Phase 5/6/8 implemented)
 
 Legend:

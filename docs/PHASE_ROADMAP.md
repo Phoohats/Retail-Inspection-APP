@@ -1,5 +1,14 @@
 # Retail Inspection App - Phase Roadmap
 
+> ⚠️ **ORIGINAL BUILD ROADMAP (Phase 0-10) — ALL COMPLETED, SUPERSEDED.**
+> This is the original MVP build order (foundation → data → submit → defects →
+> sign-off → manager → dashboard → offline → hardening). Every phase here is done.
+> The app has since moved through a second roadmap: re-inspection core, defect
+> 7-state lifecycle, **Phase 2.5 multi-tenancy**, **Phase 11.1 hardening**, and
+> Layer A/B/C billing. **The current forward plan is Phase 12** (security gaps in
+> `docs/THREAT_MODEL.md`) + **Billing Phase 2/3** + **contractor flow**.
+> See the PT Brain Master Note (`01-Projects/Retail-Inspection-APP/`) for the live state.
+
 This roadmap is the working order for the app. Do not jump to dashboards or PDF before the data foundation is reliable.
 
 ## Phase 0 - Foundation Decision

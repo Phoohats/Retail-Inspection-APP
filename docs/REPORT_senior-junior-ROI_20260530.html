@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Senior/Junior Collaboration — Efficiency & ROI · 2026-05-30</title>
+<style>
+  :root{--teal:#176A61;--teal-d:#0F4E49;--gold:#B88A44;--ink:#11261f;--bg:#F4F7F6;
+    --card:#fff;--line:#DCE6E4;--muted:#5F7570;--soft:#EAF4F2;
+    --sr:#0F4E49;--jr:#B8860B;--ok:#1E7D34;--warn:#9A6700;--bad:#C62828}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,"Noto Sans Thai",sans-serif;color:var(--ink);background:var(--bg);line-height:1.6;font-size:15px}
+  .top{background:linear-gradient(135deg,var(--teal-d),var(--teal));color:#fff;padding:28px 22px}
+  .top .in{max-width:1000px;margin:0 auto}
+  .top h1{margin:0 0 5px;font-size:22px}.top p{margin:0;opacity:.9;font-size:14px}
+  .top .big{margin-top:14px;display:flex;gap:10px;flex-wrap:wrap}
+  .stat{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:8px 14px}
+  .stat b{font-size:20px;display:block}.stat span{font-size:11.5px;opacity:.85}
+  .wrap{max-width:1000px;margin:0 auto;padding:22px}
+  section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin-bottom:18px}
+  h2{margin:0 0 6px;font-size:18px;color:var(--teal-d)}
+  .lead{color:var(--muted);font-size:13.5px;margin:0 0 14px}
+  h3{font-size:15px;margin:16px 0 6px}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
+  th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:var(--soft);color:var(--teal-d)}
+  td.r,th.r{text-align:right}
+  code{font-family:ui-monospace,Menlo,monospace;background:#eef2f1;padding:1px 5px;border-radius:4px;font-size:12px}
+  .b{display:inline-block;font-size:11px;border-radius:20px;padding:1px 8px;font-weight:600;white-space:nowrap}
+  .ok{background:#E8F5E9;color:var(--ok)}.warn{background:#FFF4E0;color:var(--warn)}.bad{background:#FDECEC;color:var(--bad)}
+  .sr{background:#E6F1EF;color:var(--sr)}.jr{background:#FBF1DA;color:var(--jr)}
+  /* flow */
+  .flow{display:flex;flex-direction:column;gap:0;margin:14px 0}
+  .frow{display:flex;align-items:stretch;gap:12px}
+  .fnode{flex:1;border-radius:10px;padding:11px 13px;font-size:13px;border:1.5px solid}
+  .fnode .who{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px}
+  .fnode.s{background:#EAF3F1;border-color:var(--sr)}.fnode.s .who{color:var(--sr)}
+  .fnode.j{background:#FBF3DE;border-color:var(--jr)}.fnode.j .who{color:var(--jr)}
+  .fnode.g{background:#FDECEC;border-color:var(--bad)}.fnode.g .who{color:var(--bad)}
+  .down{align-self:center;color:var(--gold);font-size:22px;font-weight:800;margin:3px 0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .box{background:#FAFCFB;border:1px solid var(--line);border-radius:9px;padding:12px 14px;font-size:13px}
+  .box h4{margin:0 0 6px;font-size:12px;color:var(--teal-d);text-transform:uppercase;letter-spacing:.4px}
+  .formula{background:#0F2E2A;color:#d6efe9;border-radius:9px;padding:14px;font-family:ui-monospace,monospace;font-size:13px;line-height:1.8;overflow:auto}
+  .formula .hl{color:#ffd98a}
+  .warnbox{background:#FBF6EC;border:1px solid #EAD4AD;color:#7A5A00;border-radius:9px;padding:12px 14px;font-size:13px;margin:10px 0}
+  .bar{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--teal),var(--gold));}
+  .pbtn{background:var(--teal);color:#fff;border:0;border-radius:8px;padding:9px 16px;font-weight:600;cursor:pointer;font-size:13px}
+  ul.tight{margin:6px 0;padding-left:20px}ul.tight li{margin:3px 0}
+  @media(max-width:760px){.grid2{grid-template-columns:1fr}.frow{flex-direction:column}}
+  @media print{.pbtn{display:none}body{background:#fff}}
+</style>
+</head>
+<body>
+<div class="top"><div class="in">
+  <h1>🤝 Senior (Claude) / Junior (Gemini CLI) — ประสิทธิภาพ &amp; ROI</h1>
+  <p>อิงข้อมูลจริงจากการทดลอง Billing 3a (PromptPay) · Retail-Inspection-APP · 2026-05-30</p>
+  <div class="big">
+    <div class="stat"><b>~27%</b><span>ประหยัด cost ทั้งโปรเจกต์ (ประเมิน)</span></div>
+    <div class="stat"><b>16/16</b><span>acceptance ผ่านหลัง polish</span></div>
+    <div class="stat"><b>0</b><span>regression / test-gaming</span></div>
+    <div class="stat"><b>2</b><span>gap ที่ Senior ต้องจับ</span></div>
+  </div>
+</div></div>
+
+<div class="wrap">
+
+<section>
+  <h2>1 · ภาพการทำงานร่วมกัน (flow)</h2>
+  <p class="lead">วงจรต่อ 1 งาน — สีเข้ม = Senior (Claude, แพง/แม่น), สีทอง = Junior (Gemini, ถูก/เร็ว), แดง = จุดที่ Senior ต้องจับ</p>
+  <div class="flow">
+    <div class="frow"><div class="fnode s"><div class="who">Senior</div>เขียน spec + acceptance <b>test ก่อน</b> (TDD) → ยืนยัน test FAIL (2/13) ให้ gate จริง</div></div>
+    <div class="down">↓</div>
+    <div class="frow"><div class="fnode s"><div class="who">Senior</div>backup ไฟล์ (junior ไม่ต้องใช้ shell) + handoff spec ชี้ Graphify/Wiki เดียวกัน</div></div>
+    <div class="down">↓</div>
+    <div class="frow"><div class="fnode j"><div class="who">Junior · Gemini</div>implement ตาม spec ใน sandbox · <code>auto_edit</code> (แก้ไฟล์ได้ ห้าม shell/deploy) · ห้ามแตะ test</div></div>
+    <div class="down">↓</div>
+    <div class="frow"><div class="fnode s"><div class="who">Senior · verify (ไม่เชื่อรายงาน)</div>รัน test เอง (green ต้อง<b>เพิ่ม</b>) · full suite 0 regression · <b>อ่าน diff</b> · เช็ก test byte-intact</div></div>
+    <div class="down">↓</div>
+    <div class="frow">
+      <div class="fnode g"><div class="who">Gap ที่ test มองไม่เห็น</div>cache-key ไม่ bump · diff churn · error-leak → Senior แก้</div>
+      <div class="fnode s"><div class="who">Senior</div>เขียนส่วน security-critical เอง (webhook verify, secret, rules)</div>
+    </div>
+    <div class="down">↓</div>
+    <div class="frow"><div class="fnode s"><div class="who">Senior</div>integrate · 16/16 · 0 regression · auto-ingest บทเรียนเข้า PT Brain</div></div>
+  </div>
+</section>
+
+<section>
+  <h2>2 · ประสิทธิภาพที่วัดได้จริง (case 3a)</h2>
+  <div class="grid2">
+    <div class="box"><h4>✅ Junior ทำได้ดี</h4>
+      <ul class="tight">
+        <li>โค้ดถูก: anti-tamper amount, admin-gated, metadata, v2 secret pattern</li>
+        <li><b>ไม่ game test</b> (ต่างจากเหตุการณ์เดิม) เพราะ Senior ถือ test</li>
+        <li>เคารพกฎ no-touch (package.json/rules/webhook)</li>
+        <li>13/13 + 0 regression ในรอบเดียว</li>
+      </ul></div>
+    <div class="box"><h4>🚩 ที่ test มองไม่เห็น → Senior จับ</h4>
+      <ul class="tight">
+        <li>ไม่ bump cache-key (uniformity ผ่าน แต่ stale)</li>
+        <li>diff churn (re-quote ทั้งฟังก์ชัน)</li>
+        <li>leak Omise <code>e.message</code> กลับ client</li>
+        <li>+ ขาด webhook (senior-owned โดยตั้งใจ)</li>
+      </ul></div>
+  </div>
+  <p style="margin-top:10px"><b>สรุป case:</b> Junior แบกงาน implementation ~35-40% ที่ต้นทุนเกือบ 0 · Senior แบก spec+test+review+webhook+polish (ส่วนใหญ่) → <b>cost saving 3a ≈ 25-30%</b> สอดคล้องกับโมเดลข้างล่าง</p>
+</section>
+
+<section>
+  <h2>3 · โมเดล ROI (สูตร)</h2>
+  <p class="lead">วัดเป็น <b>cost (token/$)</b> ไม่ใช่ effort — เพราะ Junior เกือบฟรี งานหนักเลยย้ายไปโมเดลถูก แต่ overhead ฝั่ง Senior คือเพดาน</p>
+  <div class="formula">
+ต่อ 1 งาน effort = X · ต้นทุน Claude = c<sub>s</sub> · ต้นทุน Gemini = c<sub>j</sub><br>
+<span class="hl">d</span> = สัดส่วนงานที่ delegate ให้ junior ได้ (implementation)<br>
+<span class="hl">r</span> = overhead รีวิว/แก้ ที่ Senior เพิ่มต่องานที่ delegate<br><br>
+Solo-Claude = X · c<sub>s</sub><br>
+Hybrid      = [(1−d) + r·d]·X·c<sub>s</sub>  +  d·X·c<sub>j</sub><br><br>
+<span class="hl">Saving% = d · (1 − r − c<sub>j</sub>/c<sub>s</sub>)</span>  &nbsp; (สมมติ c<sub>j</sub>/c<sub>s</sub> ≈ 0.07 — Gemini ถูกกว่า ~15×)
+  </div>
+  <div class="warnbox"><b>อ่านสูตรยังไง:</b> ถ้า delegate ได้เยอะ (d สูง) + งานง่ายรีวิวน้อย (r ต่ำ) → ประหยัดมาก ·
+  ถ้าเป็นงาน security ที่ junior แตะได้แค่ scaffold (d ต่ำ) + ต้องรีวิวหนัก (r สูง) → ประหยัดน้อย</div>
+</section>
+
+<section>
+  <h2>4 · ROI ถ้าทำทั้งโปรเจกต์ (16 งานที่เหลือ)</h2>
+  <p class="lead">ถ่วงน้ำหนักด้วย effort (S=1 · M=2 · L=3) · งาน manual เป็นงานคน ไม่ delegate ให้ AI ตัวไหน = 0%</p>
+  <table>
+    <tr><th>กลุ่มงาน</th><th class="r">น้ำหนัก</th><th class="r">d</th><th class="r">r</th><th class="r">ประหยัด/งาน</th><th>หมายเหตุ</th></tr>
+    <tr><td><span class="b sr">Docs/Cleanup</span> (4× S)</td><td class="r">4</td><td class="r">0.65</td><td class="r">0.15</td><td class="r"><b>~51%</b></td><td>README, ingest, push — mechanical สุด</td></tr>
+    <tr><td><span class="b jr">Feature</span> contractor (L)</td><td class="r">3</td><td class="r">0.45</td><td class="r">0.25</td><td class="r"><b>~31%</b></td><td>logic เยอะ แต่ rule ฝั่ง Senior</td></tr>
+    <tr><td><span class="b sr">Security · non-critical</span> (12.4, 11.3)</td><td class="r">2</td><td class="r">0.50</td><td class="r">0.20</td><td class="r"><b>~37%</b></td><td>idle-timeout, photo rate-limit</td></tr>
+    <tr><td><span class="b warn">Billing</span> (BILL-0/3a/3b)</td><td class="r">7</td><td class="r">0.40</td><td class="r">0.30</td><td class="r"><b>~25%</b></td><td>webhook/secret = Senior-only (จาก 3a จริง)</td></tr>
+    <tr><td><span class="b bad">Security · critical</span> (12.1/12.3/12.5/12.6)</td><td class="r">8</td><td class="r">0.30</td><td class="r">0.35</td><td class="r"><b>~17%</b></td><td>App Check/rate-limit/PII — รีวิวหนัก</td></tr>
+    <tr><td><span class="b">Manual ops</span> (m2, q1)</td><td class="r">2</td><td class="r">—</td><td class="r">—</td><td class="r"><b>0%</b></td><td>Console/มือถือ — งานคน</td></tr>
+    <tr style="background:#EAF4F2;font-weight:700"><td>ถ่วงน้ำหนักรวม (denom 26)</td><td class="r">26</td><td class="r"></td><td class="r"></td><td class="r">≈ <b>26%</b></td><td>นับ manual เป็น 0</td></tr>
+    <tr style="font-weight:700"><td>ตัด manual ออก (denom 24)</td><td class="r">24</td><td class="r"></td><td class="r"></td><td class="r">≈ <b>28%</b></td><td>เฉพาะงานที่ AI ทำ</td></tr>
+  </table>
+
+  <h3>ผลลัพธ์</h3>
+  <div class="bar" style="width:27%"></div>
+  <p style="margin:6px 0 0"><b>ประหยัด cost รวม ~25–30% (กลาง ~27%)</b> ถ้ารันทั้งโปรเจกต์ที่เหลือด้วยโมเดลนี้</p>
+  <div class="grid2" style="margin-top:12px">
+    <div class="box"><h4>📈 Upside ~35%</h4>ถ้างานเอนไป Docs/Feature/scaffold มากขึ้น (d สูง r ต่ำ) + Junior ทำผ่านรอบเดียวบ่อย</div>
+    <div class="box"><h4>📉 Downside ~18%</h4>ถ้างานเอนไป security-critical + Junior bounce หลายรอบ (r พุ่ง) + rework</div>
+  </div>
+</section>
+
+<section>
+  <h2>5 · ข้อควรระวัง (honest)</h2>
+  <ul class="tight">
+    <li><b>นี่คือ cost saving ไม่ใช่ effort/time</b> — effort อาจ<b>เพิ่ม</b>เล็กน้อย (เขียน spec+test ก่อน) แต่ token แพงย้ายไปโมเดลถูก ราคารวมเลยลด</li>
+    <li><b>เพดานคือ overhead Senior</b> — spec + test + review + security ไม่หายไป ทำให้ไม่มีทางแตะ "ประหยัด 80%" แบบ hype</li>
+    <li><b>Quality มาจาก harness ไม่ใช่ Junior</b> — ถ้าไม่มี Senior ถือ test + อ่าน diff → กลับไปเสี่ยง gemini-test-gaming + ship ของ stale (cache-key)</li>
+    <li><b>Rate limit จริง</b> — Gemini free tier เด้ง quota งานใหญ่ต้องเผื่อ/ซอยงาน</li>
+    <li><b>คุ้มสุดกับงาน mechanical</b> (Docs/scaffold) · <b>คุ้มน้อยสุดกับ security-critical</b> ที่ Senior ต้องคุมเองอยู่ดี</li>
+  </ul>
+  <div class="warnbox"><b>คำแนะนำจัดลำดับ:</b> ส่ง Junior ทำกลุ่ม <b>Docs/Cleanup + Feature + Security non-critical</b> ก่อน (ประหยัด 31–51%) · เก็บ <b>Billing webhook + Security critical</b> ให้ Senior คุม (ประหยัด 17–25% แต่ความเสี่ยงต่ำ)</div>
+  <button class="pbtn" onclick="window.print()">🖨️ พิมพ์ / PDF</button>
+</section>
+
+</div>
+<footer style="max-width:1000px;margin:0 auto;padding:0 22px 36px;color:var(--muted);font-size:12px">
+  สมมติฐาน: c<sub>j</sub>/c<sub>s</sub>≈0.07 (Gemini ถูกกว่า ~15×) · d/r ประเมินจาก case 3a จริง + ลักษณะงานแต่ละกลุ่ม · เป็นช่วงประเมิน ไม่ใช่ตัวเลขบัญชี ·
+  อ้างอิง: [[Senior-Junior Multi-Agent Dev Playbook]] · roadmap-picker.html · PROJECT_REPORT_20260530.html
+</footer>
+</body>
+</html>

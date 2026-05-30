@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Retail-Inspection-APP · Roadmap Picker</title>
+<style>
+  :root{
+    --teal:#176A61; --teal-d:#0F4E49; --gold:#B88A44; --ink:#0B2E2A;
+    --bg:#F4F7F6; --card:#FFFFFF; --line:#D8E3E1; --muted:#5F7570;
+    --sel:#E6F4F1; --selline:#176A61;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,"Noto Sans Thai",sans-serif;
+    background:var(--bg);color:var(--ink);line-height:1.5;padding-bottom:120px}
+  header{background:linear-gradient(135deg,var(--teal-d),var(--teal));color:#fff;padding:20px 18px}
+  header h1{margin:0 0 4px;font-size:19px}
+  header p{margin:0;font-size:13px;opacity:.9}
+  .wrap{max-width:920px;margin:0 auto;padding:16px}
+  .howto{background:#FBF6EC;border:1px solid #EAD4AD;color:#7A5A00;border-radius:8px;
+    padding:12px 14px;font-size:13px;margin-bottom:16px}
+  .howto b{color:#5e4607}
+  .grp{margin:18px 0 8px;font-weight:700;font-size:15px;color:var(--teal-d);
+    display:flex;align-items:center;gap:8px}
+  .grp .n{font-size:12px;color:var(--muted);font-weight:500}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+  .card{background:var(--card);border:1.5px solid var(--line);border-radius:10px;
+    padding:12px 13px;cursor:pointer;transition:.12s;position:relative;user-select:none}
+  .card:hover{border-color:var(--teal);transform:translateY(-1px)}
+  .card.sel{background:var(--sel);border-color:var(--selline);box-shadow:0 0 0 1px var(--selline) inset}
+  .card .tag{display:inline-block;font-family:ui-monospace,Menlo,monospace;font-size:11px;
+    background:var(--teal-d);color:#fff;border-radius:4px;padding:1px 6px;margin-bottom:6px}
+  .card .tag.bill{background:#B8860B}.card .tag.sec{background:#9A1F1F}
+  .card .tag.feat{background:#1E6F8B}.card .tag.doc{background:#5b5b5b}.card .tag.ops{background:#6a4caf}
+  .card h3{margin:0 0 4px;font-size:14px}
+  .card p{margin:0;font-size:12.5px;color:var(--muted)}
+  .card .meta{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}
+  .badge{font-size:10.5px;border-radius:20px;padding:1px 8px;border:1px solid var(--line);color:var(--muted)}
+  .badge.S{background:#E8F5E9;color:#1E7D34;border-color:#bfe3c5}
+  .badge.M{background:#FFF4E0;color:#9A6700;border-color:#f0dca0}
+  .badge.L{background:#FDECEC;color:#C62828;border-color:#f5b5b5}
+  .card .pick{position:absolute;top:10px;right:11px;width:20px;height:20px;border-radius:50%;
+    border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff}
+  .card.sel .pick{background:var(--teal);border-color:var(--teal)}
+  /* priority dock */
+  .dock{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:2px solid var(--teal);
+    box-shadow:0 -4px 18px rgba(0,0,0,.10);max-height:48vh;overflow:auto;z-index:50}
+  .dock-in{max-width:920px;margin:0 auto;padding:12px 16px}
+  .dock h2{margin:0 0 8px;font-size:14px;color:var(--teal-d);display:flex;justify-content:space-between;align-items:center}
+  .plist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+  .pitem{display:flex;align-items:center;gap:8px;background:var(--sel);border:1px solid var(--selline);
+    border-radius:8px;padding:7px 10px;font-size:13px}
+  .pitem .num{font-weight:700;color:var(--teal-d);min-width:18px}
+  .pitem .pt{flex:1}.pitem .pid{font-family:ui-monospace,monospace;font-size:11px;color:var(--muted)}
+  .pitem button{border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer;
+    width:26px;height:26px;font-size:13px;line-height:1}
+  .pitem button:active{background:#eee}
+  .empty{color:var(--muted);font-size:13px;padding:6px 0}
+  .actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .btn{border:none;border-radius:8px;padding:10px 16px;font-size:13px;font-weight:600;cursor:pointer}
+  .btn.primary{background:var(--teal);color:#fff}.btn.ghost{background:#eef2f1;color:var(--teal-d)}
+  textarea{width:100%;margin-top:10px;border:1px solid var(--line);border-radius:8px;
+    padding:10px;font-family:ui-monospace,monospace;font-size:12px;min-height:120px}
+  .drag-over{outline:2px dashed var(--gold)}
+</style>
+</head>
+<body>
+<header>
+  <h1>🗺️ Retail-Inspection-APP · Roadmap Picker</h1>
+  <p>คลิกเลือก Phase ที่อยากให้ทำ → ลาก (หรือ ▲▼) จัดลำดับ → กด “สร้างข้อความ” → คัดลอกส่งกลับให้ Claude</p>
+</header>
+<div class="wrap">
+  <div class="howto">
+    <b>วิธีใช้:</b> แตะการ์ดเพื่อเลือก/ยกเลิก · รายการที่เลือกจะโผล่ด้านล่าง ลากขึ้น-ลงเพื่อจัดลำดับความสำคัญ ·
+    เสร็จแล้วกด <b>“สร้างข้อความส่งกลับ”</b> แล้ว <b>Copy</b> วางในแชตได้เลย
+  </div>
+  <div id="groups"></div>
+</div>
+
+<div class="dock">
+  <div class="dock-in">
+    <h2><span>📌 ลำดับที่เลือก (<span id="cnt">0</span>)</span>
+        <button class="btn ghost" onclick="clearAll()" style="padding:6px 12px">ล้าง</button></h2>
+    <ol class="plist" id="plist"><li class="empty">ยังไม่ได้เลือก — แตะการ์ดด้านบน</li></ol>
+    <div class="actions">
+      <button class="btn primary" onclick="genOutput()">📄 สร้างข้อความส่งกลับ</button>
+      <button class="btn ghost" onclick="copyOut()">📋 Copy</button>
+    </div>
+    <textarea id="out" placeholder="ผลลัพธ์จะมาที่นี่..." readonly></textarea>
+  </div>
+</div>
+
+<script>
+const PHASES = [
+  // group, id, title, desc, effort(S/M/L), dep
+  ["💰 Billing (Opn/Omise)","bill","BILL-0","Scaffolding (จำเป็นก่อน 3a)","Secret OMISE_SECRET_KEY + omise SDK + PLAN_CATALOG (amount ฝั่ง server) + webhook cloudFn_omiseWebhook (re-GET verify + idempotent) + payments schema","M","KYC Opn"],
+  ["💰 Billing (Opn/Omise)","bill","BILL-3a","PromptPay dynamic QR + auto-confirm","สร้าง QR ต่อบิล + ยืนยันอัตโนมัติผ่าน webhook → subscription='solo', ลายน้ำหาย. ฆ่า manual slip-review","M","BILL-0"],
+  ["💰 Billing (Opn/Omise)","bill","BILL-3b","Recurring card (auto-renew)","Opn.js tokenize บัตร → Customer + Schedule ตัดอัตโนมัติ + dunning (renewal fail → grace → downgrade)","L","BILL-3a, มีลูกค้าบัตร"],
+  ["🔒 Security · Phase 12","sec","SEC-12.1","Auth-failure monitoring/alerting","แจ้งเตือนเมื่อมี brute-force ที่ cloudFn_approveUser / sign-in","M","-"],
+  ["🔒 Security · Phase 12","sec","SEC-12.3","Callable rate-limit","กันผู้ใช้ที่ auth แล้ว loop เรียก function","M","-"],
+  ["🔒 Security · Phase 12","sec","SEC-12.4","Idle-session timeout (UI)","logout อัตโนมัติเมื่อ tab ค้างไว้นาน (ลด exposure จาก token TTL 1h)","S","-"],
+  ["🔒 Security · Phase 12","sec","SEC-12.5","App Check","ปิดช่อง forged-SDK — เรียก backend ได้เฉพาะ client จริง","M","-"],
+  ["🔒 Security · Phase 12","sec","SEC-12.6","PII read audit","log ว่าใครอ่าน units/{}/pii เมื่อไหร่","M","-"],
+  ["🔒 Security · Phase 12","sec","SEC-11.3","Photo-upload rate-limit (server)","กัน abuse คิวรูป (ตอนนี้พึ่ง limit โดยปริยายของ Storage)","S","-"],
+  ["✨ Feature","feat","FEAT-contractor","Contractor flow (re-add)","คืน isContractor ที่ถอดตอน Phase 11.1 — ผู้รับเหมาเข้าดู/อัปเดต defect ที่รับผิดชอบ","L","-"],
+  ["📚 Knowledge / Docs","doc","DOC-readme","แก้ README บน GitHub","Ananda→Anvinest, 'localStorage/functions not deployed' → live multi-tenant. คนเปิด repo เห็นก่อนเพื่อน","S","-"],
+  ["📚 Knowledge / Docs","doc","DOC-ingest","Ingest commit 9938871 เข้า brain","milestone 'harden self-serve UX' ยังไม่อยู่ใน Master Note/log","S","-"],
+  ["📚 Knowledge / Docs","doc","DOC-push","Commit+push งาน sync session นี้","banners SUPERSEDED + .gitignore graphify-out ยัง local ยังไม่ขึ้น GitHub","S","-"],
+  ["📚 Knowledge / Docs","doc","CLEAN-365","Cleanup adminSetUserClaims default 365d","เก็บกวาด default expiry ที่ไม่อยู่ hot path","S","-"],
+  ["🖐 Manual ops (ทำเอง)","ops","OPS-m2","Thai email templates (Console)","ตั้ง template ไทยใน Firebase Console (~5 นาที, API ทำไม่ได้ legacy Auth)","S","คน"],
+  ["🖐 Manual ops (ทำเอง)","ops","OPS-q1","Real-device QR→PDF visual test","สแกน QR บน iPhone Safari / LINE / Android เช็ก PDF เรนเดอร์ (backend ผ่านแล้ว)","S","คน"],
+];
+
+const selected = []; // array of ids, in priority order
+const byId = Object.fromEntries(PHASES.map(p=>[p[2],p]));
+
+function render(){
+  const groups = {};
+  PHASES.forEach(p=>{(groups[p[0]]=groups[p[0]]||[]).push(p)});
+  const root = document.getElementById('groups'); root.innerHTML='';
+  for(const g in groups){
+    const h=document.createElement('div'); h.className='grp';
+    h.innerHTML=`<span>${g}</span><span class="n">${groups[g].length} รายการ</span>`; root.appendChild(h);
+    const grid=document.createElement('div'); grid.className='grid';
+    groups[g].forEach(p=>{
+      const [grp,cls,id,title,desc,eff]=p;
+      const on=selected.includes(id);
+      const c=document.createElement('div'); c.className='card'+(on?' sel':''); c.dataset.id=id;
+      c.innerHTML=`<span class="pick">${on?'✓':''}</span>
+        <span class="tag ${cls}">${id}</span>
+        <h3>${title}</h3><p>${desc}</p>
+        <div class="meta"><span class="badge ${eff}">งาน ${eff}</span>${p[6]&&p[6]!=='-'?`<span class="badge">dep: ${p[6]}</span>`:''}</div>`;
+      c.onclick=()=>toggle(id); grid.appendChild(c);
+    });
+    root.appendChild(grid);
+  }
+}
+function toggle(id){
+  const i=selected.indexOf(id);
+  if(i>=0) selected.splice(i,1); else selected.push(id);
+  render(); renderDock();
+}
+function clearAll(){ selected.length=0; render(); renderDock(); document.getElementById('out').value=''; }
+function move(id,d){
+  const i=selected.indexOf(id); const j=i+d;
+  if(j<0||j>=selected.length) return;
+  [selected[i],selected[j]]=[selected[j],selected[i]]; renderDock();
+}
+let dragId=null;
+function renderDock(){
+  document.getElementById('cnt').textContent=selected.length;
+  const ol=document.getElementById('plist'); ol.innerHTML='';
+  if(!selected.length){ ol.innerHTML='<li class="empty">ยังไม่ได้เลือก — แตะการ์ดด้านบน</li>'; return; }
+  selected.forEach((id,idx)=>{
+    const p=byId[id];
+    const li=document.createElement('li'); li.className='pitem'; li.draggable=true; li.dataset.id=id;
+    li.innerHTML=`<span class="num">${idx+1}</span>
+      <span class="pt"><b>${p[3]}</b> <span class="pid">[${id}]</span></span>
+      <button onclick="move('${id}',-1)">▲</button>
+      <button onclick="move('${id}',1)">▼</button>
+      <button onclick="toggle('${id}')">✕</button>`;
+    li.ondragstart=e=>{dragId=id;e.dataTransfer.effectAllowed='move';};
+    li.ondragover=e=>{e.preventDefault();li.classList.add('drag-over');};
+    li.ondragleave=()=>li.classList.remove('drag-over');
+    li.ondrop=e=>{e.preventDefault();li.classList.remove('drag-over');
+      const from=selected.indexOf(dragId), to=selected.indexOf(id);
+      if(from>=0&&to>=0){selected.splice(from,1);selected.splice(to,0,dragId);renderDock();}};
+    ol.appendChild(li);
+  });
+}
+function genOutput(){
+  if(!selected.length){document.getElementById('out').value='(ยังไม่ได้เลือกอะไร)';return;}
+  const notSel=PHASES.map(p=>p[2]).filter(id=>!selected.includes(id));
+  let s='=== ROADMAP PRIORITY — Retail-Inspection-APP ===\n';
+  s+=`(เลือก ${selected.length} รายการ · เรียงตามความสำคัญ)\n\n`;
+  selected.forEach((id,i)=>{const p=byId[id];s+=`${i+1}. [${id}] ${p[3]} — งาน ${p[5]}${p[6]&&p[6]!=='-'?` (dep: ${p[6]})`:''}\n`;});
+  s+=`\nไม่เลือก: ${notSel.join(', ')||'(none)'}\n`;
+  s+='\n→ Claude: เริ่มจากลำดับ 1 ตาม workflow Senior/Junior ได้เลย';
+  document.getElementById('out').value=s;
+}
+function copyOut(){
+  const t=document.getElementById('out'); if(!t.value)genOutput();
+  t.select();document.execCommand('copy');
+  try{navigator.clipboard.writeText(t.value);}catch(_){}
+  const b=event.target;const o=b.textContent;b.textContent='✓ คัดลอกแล้ว';setTimeout(()=>b.textContent=o,1500);
+}
+render(); renderDock();
+</script>
+</body>
+</html>

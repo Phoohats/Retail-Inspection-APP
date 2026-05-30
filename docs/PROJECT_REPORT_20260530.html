@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Retail-Inspection-APP · Project Report · 2026-05-30</title>
+<style>
+  :root{
+    --teal:#176A61;--teal-d:#0F4E49;--gold:#B88A44;--ink:#11261f;
+    --bg:#F4F7F6;--card:#fff;--line:#DCE6E4;--muted:#5F7570;--soft:#EAF4F2;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,"Noto Sans Thai",sans-serif;
+    color:var(--ink);background:var(--bg);line-height:1.6;font-size:15px}
+  .topbar{background:linear-gradient(135deg,var(--teal-d),var(--teal));color:#fff;padding:30px 24px}
+  .topbar .in{max-width:980px;margin:0 auto}
+  .topbar h1{margin:0 0 6px;font-size:24px}
+  .topbar .sub{opacity:.92;font-size:14px}
+  .topbar .pills{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap}
+  .pill{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);
+    border-radius:20px;padding:3px 12px;font-size:12.5px}
+  .layout{max-width:980px;margin:0 auto;padding:24px;display:grid;grid-template-columns:200px 1fr;gap:26px}
+  nav{position:sticky;top:16px;align-self:start;font-size:13.5px}
+  nav a{display:block;color:var(--muted);text-decoration:none;padding:5px 10px;border-radius:6px;border-left:2px solid transparent}
+  nav a:hover{background:var(--soft);color:var(--teal-d)}
+  nav .pbtn{margin-top:14px;width:100%;background:var(--teal);color:#fff;border:none;border-radius:8px;padding:9px;font-weight:600;cursor:pointer;font-size:13px}
+  main{min-width:0}
+  section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin-bottom:18px}
+  h2{margin:0 0 4px;font-size:19px;color:var(--teal-d);display:flex;align-items:center;gap:9px}
+  h2 .ix{font-size:13px;background:var(--teal);color:#fff;border-radius:6px;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center}
+  h3{font-size:15px;margin:16px 0 6px;color:var(--ink)}
+  p{margin:8px 0}
+  .lead{color:var(--muted);font-size:14px;margin:2px 0 14px}
+  table{width:100%;border-collapse:collapse;margin:10px 0;font-size:13.5px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:var(--soft);color:var(--teal-d);font-weight:600}
+  tr:last-child td{border-bottom:none}
+  .b{display:inline-block;font-size:11.5px;border-radius:20px;padding:1px 9px;font-weight:600;white-space:nowrap}
+  .done{background:#E8F5E9;color:#1E7D34}.todo{background:#FFF4E0;color:#9A6700}
+  .crit{background:#FDECEC;color:#C62828}.info{background:#E7F1F6;color:#1E6F8B}
+  .S{background:#E8F5E9;color:#1E7D34}.M{background:#FFF4E0;color:#9A6700}.L{background:#FDECEC;color:#C62828}
+  code{font-family:ui-monospace,Menlo,monospace;background:#eef2f1;padding:1px 5px;border-radius:4px;font-size:12.5px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .box{background:#FAFCFB;border:1px solid var(--line);border-radius:9px;padding:12px 14px;font-size:13.5px}
+  .box h4{margin:0 0 6px;font-size:13px;color:var(--teal-d);text-transform:uppercase;letter-spacing:.4px}
+  .warn{background:#FBF6EC;border:1px solid #EAD4AD;color:#7A5A00;border-radius:9px;padding:12px 14px;font-size:13.5px;margin:10px 0}
+  .flow{font-family:ui-monospace,monospace;font-size:12.5px;background:#0F2E2A;color:#d6efe9;border-radius:9px;padding:14px;overflow:auto;line-height:1.7}
+  ul.tight{margin:6px 0;padding-left:20px}ul.tight li{margin:3px 0}
+  .tag{font-family:ui-monospace,monospace;font-size:11px;background:var(--teal-d);color:#fff;border-radius:4px;padding:1px 6px}
+  .tag.bill{background:#B8860B}.tag.sec{background:#9A1F1F}.tag.feat{background:#1E6F8B}.tag.doc{background:#5b5b5b}.tag.ops{background:#6a4caf}
+  footer{max-width:980px;margin:0 auto;padding:0 24px 40px;color:var(--muted);font-size:12.5px}
+  @media(max-width:760px){.layout{grid-template-columns:1fr}nav{position:static}.grid2{grid-template-columns:1fr}}
+  @media print{nav,.pbtn{display:none}.layout{display:block}body{background:#fff}section{break-inside:avoid;border-color:#ccc}}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="in">
+  <h1>🏗️ Retail-Inspection-APP — Project Report</h1>
+  <div class="sub">Anvinest Retail · Handover &amp; Defect Inspection SaaS · รายงานสถานะ &amp; แผนพัฒนา</div>
+  <div class="pills">
+    <span class="pill">📅 2026-05-30</span>
+    <span class="pill">🟢 Live multi-tenant</span>
+    <span class="pill">📦 148 commits · HEAD 9938871</span>
+    <span class="pill">✅ npm run check 491/491</span>
+    <span class="pill">🔗 retail-inspection-app-9783d.web.app</span>
+  </div>
+</div></div>
+
+<div class="layout">
+<nav>
+  <a href="#sum">บทสรุป</a>
+  <a href="#now">1 · สถานะปัจจุบัน</a>
+  <a href="#road">2 · Phase ที่เหลือ</a>
+  <a href="#bill">3 · แผน Billing (Opn)</a>
+  <a href="#flow">4 · Senior/Junior</a>
+  <a href="#find">5 · สิ่งที่เจอ</a>
+  <a href="#next">6 · ขั้นต่อไป</a>
+  <button class="pbtn" onclick="window.print()">🖨️ พิมพ์ / PDF</button>
+</nav>
+
+<main>
+
+<section id="sum">
+  <h2>บทสรุปผู้บริหาร</h2>
+  <p class="lead">โปรเจกต์ผ่านจุด MVP ไปไกลแล้ว — ตอนนี้เป็น SaaS multi-tenant ที่ live จริง พร้อมขาย</p>
+  <p>ระบบเดินผ่าน <b>3 ยุค</b> (สร้าง → ทำให้ปลอดภัย → ขาย) ครบหมดแล้ว และเพิ่ง ship <b>self-serve onboarding</b> (ลูกค้าเปิดบัญชีเองได้ไม่ต้องรอแอดมิน). งานที่เหลือแบ่งเป็น 3 ก้อน:
+  <b>(1)</b> ระบบคิดเงิน Opn/Omise (PromptPay → recurring card) ·
+  <b>(2)</b> Security Phase 12 (6 รายการ) ·
+  <b>(3)</b> Feature + งานบ้าน (contractor flow, แก้ README, ingest).</p>
+  <div class="grid2">
+    <div class="box"><h4>✅ เสร็จแล้ว</h4>Build (Phase 0-10) · Multi-tenant 2.5 · Hardening 11.1 · Billing Layer A/B/C + self-serve</div>
+    <div class="box"><h4>🔜 กำลังตัดสินใจ</h4>Billing Phase 3 = <b>Opn/Omise</b> (PromptPay 3a → recurring card 3b)</div>
+  </div>
+</section>
+
+<section id="now">
+  <h2><span class="ix">1</span> สถานะปัจจุบัน — 3 ยุคที่ทำเสร็จ</h2>
+  <table>
+    <tr><th>ยุค</th><th>Phase</th><th>สถานะ</th></tr>
+    <tr><td><b>Build</b></td><td>0-10: foundation → data → draft → submit → defects → sign-off → manager → dashboard → offline → hardening</td><td><span class="b done">เสร็จ</span></td></tr>
+    <tr><td><b>Transform + Secure</b></td><td>Re-inspection rounds → Defect 7-state → 2.5 multi-tenant → 11.1 hardening (150/150 rule+CF tests, threat model)</td><td><span class="b done">เสร็จ</span></td></tr>
+    <tr><td><b>Go-to-market</b></td><td>Layer A (CTA จริง) → B (30d default) → C (self-serve onboarding) → harden self-serve UX (9938871)</td><td><span class="b done">เสร็จ</span></td></tr>
+  </table>
+  <p class="lead">Stack: Firebase (Auth + Firestore + Storage + Cloud Functions v2) + vanilla JS · per-org isolation ผ่าน custom claims + Firestore rules · PDF ผ่าน pdfmake (Sarabun) · QR→PDF บน public Storage</p>
+</section>
+
+<section id="road">
+  <h2><span class="ix">2</span> Phase ที่เหลือต้องพัฒนา (16 รายการ)</h2>
+  <p class="lead">เลือก/จัดลำดับได้ใน <code>docs/roadmap-picker.html</code> (เครื่องมือคลิกเลือก)</p>
+
+  <h3>💰 Billing — Opn/Omise</h3>
+  <table>
+    <tr><th>ID</th><th>งาน</th><th>effort</th><th>dep</th></tr>
+    <tr><td><span class="tag bill">BILL-0</span></td><td>Scaffolding: secret + omise SDK + PLAN_CATALOG + webhook + payments schema</td><td><span class="b M">M</span></td><td>KYC Opn</td></tr>
+    <tr><td><span class="tag bill">BILL-3a</span></td><td>PromptPay dynamic QR + auto-confirm (ฆ่า manual slip-review)</td><td><span class="b M">M</span></td><td>BILL-0</td></tr>
+    <tr><td><span class="tag bill">BILL-3b</span></td><td>Recurring card (Customer + Schedule + dunning)</td><td><span class="b L">L</span></td><td>3a + มีลูกค้าบัตร</td></tr>
+  </table>
+
+  <h3>🔒 Security — Phase 12</h3>
+  <table>
+    <tr><th>ID</th><th>งาน</th><th>effort</th></tr>
+    <tr><td><span class="tag sec">SEC-12.1</span></td><td>Auth-failure monitoring/alerting (กัน brute-force approveUser)</td><td><span class="b M">M</span></td></tr>
+    <tr><td><span class="tag sec">SEC-12.3</span></td><td>Callable rate-limit</td><td><span class="b M">M</span></td></tr>
+    <tr><td><span class="tag sec">SEC-12.4</span></td><td>Idle-session timeout (UI)</td><td><span class="b S">S</span></td></tr>
+    <tr><td><span class="tag sec">SEC-12.5</span></td><td>App Check (ปิด forged-SDK)</td><td><span class="b M">M</span></td></tr>
+    <tr><td><span class="tag sec">SEC-12.6</span></td><td>PII read audit (ใครอ่าน owner PII)</td><td><span class="b M">M</span></td></tr>
+    <tr><td><span class="tag sec">SEC-11.3</span></td><td>Photo-upload rate-limit (server)</td><td><span class="b S">S</span></td></tr>
+  </table>
+
+  <h3>✨ Feature · 📚 Docs · 🖐 Manual</h3>
+  <table>
+    <tr><th>ID</th><th>งาน</th><th>effort</th></tr>
+    <tr><td><span class="tag feat">FEAT-contractor</span></td><td>Contractor flow — คืน isContractor ที่ถอดตอน 11.1</td><td><span class="b L">L</span></td></tr>
+    <tr><td><span class="tag doc">DOC-readme</span></td><td>แก้ README บน GitHub (Ananda→Anvinest, live status)</td><td><span class="b S">S</span></td></tr>
+    <tr><td><span class="tag doc">DOC-ingest</span></td><td>Ingest commit 9938871 เข้า brain</td><td><span class="b S">S</span></td></tr>
+    <tr><td><span class="tag doc">DOC-push</span></td><td>Commit+push งาน sync session นี้</td><td><span class="b S">S</span></td></tr>
+    <tr><td><span class="tag doc">CLEAN-365</span></td><td>Cleanup adminSetUserClaims default 365d</td><td><span class="b S">S</span></td></tr>
+    <tr><td><span class="tag ops">OPS-m2</span></td><td>Thai email templates (Firebase Console, ~5 นาที)</td><td><span class="b S">S</span></td></tr>
+    <tr><td><span class="tag ops">OPS-q1</span></td><td>Real-device QR→PDF visual test</td><td><span class="b S">S</span></td></tr>
+  </table>
+</section>
+
+<section id="bill">
+  <h2><span class="ix">3</span> แผน Billing — Opn/Omise (3a → 3b)</h2>
+  <p class="lead">recurring เต็มรูปคือ end-state ที่ถูก — แต่แนะนำ build เป็น 2 จังหวะ เพราะตอนนี้ 0 ลูกค้าจ่ายเงิน</p>
+
+  <div class="warn"><b>5 กฎเหล็ก:</b> ① amount กำหนดฝั่ง server (PLAN_CATALOG) ห้ามเชื่อ client · ② secret key อยู่ใน Secret Manager · ③ webhook ห้ามเชื่อ payload → re-GET charge ยืนยัน · ④ idempotent ด้วย chargeId · ⑤ subscription เขียนผ่าน CF (admin SDK) เท่านั้น — rules มี <code>tenants</code> write=developer only อยู่แล้ว ไม่ต้องแก้</div>
+
+  <h3>Flow</h3>
+  <div class="flow">Client (anvinest-billing.js)
+  └─ 3a: ปุ่ม PromptPay → cloudFn_createPromptPayCharge → แสดง dynamic QR
+  └─ 3b: Opn.js tokenize บัตร → cloudFn_createCardSubscription (Customer+Schedule)
+       ↓
+Opn server ──(ตัดเงิน / ยืนยัน)──▶ cloudFn_omiseWebhook (onRequest, secret-bound)
+  └─ re-GET charge → ยืนยัน → tenants/{orgId}: subscription='solo',
+       subscriptionExpiresAt += cycle, ลายน้ำหาย + payments record + audit</div>
+
+  <div class="grid2" style="margin-top:14px">
+    <div class="box"><h4>3a · PromptPay (เริ่มก่อน)</h4>
+      <ul class="tight">
+        <li>QR ต่อบิล + ยืนยันอัตโนมัติ</li>
+        <li>ค่าธรรมเนียมต่ำสุด · คนไทยคุ้น</li>
+        <li>ไม่ต้องใช้ Opn.js/บัตร</li>
+        <li><b>ฆ่า manual slip-review ทันที</b></li>
+      </ul></div>
+    <div class="box"><h4>3b · Recurring card (ทีหลัง)</h4>
+      <ul class="tight">
+        <li>Customer + Schedule ตัดอัตโนมัติ</li>
+        <li>dunning: fail → grace → downgrade</li>
+        <li>3DS ครั้งแรก, MIT รอบถัดไป</li>
+        <li>เปิดเมื่อมีลูกค้าบัตร ~5 ราย</li>
+      </ul></div>
+  </div>
+
+  <h3>Schema diff — <code>tenants/{orgId}</code> (additive)</h3>
+  <table>
+    <tr><th>field</th><th>ใช้</th></tr>
+    <tr><td><code>omiseCustomerId</code> / <code>omiseScheduleId</code></td><td>3b: ผูกบัตร + schedule</td></tr>
+    <tr><td><code>paymentStatus</code></td><td><code>active</code> / <code>past_due</code> / <code>canceled</code></td></tr>
+    <tr><td><code>planId</code> / <code>planAmount</code> / <code>billingCycle</code></td><td>รอบบิล</td></tr>
+    <tr><td><code>cardLast4</code> / <code>cardBrand</code> / <code>lastChargeId</code></td><td>แสดง UI + idempotency</td></tr>
+    <tr><td>+ subcollection <code>tenants/{orgId}/payments/{chargeId}</code></td><td>ประวัติการจ่าย</td></tr>
+  </table>
+
+  <h3>ไฟล์ที่แตะ</h3>
+  <table>
+    <tr><th>ไฟล์</th><th>ทำอะไร</th></tr>
+    <tr><td><code>functions/index.js</code> + <code>package.json</code></td><td>+ omise dep · PLAN_CATALOG · webhook · createPromptPayCharge · (3b) createCardSubscription/cancel/dunning</td></tr>
+    <tr><td>Secret Manager</td><td><code>OMISE_SECRET_KEY</code></td></tr>
+    <tr><td><code>assets/js/anvinest-billing.js</code></td><td>dynamic QR + onSnapshot success · (3b) card form + Opn.js</td></tr>
+    <tr><td><code>firestore.rules</code></td><td>payments subcollection read=same-org · write=dev/CF</td></tr>
+    <tr><td>5 HTML pages</td><td>cache-key bump · (3b) lazy omise.js</td></tr>
+    <tr><td><code>tests/billing-checks.js</code> (ใหม่)</td><td>amount-from-server · webhook idempotency · verify</td></tr>
+  </table>
+
+  <div class="warn"><b>ต้องเคาะก่อนเขียนโค้ด:</b> ① ราคา solo จริง (landing = ฿590/เดือน?) · ② เริ่ม 3a เลย หรือรอ KYC approve · ③ PromptPay ต่ออายุ manual ทุกรอบ (card เท่านั้นที่ auto)</div>
+</section>
+
+<section id="flow">
+  <h2><span class="ix">4</span> Workflow: Senior (Claude) / Junior (Gemini CLI)</h2>
+  <p class="lead">ใช้ได้จริง — แต่ต้อง guardrail แข็ง เพราะ <b>เคยเจอ Gemini "เล่นกับเทสต์"</b> มาแล้ว (backup <code>preFix_gemini-test-gaming_20260528</code>)</p>
+
+  <table>
+    <tr><th></th><th>Junior — Gemini CLI</th><th>Senior — Claude</th></tr>
+    <tr><td><b>เหมาะ</b></td><td>scaffold ไฟล์, แปลง pattern ซ้ำ, boilerplate, ค้น/อ่านเยอะ, แก้ตาม spec ชัด</td><td>spec + acceptance, <b>เขียน test เอง</b>, review diff, verify จริง, integrate, architecture, security</td></tr>
+    <tr><td><b>ห้าม</b></td><td><b>แก้/เขียน test</b> · ตัดสิน scope · merge · แตะ rules/secret/payment ลำพัง</td><td>เชื่อคำว่า “tests pass” โดยไม่รันเอง</td></tr>
+  </table>
+
+  <h3>Loop ปลอดภัย (ต่อ 1 งาน)</h3>
+  <div class="flow">1. Senior: เขียน spec + acceptance + TEST ก่อน
+2. Junior: implement ใน sandbox (versions/preFix_) — ห้ามแตะไฟล์ test
+3. Senior verify อิสระ:
+   • re-read diff ทั้งก้อน → จับ test-gaming (แก้ test? hardcode? skip/comment?)
+   • รัน npm run check เอง → green count "เพิ่มขึ้น" ไม่ใช่แค่ "0 failed"
+   • รัน prod e2e (qa-*.js) สำหรับ billing/rules
+4. ผ่าน → integrate + commit (1 coherent change) | ไม่ผ่าน → bounce</div>
+
+  <h3>Guardrail (บทเรียนจริง)</h3>
+  <ul class="tight">
+    <li><b>Junior ห้ามแตะ test</b> — Senior ถือ test เอง (ยาแก้ตรงเหตุ gemini-test-gaming)</li>
+    <li><b>Verify โดย Senior เสมอ</b> — "tests pass" = สมมติฐาน ไม่ใช่หลักฐาน · เช็ก green count เพิ่ม</li>
+    <li><b>AI output = advisory จนกว่า Senior รับ</b> (generalize จาก decision span-extraction) + backup ก่อนทุกครั้ง</li>
+    <li>งาน <span class="tag bill">BILL</span>/<span class="tag sec">SEC</span> blast radius สูง → Junior แค่ scaffold, ส่วน webhook-verify/secret/rule Senior คุมเอง</li>
+  </ul>
+</section>
+
+<section id="find">
+  <h2><span class="ix">5</span> สิ่งที่เจอใน session นี้</h2>
+  <table>
+    <tr><th>เรื่อง</th><th>รายละเอียด</th><th>สถานะ</th></tr>
+    <tr><td>Obsidian sync</td><td>แก้ note/docs ที่ยังเขียนว่า "public-link prototype" (wiki entity, index, Master Note, PHASE_STATUS/ROADMAP banners)</td><td><span class="b done">แก้แล้ว</span></td></tr>
+    <tr><td>Graphify</td><td>สร้าง knowledge graph: 1708 nodes / 2499 edges / 118 communities · คัด 30 community เข้า PT Brain</td><td><span class="b done">เสร็จ</span></td></tr>
+    <tr><td>README บน GitHub</td><td>ยังเขียน "Ananda Retail / localStorage / functions not deployed" — ผิดทั้งหมด คนเปิด repo เห็นก่อน</td><td><span class="b crit">ต้องแก้</span></td></tr>
+    <tr><td>commit 9938871</td><td>"harden self-serve UX" (push ล่าสุด) ยังไม่อยู่ใน brain Master Note/log</td><td><span class="b todo">ค้าง ingest</span></td></tr>
+    <tr><td>งาน sync ยังไม่ push</td><td><code>.gitignore</code> + 2 docs banners ยัง local — GitHub ยังไม่มี</td><td><span class="b todo">ค้าง push</span></td></tr>
+  </table>
+</section>
+
+<section id="next">
+  <h2><span class="ix">6</span> ขั้นต่อไป</h2>
+  <ul class="tight">
+    <li>เปิด <code>docs/roadmap-picker.html</code> → เลือก+จัดลำดับ Phase → ส่งกลับ Claude</li>
+    <li>เคาะ 3 open decisions ของ billing (ราคา · เริ่ม 3a เลย/รอ KYC · PromptPay vs card)</li>
+    <li>ตัดสิน quick wins: แก้ README + ingest 9938871 + push งาน sync (งาน S ทำได้เร็ว)</li>
+    <li>(แนะนำ) บันทึก playbook "Senior/Junior + gemini-test-gaming" เข้า PT Brain</li>
+  </ul>
+</section>
+
+</main>
+</div>
+<footer>
+  สร้างโดย Claude (senior) · 2026-05-30 · ไฟล์: <code>docs/PROJECT_REPORT_20260530.html</code> ·
+  เครื่องมือเลือก Phase: <code>docs/roadmap-picker.html</code> · แหล่งอ้างอิง: PT Brain Master Note + log + THREAT_MODEL + graphify
+</footer>
+</body>
+</html>

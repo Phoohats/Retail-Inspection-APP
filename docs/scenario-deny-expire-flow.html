@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>สถานการณ์: Deny / หมดอายุ แล้วสมัครใหม่ — ผู้ใช้เห็นอะไร</title>
+<style>
+  :root{--teal:#176A61;--teal-d:#0F4E49;--gold:#B88A44;--ink:#11261f;--bg:#F4F7F6;
+    --card:#fff;--line:#DCE6E4;--muted:#5F7570;--soft:#EAF4F2;--overlay:rgba(15,78,73,0.96)}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,"Noto Sans Thai",sans-serif;color:var(--ink);background:var(--bg);line-height:1.6}
+  .top{background:linear-gradient(135deg,var(--teal-d),var(--teal));color:#fff;padding:26px 22px}
+  .top .in{max-width:1000px;margin:0 auto}
+  .top h1{margin:0 0 5px;font-size:21px}.top p{margin:0;opacity:.9;font-size:14px}
+  .wrap{max-width:1000px;margin:0 auto;padding:22px}
+  section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin-bottom:18px}
+  h2{margin:0 0 10px;font-size:18px;color:var(--teal-d)}
+  h3{font-size:15px;margin:16px 0 6px}
+  p{margin:8px 0}.muted{color:var(--muted);font-size:14px}
+  code{font-family:ui-monospace,Menlo,monospace;background:#eef2f1;padding:1px 5px;border-radius:4px;font-size:12.5px}
+  .tldr{background:#FBF6EC;border:1px solid #EAD4AD;color:#7A5A00;border-radius:10px;padding:14px 16px}
+  .tldr b{color:#5e4607}
+  .steps{display:flex;gap:14px;flex-wrap:wrap;align-items:stretch;margin-top:12px}
+  .step{flex:1;min-width:230px;display:flex;flex-direction:column;gap:10px}
+  .step .lbl{font-size:13px;font-weight:700;color:var(--teal-d);display:flex;align-items:center;gap:7px}
+  .step .lbl .n{background:var(--teal);color:#fff;border-radius:50%;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;font-size:12px}
+  .step .desc{font-size:12.5px;color:var(--muted)}
+  /* phone mock */
+  .phone{background:#0c1f1c;border-radius:22px;padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);width:230px;margin:0 auto}
+  .screen{background:#fff;border-radius:15px;overflow:hidden;height:360px;position:relative;display:flex;flex-direction:column}
+  .appbar{background:var(--teal-d);color:#fff;font-size:11px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center}
+  .appbar .r{display:flex;gap:5px;align-items:center}
+  .chip{background:rgba(255,255,255,.2);border-radius:10px;padding:1px 7px;font-size:9.5px}
+  .body{flex:1;padding:12px;font-size:11px;color:#444;overflow:hidden}
+  /* full overlays recreated from real code */
+  .ov{position:absolute;inset:0;background:var(--overlay);color:#fff;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;text-align:center;padding:18px}
+  .ov .ic{font-size:40px;margin-bottom:10px}
+  .ov .ti{font-size:15px;font-weight:800;margin-bottom:6px}
+  .ov .em{font-size:10.5px;opacity:.85;margin-bottom:10px}
+  .ov .bd{font-size:10.5px;opacity:.9;line-height:1.5;max-width:190px}
+  .ov .acts{display:flex;flex-direction:column;gap:7px;margin-top:14px;width:100%;align-items:center}
+  .ov .btn{border:0;border-radius:7px;padding:8px 14px;font-weight:700;font-size:11px;cursor:default;width:170px}
+  .ov .line{background:#06C755;color:#fff}.ov .retry{background:#fff;color:#0F4E49}
+  .ov .out{background:rgba(255,255,255,.15);color:#fff}
+  .spin{width:30px;height:30px;border:3px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:sp .8s linear infinite;margin-bottom:14px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .verify{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;text-align:center;padding:14px}
+  .verify .ic{font-size:34px}.verify .ti{font-weight:800;font-size:14px;margin:6px 0}.verify .bd{font-size:10.5px;color:#666}
+  .arrow{align-self:center;font-size:26px;color:var(--gold);font-weight:800}
+  .badge{display:inline-block;font-size:11px;border-radius:20px;padding:1px 9px;font-weight:600}
+  .ok{background:#E8F5E9;color:#1E7D34}.warnb{background:#FFF4E0;color:#9A6700}.crit{background:#FDECEC;color:#C62828}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
+  th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:var(--soft);color:var(--teal-d)}
+  .pbtn{background:var(--teal);color:#fff;border:0;border-radius:8px;padding:9px 16px;font-weight:600;cursor:pointer;font-size:13px}
+  @media print{.pbtn{display:none}body{background:#fff}}
+</style>
+</head>
+<body>
+<div class="top"><div class="in">
+  <h1>🔁 “Deny แล้วสมัครใหม่” / “หมดอายุแล้วเข้าใหม่” — ผู้ใช้เห็นอะไร?</h1>
+  <p>เล่าจากโค้ดจริง (<code>anvinest-auth.js</code> + <code>functions/index.js</code>) · 2026-05-30</p>
+</div></div>
+
+<div class="wrap">
+
+<section>
+  <h2>สิ่งที่คุณทำ (สรุปจากคำถาม)</h2>
+  <p class="muted">คุณกด <b>“Deny”</b> บัญชี mail-test ที่สมัครเข้ามา (ใน manager.html) แล้วลองนึกภาพต่อว่า “ถ้าหมดอายุ / ถ้าเขาสมัครใหม่ จะเห็นอะไร”</p>
+  <div class="tldr">
+    <b>⚠️ ข้อค้นพบสำคัญ:</b> ปุ่ม <b>Deny ไม่ใช่การแบนถาวร</b> — มันแค่ลบ claim + เคลียร์ org ออกจากบัญชี.
+    ถ้าผู้ใช้คนนั้น <b>เข้าใหม่ผ่าน URL แอปปกติ (ไม่มี <code>?org=</code>)</b> ระบบจะ <b>สร้าง “องค์กรใหม่ของเขาเอง” (free tier) ให้อัตโนมัติ แล้วเข้าใช้งานได้ทันที</b> (มีลายน้ำ).
+    เพราะ <code>cloudFn_revokeUserAccess</code> เซ็ต <code>organizationId:""</code> → guard กันสมัครซ้ำใน <code>selfProvision</code> เช็คว่า org ว่าง = ปล่อยให้สร้างใหม่ได้
+  </div>
+</section>
+
+<section>
+  <h2>ทำไม Deny ถึงไม่บล็อกถาวร (เส้นทางในโค้ด)</h2>
+  <table>
+    <tr><th>ขั้น</th><th>เกิดอะไร</th></tr>
+    <tr><td>กด Deny</td><td><code>handleRevokeUser(uid, true)</code> → <code>cloudFn_revokeUserAccess</code></td></tr>
+    <tr><td>ผลของ revoke</td><td>ล้าง custom claims = <code>null</code> · revoke refresh token (เด้งออกทันที) · เซ็ต <code>users/{uid}</code>: <code>organizationId:"" , role:"" , revoked:true</code></td></tr>
+    <tr><td>ผู้ใช้เข้าใหม่ (ไม่มี ?org=)</td><td><code>onAuthStateChanged</code> เห็น claim ว่าง → เรียก <code>triggerSelfProvision</code></td></tr>
+    <tr><td>guard กันสมัครซ้ำ</td><td><code>if (userSnap.organizationId)</code> — แต่ revoke เพิ่งเซ็ตเป็น <b>""</b> (ว่าง = falsy) → <b>guard ไม่กัน</b> → สร้าง org ใหม่</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>เส้นทาง A — Deny แล้วเข้าใหม่ผ่าน “URL แอปปกติ”</h2>
+  <p class="muted">เคสที่คนมักเจอ: ผู้ใช้แค่เปิดลิงก์แอปอีกครั้ง (ไม่ได้กดลิงก์เชิญ <code>?org=</code> เดิม)</p>
+  <div class="steps">
+    <div class="step">
+      <div class="lbl"><span class="n">1</span> เข้าสู่ระบบ (อีเมลยืนยันแล้ว)</div>
+      <div class="phone"><div class="screen">
+        <div class="appbar">RETAIL · INSPECTION<span class="r"><span class="chip">🔑</span></span></div>
+        <div class="verify"><div class="ic">🔐</div><div class="ti">เข้าสู่ระบบ</div>
+          <div class="bd">กรอกอีเมล + รหัสผ่าน เดิมที่เคยสมัคร แล้วกด “เข้าสู่ระบบ”</div></div>
+      </div></div>
+      <div class="desc">บัญชียัง login ได้ (ยังไม่ถูกลบจาก Firebase Auth — Deny ลบแค่สิทธิ์ในระบบ)</div>
+    </div>
+    <div class="arrow">→</div>
+    <div class="step">
+      <div class="lbl"><span class="n">2</span> ระบบเปิดพื้นที่ให้ใหม่</div>
+      <div class="phone"><div class="screen">
+        <div class="ov" style="background:rgba(15,78,73,0.97)">
+          <div class="spin"></div>
+          <div class="ti">กำลังเตรียมพื้นที่ทำงาน...</div>
+          <div class="bd">สร้างองค์กรของคุณและเปิดสิทธิ์การใช้งาน</div>
+        </div>
+      </div></div>
+      <div class="desc"><code>_showProvisioningOverlay()</code> → <code>cloudFn_selfProvision</code> สร้าง <code>org_&lt;random8&gt;</code> ใหม่</div>
+    </div>
+    <div class="arrow">→</div>
+    <div class="step">
+      <div class="lbl"><span class="n">3</span> เข้าแอปได้เลย (free + ลายน้ำ)</div>
+      <div class="phone"><div class="screen">
+        <div class="appbar">🏠 Anvinest<span class="r"><span class="chip">💎 Upgrade</span><span class="chip">👤</span></span></div>
+        <div class="body">
+          <div style="font-weight:700;color:#0F4E49;margin-bottom:6px">รายการห้อง</div>
+          <div style="border:1px dashed #ccd;border-radius:6px;padding:10px;text-align:center;color:#999">
+            ยังไม่มีห้อง<br>+ เพิ่มห้องใหม่</div>
+          <div style="margin-top:10px;font-size:9.5px;color:#9A6700;background:#FFF4E0;border-radius:5px;padding:6px">
+            แผน Free · PDF มีลายน้ำ · กด 💎 เพื่ออัปเกรด</div>
+        </div>
+      </div></div>
+      <div class="desc">ได้ org ใหม่ บทบาท <b>admin</b> ของตัวเอง · subscription <span class="badge warnb">free</span> (ลายน้ำเปิด) · เข้าใช้ทันที ไม่ต้องรออนุมัติ</div>
+    </div>
+  </div>
+  <p style="margin-top:14px"><span class="badge crit">ประเด็น</span> เขา <b>ไม่ได้เห็นหน้าจอ “ถูกปฏิเสธ”</b> เลย — เหมือนสมัครใหม่ปกติ และได้ org เปล่า ๆ ของตัวเอง (แยกจากข้อมูลบริษัทที่ deny ไป ✅ ปลอดภัยฝั่ง data แต่ ❌ ไม่ได้กันการกลับเข้ามา)</p>
+</section>
+
+<section>
+  <h2>เส้นทาง B — Deny แล้วเข้าใหม่ผ่าน “ลิงก์เชิญเดิม (<code>?org=</code>)”</h2>
+  <p class="muted">ถ้าเขากดลิงก์เชิญเข้าบริษัทเดิมอีกครั้ง</p>
+  <div class="steps">
+    <div class="step">
+      <div class="lbl"><span class="n">1</span> เข้าผ่านลิงก์เชิญ</div>
+      <div class="desc">URL มี <code>?org=org_xxx</code> → <code>triggerRequestAccess</code> ส่งคำขอใหม่</div>
+    </div>
+    <div class="arrow">→</div>
+    <div class="step">
+      <div class="lbl"><span class="n">2</span> รออนุมัติอีกรอบ</div>
+      <div class="phone"><div class="screen">
+        <div class="ov">
+          <div class="ic">✋</div>
+          <div class="ti">รออนุมัติจาก admin</div>
+          <div class="em">อีเมล: maila…@test.com</div>
+          <div class="bd">ระบบส่งคำขอเข้าใช้งานไปยัง admin แล้ว ปกติใช้เวลาไม่เกิน 24 ชม. หลัง admin อนุมัติ — กดออกจากระบบแล้วเข้าใหม่</div>
+          <div class="acts"><span class="btn out">ออกจากระบบ</span></div>
+        </div>
+      </div></div>
+      <div class="desc">คำขอ <b>โผล่กลับมาในรายการ pending ของ admin อีกครั้ง</b> (ให้กด Approve / Deny ใหม่ได้)</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>เส้นทาง C — กรณี “หมดอายุ” (ต่างจาก Deny)</h2>
+  <p class="muted">หมดอายุ = ยังมี org claim อยู่ แต่ <code>expiresAt</code> เป็นอดีต — <b>ไม่</b>ถูกล้าง org เหมือน Deny → ระบบจึง <b>ไม่สร้าง org ใหม่</b> แต่โชว์หน้าจอหมดอายุแทน</p>
+  <div class="steps">
+    <div class="step">
+      <div class="lbl"><span class="n">A</span> ถ้าเป็นเจ้าของ org (admin / self-serve)</div>
+      <div class="phone"><div class="screen">
+        <div class="ov">
+          <div class="ic">⏰</div>
+          <div class="ti">สิทธิ์การใช้งานหมดอายุแล้ว</div>
+          <div class="em">อีเมล: maila…@test.com</div>
+          <div class="bd">ทดลอง/สิทธิ์การใช้งานหมดอายุแล้ว — ต่ออายุเพื่อใช้งานต่อเนื่อง</div>
+          <div class="acts">
+            <span class="btn line">💬 ต่ออายุผ่าน LINE OA</span>
+            <span class="btn out">ออกจากระบบ</span>
+          </div>
+        </div>
+      </div></div>
+      <div class="desc">มีปุ่มต่ออายุ LINE OA ให้เลย (prefill org + email) — fix จาก commit <code>9938871</code></div>
+    </div>
+    <div class="arrow">↔</div>
+    <div class="step">
+      <div class="lbl"><span class="n">B</span> ถ้าเป็นสมาชิกในบริษัท (ไม่ใช่ admin)</div>
+      <div class="phone"><div class="screen">
+        <div class="ov">
+          <div class="ic">⏰</div>
+          <div class="ti">สิทธิ์การใช้งานหมดอายุแล้ว</div>
+          <div class="em">อีเมล: staff…@test.com</div>
+          <div class="bd">กรุณาติดต่อ admin ของบริษัทเพื่อต่ออายุ<br>หลัง admin ต่ออายุ — กดออกจากระบบแล้วเข้าใหม่</div>
+          <div class="acts"><span class="btn out">ออกจากระบบ</span></div>
+        </div>
+      </div></div>
+      <div class="desc">ไม่มีปุ่มต่ออายุ (ให้ติดต่อ admin บริษัท) · ทุกฟีเจอร์ถูกบังด้วย overlay เต็มจอ + CF ก็ปฏิเสธ (<code>assertActiveAuth</code> throw “User access expired”)</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>สรุปตารางพฤติกรรม</h2>
+  <table>
+    <tr><th>สถานะบัญชี</th><th>เข้าใหม่ยังไง</th><th>ผู้ใช้เห็น</th><th>ได้ใช้งานไหม</th></tr>
+    <tr><td><b>ถูก Deny</b> (org ถูกล้าง)</td><td>URL แอปปกติ (ไม่มี ?org=)</td><td>spinner → เข้าแอปเลย</td><td><span class="badge ok">ได้ (org ใหม่ free + ลายน้ำ)</span></td></tr>
+    <tr><td><b>ถูก Deny</b></td><td>ลิงก์เชิญเดิม ?org=</td><td>✋ รออนุมัติจาก admin</td><td><span class="badge warnb">รอ admin อนุมัติใหม่</span></td></tr>
+    <tr><td><b>หมดอายุ</b> (เจ้าของ org)</td><td>เข้าใหม่ด้วยบัญชีเดิม</td><td>⏰ หมดอายุ + ปุ่มต่ออายุ LINE OA</td><td><span class="badge crit">ใช้ไม่ได้จนต่ออายุ</span></td></tr>
+    <tr><td><b>หมดอายุ</b> (สมาชิก)</td><td>เข้าใหม่ด้วยบัญชีเดิม</td><td>⏰ หมดอายุ + “ติดต่อ admin”</td><td><span class="badge crit">ใช้ไม่ได้จน admin ต่อ</span></td></tr>
+    <tr><td><b>รออนุมัติ</b> (pending)</td><td>เข้าใหม่</td><td>✋ รออนุมัติจาก admin</td><td><span class="badge warnb">รอ</span></td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>💡 ถ้าอยากให้ Deny = “บล็อกถาวรจริง ๆ”</h2>
+  <p class="muted">ตอนนี้ Deny กันได้แค่ “เข้าบริษัทเดิม” แต่กันการ “เปิด org ใหม่ของตัวเอง” ไม่ได้ ถ้าต้องการบล็อกถาวร แนะนำ:</p>
+  <ul>
+    <li>เพิ่ม flag <code>blocked:true</code> (แยกจาก <code>revoked</code>) บน <code>users/{uid}</code> ตอน Deny — และให้ <code>cloudFn_selfProvision</code> ปฏิเสธถ้า <code>blocked===true</code> (โชว์ ⚠️ “บัญชีถูกระงับ — ติดต่อทีมงาน”)</li>
+    <li>หรือ disable บัญชีใน Firebase Auth (<code>admin.auth().updateUser(uid,{disabled:true})</code>) → เข้าระบบไม่ได้เลยตั้งแต่ต้น</li>
+    <li>หมายเหตุ data: ตอน selfProvision มันเขียน <code>organizationId</code> ใหม่ทับ แต่ field <code>revoked:true</code> เดิม <b>ไม่ถูกล้าง</b> → users doc จะมีทั้ง revoked:true + org ใหม่ (ควรเคลียร์ตอน provision)</li>
+  </ul>
+  <p class="muted">→ งานนี้เข้าข่าย <b>SEC / onboarding hardening</b> เพิ่มใน roadmap ได้ ถ้าต้องการ</p>
+  <button class="pbtn" onclick="window.print()">🖨️ พิมพ์ / PDF</button>
+</section>
+
+</div>
+</body>
+</html>

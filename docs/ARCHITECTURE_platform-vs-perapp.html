@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Architecture — Per-app vs Unified Platform · 2026-05-30</title>
+<style>
+  :root{--teal:#176A61;--teal-d:#0F4E49;--gold:#B88A44;--ink:#11261f;--bg:#F4F7F6;
+    --card:#fff;--line:#DCE6E4;--muted:#5F7570;--soft:#EAF4F2;--bad:#C62828;--ok:#1E7D34}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,"Noto Sans Thai",sans-serif;color:var(--ink);background:var(--bg);line-height:1.55;font-size:15px}
+  .top{background:linear-gradient(135deg,var(--teal-d),var(--teal));color:#fff;padding:26px 22px}
+  .top .in{max-width:1040px;margin:0 auto}.top h1{margin:0 0 5px;font-size:21px}.top p{margin:0;opacity:.9;font-size:14px}
+  .wrap{max-width:1040px;margin:0 auto;padding:22px}
+  section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin-bottom:18px}
+  h2{margin:0 0 6px;font-size:18px;color:var(--teal-d)}
+  .lead{color:var(--muted);font-size:13.5px;margin:0 0 14px}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .col{border:1.5px solid var(--line);border-radius:12px;padding:14px;background:#FAFCFB}
+  .col.bad{border-color:#f0c3c3;background:#FEF7F7}
+  .col.good{border-color:#bfe0d9;background:#F2FBF8}
+  .col h3{margin:0 0 4px;font-size:15px}
+  .col .tagline{font-size:12px;margin-bottom:10px}
+  .col.bad .tagline{color:var(--bad)}.col.good .tagline{color:var(--ok)}
+  .app{border:1px dashed #c9c9c9;border-radius:9px;padding:8px 10px;margin-bottom:8px;background:#fff}
+  .app .name{font-weight:700;font-size:13px}
+  .dup{font-size:10.5px;color:var(--bad);background:#FDECEC;border-radius:5px;padding:2px 6px;display:inline-block;margin:3px 3px 0 0}
+  .node{font-size:11px;background:#eef2f1;border-radius:5px;padding:2px 7px;display:inline-block;margin:3px 3px 0 0;color:#334}
+  /* platform stack */
+  .domain{background:var(--teal-d);color:#fff;border-radius:10px 10px 0 0;padding:10px 14px;font-weight:700;font-size:14px;text-align:center}
+  .products{display:flex;gap:8px;padding:12px;background:#fff;border-left:1.5px solid var(--line);border-right:1.5px solid var(--line);flex-wrap:wrap;justify-content:center}
+  .prod{flex:1;min-width:120px;border:1.5px solid var(--gold);border-radius:9px;padding:8px;text-align:center;font-size:12px;background:#FFFCF5}
+  .prod b{display:block;font-size:12.5px;color:#8a6410}
+  .plat{border:1.5px solid var(--teal);border-radius:0 0 10px 10px;background:#EAF3F1;padding:12px}
+  .plat .pl-title{font-weight:700;color:var(--teal-d);font-size:12px;text-transform:uppercase;letter-spacing:.5px;text-align:center;margin-bottom:8px}
+  .plat .svc{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .svcbox{background:#fff;border:1px solid var(--teal);border-radius:8px;padding:8px;text-align:center;font-size:11.5px}
+  .svcbox .ic{font-size:18px;display:block;margin-bottom:3px}
+  .arrowup{text-align:center;color:var(--gold);font-weight:800;font-size:18px;margin:2px 0}
+  .pay{margin-top:10px;background:#fff;border:1px dashed var(--teal);border-radius:8px;padding:10px;font-size:12px}
+  .pay b{color:var(--teal-d)}
+  .chip{font-size:10.5px;border-radius:20px;padding:1px 8px;font-weight:600;display:inline-block}
+  .now{background:#E8F5E9;color:var(--ok)}.later{background:#FFF4E0;color:#9A6700}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
+  th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:var(--soft);color:var(--teal-d)}
+  .phase{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px}
+  .pcard{flex:1;min-width:200px;border:1px solid var(--line);border-radius:9px;padding:12px;background:#FAFCFB}
+  .pcard h4{margin:0 0 6px;font-size:13px;color:var(--teal-d)}
+  ul.tight{margin:5px 0;padding-left:18px}ul.tight li{margin:2px 0;font-size:13px}
+  .pbtn{background:var(--teal);color:#fff;border:0;border-radius:8px;padding:9px 16px;font-weight:600;cursor:pointer;font-size:13px}
+  .warnbox{background:#FBF6EC;border:1px solid #EAD4AD;color:#7A5A00;border-radius:9px;padding:11px 14px;font-size:13px;margin-top:10px}
+  @media(max-width:780px){.cols{grid-template-columns:1fr}.plat .svc{grid-template-columns:repeat(2,1fr)}}
+  @media print{.pbtn{display:none}body{background:#fff}}
+</style>
+</head>
+<body>
+<div class="top"><div class="in">
+  <h1>🏛️ Architecture — แอปแยก vs Platform รวม</h1>
+  <p>ระบบเก็บเงิน + บัญชี ควรรวมหรือแยก เมื่อมีหลายแอป · Retail-Inspection-APP → multi-product · 2026-05-30</p>
+</div></div>
+
+<div class="wrap">
+
+<section>
+  <h2>เปรียบเทียบสองทาง</h2>
+  <div class="cols">
+    <div class="col bad">
+      <h3>❌ แยกกันต่อแอป</h3>
+      <div class="tagline">ทุกแอปเขียน billing/auth ของตัวเอง</div>
+      <div class="app"><span class="name">Retail Inspect</span><br>
+        <span class="dup">Auth ซ้ำ</span><span class="dup">Billing ซ้ำ</span><span class="dup">Omise/QR ซ้ำ</span><span class="dup">domain แยก</span></div>
+      <div class="app"><span class="name">App #2</span><br>
+        <span class="dup">Auth ซ้ำ</span><span class="dup">Billing ซ้ำ</span><span class="dup">Omise/QR ซ้ำ</span><span class="dup">domain แยก</span></div>
+      <div class="app"><span class="name">App #3</span><br>
+        <span class="dup">Auth ซ้ำ</span><span class="dup">Billing ซ้ำ</span><span class="dup">Omise/QR ซ้ำ</span><span class="dup">domain แยก</span></div>
+      <div style="font-size:12px;color:var(--bad);margin-top:8px">→ N เท่าของบั๊ก · ลูกค้าสมัครใหม่ทุกแอป · งง Omise บัญชีไหน</div>
+    </div>
+
+    <div class="col good">
+      <h3>✅ Platform รวม (แนะนำ)</h3>
+      <div class="tagline">billing/auth ทำครั้งเดียว ทุกแอปเรียกใช้</div>
+      <div class="domain">🌐 anvinest.com (1 domain)</div>
+      <div class="products">
+        <div class="prod"><b>Retail Inspect</b>/retail-inspect</div>
+        <div class="prod"><b>App #2</b>/app-2</div>
+        <div class="prod"><b>App #3</b>/app-3</div>
+      </div>
+      <div class="arrowup">▲ เช็ค entitlement</div>
+      <div class="plat">
+        <div class="pl-title">Platform กลาง (Builtflow)</div>
+        <div class="svc">
+          <div class="svcbox"><span class="ic">👤</span>Accounts / Auth<br><small>login เดียว</small></div>
+          <div class="svcbox"><span class="ic">🏢</span>Tenants / Orgs<br><small>custom claims</small></div>
+          <div class="svcbox"><span class="ic">💳</span>Subscriptions<br><small>plan + expiry</small></div>
+          <div class="svcbox"><span class="ic">🔌</span>Payment<br><small>QR → Omise</small></div>
+        </div>
+        <div class="pay">
+          <b>Payment layer (ตัดสินครั้งเดียว ทุกแอปได้ผลเหมือนกัน):</b><br>
+          <span class="chip now">ตอนนี้</span> Dynamic PromptPay QR (ฟรี · โอนเอง · ส่งสลิป) &nbsp;→&nbsp;
+          <span class="chip later">ทีหลัง</span> Omise webhook auto-confirm (เมื่อ manual เป็นคอขวด)
+        </div>
+      </div>
+      <div style="font-size:12px;color:var(--ok);margin-top:8px">→ DRY · login เดียวข้ามแอป · 1 บัญชี Omise/KYC · cross-sell</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>ทำไมรวม — และคุณ "มีของอยู่แล้ว"</h2>
+  <table>
+    <tr><th>มิติ</th><th>แยกต่อแอป</th><th>Platform รวม</th></tr>
+    <tr><td>Auth / บัญชี</td><td>สมัครใหม่ทุกแอป</td><td>login เดียวข้ามแอป</td></tr>
+    <tr><td>Billing logic</td><td>เขียนซ้ำ (webhook/secret/dunning ทุกแอป)</td><td>service เดียว ทำครั้งเดียว</td></tr>
+    <tr><td>บัญชี Omise / KYC</td><td>งง 1 นิติบุคคล หลายแอป</td><td>1 บัญชี ทุก product (ตรงความจริง)</td></tr>
+    <tr><td>Domain / แบรนด์</td><td>กระจัดกระจาย</td><td>1 domain + /product pages · SEO รวม</td></tr>
+    <tr><td>ต้นทุนระยะยาว</td><td>สูง (ซ้ำซ้อน × N)</td><td>ต่ำ (DRY)</td></tr>
+  </table>
+  <div class="warnbox">
+    💡 <b>คุณมี platform primitive อยู่แล้วในโค้ด:</b> <code>org_builtflow</code> + role <code>developer</code> ที่ข้าม tenant ได้ +
+    multi-tenant custom claims → สถาปัตยกรรมพร้อมต่อยอดจาก multi-<b>tenant</b> เป็น multi-<b>product</b> โดยไม่ต้องรื้อ
+  </div>
+</section>
+
+<section>
+  <h2>Path ที่แนะนำ (ไม่ over-build ตอน pre-revenue)</h2>
+  <div class="phase">
+    <div class="pcard"><h4>ตอนนี้ (แอปเดียว)</h4>
+      <ul class="tight">
+        <li>ซื้อ <b>1 domain</b> → <code>/</code> landing + <code>/pricing</code> + <code>/retail-inspect</code></li>
+        <li>ทำ <b>Dynamic PromptPay QR</b> (ฟรี) ในแอปนี้</li>
+        <li>เก็บโค้ด Omise ที่ทำไว้ (shelved)</li>
+      </ul></div>
+    <div class="pcard"><h4>ตอนทำแอป #2</h4>
+      <ul class="tight">
+        <li><b>Factor billing + auth ออกเป็น shared module</b> (อย่า copy-paste)</li>
+        <li>แอป = "product" เช็ค entitlement กับ platform</li>
+        <li>ยังใช้ Firebase เดิมได้ (แยก collection ตาม product)</li>
+      </ul></div>
+    <div class="pcard"><h4>ตอนมีรายได้จริง</h4>
+      <ul class="tight">
+        <li>เปิด Omise (1 บัญชี) ที่ payment layer → ทุกแอป auto-confirm</li>
+        <li>recurring card + dunning ที่ platform ชั้นเดียว</li>
+        <li>คิดแยก data residency / billing entity ถ้าโตข้ามประเทศ</li>
+      </ul></div>
+  </div>
+  <div class="warnbox">⚠️ <b>อย่าเพิ่งรื้อแอปนี้เป็น platform วันนี้</b> — แค่ซื้อ domain เดียวตอนนี้ + ตอนสร้างแอป #2 ให้ factor ออกมาแชร์ พอ</div>
+  <button class="pbtn" onclick="window.print()" style="margin-top:12px">🖨️ พิมพ์ / PDF</button>
+</section>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PromptPay QR — Tester</title>
+<!-- ใช้ module จริงของแอป เพื่อทดสอบโค้ดเดียวกับที่จะ ship -->
+<script src="../src/payments/promptpay.js"></script>
+<style>
+  :root{--teal:#176A61;--teal-d:#0F4E49;--gold:#B88A44;--bg:#F4F7F6;--line:#DCE6E4;--muted:#5F7570}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,"Noto Sans Thai",sans-serif;background:var(--bg);color:#11261f;line-height:1.55}
+  .top{background:linear-gradient(135deg,var(--teal-d),var(--teal));color:#fff;padding:22px}
+  .top h1{margin:0 0 4px;font-size:19px}.top p{margin:0;opacity:.9;font-size:13px}
+  .wrap{max-width:480px;margin:0 auto;padding:20px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:14px}
+  label{display:block;font-size:13px;font-weight:600;color:var(--teal-d);margin:10px 0 4px}
+  input{width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;font-size:15px}
+  button{width:100%;margin-top:14px;background:var(--teal);color:#fff;border:0;border-radius:8px;padding:13px;font-size:15px;font-weight:700;cursor:pointer}
+  .warn{background:#FBF6EC;border:1px solid #EAD4AD;color:#7A5A00;border-radius:8px;padding:11px 13px;font-size:12.5px;margin-top:10px}
+  #qr{display:flex;justify-content:center;margin:16px 0;min-height:40px}
+  #qr img,#qr canvas{border:8px solid #fff;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.1)}
+  .amt{text-align:center;font-size:20px;font-weight:800;color:var(--teal-d);margin-top:6px}
+  .pay{word-break:break-all;font-family:ui-monospace,monospace;font-size:10.5px;color:var(--muted);background:#f3f5f4;border-radius:6px;padding:8px;margin-top:10px;display:none}
+  .ok{color:#1E7D34;font-weight:700;text-align:center;margin-top:6px;font-size:13px}
+  .err{color:#C62828}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>📲 PromptPay QR — Tester</h1>
+  <p>ทดสอบว่า QR ที่แอปสร้าง สแกนแล้วยอดขึ้นถูกไหม (ใช้ <code>src/payments/promptpay.js</code> ตัวจริง)</p>
+</div>
+<div class="wrap">
+  <div class="card">
+    <label>PromptPay ID (เบอร์มือถือ / เลขบัตร ปชช.)</label>
+    <input id="ppid" inputmode="numeric" placeholder="เช่น 0812345678" autocomplete="off">
+    <label>จำนวนเงิน (บาท)</label>
+    <input id="amt" inputmode="decimal" value="590">
+    <button id="gen">สร้าง QR</button>
+    <div class="warn">⚠️ <b>ใส่เบอร์พร้อมเพย์ของตัวเอง</b> เพื่อทดสอบ — ถ้าลองโอนจริง เงินจะเข้าบัญชีคุณเอง (ปลอดภัย). อย่าใส่เบอร์คนอื่น</div>
+  </div>
+
+  <div class="card" id="result" style="display:none">
+    <div id="qr"></div>
+    <div class="amt" id="amtLabel"></div>
+    <div class="ok" id="okMsg">สแกนด้วยแอปธนาคาร — ยอดควรขึ้นอัตโนมัติ</div>
+    <div class="pay" id="payStr"></div>
+    <button id="togglePay" style="background:#eef2f1;color:var(--teal-d);margin-top:8px">ดู payload string</button>
+  </div>
+</div>
+
+<script>
+  function $(id){ return document.getElementById(id); }
+  $('gen').addEventListener('click', function(){
+    var id = ($('ppid').value || '').trim();
+    var amt = parseFloat($('amt').value || '0');
+    if(!id){ alert('กรอกเบอร์พร้อมเพย์ก่อน'); return; }
+    if(!window.PromptPayQR){ alert('โหลด promptpay.js ไม่สำเร็จ — เปิดผ่าน http://localhost ไม่ใช่ดับเบิลคลิกไฟล์'); return; }
+    var holder = $('qr');
+    $('result').style.display = 'block';
+    $('amtLabel').textContent = '฿' + (amt>0?amt.toFixed(2):'(ไม่ระบุยอด)');
+    window.PromptPayQR.render(holder, id, amt).then(function(payload){
+      $('payStr').textContent = payload;
+      $('okMsg').className = 'ok';
+      $('okMsg').textContent = 'สแกนด้วยแอปธนาคาร — ยอดควรขึ้น ฿' + (amt>0?amt.toFixed(2):'(กรอกเอง)');
+    }).catch(function(e){
+      $('okMsg').className = 'ok err';
+      $('okMsg').textContent = 'สร้าง QR ไม่สำเร็จ: ' + (e && e.message);
+    });
+  });
+  $('togglePay').addEventListener('click', function(){
+    var p = $('payStr'); p.style.display = p.style.display==='block'?'none':'block';
+  });
+</script>
+</body>
+</html>
