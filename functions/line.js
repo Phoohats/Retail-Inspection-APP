@@ -16,7 +16,7 @@ const GEMINI_API_KEY = defineSecret("GEMINI_API_KEY"); // AI fallback (Gemini Fl
 // the default menu). Never throws. Only called when no keyword matched.
 async function aiReply(userText) {
   try {
-    const key = GEMINI_API_KEY.value();
+    const key = (GEMINI_API_KEY.value() || "").trim(); // trim guards against stray newline in the stored secret
     if (!key) return null;
     const res = await fetch(
       "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(key),
@@ -48,7 +48,7 @@ async function lineReply(replyToken, messages) {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "Authorization": "Bearer " + LINE_CHANNEL_ACCESS_TOKEN.value(),
+      "Authorization": "Bearer " + LINE_CHANNEL_ACCESS_TOKEN.value().trim(),
     },
     body: JSON.stringify({ replyToken: replyToken, messages: messages.slice(0, 5) }),
   });
@@ -98,7 +98,7 @@ exports.cloudFn_lineWebhook = onRequest(
     // LINE verifies the endpoint with a POST (empty events) — must answer 200.
     const raw = req.rawBody || Buffer.from(JSON.stringify(req.body || {}));
     const sig = req.get("x-line-signature") || "";
-    if (!verify(raw, sig, LINE_CHANNEL_SECRET.value())) {
+    if (!verify(raw, sig, LINE_CHANNEL_SECRET.value().trim())) {
       res.status(401).send("bad signature");
       return;
     }
