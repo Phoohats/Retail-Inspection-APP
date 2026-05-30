@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PiChang Inspect — วิธีใช้งาน (User Guide)</title>
+<meta name="description" content="คู่มือใช้งาน PiChang Inspect ทีละขั้นตอน — เพิ่มห้อง ตรวจ บันทึก defect ตรวจซ้ำ sign-off ออก PDF report." />
+
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Barlow:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+<script>
+  tailwind.config = { theme: { extend: {
+    fontFamily: { heading: ["'Instrument Serif'", "serif"], body: ["'Barlow'", "'Sarabun'", "sans-serif"] },
+  } } };
+</script>
+
+<style>
+  html, body { background: #000; margin: 0; }
+  * { font-family: 'Barlow', 'Sarabun', sans-serif; }
+  .liquid-glass {
+    background: rgba(255,255,255,0.02); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+    border: none; box-shadow: inset 0 1px 1px rgba(255,255,255,0.1); position: relative; overflow: hidden;
+  }
+  .liquid-glass::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.4px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.15) 20%, rgba(255,255,255,0) 40%, rgba(255,255,255,0) 60%, rgba(255,255,255,0.15) 80%, rgba(255,255,255,0.45) 100%);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none;
+  }
+  /* phone frame for mobile screenshots */
+  .phone {
+    width: 100%; max-width: 280px; margin: 0 auto; padding: 10px;
+    background: linear-gradient(180deg, #1b1b1b 0%, #0c0c0c 100%);
+    border-radius: 28px; box-shadow: 0 30px 70px -25px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.06);
+  }
+  .phone img { width: 100%; display: block; border-radius: 18px; background: #fff; }
+  .shot { border-radius: 14px; overflow: hidden; box-shadow: 0 20px 50px -20px rgba(0,0,0,0.7); border: 1px solid rgba(255,255,255,0.08); }
+  .shot img { width: 100%; display: block; }
+  ::-webkit-scrollbar { width: 0; }
+</style>
+</head>
+<body class="text-white">
+
+<!-- NAV -->
+<nav class="sticky top-0 z-50 bg-black/70 backdrop-blur border-b border-white/10">
+  <div class="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
+    <a href="pichang-home.html" class="flex items-center gap-2">
+      <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg liquid-glass font-heading italic text-white text-xl leading-none">p</span>
+      <span class="font-heading italic text-xl">PiChang Inspect</span>
+    </a>
+    <div class="flex items-center gap-5 text-sm">
+      <a href="pichang-features.html" class="text-white/70 hover:text-white hidden sm:inline">Features</a>
+      <a href="pichang-promotions.html" class="text-white/70 hover:text-white hidden sm:inline">Pricing</a>
+      <a href="https://line.me/R/ti/p/@037phvik" target="_blank" rel="noopener" class="liquid-glass rounded-full px-4 py-2 font-medium" style="color:#06C755">สอบถาม → LINE</a>
+    </div>
+  </div>
+</nav>
+
+<!-- HEADER -->
+<header class="max-w-5xl mx-auto px-6 pt-16 pb-10 text-center">
+  <div class="text-white/40 text-xs tracking-[0.3em] uppercase mb-5">User Guide · วิธีใช้งาน</div>
+  <h1 class="font-heading italic text-5xl md:text-7xl leading-[1.05]">ตรวจรับห้อง<br>ครบใน 6 ขั้นตอน</h1>
+  <p class="mt-5 text-white/70 max-w-xl mx-auto text-sm md:text-base font-light">
+    คู่มือใช้งาน PiChang Inspect ตั้งแต่เพิ่มห้อง → ตรวจ → บันทึก defect → ตรวจซ้ำ → เซ็นรับมอบ → ออก PDF report พร้อม QR. ออกแบบให้ทำงานบนมือถือได้มือเดียว.
+  </p>
+  <a href="https://line.me/R/ti/p/@037phvik" target="_blank" rel="noopener" class="inline-block mt-7 liquid-glass rounded-full px-7 py-3 text-sm font-medium" style="color:#06C755">
+    ติดขัดตรงไหน? แชตถามพี่ช่างที่ LINE OA →
+  </a>
+</header>
+
+<!-- STEPS -->
+<main class="max-w-5xl mx-auto px-6 pb-24 space-y-16 md:space-y-24">
+
+  <!-- STEP 1 -->
+  <section class="grid md:grid-cols-2 gap-8 md:gap-12 items-center">
+    <div class="order-2 md:order-1">
+      <div class="font-heading italic text-white/40 text-2xl mb-2">01</div>
+      <h2 class="font-heading italic text-3xl md:text-4xl mb-4">เปิดแอป → เห็นห้องทั้งหมด</h2>
+      <ul class="space-y-2.5 text-white/75 text-sm md:text-base font-light">
+        <li>• หน้าแรกรวมทุกห้องในโครงการ พร้อม <b class="text-white">KPI</b> ด้านบน (ทั้งหมด/ผ่าน/ไม่ผ่าน/รอตรวจ)</li>
+        <li>• กรองได้ด้วย <b class="text-white">ค้นหา · โครงการ · สถานะ · ปี</b></li>
+        <li>• แต่ละโครงการมี <b class="text-white">progress bar</b> รวม + แต่ละห้องมีปุ่ม <b class="text-white">ตรวจ / แก้ไข / ลบ</b></li>
+        <li>• แถบล่าง (bottom nav): <b class="text-white">ห้อง · เพิ่ม · Dashboard · Manager</b> — เข้าถึงมือเดียว</li>
+      </ul>
+    </div>
+    <div class="order-1 md:order-2"><div class="phone"><img src="marketing/userguide/m1b-mobile-home-rooms.jpg" alt="หน้าแรก รายการห้อง" loading="lazy"></div></div>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="grid md:grid-cols-2 gap-8 md:gap-12 items-center">
+    <div><div class="phone"><img src="marketing/userguide/m1-mobile-home-top.jpg" alt="เพิ่มห้อง / KPI" loading="lazy"></div></div>
+    <div>
+      <div class="font-heading italic text-white/40 text-2xl mb-2">02</div>
+      <h2 class="font-heading italic text-3xl md:text-4xl mb-4">เพิ่มห้องที่จะตรวจ</h2>
+      <ul class="space-y-2.5 text-white/75 text-sm md:text-base font-light">
+        <li>• กดปุ่ม <b class="text-white">＋ เพิ่ม</b> ที่แถบล่าง</li>
+        <li>• กรอก <b class="text-white">หมายเลขห้อง · ประเภท · โครงการ · อาคาร · ชั้น</b></li>
+        <li>• ห้องใหม่จะถูกจัดกลุ่มตามโครงการอัตโนมัติ และขึ้นสถานะ <b class="text-white">รอตรวจ</b></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="grid md:grid-cols-2 gap-8 md:gap-12 items-center">
+    <div class="order-2 md:order-1">
+      <div class="font-heading italic text-white/40 text-2xl mb-2">03</div>
+      <h2 class="font-heading italic text-3xl md:text-4xl mb-4">กรอกข้อมูล + ตรวจตาม checklist</h2>
+      <ul class="space-y-2.5 text-white/75 text-sm md:text-base font-light">
+        <li>• เลือก <b class="text-white">Handover stage</b> (ก่อน/หลัง) และ <b class="text-white">ประเภทการตรวจ</b> (รอบแรก/ตรวจซ้ำ/final)</li>
+        <li>• ใส่ผู้ตรวจ · ผู้รับมอบ · ผู้รับเหมาแก้ · เลขมิเตอร์ไฟ/น้ำ · วันที่</li>
+        <li>• แต่ละรายการกด <b style="color:#86efac">ผ่าน</b> / <b style="color:#fca5a5">ไม่ผ่าน</b> / N/A — ถ้าไม่ผ่าน <b class="text-white">ติดรูปได้</b></li>
+        <li>• กรองรายการด้วย chip <b class="text-white">ทั้งหมด · Pending · Fail · Pass</b> + แถบ Progress ล่าง</li>
+        <li>• <b class="text-white">Auto-save</b> ทุกไม่กี่วินาที — งานไม่หายแม้ปิดหน้า</li>
+      </ul>
+    </div>
+    <div class="order-1 md:order-2"><div class="phone"><img src="marketing/userguide/m2b-mobile-inspect-checklist.jpg" alt="ฟอร์มตรวจ + checklist" loading="lazy"></div></div>
+  </section>
+
+  <!-- STEP 4 -->
+  <section class="grid md:grid-cols-2 gap-8 md:gap-12 items-center">
+    <div><div class="shot"><img src="marketing/userguide/d4-defects.jpg" alt="รายการ defect" loading="lazy"></div></div>
+    <div>
+      <div class="font-heading italic text-white/40 text-2xl mb-2">04</div>
+      <h2 class="font-heading italic text-3xl md:text-4xl mb-4">จัดการ defect + ตรวจซ้ำ</h2>
+      <ul class="space-y-2.5 text-white/75 text-sm md:text-base font-light">
+        <li>• รายการที่ไม่ผ่านจะกลายเป็น <b class="text-white">defect อัตโนมัติ</b> เมื่อส่งผล</li>
+        <li>• defect มี <b class="text-white">7 สถานะ</b>: open → assigned → in_progress → fixed → closed / rejected / accepted</li>
+        <li>• ส่งให้ <b class="text-white">ผู้รับเหมา</b> แก้ผ่าน share link + ติดรูปประกอบ</li>
+        <li>• ตรวจซ้ำรอบ 2/3: รายการที่ยังไม่ผ่านจะ <b class="text-white">carry-forward</b> มาให้อัตโนมัติ พร้อม history ครบ</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- STEP 5 -->
+  <section class="grid md:grid-cols-2 gap-8 md:gap-12 items-center">
+    <div class="order-2 md:order-1">
+      <div class="font-heading italic text-white/40 text-2xl mb-2">05</div>
+      <h2 class="font-heading italic text-3xl md:text-4xl mb-4">Sign-off 2 ฝ่าย → ออก PDF + QR</h2>
+      <ul class="space-y-2.5 text-white/75 text-sm md:text-base font-light">
+        <li>• กด <b class="text-white">Review &amp; Sign</b> → เซ็นบนจอ (ผู้ส่งมอบ + ผู้รับมอบ)</li>
+        <li>• ระบบ <b class="text-white">ล็อกเอกสาร</b> หลังเซ็น — แก้ไม่ได้ (ปลดล็อกได้เฉพาะ admin)</li>
+        <li>• ออก <b class="text-white">PDF report A4</b> พร้อมโลโก้บริษัทคุณ + ลายเซ็น 2 ฝ่าย + <b class="text-white">QR verify</b> ให้ลูกค้าสแกนตรวจสอบของจริง</li>
+        <li>• ส่ง link ให้ลูกค้าดูแบบ read-only ได้</li>
+      </ul>
+      <div class="mt-5 liquid-glass rounded-xl p-4 text-xs text-white/60">
+        📸 หน้าจอ sign-off + ตัวอย่าง PDF — ขอชมสด ๆ ได้ที่ <a href="https://line.me/R/ti/p/@037phvik" target="_blank" rel="noopener" style="color:#06C755" class="underline">LINE OA พี่ช่าง</a>
+      </div>
+    </div>
+    <div class="order-1 md:order-2"><div class="shot"><img src="marketing/userguide/d3b-dashboard-charts.jpg" alt="Dashboard charts" loading="lazy"></div></div>
+  </section>
+
+  <!-- STEP 6 -->
+  <section class="grid md:grid-cols-2 gap-8 md:gap-12 items-center">
+    <div><div class="shot"><img src="marketing/userguide/d3-dashboard.jpg" alt="Dashboard KPI" loading="lazy"></div></div>
+    <div>
+      <div class="font-heading italic text-white/40 text-2xl mb-2">06</div>
+      <h2 class="font-heading italic text-3xl md:text-4xl mb-4">ดูภาพรวมที่ Dashboard / Manager</h2>
+      <ul class="space-y-2.5 text-white/75 text-sm md:text-base font-light">
+        <li>• <b class="text-white">Dashboard</b>: KPI ห้อง/ผ่าน/ไม่ผ่าน/รอ + กราฟตามโครงการ + defect ค้าง</li>
+        <li>• กรอง before/after แยกได้ · export Excel / PDF</li>
+        <li>• <b class="text-white">Manager</b> (แผน Enterprise): จัดการผู้ใช้ · กำหนดสิทธิ์ · audit log · override/waive defect</li>
+      </ul>
+    </div>
+  </section>
+
+</main>
+
+<!-- FINAL CTA -->
+<section class="bg-black border-t border-white/10 py-20 px-6 text-center">
+  <h2 class="font-heading italic text-4xl md:text-5xl mb-4">พร้อมเริ่มตรวจห้องแรกหรือยัง?</h2>
+  <p class="text-white/70 mb-8 text-sm md:text-base font-light">ทดลองฟรี 30 วัน · ไม่ต้องใส่บัตร · ถามขั้นตอนเพิ่มได้ที่ LINE</p>
+  <div class="flex items-center justify-center gap-4 flex-wrap">
+    <a href="pichang-promotions.html#plans" class="liquid-glass rounded-full px-8 py-3 text-sm font-medium bg-white/5">เลือกแผน</a>
+    <a href="https://line.me/R/ti/p/@037phvik" target="_blank" rel="noopener" class="liquid-glass rounded-full px-8 py-3 text-sm font-medium" style="color:#06C755">วิธีใช้ / สอบถาม → LINE OA</a>
+  </div>
+  <div class="mt-12 text-xs text-white/40 font-heading italic">PiChang Inspect · by BuildFlow</div>
+</section>
+
+</body>
+</html>
