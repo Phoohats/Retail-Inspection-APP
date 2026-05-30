@@ -48,6 +48,16 @@
     developer: false
   };
 
+  // ── Line icons (inline SVG) for the auth button ───────────
+  const ICON_KEY  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 21 2M16 7l3 3M14 9l3 3"/></svg>';
+  const ICON_USER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
+  // Escape user-controlled text (email) before innerHTML — XSS guard.
+  function _escHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+
   // ── UI injection ──────────────────────────────────────────
   function injectButton() {
     const right = document.querySelector('.header-right');
@@ -57,7 +67,7 @@
     btn.type = 'button';
     btn.className = 'btn btn-white btn-sm';
     btn.style.marginLeft = '6px';
-    btn.textContent = '🔑 Sign In';
+    btn.innerHTML = ICON_KEY + 'Sign In';
     btn.onclick = handleClick;
     right.appendChild(btn);
   }
@@ -67,11 +77,12 @@
     if (!btn) return;
     const u = window.__anvAuth;
     if (u.user) {
-      btn.textContent = '👤 ' + (u.email || u.user.uid).split('@')[0]
+      const name = (u.email || u.user.uid).split('@')[0]
         + (u.role ? ' (' + u.role + ')' : '');
+      btn.innerHTML = ICON_USER + _escHtml(name);
       btn.title = 'Sign out: ' + (u.email || u.user.uid);
     } else {
-      btn.textContent = '🔑 Sign In';
+      btn.innerHTML = ICON_KEY + 'Sign In';
       btn.title = 'เข้าสู่ระบบเพื่อใช้งาน';
     }
   }
