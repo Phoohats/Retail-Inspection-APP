@@ -10,6 +10,9 @@
 (function (root) {
   'use strict';
 
+  // PiChang square mark for the QR center badge (branded QR).
+  var MARK_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIwAAACMCAMAAACZHrEMAAAAwFBMVEXXsExemJnl0ZvfwXIaLEuSmqklU2ISGzqmxMZea4KttMDOoC7u48E2f4A9gYOXwb9RVGz9/f0DFDgTJkgADTMmdXYOIUQKHUHo8PBzfJB7hZfk5+palJU0e3xLWXJtfJAAByzS1txqd4vY3OHTpzk4RmIqOFZXYnqbo7GTnKvHzNTt7vFGUmyCipykqraIkaG0usRRXXWpsb369ehETGbL0djMnSZjbYS7wcr17tgjME7YtVtxe47b4uUwPlzPoTDiqrmJAAADX0lEQVR42u3a6W7iMBAAYOi992bs2EBKNiYkUI4EKBTo+f5vtWOXllCo1D9ru6uJ1EpBkfg0PjKeoRZ4dNUIQxjCEIYwhCEMYQhDGMIQhjCE+VSYhkeYSRb5ghl2AHzBfM25ZH5gIgwLk9ILTHELQgjpwzA9fAG8pBTCPaZ/AhiUBP85x6Q9nC2IiWcMXGOuGJeCcXYVpMzx0h7EOFcA+HQRBIo5HaZGyYAxwdmpvlNu50wrwfUMspcGHmA6HIcon23uFAOXm16Ts2T++v3K7QT+g5hm4A+G328xIJhjTLP6rpTeYOq/ZrnT1VTFXJ7VFw7Tzg7sYMKwHngTmfBnu+HLnLkM2z98wrQJ8w4mJAxhCEOY/xSTDkwO7AVmwjq+YNKlTFqeDFORcwZjLzApVmOk0JFxP0wFVmMEg3M8SLbALSbFsgOeryFWB5Z2aBeD1RjBWILVGLPPJA4xShep8BAbp4c3PZuYK12Nwb+++x0Ya3dSh2VTjdlUIdxEps90pZdvwxI4W9q4iCQTkFTC4g7TSnCA4PZ0760NLjCAmOnD/vE26bjBZIfi9bt0g4n3D/5sUmm+OcbMVPXOMUYnWcobTAM/LzzBDDLAvWcZ+YDRm7JETj5xjhkuTUMF+zsAZrOpu8PoIRKS56avAtkqCC7aoSMMDpHEuPQaKuMm9cP8/KEeRg4w2E+XeozMK3xsmqUQYxH4wkFkzBAJng+eb1d5omfOJhe1jOnreSJhGe102HGoepFtjB6ivTjMMDiYBuZDu5hFxrH9xx8Huw9EmKsLS/2mVww2r7GJnUyHh3vKNjHDjjRJeXnwIDOy1G96xqgsQQzkq3eeKu1hppPnA8Lo5RtXzVY5LJotM5XXZs1bWk1CL16Jc/S+knXCuZon/ExvdbWjILC3z0j9mxQ4KbYfjrFDmuJEMcnx3c3x2hpGSL277KzoMbDbaAow15G563bfCc6/OarIN1tstFAqiJQyB7u7p2735tgSRr+j35zhink8jcajkclmvn/r4nVtKzJssndsApwznD+aHfDoxhZmvC3K7GLUiL+c7rTGTmQqx9htgjUf6WGKXxb78VPNCqYsP/DQdc1OZD52rWseYYI1/R6YMIQhDGEIQxjCEIYwhCEMYQhDGMIQhjCfB/MX7zs/V13glp0AAAAASUVORK5CYII=';
+
   // TLV field: 2-char id + 2-digit length + value.
   function _f(id, value) {
     value = String(value);
@@ -67,8 +70,21 @@
     return _loadLib().then(function () {
       if (!targetEl) return payload;
       targetEl.innerHTML = '';
+      targetEl.style.position = 'relative';
+      targetEl.style.display = 'inline-block';
       // eslint-disable-next-line no-undef
-      new QRCode(targetEl, { text: payload, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+      new QRCode(targetEl, { text: payload, width: 240, height: 240,
+        colorDark: '#0D1D3D', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.H });
+      // Center PiChang brand badge (QR uses H-level ECC so it still scans).
+      var badge = document.createElement('div');
+      badge.style.cssText = 'position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);'
+        + 'width:56px;height:56px;background:#fff;border-radius:13px;display:flex;'
+        + 'align-items:center;justify-content:center;box-shadow:0 1px 5px rgba(0,0,0,.18)';
+      var im = document.createElement('img');
+      im.src = MARK_DATA_URL; im.alt = 'PiChang';
+      im.style.cssText = 'width:44px;height:44px;object-fit:contain';
+      badge.appendChild(im);
+      targetEl.appendChild(badge);
       return payload;
     });
   }
