@@ -145,11 +145,13 @@ const SERVICES = [
     video: "https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260314_131748_f2ca2a28-fed7-44c8-b9a9-bd9acdd5ec31.mp4",
     tag: "Inspect", title: "Multi-Round Inspection",
     desc: "Inspect on mobile, log defects with photos, and re-check across rounds. Failed items carry forward automatically with full history on every unit.",
+    link: "pichang-howto.html",
   },
   {
     video: "https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260324_151826_c7218672-6e92-402c-9e45-f1e0f454bdc4.mp4",
     tag: "Report", title: "Signed PDF + QR Verify",
     desc: "Two-party digital signatures and a QR verify stamp, exported as a branded A4 report with your company logo in a single tap.",
+    link: "pichang-userguide.html",
   },
 ];
 
@@ -165,7 +167,7 @@ function ServicesSection() {
         </motion.div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
           {SERVICES.map((s, i) => (
-            <motion.div key={s.title} className="liquid-glass rounded-3xl overflow-hidden group"
+            <motion.a key={s.title} href={s.link} aria-label={s.title + " — ดูวิธีใช้งาน"} className="block liquid-glass rounded-3xl overflow-hidden group focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
               initial={{ opacity: 0, y: 50 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-100px" }} transition={{ duration: 0.8, delay: i * 0.15 }}>
               <div className="relative aspect-video overflow-hidden">
                 <video className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" src={s.video} muted autoPlay loop playsInline preload="auto" />
@@ -174,12 +176,12 @@ function ServicesSection() {
               <div className="p-6 md:p-8">
                 <div className="flex items-center justify-between mb-3">
                   <span className="uppercase tracking-widest text-white/40 text-xs">{s.tag}</span>
-                  <span className="liquid-glass rounded-full p-2 inline-flex"><ArrowUpRight className="h-4 w-4 text-white" /></span>
+                  <span className="liquid-glass rounded-full p-2 inline-flex transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"><ArrowUpRight className="h-4 w-4 text-white" /></span>
                 </div>
                 <h3 className="text-white text-xl md:text-2xl mb-3 tracking-tight" style={{ fontFamily: "'Instrument Serif', serif" }}>{s.title}</h3>
                 <p className="text-white/50 text-sm leading-relaxed font-body font-light">{s.desc}</p>
               </div>
-            </motion.div>
+            </motion.a>
           ))}
         </div>
       </div>
