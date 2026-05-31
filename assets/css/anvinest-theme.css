@@ -114,28 +114,49 @@ body {
 /* ── Header right-side buttons ─────────────────────────────── */
 .header .header-right .btn,
 .header-right .btn.btn-white {
-  background: rgba(255,255,255,.10) !important;
-  border: 1px solid rgba(255,255,255,.18) !important;
+  background:
+    linear-gradient(145deg, rgba(255,255,255,.30), rgba(255,255,255,.12) 52%, rgba(255,255,255,.20)) !important;
+  border: 1px solid rgba(255,255,255,.42) !important;
   color: #fff !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.34),
+    inset 0 -1px 0 rgba(15,78,73,.22),
+    0 10px 28px rgba(4,21,31,.18) !important;
+  text-shadow: 0 1px 1px rgba(0,0,0,.18);
+  transition: background .16s ease, border-color .16s ease, box-shadow .16s ease, transform .16s ease;
 }
-.header-right .btn.btn-white:hover {
-  background: rgba(255,255,255,.20) !important;
+.header-right .btn.btn-white:hover,
+.header-right .btn.btn-white:focus-visible {
+  background:
+    linear-gradient(145deg, rgba(255,255,255,.40), rgba(255,255,255,.18) 54%, rgba(255,255,255,.26)) !important;
+  border-color: rgba(255,255,255,.64) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.50),
+    inset 0 -1px 0 rgba(15,78,73,.18),
+    0 14px 34px rgba(4,21,31,.24) !important;
+  transform: translateY(-1px);
+  outline: none;
 }
 .header-right .btn.btn-success {
   background: var(--anv-gold) !important;
   border-color: var(--anv-gold) !important;
   color: #fff !important;
   box-shadow: 0 4px 12px rgba(184,138,68,.30) !important;
+  text-shadow: none;
 }
 .header-right .btn.btn-primary {
   background: #fff !important;
   border-color: #fff !important;
   color: var(--anv-brand-2) !important;
+  box-shadow: 0 8px 22px rgba(4,21,31,.16) !important;
+  text-shadow: none;
 }
 .header-right .btn.btn-warning {
   background: #fef3c7 !important;
   border-color: transparent !important;
   color: #92400e !important;
+  box-shadow: 0 6px 18px rgba(146,64,14,.16) !important;
+  text-shadow: none;
 }
 
 /* ── KPI cards — teal accent ──────────────────────────────── */
@@ -708,14 +729,21 @@ body {
   bottom: 0;
   width: 280px;
   max-width: 86vw;
-  background: var(--anv-brand-2);
+  background:
+    radial-gradient(circle at 18% 4%, rgba(255,255,255,.18), transparent 28%),
+    linear-gradient(165deg, rgba(255,255,255,.10), rgba(255,255,255,0) 38%),
+    linear-gradient(180deg, var(--anv-brand-2), #092f38 100%);
   color: #fff;
   z-index: 1000;
   transform: translateX(-100%);
   transition: transform .25s ease;
   display: flex;
   flex-direction: column;
-  box-shadow: 6px 0 24px rgba(15, 78, 73, .25);
+  box-shadow:
+    inset -1px 0 0 rgba(255,255,255,.16),
+    inset 1px 0 0 rgba(255,255,255,.10),
+    10px 0 36px rgba(4, 21, 31, .28);
+  border-right: 1px solid rgba(255,255,255,.18);
   overscroll-behavior: contain;
   overflow-y: auto;
   /* Respect iOS safe area on phones with notch */
@@ -735,7 +763,8 @@ body {
   align-items: flex-start;
   gap: 4px;
   padding: 22px 18px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, .10);
+  border-bottom: 1px solid rgba(255, 255, 255, .18);
+  background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,0));
 }
 /* 2026-05-20: reshaped to host the wordmark SVG (aspect ~3.3:1).
    Was a 44×44 square containing an arch glyph; now a wider pill that
@@ -804,27 +833,49 @@ body {
   gap: 2px;
 }
 .anv-nav-item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border-radius: 8px;
-  color: rgba(255, 255, 255, .78);
+  border-radius: 12px;
+  color: rgba(255, 255, 255, .86);
   text-decoration: none;
   min-height: 48px;
   font-family: inherit;
   font-size: 14px;
   cursor: pointer;
-  transition: background .12s, color .12s;
+  border: 1px solid transparent;
+  transition: background .14s ease, color .14s ease, border-color .14s ease, box-shadow .14s ease, transform .14s ease;
 }
 .anv-nav-item:hover {
-  background: rgba(255, 255, 255, .08);
+  background: linear-gradient(145deg, rgba(255,255,255,.18), rgba(255,255,255,.08));
+  border-color: rgba(255,255,255,.22);
   color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18);
+  transform: translateX(1px);
 }
 .anv-nav-item.active {
-  background: rgba(255, 255, 255, .14);
+  background:
+    linear-gradient(145deg, rgba(255,255,255,.26), rgba(255,255,255,.11)),
+    linear-gradient(90deg, rgba(212,175,55,.24), rgba(212,175,55,0));
+  border-color: rgba(255,255,255,.32);
   color: #fff;
   font-weight: 700;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.30),
+    0 10px 24px rgba(4,21,31,.18);
+}
+.anv-nav-item.active::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 11px;
+  bottom: 11px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--anv-gold);
+  box-shadow: 0 0 12px rgba(212,175,55,.55);
 }
 .anv-nav-item.active .anv-nav-label { font-weight: 700; }
 .anv-nav-item.disabled {
@@ -897,8 +948,10 @@ body.anv-drawer-open {
   /* Pin the drawer permanently as a sidebar */
   .anv-drawer {
     transform: none !important;
-    box-shadow: none;
-    border-right: 1px solid rgba(255, 255, 255, .06);
+    box-shadow:
+      inset -1px 0 0 rgba(255,255,255,.16),
+      10px 0 34px rgba(4,21,31,.16);
+    border-right: 1px solid rgba(255, 255, 255, .18);
     width: 240px;
     max-width: 240px;
   }

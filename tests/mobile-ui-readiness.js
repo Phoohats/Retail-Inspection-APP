@@ -20,6 +20,7 @@ function assert(name, condition, detail) {
 const base = read('assets/css/base.css');
 const components = read('assets/css/components.css');
 const pichangTheme = read('assets/css/pichang-theme.css');
+const anvinestTheme = read('assets/css/anvinest-theme.css');
 const index = read('index.html');
 const inspect = read('inspect.html');
 const dashboard = read('dashboard.html');
@@ -41,6 +42,22 @@ assert('mobile platform credit is anchored in lower safe area and does not block
     && pichangTheme.includes('pointer-events: none')
     && !pichangTheme.includes('margin-bottom: 64px'),
   'PiChang platform credit should live near the mobile safe area, not above the bottom nav');
+
+assert('header buttons use faux liquid glass contrast',
+  anvinestTheme.includes('.header-right .btn.btn-white')
+    && anvinestTheme.includes('linear-gradient(145deg, rgba(255,255,255,.30)')
+    && anvinestTheme.includes('border: 1px solid rgba(255,255,255,.42) !important')
+    && anvinestTheme.includes('inset 0 1px 0 rgba(255,255,255,.34)')
+    && anvinestTheme.includes('text-shadow: 0 1px 1px rgba(0,0,0,.18)'),
+  'header ghost buttons need a visible faux-glass fill, border, highlight, and text contrast');
+
+assert('sidebar uses faux liquid glass active states',
+  anvinestTheme.includes('.anv-drawer')
+    && anvinestTheme.includes('radial-gradient(circle at 18% 4%, rgba(255,255,255,.18)')
+    && anvinestTheme.includes('.anv-nav-item.active::before')
+    && anvinestTheme.includes('box-shadow: 0 0 12px rgba(212,175,55,.55)')
+    && anvinestTheme.includes('border-color: rgba(255,255,255,.32)'),
+  'drawer/sidebar should have glass depth, clearer active state, and a gold active rail');
 
 assert('index has mobile filter layout', index.includes('.filter-bar .filter-group') && index.includes('min-width: 100%'), 'index filter mobile layout missing');
 assert('index confirm dialog adapts for mobile',
