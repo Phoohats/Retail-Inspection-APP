@@ -683,6 +683,7 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
 <script src="src/data/firestore-finals.js?v=20260531-authfix-r1"></script>
 <script src="src/data/round-lifecycle.js?v=20260531-authfix-r1"></script>
 <script src="src/data/defect-lifecycle.js?v=20260531-authfix-r1"></script>
+<script src="src/data/defect-instances.js?v=20260531-authfix-r1"></script>
 <script src="src/data/storage.js?v=20260531-authfix-r1"></script>
 <script src="src/data/checklist-template.js?v=20260531-authfix-r1"></script>
 <script src="src/print/pdfFonts.js?v=20260531-authfix-r1"></script>
@@ -1318,6 +1319,74 @@ function setNote(itemId, note) {
   const item = findItem(itemId);
   if (!item) return;
   item.note = note;
+  autoSaveDraft();
+}
+
+// ── Defect sub-instance handlers (extra points #2,#3…) ──
+function addDefectPoint(itemId) {
+  if (!_isInspectionEditable()) return _refuseEditWithToast();
+  const item = findItem(itemId);
+  if (!item) return;
+  if (!Array.isArray(item.instances)) item.instances = [];
+  item.instances.push(makeInstance((inspection && inspection.id) || 'insp', item.id, (inspection && inspection.round) || 1, item.instances, { note: '', result: 'fail' }));
+  renderChecklist(activeCatId);
+  autoSaveDraft();
+}
+function setDefectPointNote(itemId, instId, note) {
+  if (!_isInspectionEditable()) return _refuseEditWithToast();
+  const item = findItem(itemId);
+  if (!item || !Array.isArray(item.instances)) return;
+  const inst = item.instances.find(function (x) { return x.id === instId; });
+  if (inst) { inst.note = note; autoSaveDraft(); }
+}
+function setDefectPointResult(itemId, instId, result) {
+  if (!_isInspectionEditable()) return _refuseEditWithToast();
+  const item = findItem(itemId);
+  if (!item || !Array.isArray(item.instances)) return;
+  const inst = item.instances.find(function (x) { return x.id === instId; });
+  if (inst) { inst.result = result; autoSaveDraft(); }
+}
+function removeDefectPoint(itemId, instId) {
+  if (!_isInspectionEditable()) return _refuseEditWithToast();
+  const item = findItem(itemId);
+  if (!item || !Array.isArray(item.instances)) return;
+  const idx = item.instances.findIndex(function (x) { return x.id === instId; });
+  if (idx < 0) return;
+  const stamp = (typeof _serverOrIso === 'function') ? _serverOrIso() : new Date().toISOString();
+  item.instances[idx] = softRemoveInstance(item.instances[idx], stamp);
+  renderChecklist(activeCatId);
+  autoSaveDraft();
+  _showDefectUndo(itemId, instId);
+}
+// Dynamic 6-second undo bar (soft-delete is permanent-but-hidden = audit kept).
+var _dpUndoTimer = null, _dpUndoCountTimer = null;
+function _showDefectUndo(itemId, instId) {
+  var bar = document.getElementById('dpUndoBar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'dpUndoBar';
+    bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:18px;background:#1e293b;color:#fff;border-radius:12px;padding:12px 16px;display:flex;align-items:center;gap:16px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.25);z-index:9999;min-width:260px';
+    document.body.appendChild(bar);
+  }
+  var secs = Math.round((window.DEFECT_UNDO_MS || 6000) / 1000);
+  bar.innerHTML = '<span>🗑️ ลบจุดแล้ว</span><button type="button" id="dpUndoBtn" style="background:transparent;color:#7dd3fc;border:0;font-weight:700;font-size:14px;cursor:pointer">เลิกทำ (<span id="dpUndoCount">' + secs + '</span>)</button>';
+  bar.style.display = 'flex';
+  var btn = document.getElementById('dpUndoBtn');
+  if (btn) btn.onclick = function () { _undoDefectPoint(itemId, instId); };
+  clearInterval(_dpUndoCountTimer);
+  _dpUndoCountTimer = setInterval(function () { secs--; var c = document.getElementById('dpUndoCount'); if (c) c.textContent = Math.max(0, secs); if (secs <= 0) clearInterval(_dpUndoCountTimer); }, 1000);
+  clearTimeout(_dpUndoTimer);
+  _dpUndoTimer = setTimeout(function () { if (bar) bar.style.display = 'none'; }, window.DEFECT_UNDO_MS || 6000);
+}
+function _undoDefectPoint(itemId, instId) {
+  const item = findItem(itemId);
+  if (item && Array.isArray(item.instances)) {
+    const idx = item.instances.findIndex(function (x) { return x.id === instId; });
+    if (idx >= 0) item.instances[idx] = undoRemoveInstance(item.instances[idx]);
+  }
+  clearTimeout(_dpUndoTimer); clearInterval(_dpUndoCountTimer);
+  var bar = document.getElementById('dpUndoBar'); if (bar) bar.style.display = 'none';
+  renderChecklist(activeCatId);
   autoSaveDraft();
 }
 
@@ -2319,8 +2388,35 @@ function renderItem(item) {
         <div class="photo-grid" id="photos-${item.id}">${renderPhotoGrid(item)}</div>
         <input type="file" id="cam-${item.id}" accept="image/*" capture="environment" style="display:none" ${disAttr} onchange="handlePhoto('${item.id}', this)">
         <input type="file" id="file-${item.id}" accept="image/*" multiple style="display:none" ${disAttr} onchange="handlePhoto('${item.id}', this)">
+        ${result === 'fail' ? renderDefectPoints(item) : ''}
       </div>
     </div>`;
+}
+
+// ── Defect sub-instances ("จุดเพิ่มเติม") — Hybrid Model B, additive.
+// The item's own note/photo = point #1; instances[] = extra points #2,#3…
+// Each instance is a full sub-defect (own note/status) → becomes its own
+// defect doc on submit (Step 3). Soft-delete + 6s undo (kept for audit).
+function renderDefectPoints(item) {
+  var locked = !_isInspectionEditable();
+  var dis = locked ? 'disabled' : '';
+  var insts = (typeof visibleInstances === 'function') ? visibleInstances(item.instances || []) : (item.instances || []);
+  var opts = [['fail', 'ไม่ผ่าน'], ['fixed_pending_recheck', 'รอตรวจซ้ำ'], ['closed', 'ปิดเรื่อง']];
+  var rows = insts.map(function (inst, i) {
+    var sel = opts.map(function (o) { return '<option value="' + o[0] + '"' + (((inst.result || 'fail') === o[0]) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('');
+    var rm = locked ? '' : '<button type="button" style="margin-left:auto;color:#dc2626;font-size:12px;border:1px solid #fca5a5;border-radius:7px;padding:4px 10px;background:#fff" onclick="removeDefectPoint(\'' + item.id + '\',\'' + inst.id + '\')">✕ ลบจุด</button>';
+    return '<div style="background:#fafbfc;border:1px solid #eef2f4;border-radius:10px;padding:10px;margin-top:8px">' +
+        '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">' +
+          '<span style="font-weight:800;color:#0F4E49;font-size:13px">จุดที่ ' + (i + 2) + '</span>' +
+          '<select class="form-select" style="width:auto;font-size:12px;padding:4px 8px" ' + dis + ' onchange="setDefectPointResult(\'' + item.id + '\',\'' + inst.id + '\',this.value)">' + sel + '</select>' +
+          rm +
+        '</div>' +
+        '<textarea class="form-textarea" style="min-height:44px" placeholder="รายละเอียดจุดนี้..." ' + dis + ' oninput="setDefectPointNote(\'' + item.id + '\',\'' + inst.id + '\',this.value)">' + escapeHtml(inst.note || '') + '</textarea>' +
+      '</div>';
+  }).join('');
+  var addBtn = locked ? '' : '<button type="button" style="margin-top:10px;font-size:13px;color:#0F4E49;border:1px dashed #0F4E49;border-radius:9px;padding:7px 13px;background:#f0faf8" onclick="addDefectPoint(\'' + item.id + '\')">＋ เพิ่มจุด (จุดที่ ' + (insts.length + 2) + ')</button>';
+  var hint = insts.length ? '<div style="font-size:11px;color:#94a3b8;margin-top:10px">จุดที่ 1 = รายละเอียด/รูปด้านบน · จุดเพิ่มเติมแยกแต่ละจุด (รูปต่อจุด = เร็วๆ นี้)</div>' : '';
+  return '<div class="defect-points" style="margin-top:10px;border-top:1px dashed #e2e8f0;padding-top:10px">' + hint + rows + addBtn + '</div>';
 }
 
 function renderPhotoGrid(item) {
