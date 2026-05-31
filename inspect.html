@@ -1237,6 +1237,7 @@ function populateMeta() {
 }
 
 function collectMeta() {
+  if (!inspection) return; // no loaded inspection (Unit not found) — don't throw on null
   inspection.handoverStage = document.getElementById('metaHandoverStage').value;
   inspection.inspectionType = document.getElementById('metaInspectionType').value;
   inspection.inspectedBy = document.getElementById('metaInspector').value.trim();
@@ -2246,6 +2247,14 @@ function _updateChipCounts() {
 }
 
 function renderChecklist(catId) {
+  if (!inspection || !Array.isArray(inspection.items)) {
+    // No loaded inspection (e.g. "Unit not found") — degrade gracefully
+    // instead of throwing on inspection.items. Was an uncaught TypeError
+    // when the user typed in the search box after a failed unit load.
+    var _area = document.getElementById('checklistArea');
+    if (_area) _area.innerHTML = '<div class="empty-msg" style="padding:24px;text-align:center;color:var(--text-muted)">ยังไม่มีข้อมูลการตรวจ — โหลดห้องไม่สำเร็จ ลองกลับหน้าห้องแล้วเปิดใหม่</div>';
+    return;
+  }
   catId = catId || activeCatId; // default to current tab
   // Update chip counts (across all items, not just current category)
   _updateChipCounts();
