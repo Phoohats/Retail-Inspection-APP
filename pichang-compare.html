@@ -58,7 +58,7 @@
 <div id="root"></div>
 
 <script type="text/babel" data-presets="react">
-const { useRef } = React;
+const { useRef, useState } = React;
 const FM = window.Motion || window.FramerMotion || {};
 const motion = FM.motion;
 const useInView = FM.useInView;
@@ -147,10 +147,11 @@ function ScrollRevealText({ text, className, style }) {
 
 /* ── Navbar (PiChang links, prompt's hanging-pill style) ── */
 function Navbar() {
+  const [open, setOpen] = useState(false);
   const items = [["Home", "pichang-home.html"], ["Features", "pichang-features.html"], ["Pricing", "pichang-promotions.html"], ["About", "pichang-about.html"]];
   return (
     <div className="absolute top-0 left-1/2 -translate-x-1/2 z-20 bg-black rounded-b-2xl md:rounded-b-3xl px-4 py-2 md:px-8">
-      <div className="flex items-center gap-3 sm:gap-6 md:gap-12 lg:gap-14">
+      <div className="hidden lg:flex items-center gap-3 sm:gap-6 md:gap-12 lg:gap-14">
         {items.map(([label, href]) => (
           <a key={label} href={href} className="text-[10px] sm:text-xs md:text-sm transition-colors"
             style={{ color: "rgba(225,224,204,0.8)" }}
@@ -160,6 +161,24 @@ function Navbar() {
           </a>
         ))}
       </div>
+        <button type="button" aria-label="Open menu" aria-expanded={open} onClick={() => setOpen(!open)} className="lg:hidden liquid-glass rounded-full w-12 h-12 flex items-center justify-center">
+          <span className="relative block w-5 h-4">
+            <span className="absolute left-0 w-5 h-0.5 bg-white transition-all duration-200" style={{ top: open ? "7px" : "1px", transform: open ? "rotate(45deg)" : "none" }} />
+            <span className="absolute left-0 top-[7px] w-5 h-0.5 bg-white transition-opacity duration-200" style={{ opacity: open ? 0 : 1 }} />
+            <span className="absolute left-0 w-5 h-0.5 bg-white transition-all duration-200" style={{ top: open ? "7px" : "13px", transform: open ? "rotate(-45deg)" : "none" }} />
+          </span>
+        </button>
+      {open && (
+        <div className="lg:hidden mt-3 bg-black rounded-2xl p-3 flex flex-col gap-1">
+          {items.map(([label, href]) => (
+            <a key={label} href={href} onClick={() => setOpen(false)}
+              className="px-4 py-3 text-base font-medium rounded-2xl transition-colors hover:bg-white/5"
+              style={{ color: "rgba(225,224,204,0.8)" }}>
+              {label}
+            </a>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

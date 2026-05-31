@@ -93,9 +93,24 @@
           </div>
         </div>
         <div class="flex items-center gap-4">
-          <a href="pichang-promotions.html#plans" class="text-white text-sm font-medium hover:text-white/80 transition-colors">Sign Up</a>
-          <a href="/?utm_source=home&utm_campaign=login" class="liquid-glass rounded-full px-6 py-2 text-white text-sm font-medium hover:bg-white/5 transition-colors">Login</a>
+          <a href="pichang-promotions.html#plans" class="hidden md:inline text-white text-sm font-medium hover:text-white/80 transition-colors">Sign Up</a>
+          <a href="/?utm_source=home&utm_campaign=login" class="hidden md:inline liquid-glass rounded-full px-6 py-2 text-white text-sm font-medium hover:bg-white/5 transition-colors">Login</a>
+          <!-- Mobile hamburger (mobile only) -->
+          <button id="navToggle" type="button" aria-label="Open menu" aria-controls="navMenu" class="md:hidden liquid-glass rounded-full p-3 flex flex-col items-center justify-center gap-1.5 text-white">
+            <span class="block w-5 h-0.5 bg-white rounded-full"></span>
+            <span class="block w-5 h-0.5 bg-white rounded-full"></span>
+            <span class="block w-5 h-0.5 bg-white rounded-full"></span>
+          </button>
         </div>
+      </div>
+
+      <!-- Mobile dropdown menu (mobile only) -->
+      <div id="navMenu" class="md:hidden liquid-glass rounded-3xl mt-3 px-6 py-5 max-w-5xl mx-auto flex-col gap-4" style="display:none">
+        <a href="pichang-features.html" class="text-white/80 hover:text-white transition-colors text-sm font-medium">Features</a>
+        <a href="pichang-promotions.html" class="text-white/80 hover:text-white transition-colors text-sm font-medium">Pricing</a>
+        <a href="pichang-about.html" class="text-white/80 hover:text-white transition-colors text-sm font-medium">About</a>
+        <a href="pichang-promotions.html#plans" class="text-white hover:text-white/80 transition-colors text-sm font-medium">Sign Up</a>
+        <a href="/?utm_source=home&utm_campaign=login" class="text-white hover:text-white/80 transition-colors text-sm font-medium">Login</a>
       </div>
     </nav>
 
@@ -205,6 +220,17 @@ document.getElementById("emailForm").addEventListener("submit", function (e) {
   if (email) url = "pichang-promotions.html?email=" + encodeURIComponent(email) + "#plans";
   window.location.href = url;
 });
+</script>
+
+<script>
+/* Mobile hamburger nav toggle (vanilla) */
+(function(){
+  var b=document.getElementById('navToggle'), m=document.getElementById('navMenu');
+  if(b&&m){
+    b.addEventListener('click',function(){ m.style.display = (m.style.display==='none'||!m.style.display) ? 'flex' : 'none'; });
+    m.querySelectorAll('a').forEach(function(a){ a.addEventListener('click',function(){ m.style.display='none'; }); });
+  }
+})();
 </script>
 </body>
 </html>

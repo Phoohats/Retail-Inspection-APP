@@ -183,6 +183,7 @@ const blurUp = (delay) => ({
 
 /* ── Navbar ── */
 function Navbar() {
+  const [open, setOpen] = useState(false);
   return (
     <nav className="fixed top-4 left-0 right-0 z-50 px-8 lg:px-16">
       <div className="flex items-center justify-between">
@@ -198,8 +199,23 @@ function Navbar() {
             Choose a plan <ArrowUpRight className="h-4 w-4" />
           </a>
         </div>
-        <div className="w-12 h-12" aria-hidden="true" />
+        <button type="button" aria-label="Open menu" aria-expanded={open} onClick={() => setOpen(!open)} className="lg:hidden liquid-glass rounded-full w-12 h-12 flex items-center justify-center">
+          <span className="relative block w-5 h-4">
+            <span className="absolute left-0 w-5 h-0.5 bg-white transition-all duration-200" style={{ top: open ? "7px" : "1px", transform: open ? "rotate(45deg)" : "none" }} />
+            <span className="absolute left-0 top-[7px] w-5 h-0.5 bg-white transition-opacity duration-200" style={{ opacity: open ? 0 : 1 }} />
+            <span className="absolute left-0 w-5 h-0.5 bg-white transition-all duration-200" style={{ top: open ? "7px" : "13px", transform: open ? "rotate(-45deg)" : "none" }} />
+          </span>
+        </button>
       </div>
+      {open && (
+        <div className="lg:hidden mt-3 liquid-glass-strong rounded-[1.5rem] p-3 flex flex-col gap-1">
+          <a href="pichang-home.html" onClick={() => setOpen(false)} className="px-4 py-3 text-base font-medium text-white/90 font-body hover:bg-white/5 rounded-2xl transition-colors">Home</a>
+          <a href="#plans" onClick={() => setOpen(false)} className="px-4 py-3 text-base font-medium text-white/90 font-body hover:bg-white/5 rounded-2xl transition-colors">Plans</a>
+          <a href="pichang-compare.html" onClick={() => setOpen(false)} className="px-4 py-3 text-base font-medium text-white/90 font-body hover:bg-white/5 rounded-2xl transition-colors">Compare</a>
+          <a href={LINE_OA} target="_blank" rel="noopener" onClick={() => setOpen(false)} className="px-4 py-3 text-base font-medium text-white/90 font-body hover:bg-white/5 rounded-2xl transition-colors">Contact</a>
+          <a href="#plans" onClick={() => setOpen(false)} className="mt-1 inline-flex items-center justify-center gap-1 bg-white text-black rounded-full px-4 py-3 text-base font-semibold hover:bg-white/90 transition-colors">Choose a plan <ArrowUpRight className="h-4 w-4" /></a>
+        </div>
+      )}
     </nav>
   );
 }
