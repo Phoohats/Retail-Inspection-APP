@@ -882,13 +882,18 @@ async function init() {
   currentUnit = await getRoomById(UNIT_ID);
   if (!currentUnit) {
     _setInitProgress('');
-    // Diagnostic: surface the current org + roomId on-screen so a unit-not-found
-    // can be triaged without DevTools (org mismatch is the usual cause).
+    // init failed → disable Save/Sign so the UI never shows a clickable action
+    // that cannot create a checklist, and show clear recovery options.
+    _disableActionsForInitFailure();
     var _org = (typeof _currentOrgId === 'function') ? (_currentOrgId() || '(ว่าง)') : '?';
     var _area = document.getElementById('checklistArea');
     if (_area) _area.innerHTML = '<div style="padding:24px;text-align:center;color:#dc2626;line-height:1.8">โหลดห้องไม่สำเร็จ — Unit not found<br>' +
       '<small style="color:#64748b">org ปัจจุบัน = <b>' + escapeHtml(_org) + '</b> · roomId = ' + escapeHtml(UNIT_ID) + '</small><br>' +
-      '<small style="color:#64748b">ถ้า org เป็น <b>builtflow</b> หรือว่าง → เลือก tenant จริงที่ปุ่มมุมขวาบน แล้วเปิดห้องใหม่</small></div>';
+      '<small style="color:#64748b">ถ้า org เป็น <b>builtflow</b> หรือว่าง → เลือก tenant จริงที่ปุ่มมุมขวาบน แล้วเปิดห้องใหม่</small>' +
+      '<div style="margin-top:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">' +
+        '<button class="btn btn-primary btn-sm" onclick="location.reload()">↻ ลองโหลดใหม่</button>' +
+        '<button class="btn btn-white btn-sm" onclick="location.href=\'index.html\'">← กลับหน้าห้อง</button>' +
+      '</div></div>';
     return showToast('Unit not found · org=' + _org, 'error');
   }
   renderUnitInfo();
@@ -916,6 +921,10 @@ async function init() {
     // Submitted/final — show in read-only view, offer new round button
     showToast(`Inspection ${inspection.workflowStatus} — เปิดดูประวัติ`, 'default');
   }
+
+  // Repair a draft loaded with missing/empty items (e.g. an interrupted save)
+  // so the checklist always renders. No-op for submitted/final inspections.
+  ensureChecklistItems(inspection);
 
   _setInitProgress(''); // clear the loading text — checklist about to render
   populateMeta();
@@ -1121,6 +1130,27 @@ function makeDraftInspection() {
     createdBy: currentUid(),
     updatedBy: currentUid()
   };
+}
+
+// Repair ONLY draft inspections whose items are missing/empty by hydrating
+// from the checklist template. Never touches submitted/final inspections
+// (that would discard completed work). Idempotent — no-op if items present.
+function ensureChecklistItems(insp) {
+  if (!insp) return insp;
+  var isDraft = !insp.workflowStatus || insp.workflowStatus === 'draft';
+  if (isDraft && (!Array.isArray(insp.items) || insp.items.length === 0)) {
+    insp.items = initItemsFromTemplate();
+  }
+  return insp;
+}
+
+// Hard-disable the inspection action buttons when init failed (no unit /
+// no inspection) so the UI never shows a clickable Save/Sign that can't work.
+function _disableActionsForInitFailure() {
+  ['saveDraftBtn', 'submitBtn', 'signOffBtn', 'stickyPrimaryBtn', 'forcePassBtn'].forEach(function (id) {
+    var el = document.getElementById(id);
+    if (el) { el.disabled = true; el.style.opacity = '0.5'; el.style.pointerEvents = 'none'; }
+  });
 }
 
 function updateStatusBar() {
