@@ -882,7 +882,14 @@ async function init() {
   currentUnit = await getRoomById(UNIT_ID);
   if (!currentUnit) {
     _setInitProgress('');
-    return showToast('Unit not found', 'error');
+    // Diagnostic: surface the current org + roomId on-screen so a unit-not-found
+    // can be triaged without DevTools (org mismatch is the usual cause).
+    var _org = (typeof _currentOrgId === 'function') ? (_currentOrgId() || '(ว่าง)') : '?';
+    var _area = document.getElementById('checklistArea');
+    if (_area) _area.innerHTML = '<div style="padding:24px;text-align:center;color:#dc2626;line-height:1.8">โหลดห้องไม่สำเร็จ — Unit not found<br>' +
+      '<small style="color:#64748b">org ปัจจุบัน = <b>' + escapeHtml(_org) + '</b> · roomId = ' + escapeHtml(UNIT_ID) + '</small><br>' +
+      '<small style="color:#64748b">ถ้า org เป็น <b>builtflow</b> หรือว่าง → เลือก tenant จริงที่ปุ่มมุมขวาบน แล้วเปิดห้องใหม่</small></div>';
+    return showToast('Unit not found · org=' + _org, 'error');
   }
   renderUnitInfo();
 
