@@ -620,6 +620,10 @@ async function loadAndRenderDeveloperConsole() {
     const tenants = (res && res.data && res.data.tenants) || [];
     allTenants = tenants;
     renderDevTenantList(tenants);
+    // #3 in-app toast — alert the developer on load if there are new trials (7d)
+    var _now = Date.now();
+    var _newCount = tenants.filter(function (t) { return t.selfProvisioned && devTierOf(t) === 'trial' && devIsNewSignup(t, _now); }).length;
+    if (_newCount > 0) showToast('🆕 มี trial ใหม่ ' + _newCount + ' ราย ใน 7 วัน — กดป้ายส้มเพื่อกรองดู', 'success');
   } catch (e) {
     console.warn('cloudFn_listTenants:', e && e.message);
     document.getElementById('devTenantList').innerHTML =
@@ -651,9 +655,9 @@ function devSignupCell(t, now) {
         ? '<span style="font-size:10px;color:var(--text-muted)"> · เหลือ ' + days + ' วัน</span>'
         : '<span style="font-size:10px;color:var(--red,#dc2626);font-weight:600"> · หมดอายุ</span>';
     }
-    chip = '<span style="background:#FEF3C7;color:#92400E;border:1px solid #F0DCA0;font-size:10px;font-weight:700;padding:2px 7px;border-radius:3px">TRIAL</span>' + exp;
+    chip = '<span title="ทดลองใช้เต็ม 30 วัน (trial_solo)" style="background:#FEF3C7;color:#92400E;border:1px solid #F0DCA0;font-size:10px;font-weight:700;padding:2px 7px;border-radius:3px">ลองฟรี 30 วัน</span>' + exp;
   } else if (tier === 'free') {
-    chip = '<span style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;font-size:10px;font-weight:700;padding:2px 7px;border-radius:3px">FREE</span>';
+    chip = '<span title="แพ็กเกจ Free — 5 inspection ตลอดชีพ (มี watermark)" style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;font-size:10px;font-weight:700;padding:2px 7px;border-radius:3px">ลองฟรี 5 ครั้ง</span>';
   } else if (tier) {
     chip = '<span style="background:#EDE9FE;color:#5b21b6;border:1px solid #DDD6FE;font-size:10px;font-weight:700;padding:2px 7px;border-radius:3px">' + esc(String(tier).toUpperCase()) + '</span>';
   }
@@ -665,6 +669,16 @@ function devSignupCell(t, now) {
 
 function toggleDevSignupsFilter(checked) {
   window.__devSignupsOnly = !!checked;
+  if (!checked) window.__devNewOnly = false;
+  renderDevTenantList(allTenants || []);
+}
+// #1 badge → filter: clicking the "trial ใหม่" badge narrows the list to new trials.
+function filterDevNewTrials() {
+  window.__devNewOnly = true; window.__devSignupsOnly = true;
+  renderDevTenantList(allTenants || []);
+}
+function clearDevNewFilter() {
+  window.__devNewOnly = false;
   renderDevTenantList(allTenants || []);
 }
 
@@ -682,22 +696,26 @@ function renderDevTenantList(tenants) {
   });
   const freeCount = selfServe.filter(function (t) { return devTierOf(t) === 'free'; }).length;
 
+  const newActive = !!window.__devNewOnly;
   const badge = newTrials.length
-    ? '<span style="display:inline-block;background:#F59E0B;color:#fff;font-weight:700;font-size:12px;padding:4px 12px;border-radius:999px">🆕 trial ใหม่ ' + newTrials.length + ' ราย <span style="opacity:0.85;font-weight:500">(7 วัน)</span></span>'
+    ? '<span onclick="filterDevNewTrials()" title="กดเพื่อกรองเฉพาะ trial ใหม่ใน 7 วัน" style="cursor:pointer;display:inline-flex;align-items:center;gap:5px;background:#F59E0B;color:#fff;font-weight:700;font-size:12px;padding:4px 12px;border-radius:999px;box-shadow:' + (newActive ? '0 0 0 2px #92400E inset' : 'none') + '">🆕 trial ใหม่ ' + newTrials.length + ' ราย <span style="opacity:0.85;font-weight:500">(7 วัน)</span> ▸</span>'
     : '<span style="display:inline-block;background:var(--anv-page,#F6F8F7);color:var(--text-muted);font-size:12px;padding:4px 12px;border-radius:999px;border:1px solid var(--anv-line,#DBE4E2)">ไม่มี trial ใหม่ใน 7 วัน</span>';
+  const clearChip = newActive
+    ? ' <span onclick="clearDevNewFilter()" title="ล้างตัวกรอง trial ใหม่" style="cursor:pointer;font-size:12px;color:var(--anv-brand-2,#0F4E49);text-decoration:underline">× ล้างตัวกรอง</span>'
+    : '';
   const summary =
     '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:12px">' +
-      badge +
+      badge + clearChip +
       '<span style="font-size:12px;color:var(--text-muted)">สมัครเอง <b>' + selfServe.length + '</b> · trial active <b>' + activeTrials.length + '</b> · free <b>' + freeCount + '</b> · ทั้งหมด <b>' + all.length + '</b></span>' +
       '<label style="margin-left:auto;font-size:12px;color:var(--text-muted);cursor:pointer;display:inline-flex;align-items:center;gap:5px">' +
         '<input type="checkbox" ' + (window.__devSignupsOnly ? 'checked' : '') + ' onchange="toggleDevSignupsFilter(this.checked)"> แสดงเฉพาะที่สมัครเอง' +
       '</label>' +
     '</div>';
 
-  const view = window.__devSignupsOnly ? selfServe : all;
+  const view = window.__devNewOnly ? newTrials : (window.__devSignupsOnly ? selfServe : all);
   if (!view.length) {
     root.innerHTML = summary + '<div class="empty-msg" style="padding:14px">' +
-      (window.__devSignupsOnly ? 'ยังไม่มีลูกค้าที่สมัครเอง' : 'ยังไม่มี tenant — สร้างใหม่ได้ที่ปุ่มด้านบนขวา') +
+      (window.__devNewOnly ? 'ไม่มี trial ใหม่ใน 7 วัน' : window.__devSignupsOnly ? 'ยังไม่มีลูกค้าที่สมัครเอง' : 'ยังไม่มี tenant — สร้างใหม่ได้ที่ปุ่มด้านบนขวา') +
       '</div>';
     return;
   }
