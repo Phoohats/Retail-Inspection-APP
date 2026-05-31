@@ -150,7 +150,22 @@ async function saveUnit(unit) {
         'project ensure'
       );
       return data;
-    } catch (e) { console.warn('saveUnit:', e.message); }
+    } catch (e) {
+      // A genuine timeout (offline / flaky LINE WebView) MAY degrade to a
+      // local draft so the user keeps their work. But any OTHER failure —
+      // especially 'permission-denied' — means the write was REJECTED, not
+      // merely slow. Silently writing to localStorage then would create a
+      // PHANTOM unit the cloud never has → getUnitById returns "Unit not
+      // found" on the inspect page while Save looks like it succeeded.
+      // Surface those so saveRoomForm() shows the real error and does NOT
+      // navigate to a unit that does not exist.
+      // See PT Brain: "Silent localStorage fallback failure pattern".
+      if (e && e.code !== 'firestore/timeout') {
+        console.error('saveUnit rejected (no local fallback):', e.code, e.message);
+        throw e;
+      }
+      console.warn('saveUnit timed out — keeping a local draft:', e.message);
+    }
   }
 
   const rawUnits = _localGet(LOCAL_KEYS.UNITS);

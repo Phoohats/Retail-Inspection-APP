@@ -36,6 +36,23 @@ assert('index.html loads the room-modal script', /<script src="src\/ui\/room-mod
 assert('Data layer exposes stable RetailData namespace', dataLayer.includes('window.RetailData = Object.freeze'), 'RetailData namespace missing');
 assert('RetailData includes saveRoom alias', dataLayer.includes('saveRoom,') && dataLayer.includes('deleteRoom,'), 'RetailData should expose compatibility aliases');
 
+// 2026-05-31 — Silent-localStorage-fallback honesty fix.
+// saveUnit must RETHROW a rejected write (e.g. permission-denied) instead of
+// silently writing to localStorage, which created a phantom unit the cloud
+// never had → inspect.html "Unit not found" with a fake-success Save.
+// Only a genuine timeout (offline) may degrade to a local draft.
+assert('saveUnit distinguishes timeout from rejection',
+  dataLayer.includes("e.code !== 'firestore/timeout'"),
+  'saveUnit catch must branch on e.code !== firestore/timeout');
+assert('saveUnit rethrows rejected writes (no silent local fallback)',
+  /e\.code !== ['"]firestore\/timeout['"][\s\S]{0,200}throw e/.test(dataLayer),
+  'saveUnit must throw e on non-timeout failures so the UI surfaces permission-denied');
+// The caller already turns a thrown write into a visible error + button reset
+// and does NOT navigate to a non-existent unit.
+assert('saveRoomForm surfaces save errors to the user',
+  /catch \(e\)\s*\{\s*showToast\(['"]❌ บันทึกไม่สำเร็จ/.test(ui),
+  'saveRoomForm must show an error toast when saveRoom throws');
+
 if (failures.length) {
   console.error(`\nAdd room regression checks failed: ${failures.length}`);
   failures.forEach((item, index) => console.error(`${index + 1}. ${item}`));
