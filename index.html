@@ -391,6 +391,14 @@ async function loadRooms() {
     return;
   }
 
+  // 2026-05-31 fix: a pre-auth mock-landing flash hides the "เพิ่มห้อง" button
+  // (see _renderMockLanding). Once authenticated, restore it — otherwise a
+  // real user sees their rooms but no add-room button on desktop. The bottom
+  // nav add button was unaffected, which is why mobile still worked.
+  document.querySelectorAll('.header-right button').forEach(function (b) {
+    if (b.textContent.includes('เพิ่มห้อง')) b.style.display = '';
+  });
+
   if (USE_FIREBASE && db) {
     unsubscribeRooms = watchRooms(rooms => {
       allRooms = rooms;
