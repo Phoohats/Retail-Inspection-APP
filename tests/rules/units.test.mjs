@@ -95,6 +95,25 @@ test('contractor cannot create unit (isInspector check)', async () => {
     validUnit('orgA', 'cu')));
 });
 
+// 2026-05-31 — regression for the "Add room — Missing or insufficient
+// permissions" failure. Two parts:
+//  (a) a role:'developer' token must pass isInspector() (the f8d1cf6 fix —
+//      developers impersonating a tenant via the dev switcher can create);
+//  (b) the client must send createdBy == auth.uid, NOT the leftover
+//      "public-link-user" id (the _currentUid auth-first fix). createdBy
+//      != callerUid() must be rejected.
+test('role=developer can create a unit (isInspector developer bypass + createdBy==uid)', async () => {
+  const db = await asUser('devUser', claims.developerRole);
+  await assertSucceeds(setDoc(doc(db, 'units/new_unit_dev'),
+    validUnit('orgA', 'devUser')));
+});
+
+test('cannot create unit with leftover public-link-user id (createdBy != auth uid)', async () => {
+  const db = await asUser('inspectorUid', claims.inspectorA);
+  await assertFails(setDoc(doc(db, 'units/new_unit_publiclink'),
+    validUnit('orgA', 'public-link-user')));
+});
+
 // ─────────────────────── update ───────────────────────
 
 test('inspector can update unit in own org', async () => {

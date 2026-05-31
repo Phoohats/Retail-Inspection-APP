@@ -627,8 +627,18 @@ function _toIso(value) {
 }
 
 function _currentUid() {
+  // AUTH-FIRST. A signed-in user's real Firebase uid is the identity the
+  // Firestore rules enforce (units/inspections/defects create require
+  // `request.resource.data.createdBy == request.auth.uid`). PUBLIC_USER_ID is
+  // ONLY a fallback for genuine no-auth local/offline use — it must NEVER be
+  // returned for a user who is actually authenticated.
+  // Bug history: returning PUBLIC_USER_ID first made authenticated unit-create
+  // send createdBy="public-link-user" != auth.uid → permission-denied (the
+  // "Add room — Missing or insufficient permissions" failure). The app is now
+  // auth/multi-tenant mode, not public-link mode.
+  if (auth && auth.currentUser && auth.currentUser.uid) return auth.currentUser.uid;
   if (typeof PUBLIC_USER_ID !== 'undefined' && PUBLIC_USER_ID) return PUBLIC_USER_ID;
-  return auth && auth.currentUser ? auth.currentUser.uid : 'local-user';
+  return 'local-user';
 }
 
 // Phase 2.5 (2026-05-22) — read organizationId from the signed-in

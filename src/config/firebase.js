@@ -1,6 +1,10 @@
 // ============================================================
 // Firebase Web App Config
-// Public Link Mode: anyone with the Hosting URL can use the app.
+// AUTH / MULTI-TENANT MODE. Users sign in; Phase 2.5 Firestore + Storage
+// rules enforce auth + organizationId + expiresAt per tenant. The legacy
+// "public link mode" (anyone with the URL) is RETIRED — keeping the old
+// behaviour produced a mixed state where authenticated users were given the
+// "public-link-user" identity and unit-create was rejected by the rules.
 // ============================================================
 const FIREBASE_CONFIG = {
   apiKey:            "AIzaSyBdCqC-YVW_LJziYHxaTydg74pAx92abnY",
@@ -13,7 +17,10 @@ const FIREBASE_CONFIG = {
 };
 
 const USE_FIREBASE = FIREBASE_CONFIG.apiKey !== "__FIREBASE_API_KEY__";
-const PUBLIC_LINK_MODE = true;
+const PUBLIC_LINK_MODE = false; // retired — app is auth/multi-tenant (see header)
+// No-auth LOCAL fallback identity ONLY. Never used for a signed-in user —
+// see _currentUid() (firestore.js) / _photoPayload (storage.js) which now
+// return the real auth.currentUser.uid first.
 const PUBLIC_USER_ID = "public-link-user";
 const USE_CALLABLE_FUNCTIONS = false;
 const FIREBASE_WEBVIEW_UA = typeof navigator !== "undefined"
@@ -110,7 +117,7 @@ function getFirebaseStatus() {
   return {
     connected: true,
     reason: PUBLIC_LINK_MODE ? "public_link" : "ok",
-    signedIn: false,
+    signedIn: !!(auth && auth.currentUser),
     role: firebaseUserRole,
     publicLinkMode: PUBLIC_LINK_MODE
   };

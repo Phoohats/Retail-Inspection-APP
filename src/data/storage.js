@@ -153,9 +153,12 @@ async function deletePhoto(storagePath) {
 
 function _photoPayload({ photoId, photoType, storagePath, downloadUrl, name, sizeBytes, local = false, uploadFailed = false, errorCode = '' }) {
   const addedAt = new Date().toISOString();
-  const addedBy = typeof PUBLIC_USER_ID !== 'undefined' && PUBLIC_USER_ID
-    ? PUBLIC_USER_ID
-    : auth && auth.currentUser ? auth.currentUser.uid : 'local-user';
+  // AUTH-FIRST (same rule as firestore.js _currentUid): attribute the photo to
+  // the real signed-in uid, not the public-link fallback. PUBLIC_USER_ID is
+  // only for genuine no-auth local use.
+  const addedBy = (auth && auth.currentUser && auth.currentUser.uid)
+    ? auth.currentUser.uid
+    : (typeof PUBLIC_USER_ID !== 'undefined' && PUBLIC_USER_ID ? PUBLIC_USER_ID : 'local-user');
   return {
     photoId,
     photoType,

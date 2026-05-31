@@ -13,6 +13,8 @@ const ui = indexHtml + '\n' + roomModal;
 const dataLayer = ['firestore.js','firestore-units.js','firestore-defects.js','firestore-inspections.js','firestore-finals.js']
   .map(f => fs.readFileSync(path.join(root, 'src/data/' + f), 'utf8'))
   .join('\n\n');
+const firebaseCfg = fs.readFileSync(path.join(root, 'src/config/firebase.js'), 'utf8');
+const storageSrc = fs.readFileSync(path.join(root, 'src/data/storage.js'), 'utf8');
 const failures = [];
 
 function assert(name, condition, detail) {
@@ -52,6 +54,24 @@ assert('saveUnit rethrows rejected writes (no silent local fallback)',
 assert('saveRoomForm surfaces save errors to the user',
   /catch \(e\)\s*\{\s*showToast\(['"]❌ บันทึกไม่สำเร็จ/.test(ui),
   'saveRoomForm must show an error toast when saveRoom throws');
+
+// 2026-05-31 — public-link-user identity leftover fix.
+// _currentUid() must return the real Firebase uid for a signed-in user, so the
+// normalized createdBy matches request.auth.uid and the units-create rule
+// (createdBy == callerUid()) accepts it. PUBLIC_USER_ID is only a no-auth
+// fallback and must be checked AFTER auth.currentUser.
+assert('_currentUid prefers auth.currentUser over PUBLIC_USER_ID',
+  /function _currentUid\(\)[\s\S]{0,800}?auth\.currentUser[\s\S]{0,400}?PUBLIC_USER_ID/.test(dataLayer),
+  '_currentUid must check auth.currentUser BEFORE falling back to PUBLIC_USER_ID');
+assert('_currentUid no longer returns PUBLIC_USER_ID first',
+  !/function _currentUid\(\)\s*\{\s*if \(typeof PUBLIC_USER_ID/.test(dataLayer),
+  '_currentUid must not short-circuit to PUBLIC_USER_ID before auth');
+assert('storage addedBy prefers auth uid over PUBLIC_USER_ID',
+  /addedBy = \(auth && auth\.currentUser/.test(storageSrc),
+  '_photoPayload addedBy must use the real auth uid first');
+assert('PUBLIC_LINK_MODE retired (app is auth/multi-tenant)',
+  /const PUBLIC_LINK_MODE = false/.test(firebaseCfg),
+  'PUBLIC_LINK_MODE must be false — the public-link identity caused the createdBy mismatch');
 
 if (failures.length) {
   console.error(`\nAdd room regression checks failed: ${failures.length}`);
