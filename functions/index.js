@@ -1415,6 +1415,7 @@ exports.cloudFn_onTenantCreated = onDocumentCreated(
       const snap = event.data;
       const d = (snap && snap.data()) || {};
       if (d.selfProvisioned !== true) return; // only self-serve signups, not admin-created tenants
+      if (d.signupNotifiedAt) return;         // dedupe guard — already alerted (defensive vs retry / re-create)
       const orgId = canonicalOrgId(event.params.orgId);
 
       let targets = [];
@@ -1444,6 +1445,10 @@ exports.cloudFn_onTenantCreated = onDocumentCreated(
       await Promise.all(targets.map(function (uid) {
         return line.linePush(uid, [{ type: "text", text: text }]);
       }));
+      // dedupe stamp — mark notified AFTER a successful push so a failed push can still retry later.
+      // (merge-update does NOT re-trigger onDocumentCreated, which only fires on create.)
+      try { await snap.ref.set({ signupNotifiedAt: FieldValue.serverTimestamp() }, { merge: true }); }
+      catch (e) { console.error("[signup-notify] stamp failed", e && e.message); }
       console.log("[signup-notify] pushed signup alert for", orgId, "to", targets.length, "target(s)");
     } catch (e) {
       console.error("[signup-notify] error", e && e.message);
