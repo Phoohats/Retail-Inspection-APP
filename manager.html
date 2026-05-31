@@ -628,11 +628,77 @@ async function loadAndRenderDeveloperConsole() {
   }
 }
 
+// Signup metadata helpers (Layer C self-serve) — shared by the summary
+// badge and the per-row SIGNUP column.
+var DEV_SIGNUP_DAY_MS = 24 * 60 * 60 * 1000;
+function devTierOf(t) {
+  if (t.subscription === 'trial_solo' || (t.selfProvisioned && t.trialStartedAt)) return 'trial';
+  if (t.subscription === 'free') return 'free';
+  return t.selfProvisioned ? (t.subscription || 'other') : '';
+}
+function devIsNewSignup(t, now) {
+  return !!(t.selfProvisioned && t.createdAt && (now - t.createdAt) <= 7 * DEV_SIGNUP_DAY_MS);
+}
+function devSignupCell(t, now) {
+  const tier = devTierOf(t);
+  if (!t.selfProvisioned && !tier) return '<span style="color:var(--text-muted)">—</span>';
+  let chip = '';
+  if (tier === 'trial') {
+    let exp = '';
+    if (t.subscriptionExpiresAt && t.subscriptionExpiresAt > 0) {
+      const days = Math.ceil((t.subscriptionExpiresAt - now) / DEV_SIGNUP_DAY_MS);
+      exp = days > 0
+        ? '<span style="font-size:10px;color:var(--text-muted)"> · เหลือ ' + days + ' วัน</span>'
+        : '<span style="font-size:10px;color:var(--red,#dc2626);font-weight:600"> · หมดอายุ</span>';
+    }
+    chip = '<span style="background:#FEF3C7;color:#92400E;border:1px solid #F0DCA0;font-size:10px;font-weight:700;padding:2px 7px;border-radius:3px">TRIAL</span>' + exp;
+  } else if (tier === 'free') {
+    chip = '<span style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;font-size:10px;font-weight:700;padding:2px 7px;border-radius:3px">FREE</span>';
+  } else if (tier) {
+    chip = '<span style="background:#EDE9FE;color:#5b21b6;border:1px solid #DDD6FE;font-size:10px;font-weight:700;padding:2px 7px;border-radius:3px">' + esc(String(tier).toUpperCase()) + '</span>';
+  }
+  const newBadge = devIsNewSignup(t, now)
+    ? ' <span style="background:#F59E0B;color:#fff;font-size:9px;font-weight:700;padding:1px 5px;border-radius:3px">NEW</span>'
+    : '';
+  return chip + newBadge;
+}
+
+function toggleDevSignupsFilter(checked) {
+  window.__devSignupsOnly = !!checked;
+  renderDevTenantList(allTenants || []);
+}
+
 function renderDevTenantList(tenants) {
   const root = document.getElementById('devTenantList');
   if (!root) return;
-  if (!tenants.length) {
-    root.innerHTML = '<div class="empty-msg" style="padding:14px">ยังไม่มี tenant — สร้างใหม่ได้ที่ปุ่มด้านบนขวา</div>';
+  const all = Array.isArray(tenants) ? tenants : (allTenants || []);
+  const now = Date.now();
+
+  // Summary stats computed from the FULL list (not the filtered view).
+  const selfServe = all.filter(function (t) { return t.selfProvisioned; });
+  const newTrials = selfServe.filter(function (t) { return devTierOf(t) === 'trial' && devIsNewSignup(t, now); });
+  const activeTrials = selfServe.filter(function (t) {
+    return devTierOf(t) === 'trial' && (!t.subscriptionExpiresAt || t.subscriptionExpiresAt > now);
+  });
+  const freeCount = selfServe.filter(function (t) { return devTierOf(t) === 'free'; }).length;
+
+  const badge = newTrials.length
+    ? '<span style="display:inline-block;background:#F59E0B;color:#fff;font-weight:700;font-size:12px;padding:4px 12px;border-radius:999px">🆕 trial ใหม่ ' + newTrials.length + ' ราย <span style="opacity:0.85;font-weight:500">(7 วัน)</span></span>'
+    : '<span style="display:inline-block;background:var(--anv-page,#F6F8F7);color:var(--text-muted);font-size:12px;padding:4px 12px;border-radius:999px;border:1px solid var(--anv-line,#DBE4E2)">ไม่มี trial ใหม่ใน 7 วัน</span>';
+  const summary =
+    '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:12px">' +
+      badge +
+      '<span style="font-size:12px;color:var(--text-muted)">สมัครเอง <b>' + selfServe.length + '</b> · trial active <b>' + activeTrials.length + '</b> · free <b>' + freeCount + '</b> · ทั้งหมด <b>' + all.length + '</b></span>' +
+      '<label style="margin-left:auto;font-size:12px;color:var(--text-muted);cursor:pointer;display:inline-flex;align-items:center;gap:5px">' +
+        '<input type="checkbox" ' + (window.__devSignupsOnly ? 'checked' : '') + ' onchange="toggleDevSignupsFilter(this.checked)"> แสดงเฉพาะที่สมัครเอง' +
+      '</label>' +
+    '</div>';
+
+  const view = window.__devSignupsOnly ? selfServe : all;
+  if (!view.length) {
+    root.innerHTML = summary + '<div class="empty-msg" style="padding:14px">' +
+      (window.__devSignupsOnly ? 'ยังไม่มีลูกค้าที่สมัครเอง' : 'ยังไม่มี tenant — สร้างใหม่ได้ที่ปุ่มด้านบนขวา') +
+      '</div>';
     return;
   }
   const baseUrl = window.location.origin;
@@ -640,7 +706,7 @@ function renderDevTenantList(tenants) {
   let brandOrg = '';
   try { activeOrg = canonicalOrgId(localStorage.getItem('inspect_dev_active_org_id') || ''); } catch (_) {}
   try { brandOrg = canonicalOrgId(localStorage.getItem('inspect_dev_brand_org_id') || ''); } catch (_) {}
-  const rows = tenants.map(function (t) {
+  const rows = view.map(function (t) {
     const max = t.maxUsers || {};
     const created = t.createdAt ? new Date(t.createdAt).toLocaleDateString('th-TH', { day:'numeric', month:'short', year:'2-digit' }) : '—';
     const pkgBadge = t.package === 'enterprise' ? '#7c3aed'
@@ -651,7 +717,7 @@ function renderDevTenantList(tenants) {
     const isActive = activeOrg === t.orgId && !brandOrg;
     const isShadowBrand = brandOrg === t.orgId;
     return '' +
-      '<tr>' +
+      '<tr style="background:' + (devIsNewSignup(t, now) ? '#FFFBEB' : 'transparent') + '">' +
       '  <td style="font-family:monospace;font-size:12px;color:var(--anv-brand-2,#0F4E49);font-weight:600">' + esc(t.orgId) + '</td>' +
       '  <td style="font-weight:600">' + esc(t.name || '—') + '</td>' +
       '  <td><span style="display:inline-block;padding:2px 8px;border-radius:2px;font-size:10px;font-weight:700;letter-spacing:0.10em;text-transform:uppercase;color:#fff;background:' + pkgBadge + '">' + esc(t.package) + '</span></td>' +
@@ -681,11 +747,12 @@ function renderDevTenantList(tenants) {
           '✉ Invite' +
         '</button>' +
       '  </td>' +
+      '  <td style="white-space:nowrap">' + devSignupCell(t, now) + '</td>' +
       '  <td style="font-size:11px;color:var(--text-muted)">' + esc(t.contactEmail || '—') + '</td>' +
       '  <td style="font-family:monospace;font-size:11px;color:var(--text-muted)">' + created + '</td>' +
       '</tr>';
   }).join('');
-  root.innerHTML =
+  root.innerHTML = summary +
     '<table style="width:100%;border-collapse:collapse;font-size:12px">' +
     '  <thead>' +
     '    <tr style="text-align:left;background:var(--anv-page,#F6F8F7);border-bottom:1px solid var(--anv-line,#DBE4E2)">' +
@@ -695,6 +762,7 @@ function renderDevTenantList(tenants) {
     '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">DEFAULT ROLE</th>' +
     '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">MAX I/M/A</th>' +
     '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">INVITE</th>' +
+    '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">SIGNUP</th>' +
     '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">CONTACT</th>' +
     '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">CREATED</th>' +
     '    </tr>' +

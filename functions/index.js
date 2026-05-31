@@ -1332,6 +1332,12 @@ exports.cloudFn_listTenants = onCall(async (request) => {
       contactEmail: d.contactEmail || "",
       createdAt: d.createdAt && d.createdAt.toMillis ? d.createdAt.toMillis() : null,
       updatedAt: d.updatedAt && d.updatedAt.toMillis ? d.updatedAt.toMillis() : null,
+      // Self-serve signup metadata (Layer C) — lets the developer console
+      // surface "new trial signups" without a separate query. Additive only.
+      selfProvisioned: d.selfProvisioned === true,
+      subscription: d.subscription || "",
+      subscriptionExpiresAt: typeof d.subscriptionExpiresAt === "number" ? d.subscriptionExpiresAt : null,
+      trialStartedAt: d.trialStartedAt && d.trialStartedAt.toMillis ? d.trialStartedAt.toMillis() : null,
     };
     const existing = byOrg.get(orgId);
     if (!existing || doc.id === orgId) byOrg.set(orgId, entry);
