@@ -1755,6 +1755,11 @@ function _reapplyLivePhotoMap(insp, liveMap) {
 async function saveDraft() {
   // Cancel any pending autosave so two writes don't race.
   clearTimeout(saveTimer);
+  if (!inspection) {
+    // No loaded inspection (e.g. Unit not found) — nothing to save; don't
+    // throw on inspection.items of null (was an uncaught promise rejection).
+    return null;
+  }
   if (isLocked()) {
     // Do not throw — a queued autosave or a fast user re-tap is benign.
     return inspection;
