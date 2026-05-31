@@ -1398,4 +1398,55 @@ exports.adminSetUserClaims = onCall(async (request) => {
 });
 
 // LINE Messaging API webhook (v1: FAQ/pricing auto-reply) — implemented in ./line.js
-exports.cloudFn_lineWebhook = require("./line").cloudFn_lineWebhook;
+const line = require("./line");
+exports.cloudFn_lineWebhook = line.cloudFn_lineWebhook;
+
+// 2026-05-31 (Layer C Phase 2) — Notify the platform owner via LINE push when a
+// customer self-provisions a new tenant (trial/free signup). Target userIds live
+// in Firestore `platform/notifications.ownerLineUserIds` — set by an admin only
+// (signup data is customer PII; NEVER self-serve). Unset → logs + no-ops.
+// Best-effort: a push failure never blocks the signup (trigger is post-write).
+const { onDocumentCreated } = require("firebase-functions/v2/firestore");
+
+exports.cloudFn_onTenantCreated = onDocumentCreated(
+  { document: "tenants/{orgId}", secrets: [line.LINE_CHANNEL_ACCESS_TOKEN] },
+  async (event) => {
+    try {
+      const snap = event.data;
+      const d = (snap && snap.data()) || {};
+      if (d.selfProvisioned !== true) return; // only self-serve signups, not admin-created tenants
+      const orgId = canonicalOrgId(event.params.orgId);
+
+      let targets = [];
+      try {
+        const cfg = await db.doc("platform/notifications").get();
+        const arr = cfg.exists && cfg.data() && cfg.data().ownerLineUserIds;
+        if (Array.isArray(arr)) targets = arr.filter(function (x) { return typeof x === "string" && x; });
+      } catch (e) {
+        console.error("[signup-notify] read config failed", e && e.message);
+      }
+      if (!targets.length) {
+        console.warn("[signup-notify] no ownerLineUserIds configured — skipping push for", orgId);
+        return;
+      }
+
+      const tier = d.subscription === "trial_solo" ? "ทดลองใช้ (Trial 30 วัน)"
+                 : d.subscription === "free" ? "ฟรี (Free)"
+                 : (d.subscription || "—");
+      const text =
+        "🆕 มีลูกค้าสมัครใหม่!\n\n" +
+        "ชื่อ: " + (d.name || "—") + "\n" +
+        "อีเมล: " + (d.contactEmail || "—") + "\n" +
+        "แพ็กเกจ: " + tier + "\n" +
+        "Org ID: " + orgId + "\n\n" +
+        "ดูรายละเอียดที่ Manager → Developer Console";
+
+      await Promise.all(targets.map(function (uid) {
+        return line.linePush(uid, [{ type: "text", text: text }]);
+      }));
+      console.log("[signup-notify] pushed signup alert for", orgId, "to", targets.length, "target(s)");
+    } catch (e) {
+      console.error("[signup-notify] error", e && e.message);
+    }
+  }
+);

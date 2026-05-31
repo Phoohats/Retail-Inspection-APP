@@ -59,12 +59,40 @@ async function lineReply(replyToken, messages) {
   }
 }
 
+// Push proactively (no replyToken) — used by the new-signup notifier.
+// `to` is a LINE userId/groupId/roomId. Never throws (best-effort alert).
+async function linePush(to, messages) {
+  if (!to || !messages || !messages.length) return;
+  try {
+    const res = await fetch("https://api.line.me/v2/bot/message/push", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + LINE_CHANNEL_ACCESS_TOKEN.value().trim(),
+      },
+      body: JSON.stringify({ to: to, messages: messages.slice(0, 5) }),
+    });
+    if (!res.ok) {
+      console.error("[line] push failed", res.status, await res.text().catch(function () { return ""; }));
+    }
+  } catch (e) {
+    console.error("[line] push error", e && e.message);
+  }
+}
+
 async function handleEvent(ev) {
   try {
     if (ev.type === "follow") {
       return await lineReply(ev.replyToken, faq.welcomeMessages());
     }
     if (ev.type === "message" && ev.message && ev.message.type === "text") {
+      // Hidden helper: send "myid" to get your OWN LINE userId — needed to
+      // register the platform owner as a signup-notification target. Safe:
+      // it only ever reveals the sender's own id back to the sender.
+      if (String(ev.message.text || "").trim().toLowerCase() === "myid") {
+        const uid = (ev.source && ev.source.userId) || "(ไม่พบ — ต้องทักจากแอป LINE ในฐานะผู้ใช้)";
+        return await lineReply(ev.replyToken, [{ type: "text", text: "LINE userId ของคุณ:\n" + uid }]);
+      }
       const matched = faq.faqReply(ev.message.text);
       if (matched) return await lineReply(ev.replyToken, matched);
       // no keyword match → Gemini AI fallback; if AI unavailable/errors → default menu
@@ -113,3 +141,8 @@ exports.cloudFn_lineWebhook = onRequest(
     res.status(200).send("ok"); // always 200 so LINE doesn't disable the webhook
   }
 );
+
+// Exposed so the new-signup Firestore trigger (index.js) can push proactively
+// using the same channel access token, without re-defining the secret.
+exports.linePush = linePush;
+exports.LINE_CHANNEL_ACCESS_TOKEN = LINE_CHANNEL_ACCESS_TOKEN;
