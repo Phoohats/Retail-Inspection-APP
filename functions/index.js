@@ -1455,3 +1455,39 @@ exports.cloudFn_onTenantCreated = onDocumentCreated(
     }
   }
 );
+
+// 2026-05-31 (Layer C Phase 2 · Wave C) — developer-only management of the LINE
+// signup-notification targets (platform/notifications.ownerLineUserIds). Replaces
+// the set-owner-line-id.js script for day-to-day add/remove + a test push. Targets
+// are PII-adjacent (they receive customer name/email) → isPlatformAdminToken ONLY.
+// Actions: list | add | remove | test.
+exports.cloudFn_setSignupNotifyTargets = onCall(
+  { secrets: [line.LINE_CHANNEL_ACCESS_TOKEN] },
+  async (request) => {
+    const token = assertActiveAuth(request);
+    if (!isPlatformAdminToken(token)) {
+      throw new HttpsError("permission-denied", "Developer only.");
+    }
+    const ref = db.doc("platform/notifications");
+    const action = (request.data && request.data.action) || "list";
+    const uid = ((request.data && request.data.userId) || "").trim();
+    const LINE_ID = /^U[0-9a-f]{32}$/i;
+
+    if (action === "add") {
+      if (!LINE_ID.test(uid)) throw new HttpsError("invalid-argument", "Invalid LINE userId (expect U + 32 hex).");
+      await ref.set({ ownerLineUserIds: FieldValue.arrayUnion(uid), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    } else if (action === "remove") {
+      if (!uid) throw new HttpsError("invalid-argument", "userId required.");
+      await ref.set({ ownerLineUserIds: FieldValue.arrayRemove(uid), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    } else if (action === "test") {
+      if (!LINE_ID.test(uid)) throw new HttpsError("invalid-argument", "Invalid LINE userId.");
+      await line.linePush(uid, [{ type: "text", text: "✅ ทดสอบแจ้งเตือนสมัครใหม่ — PiChang Inspect\nถ้าเห็นข้อความนี้ = userId นี้รับ push ได้ปกติ" }]);
+    } else if (action !== "list") {
+      throw new HttpsError("invalid-argument", "Unknown action.");
+    }
+
+    const snap = await ref.get();
+    const targets = (snap.exists && snap.data() && snap.data().ownerLineUserIds) || [];
+    return { ok: true, targets: targets.filter(function (x) { return typeof x === "string" && x; }) };
+  }
+);
