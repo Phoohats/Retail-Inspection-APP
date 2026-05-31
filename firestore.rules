@@ -55,7 +55,13 @@ service cloud.firestore {
     function isAdmin()     { return isAuthed() && callerRole() == "admin"; }
     function isManager()   { return isAuthed() && (callerRole() == "manager" || isAdmin()); }
     function isInspector() {
-      return isAuthed() && (callerRole() in ["inspector", "manager", "admin"]);
+      // Developers/platform-admins (developer claim, role:'developer', or
+      // org_builtflow) are trusted staff and may perform inspector actions
+      // (e.g. create units while impersonating a tenant via the dev switcher).
+      // isDeveloper() already bypasses org boundaries in creatingInOwnOrg();
+      // without this, a developer-role token failed the identity check and
+      // unit create was rejected with "Missing or insufficient permissions".
+      return isAuthed() && (isDeveloper() || callerRole() in ["inspector", "manager", "admin"]);
     }
     // 2026-05-22 (Phase A) — Developer is a system-level role that
     // bypasses tenant boundaries. Set additively via the `developer`
