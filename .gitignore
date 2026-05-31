@@ -56,3 +56,10 @@ marketing/userguide/
 
 # graphify knowledge-graph artifacts (regeneratable; curated layer lives in PT Brain)
 graphify-out/
+
+# P-report HTML — ephemeral communication artifacts (review/decision snapshots).
+# Source of truth = PT Brain + git history; durable findings get ingested there,
+# so these are disposable. docs/** is already hosting-ignored (firebase.json), so
+# they never go public. Delete when a report's feedback loop closes; sweep stragglers:
+#   find docs -name 'p-report-*.html' -mtime +21 -delete
+docs/p-report-*.html
