@@ -128,8 +128,8 @@
       'position:fixed', 'z-index:9999',
       'background:#fff', 'border:1px solid #E1E6E5',
       'border-radius:6px', 'box-shadow:0 8px 24px rgba(0,0,0,0.15)',
-      'min-width:280px', 'max-width:360px', 'max-height:480px', 'overflow-y:auto',
-      'padding:6px 0', 'font-family:inherit', 'font-size:13.5px'
+      'min-width:0', 'max-width:calc(100vw - 16px)', 'overflow-y:auto',
+      'box-sizing:border-box', 'padding:6px 0', 'font-family:inherit', 'font-size:13.5px'
     ].join(';');
 
     dropdown.innerHTML =
@@ -144,12 +144,19 @@
 
     document.body.appendChild(dropdown);
 
-    // Position below button (right-aligned)
+    // Position below button, clamped to the mobile viewport.
     const btn = document.querySelector('.anv-ts-btn');
     if (btn) {
       const r = btn.getBoundingClientRect();
+      const vw = Math.max(320, window.innerWidth || document.documentElement.clientWidth || 360);
+      const vh = Math.max(320, window.innerHeight || document.documentElement.clientHeight || 640);
+      const width = Math.min(360, Math.max(260, vw - 16));
+      const left = Math.min(Math.max(8, r.left), Math.max(8, vw - width - 8));
       dropdown.style.top = (r.bottom + 6) + 'px';
-      dropdown.style.right = Math.max(8, window.innerWidth - r.right) + 'px';
+      dropdown.style.left = left + 'px';
+      dropdown.style.right = 'auto';
+      dropdown.style.width = width + 'px';
+      dropdown.style.maxHeight = Math.max(220, vh - r.bottom - 18) + 'px';
     }
 
     // Wire Platform-view click
@@ -205,10 +212,10 @@
            ' onmouseleave="this.style.background=\'' + (current ? 'rgba(15,78,73,0.08)' : 'transparent') + '\'">' +
              '<div style="font-size:18px;line-height:1">' + icon + '</div>' +
              '<div style="flex:1;min-width:0">' +
-               '<div style="font-weight:600;color:#0F4E49">' +
+               '<div style="font-weight:600;color:#0F4E49;overflow-wrap:anywhere">' +
                  (current ? '✓ ' : '') + _esc(title) +
                '</div>' +
-               '<div style="font-size:11.5px;color:#888;font-family:monospace;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + _esc(sub) + '</div>' +
+               '<div style="font-size:11.5px;color:#888;font-family:monospace;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%">' + _esc(sub) + '</div>' +
              '</div>' +
            '</div>';
   }

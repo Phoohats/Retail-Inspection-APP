@@ -98,6 +98,20 @@ assert('No hard-coded tenant list',
   !switcherSrc.includes("[{ orgId: 'org_anvinest'"),
   'Switcher must fetch tenants dynamically from the cloud function to ensure new customers are visible');
 
+// 13. Mobile dropdown is viewport-clamped (fixes iPhone left overflow)
+assert('Mobile dropdown clamps to viewport left/width',
+  switcherSrc.includes('max-width:calc(100vw - 16px)') &&
+  /dropdown\.style\.left\s*=\s*left\s*\+\s*'px'/.test(switcherSrc) &&
+  /dropdown\.style\.right\s*=\s*'auto'/.test(switcherSrc) &&
+  /dropdown\.style\.width\s*=\s*width\s*\+\s*'px'/.test(switcherSrc),
+  'Dropdown must calculate left/width and clear right alignment so it cannot render off-screen on mobile');
+
+// 14. Mobile dropdown height adapts to the visible viewport.
+assert('Mobile dropdown height adapts to viewport',
+  /window\.innerHeight/.test(switcherSrc) &&
+  /dropdown\.style\.maxHeight\s*=/.test(switcherSrc),
+  'Dropdown max-height must be calculated from viewport height so the lower tenant rows stay reachable');
+
 
 // ─── EXIT ────────────────────────────────────────────────────────────────
 if (failures.length) {

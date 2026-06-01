@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260601-liquidglass-r1">
-<link rel="stylesheet" href="assets/css/components.css?v=20260601-liquidglass-r1">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260601-liquidglass-r1">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260601-liquidglass-r1">
+<link rel="stylesheet" href="assets/css/base.css?v=20260602-storagequota-r1">
+<link rel="stylesheet" href="assets/css/components.css?v=20260602-storagequota-r1">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260602-storagequota-r1">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260602-storagequota-r1">
 
 <!-- Firebase SDKs -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -529,18 +529,18 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="src/config/firebase.js?v=20260601-liquidglass-r1"></script>
-<script src="src/data/firestore.js?v=20260601-liquidglass-r1"></script>
-<script src="src/data/firestore-units.js?v=20260601-liquidglass-r1"></script>
-<script src="src/data/firestore-defects.js?v=20260601-liquidglass-r1"></script>
-<script src="src/data/firestore-inspections.js?v=20260601-liquidglass-r1"></script>
-<script src="src/data/firestore-finals.js?v=20260601-liquidglass-r1"></script>
-<script src="src/data/defect-lifecycle.js?v=20260601-liquidglass-r1"></script>
-<script src="assets/js/anvinest-branding.js?v=20260601-liquidglass-r1"></script>
-<script src="assets/js/anvinest-auth.js?v=20260601-liquidglass-r1"></script>
-<script src="src/payments/promptpay.js?v=20260601-liquidglass-r1"></script>
-<script src="assets/js/anvinest-billing.js?v=20260601-liquidglass-r1"></script>
-<script src="assets/js/anvinest-tenant-switcher.js?v=20260601-liquidglass-r1"></script>
+<script src="src/config/firebase.js?v=20260602-storagequota-r1"></script>
+<script src="src/data/firestore.js?v=20260602-storagequota-r1"></script>
+<script src="src/data/firestore-units.js?v=20260602-storagequota-r1"></script>
+<script src="src/data/firestore-defects.js?v=20260602-storagequota-r1"></script>
+<script src="src/data/firestore-inspections.js?v=20260602-storagequota-r1"></script>
+<script src="src/data/firestore-finals.js?v=20260602-storagequota-r1"></script>
+<script src="src/data/defect-lifecycle.js?v=20260602-storagequota-r1"></script>
+<script src="assets/js/anvinest-branding.js?v=20260602-storagequota-r1"></script>
+<script src="assets/js/anvinest-auth.js?v=20260602-storagequota-r1"></script>
+<script src="src/payments/promptpay.js?v=20260602-storagequota-r1"></script>
+<script src="assets/js/anvinest-billing.js?v=20260602-storagequota-r1"></script>
+<script src="assets/js/anvinest-tenant-switcher.js?v=20260602-storagequota-r1"></script>
 
 <script>
 let allInspections = [];
@@ -645,9 +645,12 @@ async function loadAndRenderDeveloperConsole() {
 // badge and the per-row SIGNUP column.
 var DEV_SIGNUP_DAY_MS = 24 * 60 * 60 * 1000;
 function devTierOf(t) {
+  const explicit = String(t.signupTier || '').toLowerCase();
+  if (explicit === 'trial' || explicit === 'free') return explicit;
   if (t.subscription === 'trial_solo' || (t.selfProvisioned && t.trialStartedAt)) return 'trial';
   if (t.subscription === 'free') return 'free';
-  return t.selfProvisioned ? (t.subscription || 'other') : '';
+  if (t.selfProvisioned && Number(t.subscriptionExpiresAt || 0) === 0) return 'free';
+  return t.selfProvisioned ? (t.subscription || 'unknown') : '';
 }
 function devIsNewSignup(t, now) {
   return !!(t.selfProvisioned && t.createdAt && (now - t.createdAt) <= 7 * DEV_SIGNUP_DAY_MS);
@@ -674,6 +677,19 @@ function devSignupCell(t, now) {
     ? ' <span style="background:#F59E0B;color:#fff;font-size:9px;font-weight:700;padding:1px 5px;border-radius:3px">NEW</span>'
     : '';
   return chip + newBadge;
+}
+function userSignupPlanLabel(u, isPending) {
+  const tier = String(u.signupTier || '').toLowerCase();
+  if (!tier && u.selfProvisioned !== true) return '';
+  const baseStyle = 'display:inline-block;margin-left:6px;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:700;';
+  if (tier === 'trial') {
+    const suffix = isPending ? ' · รออนุมัติ' : '';
+    return '<span title="Self signup: trial 30 days" style="' + baseStyle + 'background:#FEF3C7;color:#92400E;border:1px solid #F0DCA0">plan: trial 30d' + suffix + '</span>';
+  }
+  if (tier === 'free') {
+    return '<span title="Self signup: free starter, lifetime access with limits/watermark" style="' + baseStyle + 'background:#F1F5F9;color:#475569;border:1px solid #CBD5E1">plan: free · lifetime</span>';
+  }
+  return '<span title="Signup tier missing on this account; verify before approval" style="' + baseStyle + 'background:#FEE2E2;color:#991B1B;border:1px solid #FCA5A5">plan: unknown</span>';
 }
 
 function toggleDevSignupsFilter(checked) {
@@ -1219,6 +1235,7 @@ function userRow(u, isPending) {
   const orgMeta = (u.organizationId || u.pendingOrgId)
     ? ' / ' + esc(u.organizationId || u.pendingOrgId)
     : '';
+  const signupPlanBadge = userSignupPlanLabel(u, isPending);
 
   return '<div class="user-row"' + (isDevRow ? ' style="background:rgba(15,78,73,0.04);border-left:3px solid var(--anv-gold,#B88A44);padding-left:12px"' : '') + '>'
     + '<div class="user-row-info">'
@@ -1228,6 +1245,7 @@ function userRow(u, isPending) {
     +     (requestedAt ? (u.displayName ? ' · ' : '') + 'ขอเมื่อ ' + requestedAt : '')
     +     (isPending ? '' : ' · <span style="color:' + (isLifetime ? '#15803d' : '#92400e') + '">' + expHumanStr + '</span>')
     +     orgMeta
+    +     signupPlanBadge
     +     pendingOrgBadge
     +     (isDevRow ? ' · <span style="color:var(--anv-gold,#B88A44);font-weight:600">cross-tenant platform owner</span>' : '')
     +   '</div>'
@@ -1859,7 +1877,7 @@ function showToast(msg, type = 'default') {
     });
   })();
 </script>
-<script src="assets/js/anvinest-nav.js?v=20260601-liquidglass-r1"></script>
+<script src="assets/js/anvinest-nav.js?v=20260602-storagequota-r1"></script>
 
 <!-- ─── PiChang platform attribution (Phase 1 design refresh) ─── -->
 <footer class="pi-powered-by">

@@ -761,6 +761,7 @@ exports.cloudFn_selfProvision = onCall(async (request) => {
     contactEmail: email,
     subscription,
     subscriptionExpiresAt,
+    signupTier: tier,
     selfProvisioned: true,
     trialStartedAt: tier === "trial" ? FieldValue.serverTimestamp() : null,
     createdBy: uid,
@@ -1158,6 +1159,8 @@ exports.cloudFn_listUsers = onCall(async (request) => {
       organizationId: d.organizationId || "",
       pendingOrgId: d.pendingOrgId || "",  // ← Phase A.2 Magic URL marker
       expiresAt: Number(d.expiresAt || 0),
+      signupTier: d.signupTier || "",
+      selfProvisioned: d.selfProvisioned === true,
       requestedAt: d.requestedAt && d.requestedAt.toMillis ? d.requestedAt.toMillis() : null,
       lastSeenAt: d.lastSeenAt && d.lastSeenAt.toMillis ? d.lastSeenAt.toMillis() : null,
       pendingApproval: d.pendingApproval === true,
@@ -1335,6 +1338,7 @@ exports.cloudFn_listTenants = onCall(async (request) => {
       // Self-serve signup metadata (Layer C) — lets the developer console
       // surface "new trial signups" without a separate query. Additive only.
       selfProvisioned: d.selfProvisioned === true,
+      signupTier: d.signupTier || (d.subscription === "trial_solo" ? "trial" : (d.subscription === "free" ? "free" : "")),
       subscription: d.subscription || "",
       subscriptionExpiresAt: typeof d.subscriptionExpiresAt === "number" ? d.subscriptionExpiresAt : null,
       trialStartedAt: d.trialStartedAt && d.trialStartedAt.toMillis ? d.trialStartedAt.toMillis() : null,

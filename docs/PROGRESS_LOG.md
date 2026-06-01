@@ -4153,3 +4153,35 @@ Remaining:
 Risks/Notes:
 - `legacyBrowserPrint.js` is intentionally a classic non-module script because the app still depends on inline `onclick` handlers and shared browser globals.
 - The extraction is behavior-preserving. It did not change PDF generation, tenant branding, Save/Submit, sign-off, or data writes.
+
+## 2026-06-02 - Codex - Mobile storage quota, platform dropdown, signup plan clarity
+
+Phase: Debug + fix / mobile UX reliability
+
+Changed:
+- Backup created before edits: `versions/preFix_quota_platform_signup_20260602_022023/`.
+- `src/data/firestore.js`: localStorage quota handling now prunes large local-only preview fields (`dataUrl`, `localUrl`, `objectUrl`, `blobUrl`, `previewUrl`) from the inspection cache before failing. It also compacts stale queue/cache data and shows an advisory default toast instead of the scary red "storage full" error toast.
+- `assets/js/anvinest-tenant-switcher.js`: developer Platform dropdown now clamps `left`, `width`, and `maxHeight` to the visible mobile viewport, so the menu should not render off the left side on iPhone/LINE/Safari.
+- `functions/index.js`: self-provisioned tenants now store `signupTier`, and both `cloudFn_listTenants` and `cloudFn_listUsers` expose signup metadata to the manager UI.
+- `manager.html`: User Management rows now show explicit signup plan badges such as `plan: trial 30d`, `plan: free - lifetime`, or `plan: unknown`, so a new signup is no longer confused with an unrestricted lifetime account.
+- Tests updated: `tests/local-storage-quota-checks.js`, `tests/tenant-switcher-checks.js`, and `tests/billing-promptpay-checks.js`.
+
+Tested:
+- `node tests/local-storage-quota-checks.js`: PASS.
+- `node tests/tenant-switcher-checks.js`: PASS.
+- `node tests/billing-promptpay-checks.js`: PASS, 24/24.
+- `node tests/code-quality-checks.js`: PASS, 19/19.
+- `npm run check:syntax`: PASS.
+- `npm run check`: PASS.
+- Playwright mobile dropdown smoke at 393x852: PASS. Dropdown box stayed within viewport (`x=8`, `width=360`, `height=271`).
+- `graphify update .`: PASS, graph rebuilt to 4449 nodes / 6409 edges / 289 communities.
+- Gemini CLI verify-only review completed and agreed with the three root causes. Claude CLI verify-only timed out before returning usable output.
+
+Remaining:
+- No commit, push, or deploy was performed in this turn.
+- Real iPhone confirmation is still recommended after deploy because the dropdown fix is source/static-test verified, not visually confirmed on the physical device.
+
+Risks/Notes:
+- This fix treats the screenshot storage warning as local browser storage pressure, not Firebase Storage quota. The app already had `Firebase connected` while the toast came from `localStorage` write failure handling.
+- The quota fix avoids deleting inspection records. It only trims local cache preview blobs; cloud URLs and queued sync operations are preserved.
+- If a user still sees many unsynced items after this, the next check should inspect `inspect_pending_queue` contents and orphaned `photo_retry` rows rather than clearing the whole browser site data first.

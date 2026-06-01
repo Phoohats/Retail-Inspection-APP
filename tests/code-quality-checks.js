@@ -46,8 +46,10 @@ check('firestore.js: getUnits uses Array.isArray',
   firestore.includes('Array.isArray(units)'));
 check('firestore.js: saveUnit uses Array.isArray',
   firestore.includes('Array.isArray(rawUnits)'));
-check('firestore.js: _localSet surfaces quota error',
-  firestore.includes('window.showToast') && firestore.includes('พื้นที่จัดเก็บเต็ม'));
+check('firestore.js: _localSet retries quota after cleanup before surfacing error',
+  firestore.includes('_runLocalStorageQuotaCleanup') &&
+  firestore.includes('_showLocalStorageQuotaToast') &&
+  firestore.includes('localStorage/quota'));
 
 // ── 5. No English-only toast messages in Thai UI ───────────────
 const engOnlyToasts = [

@@ -35,6 +35,16 @@ check('queue-upload-photo', /const uploaded = await _queueWithTimeout\([\s\S]{0,
 check('queue-patch-inspection', firestore.includes('Pending photo placeholder not found') && firestore.includes('items: nextItems'), 'photo_retry patches the inspection item photo after upload');
 check('queue-no-silent-drop', firestore.includes('Unknown queue operation'), 'unknown queue operations no longer get silently processed');
 check('queue-keeps-evidence', firestore.includes("op.type === 'photo_retry') remaining.push(op)"), 'photo_retry evidence is not dropped after five retries');
+check('queue-compacts-inspection-drafts',
+  firestore.includes('function _compactPendingQueue') &&
+  firestore.includes('latestDraftByInspection') &&
+  /enqueuePendingWrite[\s\S]{0,500}_compactPendingQueue/.test(firestore),
+  'inspection_draft queue keeps only the latest snapshot per inspection to prevent localStorage quota growth');
+check('localstorage-quota-cleanup-retry',
+  firestore.includes('function _runLocalStorageQuotaCleanup') &&
+  firestore.includes('function _showLocalStorageQuotaToast') &&
+  /catch \(e\)[\s\S]{0,700}_runLocalStorageQuotaCleanup\(key\)[\s\S]{0,500}localStorage\.setItem/.test(firestore),
+  '_localSet cleans stale cache and retries before showing the scary quota toast');
 
 // Save draft uses the same resilient helper as submit/commit now. A cloud
 // timeout must fall back to local cache instead of leaving the user stuck on

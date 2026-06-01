@@ -91,5 +91,19 @@ check('D3 branding DEFAULTS declares promptPayId',
 check('D4 billing reads the merchant id from branding (promptPayId)',
   /promptPayId/.test(billSrc));
 
+// ── self-serve signup metadata must be visible in manager UI ──
+check('E1 selfProvision writes signupTier to tenant docs',
+  /collection\("tenants"\)\.doc\(orgId\)\.set\([\s\S]{0,900}signupTier\s*:\s*tier/.test(fnSrc));
+check('E2 listTenants exposes signupTier with trial/free fallback',
+  /signupTier\s*:\s*d\.signupTier\s*\|\|[\s\S]{0,120}trial_solo[\s\S]{0,120}free/.test(fnSrc));
+check('E3 listUsers sanitize exposes signupTier and selfProvisioned',
+  /function _sanitize\(uid, d\)[\s\S]{0,500}signupTier\s*:\s*d\.signupTier/.test(fnSrc) &&
+  /function _sanitize\(uid, d\)[\s\S]{0,560}selfProvisioned\s*:\s*d\.selfProvisioned === true/.test(fnSrc));
+check('E4 manager renders explicit user signup plan badges',
+  /function userSignupPlanLabel/.test(mgrSrc) &&
+  /plan: trial 30d/.test(mgrSrc) &&
+  /plan: free · lifetime/.test(mgrSrc) &&
+  /signupPlanBadge/.test(mgrSrc));
+
 console.log('\nBilling 3a (PromptPay core slice): ' + pass + ' passed, ' + fail + ' failed.');
 process.exit(fail > 0 ? 1 : 0);

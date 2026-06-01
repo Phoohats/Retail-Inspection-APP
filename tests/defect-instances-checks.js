@@ -64,5 +64,84 @@ ok('readd-no-id-collision', a4.id !== a3.id && !arr.some(x => x.id === a4.id), a
 let safe = di.instanceId('INS A/1', 'item 7#', 1, 1);
 ok('id-sanitised', /^defect_[A-Za-z0-9_-]+_[A-Za-z0-9_-]+_1_r1$/.test(safe), safe);
 
+// ── 9. Save-path regression: _normalizeItem / _normalizeInspection in
+//      src/data/firestore.js must PRESERVE item.instances (notes/results/
+//      seq/deletedAt). Regression for "defect sub-instance notes disappear":
+//      normalize used to drop instances entirely on saveDraft/saveInspection.
+(function normalizeSavePathChecks() {
+  const fs   = require('fs');
+  const path = require('path');
+  const vm   = require('vm');
+  const root = path.resolve(__dirname, '..');
+
+  const store = new Map();
+  const ctx = {
+    console,
+    window: {},
+    localStorage: {
+      getItem(k) { return store.has(k) ? store.get(k) : null; },
+      setItem(k, v) { store.set(k, String(v)); },
+      removeItem(k) { store.delete(k); },
+      clear() { store.clear(); }
+    },
+    USE_FIREBASE: false, db: null, auth: null, firebase: null,
+    setTimeout, clearTimeout
+  };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'src/data/firestore.js'), 'utf8'),
+    ctx, { filename: 'src/data/firestore.js' });
+
+  ok('normalizeInstance-exported', typeof ctx._normalizeInstance === 'function');
+  ok('normalizeItem-exported', typeof ctx._normalizeItem === 'function');
+
+  // Mirror the real UI flow: add point #2, type a note, add point #3.
+  const INS = 'INS-SAVE', IT = 'item-3', RD = 2;
+  let insts = [];
+  const p2 = di.makeInstance(INS, IT, RD, insts, { note: '', result: 'fail' });
+  insts.push(p2);
+  // user types a note on point #2
+  insts.find(x => x.id === p2.id).note = 'รอยร้าวที่วงกบประตู';
+  const p3 = di.makeInstance(INS, IT, RD, insts, { note: 'กระเบื้องแตก', result: 'fail' });
+  insts.push(p3);
+
+  // Save-path normalize of the whole item.
+  const item = { id: IT, name: 'ประตู', result: 'fail', instances: insts };
+  const nItem = ctx._normalizeItem(item);
+
+  ok('save-keeps-instances-array', Array.isArray(nItem.instances) && nItem.instances.length === 2,
+     'len=' + (nItem.instances && nItem.instances.length));
+  const n2 = nItem.instances.find(x => x.id === p2.id);
+  const n3 = nItem.instances.find(x => x.id === p3.id);
+  ok('save-preserves-p2-note', !!n2 && n2.note === 'รอยร้าวที่วงกบประตู', n2 && n2.note);
+  ok('save-preserves-p3-note', !!n3 && n3.note === 'กระเบื้องแตก', n3 && n3.note);
+  ok('save-preserves-seq', !!n2 && n2.seq === 1 && !!n3 && n3.seq === 2);
+  ok('save-preserves-grouping', !!n2 && n2.groupKey === p2.groupKey && n2.inspId === INS &&
+     n2.itemId === IT && n2.round === RD);
+  ok('save-preserves-result', !!n2 && n2.result === 'fail' && !!n3 && n3.result === 'fail');
+
+  // Soft-delete ONLY point #3 → record kept (deletedAt set), point #2 note intact.
+  let insts2 = insts.map(x => x.id === p3.id ? di.softRemoveInstance(x, '2026-05-31T00:00:00Z') : x);
+  const nItem2 = ctx._normalizeItem({ id: IT, name: 'ประตู', result: 'fail', instances: insts2 });
+  const d2 = nItem2.instances.find(x => x.id === p2.id);
+  const d3 = nItem2.instances.find(x => x.id === p3.id);
+  ok('softdelete-keeps-both-records', nItem2.instances.length === 2, 'no hard-delete on save');
+  ok('softdelete-only-p3-tombstoned', !!d3 && d3.deletedAt === '2026-05-31T00:00:00Z' &&
+     !!d2 && d2.deletedAt === null, 'p2.deletedAt=' + (d2 && d2.deletedAt));
+  ok('softdelete-keeps-p2-note', !!d2 && d2.note === 'รอยร้าวที่วงกบประตู', d2 && d2.note);
+
+  // Full inspection save path (saveDraft/saveInspection → _normalizeInspection).
+  const nInsp = ctx._normalizeInspection({ id: INS, unitId: 'U-1', round: RD, items: [item] });
+  const ii = nInsp.items[0].instances;
+  ok('inspection-save-preserves-instances', Array.isArray(ii) && ii.length === 2 &&
+     ii.some(x => x.note === 'รอยร้าวที่วงกบประตู'), 'len=' + (ii && ii.length));
+
+  // No binary data smuggled into a normalized instance.
+  ok('no-binary-in-instance', Object.values(nItem.instances[0]).every(
+     v => typeof v !== 'string' || !/^data:|^blob:/.test(v)));
+
+  // Empty item → instances is an empty array, never undefined (stable shape).
+  ok('empty-item-instances-array', Array.isArray(ctx._normalizeItem({ id: 'x' }).instances));
+})();
+
 console.log('\n=== defect-instances: ' + pass + ' passed, ' + fail + ' failed ===');
 process.exit(fail ? 1 : 0);

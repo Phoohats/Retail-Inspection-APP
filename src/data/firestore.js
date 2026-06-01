@@ -143,6 +143,8 @@ function _appendAuditLog(action, details = {}) {
 // ------------------------------------------------------------
 
 const QUEUE_KEY = 'inspect_pending_queue';
+const LOCAL_STORAGE_QUOTA_TOAST_COOLDOWN_MS = 15000;
+let _lastLocalStorageQuotaToastAt = 0;
 
 // Per-step timeout for photo_retry. Mobile networks can hang a put() forever;
 // without these the manual "Retry sync" UI button would never reject.
@@ -167,9 +169,53 @@ function _queueWithTimeout(promise, ms, label) {
 }
 
 function enqueuePendingWrite(operation) {
-  const queue = _localGet(QUEUE_KEY) || [];
+  let queue = _localGet(QUEUE_KEY) || [];
   queue.push({ ...operation, enqueuedAt: _now(), retries: 0 });
+  queue = _compactPendingQueue(queue);
   _localSet(QUEUE_KEY, queue);
+}
+
+function _compactPendingQueue(queue) {
+  if (!Array.isArray(queue) || !queue.length) return [];
+  const latestDraftByInspection = new Map();
+  queue.forEach(function(op) {
+    if (!op || typeof op !== 'object') return;
+    if (op.type === 'inspection_draft' && op.inspectionId) {
+      const prev = latestDraftByInspection.get(op.inspectionId);
+      const prevRev = Number(prev && prev.draftRevision || 0);
+      const nextRev = Number(op.draftRevision || 0);
+      const prevTime = String(prev && (prev.clientUpdatedAt || prev.enqueuedAt) || '');
+      const nextTime = String(op.clientUpdatedAt || op.enqueuedAt || '');
+      if (!prev || nextRev > prevRev || (nextRev === prevRev && nextTime >= prevTime)) {
+        latestDraftByInspection.set(op.inspectionId, op);
+      }
+      return;
+    }
+  });
+
+  const result = [];
+  const emittedDrafts = new Set();
+  function emitLatestDraft(inspectionId) {
+    if (!inspectionId || emittedDrafts.has(inspectionId)) return;
+    const draft = latestDraftByInspection.get(inspectionId);
+    if (!draft) return;
+    result.push(draft);
+    emittedDrafts.add(inspectionId);
+  }
+
+  queue.forEach(function(op) {
+    if (!op || typeof op !== 'object') return;
+    if (op.type === 'inspection_draft' && op.inspectionId) {
+      if (latestDraftByInspection.get(op.inspectionId) === op) emitLatestDraft(op.inspectionId);
+      return;
+    }
+    if (op.type === 'photo_retry' && op.inspectionId) emitLatestDraft(op.inspectionId);
+    result.push(op);
+  });
+  latestDraftByInspection.forEach(function(_, inspectionId) {
+    emitLatestDraft(inspectionId);
+  });
+  return result;
 }
 
 async function processPendingQueue() {
@@ -501,12 +547,40 @@ function _normalizeItem(item) {
     linkedDefectId: item.linkedDefectId || null,
     lockedFromPreviousRound: Boolean(item.lockedFromPreviousRound),
     photos: (item.photos || []).map(_normalizePhoto),
+    // Defect sub-instances (Model B — extra points #2,#3…). Must survive
+    // every save/load cycle or sub-point notes/results vanish. Soft-deleted
+    // ones (deletedAt set) are kept for audit, never hard-dropped here.
+    instances: (item.instances || []).map(_normalizeInstance),
     // Custom-item fields — must be preserved through save/load cycles
     isCustom:        Boolean(item.isCustom),
     forcedPass:      Boolean(item.forcedPass),
     forcePassReason: item.forcePassReason || null,
     forcePassBy:     item.forcePassBy     || null
   };
+}
+
+// Normalize a single defect sub-instance. Preserves the deterministic id,
+// grouping/sequence metadata, the per-point result/note and (when present)
+// severity/status, plus the soft-delete tombstone. Stores no binary data.
+function _normalizeInstance(inst) {
+  inst = inst || {};
+  const result = inst.result || inst.status || 'fail';
+  const out = {
+    id: inst.id || null,
+    groupKey: inst.groupKey || '',
+    inspId: inst.inspId || '',
+    itemId: inst.itemId || '',
+    round: Number(inst.round || 1),
+    seq: Number(inst.seq || 0),
+    result,
+    note: inst.note || '',
+    deletedAt: inst.deletedAt != null ? inst.deletedAt : null
+  };
+  // severity / status are optional on an instance — preserve only when the
+  // caller actually set them (don't fabricate a value the UI never wrote).
+  if (inst.severity != null) out.severity = inst.severity;
+  if (inst.status != null) out.status = inst.status;
+  return out;
 }
 
 function _normalizePhoto(photo) {
@@ -764,14 +838,161 @@ function _today() { return new Date().toISOString().split('T')[0]; }
 function _now() { return new Date().toISOString(); }
 function _uid(prefix = 'id') { return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`; }
 function _localGet(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
-function _localSet(key, val) {
+function _isLocalStorageQuotaError(e) {
+  return !!e && (
+    e.name === 'QuotaExceededError' ||
+    e.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+    e.code === 22 ||
+    e.code === 1014
+  );
+}
+function _stringifyLocalValue(key, val, compact = false) {
+  const next = compact ? _compactLocalValueForStorage(key, val) : val;
+  return JSON.stringify(next);
+}
+function _pruneLocalCachePayload(val) {
+  let clone;
+  try { clone = JSON.parse(JSON.stringify(val)); }
+  catch (_) { return val; }
+  function walk(node) {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { node.forEach(walk); return; }
+    ['dataUrl', 'localUrl', 'objectUrl', 'blobUrl', 'previewUrl'].forEach(function(k) {
+      if (typeof node[k] === 'string' && node[k].length > 512) {
+        node[k] = '';
+        node.localCachePruned = true;
+      }
+    });
+    Object.keys(node).forEach(function(k) { walk(node[k]); });
+  }
+  walk(clone);
+  return clone;
+}
+function _compactLocalValueForStorage(key, val) {
+  if (key === QUEUE_KEY) return _compactPendingQueue(val || []);
+  if (key !== LOCAL_KEYS.INSPECTIONS || !val || Array.isArray(val) || typeof val !== 'object') return val;
+
+  const pruned = _pruneLocalCachePayload(val);
+  const rows = Object.entries(pruned).sort(function(a, b) {
+    const ax = a[1] || {};
+    const bx = b[1] || {};
+    return String(bx.clientUpdatedAt || bx.updatedAt || bx.createdAt || '')
+      .localeCompare(String(ax.clientUpdatedAt || ax.updatedAt || ax.createdAt || ''));
+  });
+  if (rows.length <= 12) return pruned;
+
+  const keep = {};
+  let kept = 0;
+  rows.forEach(function(pair) {
+    const item = pair[1] || {};
+    const status = item.workflowStatus || 'draft';
+    const active = status === 'draft' || status === 'submitted' || item.isFinal !== true;
+    if ((active || kept < 12) && kept < 20) {
+      keep[pair[0]] = item;
+      kept++;
+    }
+  });
+  return keep;
+}
+function _runLocalStorageQuotaCleanup(targetKey) {
+  const details = {
+    targetKey,
+    queueBefore: 0,
+    queueAfter: 0,
+    removedLegacy: [],
+    trimmedAudit: false,
+    trimmedInspectionCache: false
+  };
   try {
-    localStorage.setItem(key, JSON.stringify(val));
+    const queue = _localGet(QUEUE_KEY) || [];
+    details.queueBefore = queue.length;
+    const compacted = _compactPendingQueue(queue);
+    details.queueAfter = compacted.length;
+    if (compacted.length !== queue.length) {
+      localStorage.setItem(QUEUE_KEY, JSON.stringify(compacted));
+    }
+  } catch (_) { /* best effort */ }
+
+  try {
+    const audits = _localGet('inspect_audit_logs') || [];
+    if (Array.isArray(audits) && audits.length > 50) {
+      localStorage.setItem('inspect_audit_logs', JSON.stringify(audits.slice(0, 50)));
+      details.trimmedAudit = true;
+    }
+  } catch (_) { /* best effort */ }
+
+  try {
+    const inspections = _localGet(LOCAL_KEYS.INSPECTIONS);
+    if (inspections && targetKey !== LOCAL_KEYS.INSPECTIONS) {
+      const before = JSON.stringify(inspections);
+      const compactedInspections = _compactLocalValueForStorage(LOCAL_KEYS.INSPECTIONS, inspections);
+      const after = JSON.stringify(compactedInspections);
+      if (after.length < before.length) {
+        localStorage.setItem(LOCAL_KEYS.INSPECTIONS, after);
+        details.trimmedInspectionCache = true;
+      }
+    }
+  } catch (_) { /* best effort */ }
+
+  try {
+    if (targetKey === LOCAL_KEYS.INSPECTIONS || _localGet(LOCAL_KEYS.INSPECTIONS)) {
+      localStorage.removeItem(LOCAL_KEYS.LEGACY_INSPECTIONS);
+      details.removedLegacy.push(LOCAL_KEYS.LEGACY_INSPECTIONS);
+    }
+    if (targetKey === LOCAL_KEYS.UNITS || _localGet(LOCAL_KEYS.UNITS)) {
+      localStorage.removeItem(LOCAL_KEYS.LEGACY_ROOMS);
+      details.removedLegacy.push(LOCAL_KEYS.LEGACY_ROOMS);
+    }
+  } catch (_) { /* best effort */ }
+
+  if (typeof window !== 'undefined') {
+    window.__lastLocalStorageCleanup = details;
+  }
+  return details;
+}
+function _showLocalStorageQuotaToast(key, e) {
+  if (typeof window === 'undefined') return;
+  window.__lastLocalStorageError = {
+    code: 'localStorage/quota',
+    key,
+    message: e && e.message ? String(e.message) : 'localStorage quota exceeded',
+    at: _now(),
+    cleanup: window.__lastLocalStorageCleanup || null
+  };
+  const now = Date.now();
+  if (now - _lastLocalStorageQuotaToastAt < LOCAL_STORAGE_QUOTA_TOAST_COOLDOWN_MS) return;
+  _lastLocalStorageQuotaToastAt = now;
+  if (window.showToast) {
+    window.showToast('พื้นที่จัดเก็บในเครื่องใกล้เต็ม — ระบบบีบ cache แล้ว กด Retry sync หรือเปิด Safari/Chrome ถ้ายังค้าง', 'default');
+  }
+}
+function _localSet(key, val) {
+  const firstVal = key === QUEUE_KEY ? _compactPendingQueue(val || []) : val;
+  try {
+    localStorage.setItem(key, _stringifyLocalValue(key, firstVal));
+    return true;
   } catch (e) {
     console.error('localStorage write failed:', key, e);
-    // Surface quota error to user if possible
-    if (typeof window !== 'undefined' && window.showToast) {
-      window.showToast('พื้นที่จัดเก็บเต็ม — ข้อมูลอาจไม่ถูกบันทึก กรุณาลบข้อมูลเก่าออกก่อน', 'error');
+    if (_isLocalStorageQuotaError(e)) {
+      _runLocalStorageQuotaCleanup(key);
+      try {
+        localStorage.setItem(key, _stringifyLocalValue(key, firstVal, true));
+        if (typeof window !== 'undefined') window.__lastLocalStorageError = null;
+        return true;
+      } catch (retryError) {
+        console.error('localStorage retry after cleanup failed:', key, retryError);
+        _showLocalStorageQuotaToast(key, retryError);
+        return false;
+      }
     }
+    if (typeof window !== 'undefined') {
+      window.__lastLocalStorageError = {
+        code: 'localStorage/error',
+        key,
+        message: e && e.message ? String(e.message) : String(e),
+        at: _now()
+      };
+    }
+    return false;
   }
 }

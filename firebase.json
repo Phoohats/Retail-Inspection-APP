@@ -1,5 +1,6 @@
 {
   "hosting": {
+    "site": "retail-inspection-app-9783d",
     "public": ".",
     "ignore": [
       "firebase.json",
@@ -15,7 +16,10 @@
       "node_modules/**",
       "mock/**",
       "mockups/**",
+      "dev/**",
+      "AGENTS.md",
       "CLAUDE.md",
+      "GEMINI.md",
       "README.md",
       "SKILL.md",
       "package.json",
