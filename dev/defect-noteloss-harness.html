@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="UTF-8"><title>SANDBOX — defect note-loss 2A</title></head>
+<body>
+<!-- Faithful mirror of inspect.html's defect-point pattern, isolated for a
+     Playwright rendered repro of bug 2A (in-progress note lost on re-render).
+     ?naive=1 disables the harvest fix = reproduces the bug (negative control). -->
+<div id="dp"></div>
+<button id="addBtn" type="button">＋ เพิ่มจุด</button>
+<script>
+var NAIVE = location.search.indexOf('naive') !== -1;
+var inspection = { items: [ { id: 'it1', result: 'fail', instances: [] } ] };
+function findItem(id){ return inspection.items.find(function(x){return x.id===id;}); }
+function visibleInstances(a){ return (a||[]).filter(function(x){return !x.deletedAt;}); }
+function escapeHtml(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c];}); }
+var _seq = 0;
+function makeInstance(note){ _seq++; return { id:'i_'+_seq, seq:_seq, note:note||'', result:'fail', deletedAt:null }; }
+
+// ── copied verbatim from inspect.html (the fix under test) ──
+function _syncOpenNotesFromDOM(){
+  if (!inspection || !Array.isArray(inspection.items)) return;
+  document.querySelectorAll('textarea[data-note-item]').forEach(function(ta){
+    var it = findItem(ta.getAttribute('data-note-item'));
+    if (it) it.note = ta.value;
+  });
+  document.querySelectorAll('textarea[data-dp-item]').forEach(function(ta){
+    var it = findItem(ta.getAttribute('data-dp-item'));
+    if (!it || !Array.isArray(it.instances)) return;
+    var instId = ta.getAttribute('data-dp-inst');
+    var inst = it.instances.find(function(x){ return x.id === instId; });
+    if (inst) inst.note = ta.value;
+  });
+}
+function setDefectPointNote(itemId, instId, val){
+  var it = findItem(itemId); if(!it) return;
+  var inst = it.instances.find(function(x){return x.id===instId;});
+  if (inst) inst.note = val;
+}
+function renderDefectPoints(item){
+  return visibleInstances(item.instances).map(function(inst,i){
+    return '<div><span>จุดที่ '+(i+2)+'</span>'+
+      '<textarea data-dp-item="'+item.id+'" data-dp-inst="'+inst.id+'" '+
+      'oninput="setDefectPointNote(\''+item.id+'\',\''+inst.id+'\',this.value)">'+
+      escapeHtml(inst.note||'')+'</textarea></div>';
+  }).join('');
+}
+function render(){ document.getElementById('dp').innerHTML = renderDefectPoints(findItem('it1')); }
+function addDefectPoint(){
+  if (!NAIVE) _syncOpenNotesFromDOM();   // <-- the fix; NAIVE skips it to repro the bug
+  var item = findItem('it1');
+  item.instances.push(makeInstance(''));
+  render();                              // full innerHTML rebuild (mirrors renderChecklist)
+}
+document.getElementById('addBtn').addEventListener('click', addDefectPoint);
+render();
+// expose for the test harness
+window.__model = function(){ return inspection.items[0].instances.map(function(x){return {id:x.id,note:x.note};}); };
+window.__naive = NAIVE;
+</script>
+</body></html>

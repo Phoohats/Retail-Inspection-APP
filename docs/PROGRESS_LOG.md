@@ -4185,3 +4185,47 @@ Risks/Notes:
 - This fix treats the screenshot storage warning as local browser storage pressure, not Firebase Storage quota. The app already had `Firebase connected` while the toast came from `localStorage` write failure handling.
 - The quota fix avoids deleting inspection records. It only trims local cache preview blobs; cloud URLs and queued sync operations are preserved.
 - If a user still sees many unsynced items after this, the next check should inspect `inspect_pending_queue` contents and orphaned `photo_retry` rows rather than clearing the whole browser site data first.
+
+---
+
+## 2026-06-02 — Session handoff (cross-machine): defect note-loss + photo-persist committed (NOT deployed), P2 saveInspection permission-denied UNDER INVESTIGATION
+
+Multi-agent loop (Codex WIP → Claude senior → Gemini junior verify-only). New rule this session: **pre-deploy gate** — run User-lens + Engineer-lens (review-debug-code) and report to the user BEFORE every deploy.
+
+### Live (deployed)
+- `f35c687` — three fixes, **deployed hosting + functions**: (1) localStorage quota eviction (`_compactPendingQueue`/`_pruneLocalCachePayload`/`_runLocalStorageQuotaCleanup` in firestore.js), (2) mobile Platform tenant-switcher overflow clamp (anvinest-tenant-switcher.js), (3) signup plan labels (`userSignupPlanLabel` in manager.html + `signupTier` in functions). Cache key was `20260602-storagequota-r1`.
+
+### Committed but NOT deployed (deploy LATE-NIGHT, hosting only)
+- `c5332b4` — defect sub-point note-loss **2A/2B**. 2A: `_syncOpenNotesFromDOM()` harvests open note textareas into the model before `renderChecklist()` re-render (Thai-IME safe), called in `addDefectPoint`/`removeDefectPoint`; textareas tagged `data-note-item` / `data-dp-item`+`data-dp-inst`. 2B: `mergedItems` (firestore-inspections.js) now counts `instances` as a local opinion AND carries them through the cloud-merge overlay. Tests: defect-instances-checks.js +8 (39/0) + Playwright rendered repro `dev/defect-noteloss-*` (negative control proves bug).
+- `aef5e9f` — photo/edit loss on reopen. Root: `getInspectionById`/`getInspection` returned the CLOUD doc and discarded the newer localStorage copy. Fix: `_preferFresherInspection(cloud, local)` returns local when `draftRevision` is higher (unsynced edits); cloud wins on tie/ahead/terminal. Test: `tests/inspection-load-merge-checks.js` (11/0).
+- **Current cache key on all 5 pages: `20260602-photopersist-r1`** (uniform; supersedes the never-deployed `defectnoteloss-r1`).
+- **Deploy command (late-night):** `npx -y firebase-tools@latest deploy --only hosting --project retail-inspection-app-9783d`
+
+### URGENT — P2 still OPEN: `saveInspection: Missing or insufficient permissions`
+- Symptom (mobile, phoohats admin): attach photo + Save in an inspection → photo uploads to **Storage OK** (real `downloadUrl`), but the **inspection DOC write to Firestore is rejected** (`firestore-inspections.js:222` catch logs it) → doc never syncs → `[Queue] processed=0 remaining=1`. On reopen the behind cloud doc wins (until `aef5e9f` deploys).
+- Rules are NOT the gap: `sameOrg`/`creatingInOwnOrg`/`notChangingOrg` all `isDeveloper()`-bypass (firestore.rules:94-112) and the developer-role rules tests pass. So the failing token/payload doesn't meet a condition.
+- **Two ranked hypotheses (fix differs):**
+  - **H1 (low-risk, client):** doc never reached cloud → every save is a **CREATE** which checks `request.resource.data.createdBy == callerUid()` (firestore.rules:165); the local inspection's stored `createdBy` is stale (set pre-auth-fix or during impersonation) → mismatch → reject. Fix: stamp `createdBy = _currentUid()` for a draft being created. NO rules change.
+  - **H2 (higher-risk):** the Platform tenant-switcher re-mints the token to the impersonated org → `isDeveloper()` false + inspection org ≠ token org → reject. Fix at impersonation/claims layer.
+- **DECISIVE evidence needed (run in DevTools console on the failing inspect page), then fix in one commit + deploy immediately:**
+  ```js
+  firebase.auth().currentUser.getIdTokenResult().then(t=>{
+    const u=firebase.auth().currentUser, insp=window.inspection;
+    console.log('CLAIMS', {uid:u.uid, org:t.claims.organizationId, role:t.claims.role, developer:t.claims.developer});
+    console.log('INSPECTION', {id:insp&&insp.id, createdBy:insp&&insp.createdBy, org:insp&&insp.organizationId, status:insp&&insp.workflowStatus});
+    return firebase.firestore().collection('inspections').doc(insp.id).get();
+  }).then(d=>console.log('CLOUD_DOC_EXISTS?', d.exists, d.exists?{createdBy:d.data().createdBy, org:d.data().organizationId}:'(no cloud doc -> CREATE)'))
+  .catch(e=>console.log('PROBE_ERR', e.code, e.message));
+  ```
+  - `CLOUD_DOC_EXISTS? false` + `INSPECTION.createdBy ≠ CLAIMS.uid` → **H1 confirmed**.
+  - `CLAIMS.developer` not true and `CLAIMS.org ≠ INSPECTION.org` → **H2**.
+
+### Resolved / no-op
+- Bug #1 (defect "เพิ่มจุด" appears only on failed items) — **working as designed** (fail-only, confirmed by user). No change.
+
+### Test status (local, all green)
+- `npm run check` exit 0 · `npm run check:syntax` exit 0 · `check:rules` 176/176 (last run) · new suites: defect-instances 39/0, inspection-load-merge 11/0, local-storage-quota pass.
+
+### Cross-machine notes
+- 38 commits pushed to `origin/main` this session-end. Pull on the other machine, then continue from **P2** above (run the console probe → pick H1/H2 → fix → pre-deploy report → deploy). Then late-night deploy of `c5332b4`+`aef5e9f`.
+- `dev/defect-noteloss-harness.html` + `dev/defect-noteloss-playwright.js` are the rendered repro (run: `node dev/defect-noteloss-playwright.js`). `dev/**` is hosting-ignored.
