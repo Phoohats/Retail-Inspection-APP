@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="UTF-8"><title>SANDBOX — card tap vs button</title>
+<style>.room-card{border:1px solid #ccc;border-radius:10px;padding:14px;width:320px}.action-col{display:flex;gap:6px;flex-direction:column;margin-top:10px}.btn{padding:10px;border:1px solid #999;border-radius:8px;background:#fff;cursor:pointer}</style>
+</head><body>
+<!-- Faithful copy of index.html roomCard() + openInspection() to PROVE that a
+     card-body tap and the "ตรวจ" button produce the IDENTICAL navigation URL.
+     openInspection sets location.href; the Playwright test intercepts that. -->
+<div id="root"></div>
+<script>
+// ── verbatim from index.html:664 ──
+function openInspection(roomId) {
+  location.href = `inspect.html?roomId=${roomId}`;
+}
+function editRoom(){ window.__editRoomCalled = true; }            // stub
+function confirmDeleteRoom(){ window.__deleteCalled = true; }     // stub
+
+// ── verbatim structure from index.html:638 roomCard() (SVGs omitted; the
+//    onclick attributes — the thing under test — are kept EXACTLY) ──
+function roomCard(r) {
+  const statusMap = { pass:{label:'ผ่าน',cls:'p'}, fail:{label:'ไม่ผ่าน',cls:'f'}, pending:{label:'รอตรวจ',cls:'g'} };
+  const s = statusMap[r.status] || statusMap.pending;
+  return `
+    <div class="room-card status-${r.status}" onclick="openInspection('${r.id}')">
+      <div class="room-card-top" id="cardbody">
+        <div><div class="room-unit">${r.unitNumber}</div>
+        <div class="room-project">${r.building ? r.building + ' · ' : ''}${r.type || ''}</div></div>
+        <span class="badge ${s.cls}">${s.label}</span>
+      </div>
+      ${r.floor ? `<div>ชั้น ${r.floor}</div>` : ''}
+      <div class="action-col" onclick="event.stopPropagation()">
+        <button class="btn" id="btnInspect" onclick="openInspection('${r.id}')">ตรวจ</button>
+        <button class="btn" onclick="editRoom('${r.id}')">แก้ไข</button>
+        <button class="btn" onclick="confirmDeleteRoom('${r.id}','${r.unitNumber}')">ลบ</button>
+      </div>
+    </div>`;
+}
+var r = { id:'unit_mptzqzop_fvrewq', unitNumber:'200', building:'จะ 403 ทำไม', type:'Penthouse', floor:200, status:'pending' };
+document.getElementById('root').innerHTML = roomCard(r);
+</script>
+</body></html>

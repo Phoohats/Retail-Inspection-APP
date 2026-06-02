@@ -661,8 +661,27 @@ function roomCard(r) {
 }
 
 // ── NAVIGATION ─────────────────────────────────────────────
+// Build the inspect-page URL for a unit. When the unit already has a
+// latestInspectionId (set on submit/sign-off and on new-round start), pass it
+// explicitly so inspect.html loads THAT exact inspection via getInspectionById
+// instead of guessing the latest via getInspection(UNIT_ID) — the guess path is
+// what could open an empty/new draft. Ids are encodeURIComponent'd (hygiene;
+// unit ids are already safe but raw interpolation is fragile). Both the card
+// body and the "ตรวจ" button route through openInspection() -> this helper, so
+// they are provably identical (see dev/cardtap-proof-playwright.js).
+function buildInspectUrl(unit) {
+  if (!unit || !unit.id) return 'inspect.html';
+  var url = 'inspect.html?roomId=' + encodeURIComponent(unit.id);
+  if (unit.latestInspectionId) {
+    url += '&inspectionId=' + encodeURIComponent(unit.latestInspectionId);
+  }
+  return url;
+}
 function openInspection(roomId) {
-  location.href = `inspect.html?roomId=${roomId}`;
+  var unit = (typeof allRooms !== 'undefined' && Array.isArray(allRooms))
+    ? allRooms.find(function (u) { return u.id === roomId; })
+    : null;
+  location.href = buildInspectUrl(unit || { id: roomId });
 }
 
 // Add Room modal handlers moved to src/ui/room-modal.js (2026-05-28).

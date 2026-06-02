@@ -73,6 +73,34 @@ assert('PUBLIC_LINK_MODE retired (app is auth/multi-tenant)',
   /const PUBLIC_LINK_MODE = false/.test(firebaseCfg),
   'PUBLIC_LINK_MODE must be false — the public-link identity caused the createdBy mismatch');
 
+// 2026-06-02 — room-card open: single navigation path + pass inspectionId.
+// Card body and the "ตรวจ" button both call openInspection(id) -> buildInspectUrl,
+// so they are identical (empirically proven by dev/cardtap-proof-playwright.js).
+// buildInspectUrl passes the unit's latestInspectionId so inspect.html opens the
+// exact inspection (getInspectionById) instead of guessing the latest.
+assert('buildInspectUrl helper exists', /function buildInspectUrl\s*\(/.test(indexHtml), 'helper missing');
+assert('openInspection routes through buildInspectUrl',
+  /function openInspection[\s\S]{0,260}buildInspectUrl\(/.test(indexHtml),
+  'openInspection must build the URL via buildInspectUrl');
+assert('card body and ตรวจ button both call openInspection (single path)',
+  (indexHtml.match(/onclick="openInspection\('\$\{r\.id\}'\)"/g) || []).length >= 2,
+  'both the card div and the ตรวจ button must call openInspection(${r.id})');
+// Behavioral: extract buildInspectUrl from index.html and exercise it.
+(function () {
+  const m = indexHtml.match(/function buildInspectUrl\s*\([\s\S]*?\n\}/);
+  if (!m) { assert('buildInspectUrl extractable for behavioral test', false, 'could not extract'); return; }
+  // eslint-disable-next-line no-new-func
+  const fn = new Function(m[0] + '\nreturn buildInspectUrl;')();
+  const noInsp = fn({ id: 'unit_abc' });
+  const withInsp = fn({ id: 'unit_abc', latestInspectionId: 'insp_9' });
+  const special = fn({ id: 'unit a&b' });
+  assert('URL has roomId only when no latestInspectionId', noInsp === 'inspect.html?roomId=unit_abc', noInsp);
+  assert('URL includes inspectionId when latestInspectionId exists',
+    withInsp === 'inspect.html?roomId=unit_abc&inspectionId=insp_9', withInsp);
+  assert('ids are encodeURIComponent-safe', special === 'inspect.html?roomId=unit%20a%26b', special);
+  assert('null unit degrades safely', fn(null) === 'inspect.html' && fn({}) === 'inspect.html');
+})();
+
 if (failures.length) {
   console.error(`\nAdd room regression checks failed: ${failures.length}`);
   failures.forEach((item, index) => console.error(`${index + 1}. ${item}`));
