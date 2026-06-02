@@ -268,24 +268,40 @@ async function processPendingQueue() {
         const data = doc.data() || {};
         const items = Array.isArray(data.items) ? data.items : [];
         let patched = false;
+        const _applyUpload = photo => {
+          if (photo.photoId !== op.photoId) return photo;
+          patched = true;
+          return {
+            ...photo,
+            ...uploaded,
+            local: false,
+            uploadFailed: false,
+            pendingUpload: false,
+            previewOnly: false,
+            localUrl: '',
+            previewUrl: '',
+            dataUrl: ''
+          };
+        };
         const nextItems = items.map(item => {
-          if (item.id !== op.itemId || !Array.isArray(item.photos)) return item;
-          const nextPhotos = item.photos.map(photo => {
-            if (photo.photoId !== op.photoId) return photo;
-            patched = true;
-            return {
-              ...photo,
-              ...uploaded,
-              local: false,
-              uploadFailed: false,
-              pendingUpload: false,
-              previewOnly: false,
-              localUrl: '',
-              previewUrl: '',
-              dataUrl: ''
+          if (item.id !== op.itemId) return item;
+          let next = item;
+          if (Array.isArray(item.photos)) {
+            next = { ...next, photos: item.photos.map(_applyUpload) };
+          }
+          // Phase 1 — per-point photos live in instances[].photos. A photo_retry
+          // for an instance photo carries the same itemId; patch whichever array
+          // holds the photoId (item-level OR any sub-instance).
+          if (Array.isArray(item.instances)) {
+            next = {
+              ...next,
+              instances: item.instances.map(inst =>
+                Array.isArray(inst.photos)
+                  ? { ...inst, photos: inst.photos.map(_applyUpload) }
+                  : inst)
             };
-          });
-          return { ...item, photos: nextPhotos };
+          }
+          return next;
         });
         if (!patched) throw new Error('Pending photo placeholder not found');
 
@@ -574,6 +590,11 @@ function _normalizeInstance(inst) {
     seq: Number(inst.seq || 0),
     result,
     note: inst.note || '',
+    // Phase 1 (2026-06-03) — per-point photos. Reuse _normalizePhoto so the
+    // same rules apply: only https cloud URLs persisted, blob/base64 stripped,
+    // photoId + pendingUpload kept so hydratePendingPhotoPreviews can restore
+    // the local preview on reload.
+    photos: (inst.photos || []).map(_normalizePhoto),
     deletedAt: inst.deletedAt != null ? inst.deletedAt : null
   };
   // severity / status are optional on an instance — preserve only when the

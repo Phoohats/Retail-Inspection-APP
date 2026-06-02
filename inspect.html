@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260603-devgate-r1">
-<link rel="stylesheet" href="assets/css/components.css?v=20260603-devgate-r1">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260603-devgate-r1">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260603-devgate-r1">
+<link rel="stylesheet" href="assets/css/base.css?v=20260603-photopt-r1">
+<link rel="stylesheet" href="assets/css/components.css?v=20260603-photopt-r1">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260603-photopt-r1">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260603-photopt-r1">
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -675,25 +675,25 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260603-devgate-r1"></script>
-<script src="src/data/firestore.js?v=20260603-devgate-r1"></script>
-<script src="src/data/firestore-units.js?v=20260603-devgate-r1"></script>
-<script src="src/data/firestore-defects.js?v=20260603-devgate-r1"></script>
-<script src="src/data/firestore-inspections.js?v=20260603-devgate-r1"></script>
-<script src="src/data/firestore-finals.js?v=20260603-devgate-r1"></script>
-<script src="src/data/round-lifecycle.js?v=20260603-devgate-r1"></script>
-<script src="src/data/defect-lifecycle.js?v=20260603-devgate-r1"></script>
-<script src="src/data/defect-instances.js?v=20260603-devgate-r1"></script>
-<script src="src/data/storage.js?v=20260603-devgate-r1"></script>
-<script src="src/data/checklist-template.js?v=20260603-devgate-r1"></script>
-<script src="src/print/pdfFonts.js?v=20260603-devgate-r1"></script>
-<script src="src/print/pdfImages.js?v=20260603-devgate-r1"></script>
-<script src="src/print/signatureAdapter.js?v=20260603-devgate-r1"></script>
-<script src="src/print/pdfDocDef.js?v=20260603-devgate-r1"></script>
-<script src="src/print/pdfReport.js?v=20260603-devgate-r1"></script>
-<script src="src/print/pdfShare.js?v=20260603-devgate-r1"></script>
-<script src="src/print/legacyBrowserPrint.js?v=20260603-devgate-r1"></script>
-<script src="src/export/inspectionExcel.js?v=20260603-devgate-r1"></script>
+<script src="src/config/firebase.js?v=20260603-photopt-r1"></script>
+<script src="src/data/firestore.js?v=20260603-photopt-r1"></script>
+<script src="src/data/firestore-units.js?v=20260603-photopt-r1"></script>
+<script src="src/data/firestore-defects.js?v=20260603-photopt-r1"></script>
+<script src="src/data/firestore-inspections.js?v=20260603-photopt-r1"></script>
+<script src="src/data/firestore-finals.js?v=20260603-photopt-r1"></script>
+<script src="src/data/round-lifecycle.js?v=20260603-photopt-r1"></script>
+<script src="src/data/defect-lifecycle.js?v=20260603-photopt-r1"></script>
+<script src="src/data/defect-instances.js?v=20260603-photopt-r1"></script>
+<script src="src/data/storage.js?v=20260603-photopt-r1"></script>
+<script src="src/data/checklist-template.js?v=20260603-photopt-r1"></script>
+<script src="src/print/pdfFonts.js?v=20260603-photopt-r1"></script>
+<script src="src/print/pdfImages.js?v=20260603-photopt-r1"></script>
+<script src="src/print/signatureAdapter.js?v=20260603-photopt-r1"></script>
+<script src="src/print/pdfDocDef.js?v=20260603-photopt-r1"></script>
+<script src="src/print/pdfReport.js?v=20260603-photopt-r1"></script>
+<script src="src/print/pdfShare.js?v=20260603-photopt-r1"></script>
+<script src="src/print/legacyBrowserPrint.js?v=20260603-photopt-r1"></script>
+<script src="src/export/inspectionExcel.js?v=20260603-photopt-r1"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -1474,7 +1474,7 @@ function triggerGallery() {
   if (input) input.click();
 }
 
-function queuePhotoRetry(photo, itemId, file, photoType) {
+function queuePhotoRetry(photo, itemId, file, photoType, instId) {
   if (!photo || !photo.photoId || typeof enqueuePendingWrite !== 'function') return;
   enqueuePendingWrite({
     type: 'photo_retry',
@@ -1482,6 +1482,7 @@ function queuePhotoRetry(photo, itemId, file, photoType) {
     unitId: UNIT_ID,
     projectId: inspection.projectId,
     itemId,
+    instId: instId || '',   // Phase 1 — set for per-point photos; replay patches instances[].photos
     photoId: photo.photoId,
     photoType,
     fileName: file && file.name ? file.name : photo.name || `${photo.photoId}.jpg`,
@@ -2053,19 +2054,20 @@ function isCloudPhotoUrl(value) {
 async function hydratePendingPhotoPreviews() {
   if (!inspection || typeof getPendingPhotoObjectUrl !== 'function') return 0;
   let restored = 0;
+  // Restore one pending photo's local preview from the IndexedDB blob.
+  const _restore = async function (photo) {
+    const hasCloud = isCloudPhotoUrl(photo.downloadUrl) || isCloudPhotoUrl(photo.url);
+    if (hasCloud || !(photo.pendingUpload || photo.uploadFailed || photo.previewOnly) || !photo.photoId) return;
+    if (photo.localUrl || photo.previewUrl) return;
+    const url = await getPendingPhotoObjectUrl(photo.photoId);
+    if (url) { photo.localUrl = url; photo.previewUrl = url; restored += 1; }
+    else { photo.missingLocalFile = true; }
+  };
   for (const item of inspection.items || []) {
-    for (const photo of item.photos || []) {
-      const hasCloud = isCloudPhotoUrl(photo.downloadUrl) || isCloudPhotoUrl(photo.url);
-      if (hasCloud || !(photo.pendingUpload || photo.uploadFailed || photo.previewOnly) || !photo.photoId) continue;
-      if (photo.localUrl || photo.previewUrl) continue;
-      const url = await getPendingPhotoObjectUrl(photo.photoId);
-      if (url) {
-        photo.localUrl = url;
-        photo.previewUrl = url;
-        restored += 1;
-      } else {
-        photo.missingLocalFile = true;
-      }
+    for (const photo of item.photos || []) await _restore(photo);
+    // Phase 1 — per-point photos live in instances[].photos; restore them too.
+    for (const inst of item.instances || []) {
+      for (const photo of inst.photos || []) await _restore(photo);
     }
   }
   if (restored > 0) renderChecklist(activeCatId);
@@ -2482,11 +2484,121 @@ function renderDefectPoints(item) {
           rm +
         '</div>' +
         '<textarea class="form-textarea" style="min-height:44px" placeholder="รายละเอียดจุดนี้..." data-dp-item="' + item.id + '" data-dp-inst="' + inst.id + '" ' + dis + ' oninput="setDefectPointNote(\'' + item.id + '\',\'' + inst.id + '\',this.value)">' + escapeHtml(inst.note || '') + '</textarea>' +
+        // Phase 1 — per-point photos (A1): each จุด has its own photo strip.
+        '<div class="photo-grid" id="iphotos-' + item.id + '-' + inst.id + '" style="margin-top:8px">' + renderInstancePhotoGrid(item, inst) + '</div>' +
+        (locked ? '' : '<input type="file" id="ipf-' + item.id + '-' + inst.id + '" accept="image/*" capture="environment" style="display:none" onchange="handleInstancePhoto(\'' + item.id + '\',\'' + inst.id + '\',this)">') +
       '</div>';
   }).join('');
   var addBtn = locked ? '' : '<button type="button" style="margin-top:10px;font-size:13px;color:#0F4E49;border:1px dashed #0F4E49;border-radius:9px;padding:7px 13px;background:#f0faf8" onclick="addDefectPoint(\'' + item.id + '\')">＋ เพิ่มจุด (จุดที่ ' + (insts.length + 2) + ')</button>';
-  var hint = insts.length ? '<div style="font-size:11px;color:#94a3b8;margin-top:10px">จุดที่ 1 = รายละเอียด/รูปด้านบน · จุดเพิ่มเติมแยกแต่ละจุด (รูปต่อจุด = เร็วๆ นี้)</div>' : '';
+  var hint = insts.length ? '<div style="font-size:11px;color:#94a3b8;margin-top:10px">จุดที่ 1 = รายละเอียด/รูปด้านบน · แต่ละจุดเพิ่มเติมแนบรูปของตัวเองได้ (ไม่จำกัด)</div>' : '';
   return '<div class="defect-points" style="margin-top:10px;border-top:1px dashed #e2e8f0;padding-top:10px">' + hint + rows + addBtn + '</div>';
+}
+
+// Phase 1 (2026-06-03) — per-point photos (A1). Mirrors renderPhotoGrid but for
+// inst.photos, with NO cap (user decision), and routes add/remove to the
+// instance handlers. Container id: iphotos-<itemId>-<instId>.
+function renderInstancePhotoGrid(item, inst) {
+  var photos = (inst && inst.photos) || [];
+  var locked = !_isInspectionEditable();
+  var thumbs = photos.map(function (p, idx) {
+    var src = photoSrc(p);
+    var pending = p.pendingUpload || p.uploadFailed || p.previewOnly;
+    var thumb = src
+      ? '<button class="photo-thumb" type="button" onclick="openLightbox(\'' + escapeHtml(src) + '\')"><img src="' + escapeHtml(src) + '" alt="photo ' + (idx + 1) + '"></button>'
+      : '<div class="photo-thumb" style="display:flex;align-items:center;justify-content:center;text-align:center;color:#b45309;font-size:11px;padding:6px;background:#fffbeb;border-color:#facc15">Upload pending<br>Retake if needed</div>';
+    var rm = locked ? ''
+      : '<button class="photo-remove" type="button" onclick="event.stopPropagation();removeInstancePhoto(\'' + escapeHtml(item.id) + '\',\'' + escapeHtml(inst.id) + '\',' + idx + ');" title="Delete photo">x</button>';
+    return '<div class="photo-wrap">' + rm + thumb
+      + '<div class="photo-caption">รูป ' + (idx + 1) + (pending ? ' - pending' : '') + '</div></div>';
+  }).join('');
+  var addBtn = locked ? ''
+    : '<button class="photo-add" type="button" onclick="document.getElementById(\'ipf-' + item.id + '-' + inst.id + '\').click()" title="Add photo"><span style="font-size:22px;line-height:1">+</span><span>รูป</span></button>';
+  return thumbs + addBtn;
+}
+
+// Per-point photo upload — parallels handlePhoto but targets inst.photos.
+// Reuses localPhotoFromFile / cachePendingPhotoBlob / uploadPhoto / queuePhotoRetry.
+async function handleInstancePhoto(itemId, instId, input) {
+  if (!_isInspectionEditable()) { input.value = ''; return _refuseEditWithToast(); }
+  const files = Array.from(input.files || []);
+  input.value = '';
+  if (!files.length) return;
+  const item = findItem(itemId);
+  if (!item || !Array.isArray(item.instances)) return;
+  const inst = item.instances.find(function (x) { return x.id === instId; });
+  if (!inst) return;
+  if (!Array.isArray(inst.photos)) inst.photos = [];
+  const boxId = 'iphotos-' + itemId + '-' + instId;
+  const rerender = function () { var b = document.getElementById(boxId); if (b) b.innerHTML = renderInstancePhotoGrid(item, inst); };
+  showToast(files.length > 1 ? ('Uploading ' + files.length + ' photos...') : 'Uploading photo...');
+  let added = 0, pending = 0;
+  for (const file of files) {
+    const photoType = 'defect_before'; // sub-points only exist on failed items
+    let localPhoto = null;
+    try {
+      localPhoto = localPhotoFromFile(file, itemId, photoType);
+      inst.photos.push(localPhoto);
+      added += 1;
+      rerender();
+      if (typeof cachePendingPhotoBlob === 'function') {
+        await cachePendingPhotoBlob(localPhoto.photoId, file, { inspectionId: inspection.id, unitId: UNIT_ID, projectId: inspection.projectId, itemId: itemId, photoType: photoType });
+      }
+      const photo = await withTimeout(uploadPhoto(file, inspection.id, itemId, { photoId: localPhoto.photoId, projectId: inspection.projectId, unitId: UNIT_ID, photoType: photoType }), 25000, 'photo upload');
+      if (photo.uploadFailed) {
+        Object.assign(localPhoto, photo, { downloadUrl: localPhoto.localUrl || localPhoto.downloadUrl || '', url: localPhoto.localUrl || localPhoto.downloadUrl || '', dataUrl: '', localUrl: localPhoto.localUrl || localPhoto.downloadUrl || '', previewOnly: true, uploadFailed: true, pendingUpload: true });
+        queuePhotoRetry(localPhoto, itemId, file, photoType, instId);
+        pending += 1;
+      } else {
+        revokePhotoPreview(localPhoto);
+        Object.assign(localPhoto, photo, { downloadUrl: photo.downloadUrl || photo.url || localPhoto.downloadUrl, url: photo.url || photo.downloadUrl || localPhoto.url, dataUrl: '', localUrl: '', previewOnly: false });
+        if (typeof removePendingPhotoBlob === 'function') await removePendingPhotoBlob(localPhoto.photoId);
+      }
+      rerender();
+    } catch (e) {
+      if (!localPhoto) { showToast('Photo preview failed - please try again', 'error'); continue; }
+      console.warn('Instance photo cloud upload deferred:', e.message);
+      localPhoto.uploadFailed = true; localPhoto.pendingUpload = true; localPhoto.dataUrl = '';
+      rerender();
+      showToast('Photo preview ready — cloud upload will retry on reconnect', 'error');
+      queuePhotoRetry(localPhoto, itemId, file, photoType, instId);
+      pending += 1;
+    }
+  }
+  if (added) {
+    _editRevision++;
+    rerender();
+    await saveDraft();
+    if (pending > 0) { showToast(pending + ' photo(s) saved on this device - cloud upload pending', 'error'); syncPendingQueueAndRefresh(); }
+    else { showToast(added > 1 ? (added + ' photos added') : 'Photo added', 'success'); }
+  }
+}
+
+// Per-point photo remove — parallels removeItemPhoto (optimistic + 6s undo).
+async function removeInstancePhoto(itemId, instId, photoIndex) {
+  if (!_isInspectionEditable()) return _refuseEditWithToast();
+  const item = findItem(itemId);
+  if (!item || !Array.isArray(item.instances)) return;
+  const inst = item.instances.find(function (x) { return x.id === instId; });
+  if (!inst || !Array.isArray(inst.photos)) return;
+  const removed = inst.photos.splice(photoIndex, 1)[0];
+  revokePhotoPreview(removed);
+  const boxId = 'iphotos-' + itemId + '-' + instId;
+  const rerender = function () { var b = document.getElementById(boxId); if (b) b.innerHTML = renderInstancePhotoGrid(item, inst); };
+  rerender();
+  _editRevision++;
+  showUndoToast('ลบรูปแล้ว', function () {
+    if (photoIndex <= inst.photos.length) inst.photos.splice(photoIndex, 0, removed);
+    else inst.photos.push(removed);
+    rerender();
+    _editRevision++;
+    autoSaveDraft();
+  });
+  setTimeout(function () {
+    if (removed && removed.photoId && typeof removePendingPhotoBlob === 'function') {
+      removePendingPhotoBlob(removed.photoId).catch(function (e) { console.warn('[undo-instphoto] blob delete failed:', e && e.message); });
+    }
+  }, 6500);
+  autoSaveDraft();
 }
 
 function renderPhotoGrid(item) {
@@ -3432,12 +3544,12 @@ function escapeHtml(value) {
   }[ch]));
 }
 </script>
-<script src="assets/js/anvinest-branding.js?v=20260603-devgate-r1"></script>
-<script src="assets/js/anvinest-auth.js?v=20260603-devgate-r1"></script>
-<script src="src/payments/promptpay.js?v=20260603-devgate-r1"></script>
-<script src="assets/js/anvinest-billing.js?v=20260603-devgate-r1"></script>
-<script src="assets/js/anvinest-tenant-switcher.js?v=20260603-devgate-r1"></script>
-<script src="assets/js/anvinest-nav.js?v=20260603-devgate-r1"></script>
+<script src="assets/js/anvinest-branding.js?v=20260603-photopt-r1"></script>
+<script src="assets/js/anvinest-auth.js?v=20260603-photopt-r1"></script>
+<script src="src/payments/promptpay.js?v=20260603-photopt-r1"></script>
+<script src="assets/js/anvinest-billing.js?v=20260603-photopt-r1"></script>
+<script src="assets/js/anvinest-tenant-switcher.js?v=20260603-photopt-r1"></script>
+<script src="assets/js/anvinest-nav.js?v=20260603-photopt-r1"></script>
 
 <!-- ─── PiChang platform attribution (Phase 1 design refresh) ─── -->
 <footer class="pi-powered-by">

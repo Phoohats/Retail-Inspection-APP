@@ -69,6 +69,11 @@ function makeInstance(inspId, itemId, round, instances, payload) {
     itemId: itemId,
     round: round || 1,
     seq: seq,
+    // Phase 1 (2026-06-03) — per-point photos (A1). Each sub-instance carries
+    // its OWN photo metadata array (no cap). Only metadata is stored here
+    // (photoId + https cloud URL); never base64 — same rule as item photos —
+    // so even many photos stay well under the Firestore 1 MiB doc limit.
+    photos: [],
     deletedAt: null
   };
   if (payload) {

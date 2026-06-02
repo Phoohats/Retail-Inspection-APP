@@ -141,6 +141,25 @@ ok('id-sanitised', /^defect_[A-Za-z0-9_-]+_[A-Za-z0-9_-]+_1_r1$/.test(safe), saf
 
   // Empty item → instances is an empty array, never undefined (stable shape).
   ok('empty-item-instances-array', Array.isArray(ctx._normalizeItem({ id: 'x' }).instances));
+
+  // ── Phase 1 (2026-06-03) — per-point photos: data model ──
+  ok('makeInstance-default-photos-array', Array.isArray(di.makeInstance('I', 'it', 1, [], {}).photos),
+     'every instance must start with photos: []');
+  const photoItem = ctx._normalizeItem({
+    id: 'itP', result: 'fail', instances: [{
+      id: 'defect_I_itP_1_r1', seq: 1, note: 'crack', photos: [
+        { photoId: 'pc', downloadUrl: 'https://x.firebasestorage.app/y.jpg', storagePath: 'p/y.jpg' },
+        { photoId: 'pl', dataUrl: 'data:image/png;base64,AAAA', pendingUpload: true }
+      ]
+    }]
+  });
+  const pphotos = photoItem.instances[0].photos;
+  ok('instance-photos-persisted', Array.isArray(pphotos) && pphotos.length === 2, 'len=' + (pphotos && pphotos.length));
+  ok('instance-photo-keeps-cloud-url', !!pphotos && pphotos[0].downloadUrl === 'https://x.firebasestorage.app/y.jpg' && !!pphotos[0].photoId);
+  ok('instance-photo-strips-base64', !!pphotos && pphotos[1].dataUrl === '' && pphotos[1].pendingUpload === true && !!pphotos[1].photoId,
+     'no base64 in Firestore; pendingUpload + photoId kept for hydrate');
+  ok('no-binary-in-instance-photo', !!pphotos && pphotos.every(p =>
+     Object.values(p).every(v => typeof v !== 'string' || !/^data:|^blob:/.test(v))));
 })();
 
 // ── Note-loss regression (2A/2B), 2026-06-02 — static source contracts ──
@@ -177,6 +196,29 @@ ok('id-sanitised', /^defect_[A-Za-z0-9_-]+_[A-Za-z0-9_-]+_1_r1$/.test(safe), saf
   ok('2A-main-note-textarea-has-data-hook',
      /data-note-item="\$\{item\.id\}"/.test(inspectSrc),
      'main note textarea must carry data-note-item');
+
+  // ── Phase 1 (2026-06-03) — per-point photos: UI + offline contracts ──
+  const fsSrc = fs.readFileSync(path.join(__dirname, '..', 'src/data/firestore.js'), 'utf8');
+  ok('P1-instance-photo-render-fn', /function renderInstancePhotoGrid\s*\(/.test(inspectSrc));
+  ok('P1-instance-photo-handler', /async function handleInstancePhoto\s*\(itemId, instId, input\)/.test(inspectSrc));
+  ok('P1-instance-photo-remove', /async function removeInstancePhoto\s*\(itemId, instId, photoIndex\)/.test(inspectSrc));
+  ok('P1-defectpoints-embeds-photo-grid',
+     /function renderDefectPoints[\s\S]{0,2000}iphotos-'\s*\+\s*item\.id[\s\S]{0,160}renderInstancePhotoGrid\(item, inst\)/.test(inspectSrc),
+     'each sub-point card must render its own photo grid');
+  ok('P1-instance-photo-input-wired',
+     /onchange="handleInstancePhoto\(\\'/.test(inspectSrc) || /handleInstancePhoto\(\\'' \+ item\.id/.test(inspectSrc) || inspectSrc.includes("handleInstancePhoto(\\'"),
+     'hidden file input must call handleInstancePhoto');
+  ok('P1-hydrate-walks-instance-photos',
+     /for \(const inst of item\.instances \|\| \[\]\)[\s\S]{0,120}inst\.photos/.test(inspectSrc),
+     'hydratePendingPhotoPreviews must restore instances[].photos too');
+  ok('P1-queuePhotoRetry-has-instId',
+     /function queuePhotoRetry\(photo, itemId, file, photoType, instId\)/.test(inspectSrc));
+  ok('P1-normalizeInstance-persists-photos',
+     /photos: \(inst\.photos \|\| \[\]\)\.map\(_normalizePhoto\)/.test(fsSrc),
+     '_normalizeInstance must persist instance photos via _normalizePhoto');
+  ok('P1-retry-replay-patches-instances',
+     /instances: item\.instances\.map\(inst\s*=>[\s\S]{0,160}_applyUpload/.test(fsSrc),
+     'photo_retry replay must also patch instances[].photos');
 })();
 
 console.log('\n=== defect-instances: ' + pass + ' passed, ' + fail + ' failed ===');
