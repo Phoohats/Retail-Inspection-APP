@@ -4229,3 +4229,28 @@ Multi-agent loop (Codex WIP → Claude senior → Gemini junior verify-only). Ne
 ### Cross-machine notes
 - 38 commits pushed to `origin/main` this session-end. Pull on the other machine, then continue from **P2** above (run the console probe → pick H1/H2 → fix → pre-deploy report → deploy). Then late-night deploy of `c5332b4`+`aef5e9f`.
 - `dev/defect-noteloss-harness.html` + `dev/defect-noteloss-playwright.js` are the rendered repro (run: `node dev/defect-noteloss-playwright.js`). `dev/**` is hosting-ignored.
+
+---
+
+## 2026-06-03 — Handoff: developer login "หมดอายุ" (A+B+C) — DEPLOYED, awaiting tomorrow's device test
+
+**Symptom:** developer `gray.tnw@gmail.com` blocked on login by "สิทธิ์การใช้งานหมดอายุแล้ว" while Manager shows lifetime ("ไม่หมดอายุ"). Console: getUnits/saveUnit permission-denied.
+
+**Root cause (confirmed — Codex emulator repro 2/2, check:rules 176/176):** the token's `expiresAt` custom claim is a stale PAST value (claim-vs-doc drift — doc says lifetime, claim says expired). Two gates reject and NEITHER bypasses a developer when the claim is expired:
+- client gate `assets/js/anvinest-auth.js:~549` `if (exp>0 && Date.now()>exp)` (no developer check)
+- rules `firestore.rules:~38` `isAuthed()` false on past expiresAt; `isDeveloper()` is `isAuthed() && …` → developer also rejected.
+
+**Shipped (commit `111f126`, pushed origin/main, hosting deployed, cache `20260603-devgate-r1`):**
+- **C** — `anvinest-auth.js` expired banner is now developer-aware: dev-specific message + "🔄 รีเฟรชสิทธิ์" button (`getIdToken(true)`+reload). Does NOT bypass the gate (a blind bypass would leave Firestore rules rejecting → silently-broken app; Codex confirmed).
+- **B** — already implemented in `resolveManagedAccess` (functions/index.js:~852): role=developer → `expiresAt=0`+`developer:true`; reached via `cloudFn_updateUserRole` (the Manager "Update" button). Locked with `tests/developer-access-checks.js` (5 checks, wired into check + check:syntax).
+
+**⏳ TOMORROW — the ACTUAL unblock (A, operational, NO deploy needed):**
+1. phoohats (platform admin) → **Manager** → row `gray.tnw@gmail.com` (role=Developer, ∞) → click **Update** → re-mints claim `expiresAt=0` (toast: "user ต้อง sign-out + sign-in ใหม่").
+2. gray.tnw → refresh / sign-out+in (or tap the new "🔄 รีเฟรชสิทธิ์" button) → should get in.
+3. Confirm: no "หมดอายุ" banner + getUnits/saveUnit no longer permission-denied.
+
+**Do NOT** run `scripts/patch-developer-lifetime.js --apply` — it forces `org_builtflow` on ALL developers and would FLIP phoohats's claim org (org_anvinest→org_builtflow). The Manager "Update" path is the surgical fix.
+
+**After gray.tnw confirms working:** ingest the failure into PT Brain (developer locked out by expiresAt gate / claim-vs-doc drift; lesson: never blind-bypass a client gate when server rules also enforce the same claim — fix the claim, offer a refresh, don't mask). Currently logged as PENDING-VERIFY in vault `log.md`.
+
+**Bundle already live (earlier today):** `c5332b4` note-loss 2A/2B · `aef5e9f` photo-persist reopen · `5496c79` buildInspectUrl · `90aab63` P2 createdBy heal (all deployed + user-confirmed working).
