@@ -140,7 +140,12 @@ async function saveInspection(inspection, opts = {}) {
                   const localHasOpinion =
                     (lit.result && lit.result !== 'pending') ||
                     (typeof lit.note === 'string' && lit.note.length > 0) ||
-                    (Array.isArray(lit.photos) && lit.photos.length > 0);
+                    (Array.isArray(lit.photos) && lit.photos.length > 0) ||
+                    // Defect sub-instances (เพิ่มจุด #2,#3…) count as a local
+                    // opinion too — otherwise adding only sub-points (without
+                    // touching the main note/result) made this return the cloud
+                    // item and DROP the sub-points on cloud-merge.
+                    (Array.isArray(lit.instances) && lit.instances.length > 0);
                   if (!localHasOpinion) return cit;
                   return Object.assign({}, cit, {
                     result: lit.result,
@@ -148,7 +153,13 @@ async function saveInspection(inspection, opts = {}) {
                     note: lit.note || cit.note,
                     photos: (Array.isArray(lit.photos) && lit.photos.length)
                       ? lit.photos
-                      : cit.photos
+                      : cit.photos,
+                    // Carry the local sub-instances through the merge. The old
+                    // whitelist overlaid only result/severity/note/photos onto
+                    // the CLOUD item, so item.instances (sub-point notes) were
+                    // silently lost after a background cloud autosync. Local is
+                    // authoritative for this item once it has an opinion.
+                    instances: Array.isArray(lit.instances) ? lit.instances : cit.instances
                   });
                 });
                 const cloudItemIds = new Set((cloud.items || []).map(function (i) { return i.id; }));

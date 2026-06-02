@@ -143,5 +143,41 @@ ok('id-sanitised', /^defect_[A-Za-z0-9_-]+_[A-Za-z0-9_-]+_1_r1$/.test(safe), saf
   ok('empty-item-instances-array', Array.isArray(ctx._normalizeItem({ id: 'x' }).instances));
 })();
 
+// ── Note-loss regression (2A/2B), 2026-06-02 — static source contracts ──
+(function () {
+  const fs = require('fs');
+  const path = require('path');
+  const inspectSrc = fs.readFileSync(path.join(__dirname, '..', 'inspect.html'), 'utf8');
+  const inspModuleSrc = fs.readFileSync(path.join(__dirname, '..', 'src/data/firestore-inspections.js'), 'utf8');
+
+  // 2B — cloud-merge must carry instances + count them as a local opinion,
+  // else a background autosync drops sub-point notes.
+  ok('2B-merge-counts-instances-as-opinion',
+     /localHasOpinion[\s\S]{0,700}lit\.instances\)\s*&&\s*lit\.instances\.length\s*>\s*0/.test(inspModuleSrc),
+     'localHasOpinion must include lit.instances.length > 0');
+  ok('2B-merge-carries-instances',
+     /Object\.assign\(\{\}, cit,[\s\S]{0,800}instances:\s*Array\.isArray\(lit\.instances\)\s*\?\s*lit\.instances\s*:\s*cit\.instances/.test(inspModuleSrc),
+     'merge overlay must carry instances from the local item');
+
+  // 2A — destructive re-render must harvest open textareas into the model first.
+  ok('2A-harvest-helper-exists',
+     /function _syncOpenNotesFromDOM\s*\(/.test(inspectSrc), 'helper missing');
+  ok('2A-harvest-reads-defect-textareas',
+     /function _syncOpenNotesFromDOM[\s\S]{0,600}data-dp-item[\s\S]{0,300}inst\.note = ta\.value/.test(inspectSrc),
+     'harvest must write inst.note from data-dp textareas');
+  ok('2A-addDefectPoint-harvests-before-render',
+     /function addDefectPoint[\s\S]{0,260}_syncOpenNotesFromDOM\(\)[\s\S]{0,600}renderChecklist\(/.test(inspectSrc),
+     'addDefectPoint must harvest BEFORE renderChecklist');
+  ok('2A-removeDefectPoint-harvests-before-render',
+     /function removeDefectPoint[\s\S]{0,260}_syncOpenNotesFromDOM\(\)[\s\S]{0,700}renderChecklist\(/.test(inspectSrc),
+     'removeDefectPoint must harvest BEFORE renderChecklist');
+  ok('2A-defect-textarea-has-data-hooks',
+     /data-dp-item="'\s*\+\s*item\.id\s*\+\s*'"\s*data-dp-inst="'\s*\+\s*inst\.id/.test(inspectSrc),
+     'defect textarea must carry data-dp-item + data-dp-inst');
+  ok('2A-main-note-textarea-has-data-hook',
+     /data-note-item="\$\{item\.id\}"/.test(inspectSrc),
+     'main note textarea must carry data-note-item');
+})();
+
 console.log('\n=== defect-instances: ' + pass + ' passed, ' + fail + ' failed ===');
 process.exit(fail ? 1 : 0);
