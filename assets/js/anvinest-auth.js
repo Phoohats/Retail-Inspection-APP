@@ -729,10 +729,30 @@
     actions.innerHTML = '';
     const isAdminOwner = !!(claims && claims.role === 'admin');
 
+    const isDeveloper = !!(claims && (claims.developer === true || claims.role === 'developer'));
+
     if (mode === 'expired') {
       iconEl.textContent = '⏰';
       titleEl.textContent = 'สิทธิ์การใช้งานหมดอายุแล้ว';
-      if (isAdminOwner) {
+      if (isDeveloper) {
+        // A developer is lifetime (expiresAt=0). A past expiresAt on the token
+        // means the CLAIM is stale (e.g. an admin just re-minted it via the
+        // Manager "Update" path) — not a real expiry. Offer a token refresh to
+        // pick up the corrected claim. We do NOT bypass the gate: if the server
+        // claim is genuinely still expired, this banner returns on reload (the
+        // Firestore rules would reject every op anyway, so masking it would
+        // only produce a silently-broken app). Devs never renew via LINE OA.
+        iconEl.textContent = '🔄';
+        titleEl.textContent = 'สิทธิ์ developer ค้าง (token เก่า)';
+        bodyEl.innerHTML = 'บัญชี developer เป็นแบบไม่หมดอายุ — token ในเครื่องเก่า<br>'
+          + 'กด "รีเฟรชสิทธิ์" เพื่อโหลดสิทธิ์ใหม่. หากยังไม่หาย แจ้ง platform admin '
+          + 'กด Update ที่บัญชีของคุณใน Manager แล้วลองใหม่';
+        actions.appendChild(_actionButton('🔄 รีเฟรชสิทธิ์', function () {
+          user.getIdToken(true)
+            .then(function () { window.location.reload(); })
+            .catch(function () { window.location.reload(); });
+        }, '#fff', '#0F4E49'));
+      } else if (isAdminOwner) {
         // Fix #1 — a self-serve / org-owner renews via LINE OA, NOT a
         // mythical "admin". Give them the actionable renewal channel right
         // here (the billing banner is hidden behind this overlay).
