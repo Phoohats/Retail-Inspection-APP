@@ -61,5 +61,17 @@ ok('getInspection-uses-helper',
    /async function getInspection\(unitId\)[\s\S]{0,500}_preferFresherInspection\(top, local\)/.test(src),
    'getInspection must reconcile latest cloud vs local');
 
+// 7. createdBy heal — a draft stamped the legacy 'public-link-user' sentinel
+// (pre auth-first fix) can never satisfy the create rule createdBy==uid, so
+// saveInspection must re-stamp it with the real current uid. Confirmed root
+// cause of "saveInspection: permission-denied" (CLOUD_DOC_EXISTS? false →
+// CREATE, INSPECTION.createdBy='public-link-user' ≠ CLAIMS.uid).
+ok('saveInspection heals legacy public-link-user createdBy',
+   /normalized\.createdBy === _legacyUid[\s\S]{0,140}normalized\.createdBy = _currentUid\(\)/.test(src),
+   'saveInspection must re-stamp createdBy when it is the public-link sentinel');
+ok('legacy sentinel references PUBLIC_USER_ID',
+   /_legacyUid\s*=\s*\(typeof PUBLIC_USER_ID[\s\S]{0,60}'public-link-user'/.test(src),
+   'heal must resolve the public-link sentinel safely');
+
 console.log('\n=== inspection-load-merge: ' + pass + ' passed, ' + fail + ' failed ===');
 process.exit(fail ? 1 : 0);

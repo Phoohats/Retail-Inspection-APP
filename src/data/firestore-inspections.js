@@ -107,7 +107,18 @@ async function saveInspection(inspection, opts = {}) {
   normalized.updatedBy = _currentUid();
   normalized.updatedAt = _serverOrIso();
   normalized.createdAt = normalized.createdAt || _serverOrIso();
-  normalized.createdBy = normalized.createdBy || _currentUid();
+  // Heal a legacy/invalid createdBy. Drafts created BEFORE the auth-first
+  // _currentUid() fix were stamped the public-link sentinel ('public-link-user').
+  // That value can never satisfy the inspections-create rule
+  // (request.resource.data.createdBy == request.auth.uid), so a never-synced
+  // draft carrying it is rejected with "Missing or insufficient permissions"
+  // FOREVER (CLOUD_DOC_EXISTS? false → every save is a CREATE). The signed-in
+  // user is the legitimate writer of their own draft, so re-stamp with the real
+  // uid. `||` alone did NOT fix this — the stale value is truthy and was kept.
+  var _legacyUid = (typeof PUBLIC_USER_ID !== 'undefined' && PUBLIC_USER_ID) || 'public-link-user';
+  if (!normalized.createdBy || normalized.createdBy === _legacyUid) {
+    normalized.createdBy = _currentUid();
+  }
   // ISO mirror for JSON-safe queue serialisation (P2 fix).
   const _clientUpdatedAt = _now();
 
