@@ -6,6 +6,11 @@
 const MAX_PHOTO_WIDTH = 960;
 const JPEG_QUALITY = 0.72;
 const MAX_PHOTOS_ITEM = 5;
+// 2026-06-03 — per defect sub-point photo cap. "Unlimited" was rejected as
+// unrealistic; a single defect point rarely needs more than ~6 shots
+// (wide + close + before/after + an angle). Tune here if needed:
+//   3 = strict / 5 = same as item-level / 6 = default / 8 = generous.
+const MAX_PHOTOS_POINT = 6;
 const PHOTO_BLOB_DB = 'retail_inspection_photo_blobs_v1';
 const PHOTO_BLOB_STORE = 'photoBlobs';
 

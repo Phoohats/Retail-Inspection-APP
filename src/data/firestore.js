@@ -286,20 +286,29 @@ async function processPendingQueue() {
         const nextItems = items.map(item => {
           if (item.id !== op.itemId) return item;
           let next = item;
-          if (Array.isArray(item.photos)) {
-            next = { ...next, photos: item.photos.map(_applyUpload) };
-          }
-          // Phase 1 — per-point photos live in instances[].photos. A photo_retry
-          // for an instance photo carries the same itemId; patch whichever array
-          // holds the photoId (item-level OR any sub-instance).
-          if (Array.isArray(item.instances)) {
+          // Phase 1 — per-point photos: target the SPECIFIC instance the op names
+          // (op.instId), so we don't scan/patch unrelated arrays. Item-level
+          // photos (no instId) patch item.photos.
+          if (op.instId && Array.isArray(item.instances)) {
             next = {
               ...next,
               instances: item.instances.map(inst =>
-                Array.isArray(inst.photos)
+                (inst.id === op.instId && Array.isArray(inst.photos))
                   ? { ...inst, photos: inst.photos.map(_applyUpload) }
                   : inst)
             };
+          } else if (Array.isArray(item.photos)) {
+            next = { ...next, photos: item.photos.map(_applyUpload) };
+          }
+          // Fallback for legacy ops (no instId) or a stale instId: photoId is
+          // globally unique, so a full scan is safe and guarantees the
+          // placeholder gets patched rather than throwing "not found".
+          if (!patched) {
+            if (Array.isArray(next.photos)) next = { ...next, photos: next.photos.map(_applyUpload) };
+            if (Array.isArray(next.instances)) {
+              next = { ...next, instances: next.instances.map(inst =>
+                Array.isArray(inst.photos) ? { ...inst, photos: inst.photos.map(_applyUpload) } : inst) };
+            }
           }
           return next;
         });

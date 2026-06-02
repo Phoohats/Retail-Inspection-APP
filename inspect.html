@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260603-photopt-r1">
-<link rel="stylesheet" href="assets/css/components.css?v=20260603-photopt-r1">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260603-photopt-r1">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260603-photopt-r1">
+<link rel="stylesheet" href="assets/css/base.css?v=20260603-photopt-r2">
+<link rel="stylesheet" href="assets/css/components.css?v=20260603-photopt-r2">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260603-photopt-r2">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260603-photopt-r2">
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -675,25 +675,25 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260603-photopt-r1"></script>
-<script src="src/data/firestore.js?v=20260603-photopt-r1"></script>
-<script src="src/data/firestore-units.js?v=20260603-photopt-r1"></script>
-<script src="src/data/firestore-defects.js?v=20260603-photopt-r1"></script>
-<script src="src/data/firestore-inspections.js?v=20260603-photopt-r1"></script>
-<script src="src/data/firestore-finals.js?v=20260603-photopt-r1"></script>
-<script src="src/data/round-lifecycle.js?v=20260603-photopt-r1"></script>
-<script src="src/data/defect-lifecycle.js?v=20260603-photopt-r1"></script>
-<script src="src/data/defect-instances.js?v=20260603-photopt-r1"></script>
-<script src="src/data/storage.js?v=20260603-photopt-r1"></script>
-<script src="src/data/checklist-template.js?v=20260603-photopt-r1"></script>
-<script src="src/print/pdfFonts.js?v=20260603-photopt-r1"></script>
-<script src="src/print/pdfImages.js?v=20260603-photopt-r1"></script>
-<script src="src/print/signatureAdapter.js?v=20260603-photopt-r1"></script>
-<script src="src/print/pdfDocDef.js?v=20260603-photopt-r1"></script>
-<script src="src/print/pdfReport.js?v=20260603-photopt-r1"></script>
-<script src="src/print/pdfShare.js?v=20260603-photopt-r1"></script>
-<script src="src/print/legacyBrowserPrint.js?v=20260603-photopt-r1"></script>
-<script src="src/export/inspectionExcel.js?v=20260603-photopt-r1"></script>
+<script src="src/config/firebase.js?v=20260603-photopt-r2"></script>
+<script src="src/data/firestore.js?v=20260603-photopt-r2"></script>
+<script src="src/data/firestore-units.js?v=20260603-photopt-r2"></script>
+<script src="src/data/firestore-defects.js?v=20260603-photopt-r2"></script>
+<script src="src/data/firestore-inspections.js?v=20260603-photopt-r2"></script>
+<script src="src/data/firestore-finals.js?v=20260603-photopt-r2"></script>
+<script src="src/data/round-lifecycle.js?v=20260603-photopt-r2"></script>
+<script src="src/data/defect-lifecycle.js?v=20260603-photopt-r2"></script>
+<script src="src/data/defect-instances.js?v=20260603-photopt-r2"></script>
+<script src="src/data/storage.js?v=20260603-photopt-r2"></script>
+<script src="src/data/checklist-template.js?v=20260603-photopt-r2"></script>
+<script src="src/print/pdfFonts.js?v=20260603-photopt-r2"></script>
+<script src="src/print/pdfImages.js?v=20260603-photopt-r2"></script>
+<script src="src/print/signatureAdapter.js?v=20260603-photopt-r2"></script>
+<script src="src/print/pdfDocDef.js?v=20260603-photopt-r2"></script>
+<script src="src/print/pdfReport.js?v=20260603-photopt-r2"></script>
+<script src="src/print/pdfShare.js?v=20260603-photopt-r2"></script>
+<script src="src/print/legacyBrowserPrint.js?v=20260603-photopt-r2"></script>
+<script src="src/export/inspectionExcel.js?v=20260603-photopt-r2"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -2511,8 +2511,11 @@ function renderInstancePhotoGrid(item, inst) {
     return '<div class="photo-wrap">' + rm + thumb
       + '<div class="photo-caption">รูป ' + (idx + 1) + (pending ? ' - pending' : '') + '</div></div>';
   }).join('');
-  var addBtn = locked ? ''
-    : '<button class="photo-add" type="button" onclick="document.getElementById(\'ipf-' + item.id + '-' + inst.id + '\').click()" title="Add photo"><span style="font-size:22px;line-height:1">+</span><span>รูป</span></button>';
+  var cap = (typeof MAX_PHOTOS_POINT === 'number' ? MAX_PHOTOS_POINT : 6);
+  var canAdd = !locked && photos.length < cap;
+  var addBtn = canAdd
+    ? '<button class="photo-add" type="button" onclick="document.getElementById(\'ipf-' + item.id + '-' + inst.id + '\').click()" title="Add photo"><span style="font-size:22px;line-height:1">+</span><span>รูป</span></button>'
+    : '';
   return thumbs + addBtn;
 }
 
@@ -2528,11 +2531,16 @@ async function handleInstancePhoto(itemId, instId, input) {
   const inst = item.instances.find(function (x) { return x.id === instId; });
   if (!inst) return;
   if (!Array.isArray(inst.photos)) inst.photos = [];
+  // Cap per defect point (2026-06-03 — replaces "unlimited"). See MAX_PHOTOS_POINT.
+  const roomLeft = (typeof MAX_PHOTOS_POINT === 'number' ? MAX_PHOTOS_POINT : 6) - inst.photos.length;
+  if (roomLeft <= 0) return showToast('จุดนี้แนบรูปครบ ' + MAX_PHOTOS_POINT + ' รูปแล้ว', 'error');
+  const useFiles = files.slice(0, roomLeft);
+  if (files.length > useFiles.length) showToast('จุดนี้เพิ่มได้อีก ' + roomLeft + ' รูป', 'error');
   const boxId = 'iphotos-' + itemId + '-' + instId;
   const rerender = function () { var b = document.getElementById(boxId); if (b) b.innerHTML = renderInstancePhotoGrid(item, inst); };
-  showToast(files.length > 1 ? ('Uploading ' + files.length + ' photos...') : 'Uploading photo...');
+  showToast(useFiles.length > 1 ? ('Uploading ' + useFiles.length + ' photos...') : 'Uploading photo...');
   let added = 0, pending = 0;
-  for (const file of files) {
+  for (const file of useFiles) {
     const photoType = 'defect_before'; // sub-points only exist on failed items
     let localPhoto = null;
     try {
@@ -2570,6 +2578,13 @@ async function handleInstancePhoto(itemId, instId, input) {
     await saveDraft();
     if (pending > 0) { showToast(pending + ' photo(s) saved on this device - cloud upload pending', 'error'); syncPendingQueueAndRefresh(); }
     else { showToast(added > 1 ? (added + ' photos added') : 'Photo added', 'success'); }
+    // Doc-size guard: photos are metadata-only, but warn if the inspection doc
+    // is approaching the Firestore size budget so the user trims before Save hangs.
+    try {
+      if (typeof _estimateInspectionBytes === 'function' && _estimateInspectionBytes() >= DOC_SIZE_WARN_BYTES) {
+        showToast('เอกสารตรวจเริ่มใหญ่ (' + _formatBytes(_estimateInspectionBytes()) + ') — ควรลดรูปเก่าที่ไม่จำเป็น', 'error');
+      }
+    } catch (_) {}
   }
 }
 
@@ -2586,7 +2601,12 @@ async function removeInstancePhoto(itemId, instId, photoIndex) {
   const rerender = function () { var b = document.getElementById(boxId); if (b) b.innerHTML = renderInstancePhotoGrid(item, inst); };
   rerender();
   _editRevision++;
+  // Track undo so the deferred blob-delete does NOT run if the user restores a
+  // PENDING photo (its IndexedDB blob is the only copy — deleting it would make
+  // the restored photo un-hydratable on reload). Bug fix 2026-06-03.
+  var undone = false;
   showUndoToast('ลบรูปแล้ว', function () {
+    undone = true;
     if (photoIndex <= inst.photos.length) inst.photos.splice(photoIndex, 0, removed);
     else inst.photos.push(removed);
     rerender();
@@ -2594,6 +2614,7 @@ async function removeInstancePhoto(itemId, instId, photoIndex) {
     autoSaveDraft();
   });
   setTimeout(function () {
+    if (undone) return; // restored — keep the blob
     if (removed && removed.photoId && typeof removePendingPhotoBlob === 'function') {
       removePendingPhotoBlob(removed.photoId).catch(function (e) { console.warn('[undo-instphoto] blob delete failed:', e && e.message); });
     }
@@ -3544,12 +3565,12 @@ function escapeHtml(value) {
   }[ch]));
 }
 </script>
-<script src="assets/js/anvinest-branding.js?v=20260603-photopt-r1"></script>
-<script src="assets/js/anvinest-auth.js?v=20260603-photopt-r1"></script>
-<script src="src/payments/promptpay.js?v=20260603-photopt-r1"></script>
-<script src="assets/js/anvinest-billing.js?v=20260603-photopt-r1"></script>
-<script src="assets/js/anvinest-tenant-switcher.js?v=20260603-photopt-r1"></script>
-<script src="assets/js/anvinest-nav.js?v=20260603-photopt-r1"></script>
+<script src="assets/js/anvinest-branding.js?v=20260603-photopt-r2"></script>
+<script src="assets/js/anvinest-auth.js?v=20260603-photopt-r2"></script>
+<script src="src/payments/promptpay.js?v=20260603-photopt-r2"></script>
+<script src="assets/js/anvinest-billing.js?v=20260603-photopt-r2"></script>
+<script src="assets/js/anvinest-tenant-switcher.js?v=20260603-photopt-r2"></script>
+<script src="assets/js/anvinest-nav.js?v=20260603-photopt-r2"></script>
 
 <!-- ─── PiChang platform attribution (Phase 1 design refresh) ─── -->
 <footer class="pi-powered-by">

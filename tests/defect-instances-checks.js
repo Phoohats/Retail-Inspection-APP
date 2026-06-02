@@ -217,8 +217,28 @@ ok('id-sanitised', /^defect_[A-Za-z0-9_-]+_[A-Za-z0-9_-]+_1_r1$/.test(safe), saf
      /photos: \(inst\.photos \|\| \[\]\)\.map\(_normalizePhoto\)/.test(fsSrc),
      '_normalizeInstance must persist instance photos via _normalizePhoto');
   ok('P1-retry-replay-patches-instances',
-     /instances: item\.instances\.map\(inst\s*=>[\s\S]{0,160}_applyUpload/.test(fsSrc),
+     /instances: item\.instances\.map\(inst\s*=>[\s\S]{0,200}_applyUpload/.test(fsSrc),
      'photo_retry replay must also patch instances[].photos');
+
+  // ── Phase 1 review fixes (2026-06-03, Codex re-review) ──
+  const storageSrc = fs.readFileSync(path.join(__dirname, '..', 'src/data/storage.js'), 'utf8');
+  ok('P1fix-photo-cap-defined', /const MAX_PHOTOS_POINT = \d+/.test(storageSrc),
+     'per-point photo cap MAX_PHOTOS_POINT must exist (no more unlimited)');
+  ok('P1fix-handler-enforces-cap',
+     /MAX_PHOTOS_POINT[\s\S]{0,60}- inst\.photos\.length[\s\S]{0,120}roomLeft <= 0/.test(inspectSrc),
+     'handleInstancePhoto must block when the point is at MAX_PHOTOS_POINT');
+  ok('P1fix-addbtn-respects-cap',
+     /photos\.length < cap[\s\S]{0,160}photo-add/.test(inspectSrc),
+     'renderInstancePhotoGrid add button must hide at the cap');
+  ok('P1fix-undo-blob-guard',
+     /var undone = false;[\s\S]{0,400}undone = true;[\s\S]{0,400}if \(undone\) return;/.test(inspectSrc),
+     'removeInstancePhoto must NOT delete the blob if the user undoes (pending photo)');
+  ok('P1fix-docsize-guard',
+     /async function handleInstancePhoto[\s\S]{0,4200}_estimateInspectionBytes\(\) >= DOC_SIZE_WARN_BYTES/.test(inspectSrc),
+     'handleInstancePhoto must warn when the doc approaches the size budget');
+  ok('P1fix-replay-targets-instId',
+     /op\.instId && Array\.isArray\(item\.instances\)[\s\S]{0,160}inst\.id === op\.instId/.test(fsSrc),
+     'photo_retry replay must target the named instance via op.instId');
 })();
 
 console.log('\n=== defect-instances: ' + pass + ' passed, ' + fail + ' failed ===');

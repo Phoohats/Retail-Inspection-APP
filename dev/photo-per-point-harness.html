@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="UTF-8"><title>SANDBOX — per-point photos</title>
+<style>.thumb{display:inline-block;width:40px;height:40px;border:1px solid #ccc;margin:2px;font-size:9px}.pending{background:#fffbeb}.add{border:1px dashed #0F4E49;color:#0F4E49}</style>
+</head><body>
+<!-- Faithful mirror of inspect.html per-point photo logic (Phase 1 + review fixes),
+     with STUBS for uploadPhoto / IndexedDB blob store / queue. Drives the rendered
+     flow for the Playwright test. ?failupload=1 makes uploadPhoto fail (offline path). -->
+<div id="grid"></div>
+<button id="addBtn" type="button">＋ รูป</button>
+<button id="rmBtn" type="button">✕ ลบรูปแรก</button>
+<button id="undoBtn" type="button" style="display:none">↶ Undo</button>
+<script>
+var MAX_PHOTOS_POINT = 6;
+var FAIL_UPLOAD = location.search.indexOf('failupload') !== -1;
+var inst = { id: 'defect_I_it_2_r1', photos: [] };
+var idbBlobs = {};          // stub IndexedDB blob store
+var queued = [];            // stub photo_retry queue
+var _seq = 0;
+
+// stubs mirroring the real helper contracts
+function _uid(){ _seq++; return 'photo_' + _seq; }
+function localPhotoFromFile(){ var id=_uid(); idbBlobs[id]='blob'; return { photoId:id, localUrl:'blob:'+id, previewOnly:true }; }
+function cachePendingPhotoBlob(id){ idbBlobs[id]='blob'; return Promise.resolve(); }
+function removePendingPhotoBlob(id){ delete idbBlobs[id]; return Promise.resolve(); }
+function uploadPhoto(){ return Promise.resolve(FAIL_UPLOAD ? { uploadFailed:true } : { storagePath:'p/x.jpg', downloadUrl:'https://x.firebasestorage.app/x.jpg', uploadFailed:false }); }
+function withTimeout(p){ return p; }
+function revokePhotoPreview(){}
+function queuePhotoRetry(photo, itemId, file, photoType, instId){ queued.push({ photoId:photo.photoId, instId:instId }); }
+function escapeHtml(s){ return String(s==null?'':s); }
+function photoSrc(p){ return (p.downloadUrl && p.downloadUrl.indexOf('https')===0) ? p.downloadUrl : (p.localUrl||p.previewUrl||''); }
+
+function renderInstancePhotoGrid() {
+  var photos = inst.photos || [];
+  var thumbs = photos.map(function (p, idx) {
+    var pending = p.pendingUpload || p.uploadFailed || p.previewOnly;
+    return '<span class="thumb' + (pending?' pending':'') + '" data-idx="' + idx + '">' + (idx+1) + (pending?'·p':'') + '</span>';
+  }).join('');
+  var cap = MAX_PHOTOS_POINT;
+  var canAdd = photos.length < cap;
+  return thumbs + (canAdd ? '<span class="thumb add" id="addmark">+</span>' : '');
+}
+function render(){ document.getElementById('grid').innerHTML = renderInstancePhotoGrid(); }
+
+// mirror handleInstancePhoto (cap + push + stubbed upload)
+async function addPhoto() {
+  if (!Array.isArray(inst.photos)) inst.photos = [];
+  var roomLeft = MAX_PHOTOS_POINT - inst.photos.length;
+  if (roomLeft <= 0) { window.__lastToast='cap-reached'; return; }
+  var localPhoto = localPhotoFromFile();
+  inst.photos.push(localPhoto);
+  await cachePendingPhotoBlob(localPhoto.photoId);
+  var photo = await withTimeout(uploadPhoto());
+  if (photo.uploadFailed) {
+    Object.assign(localPhoto, photo, { previewOnly:true, uploadFailed:true, pendingUpload:true });
+    queuePhotoRetry(localPhoto, 'it', null, 'defect_before', inst.id);
+  } else {
+    revokePhotoPreview(localPhoto);
+    Object.assign(localPhoto, photo, { previewOnly:false });
+    await removePendingPhotoBlob(localPhoto.photoId);
+  }
+  render();
+}
+// mirror removeInstancePhoto undo-blob fix
+var _pendingUndo = null;
+function removeFirst() {
+  if (!inst.photos.length) return;
+  var removed = inst.photos.splice(0, 1)[0];
+  render();
+  var undone = false;
+  _pendingUndo = function () { undone = true; inst.photos.splice(0, 0, removed); render(); };
+  document.getElementById('undoBtn').style.display = '';
+  setTimeout(function () { if (undone) return; if (removed && removed.photoId) removePendingPhotoBlob(removed.photoId); _pendingUndo=null; document.getElementById('undoBtn').style.display='none'; }, 300);
+}
+document.getElementById('addBtn').addEventListener('click', addPhoto);
+document.getElementById('rmBtn').addEventListener('click', removeFirst);
+document.getElementById('undoBtn').addEventListener('click', function(){ if(_pendingUndo) _pendingUndo(); this.style.display='none'; });
+render();
+// expose for the test
+window.__state = function(){ return { count: inst.photos.length, photos: inst.photos.map(function(p){return {pending:!!(p.pendingUpload||p.previewOnly), cloud:(p.downloadUrl||'').indexOf('https')===0};}), queued: queued.slice(), blobs: Object.keys(idbBlobs) }; };
+window.__MAX = MAX_PHOTOS_POINT;
+</script>
+</body></html>
