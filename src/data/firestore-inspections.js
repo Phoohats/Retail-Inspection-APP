@@ -16,9 +16,39 @@ function createInspectionId() {
   return _uid('insp');
 }
 
+// When a draft is (re)opened, the cloud copy is read fresh — but a local-first
+// save bumps draftRevision in localStorage IMMEDIATELY while the cloud write is
+// fire-and-forget. If the user navigates away before that sync lands, the cloud
+// doc is one or more revisions behind the localStorage copy. Returning the
+// cloud doc then DISCARDS unsynced local work — most visibly a just-attached
+// pending photo, which vanishes on reopen ("ภาพหายตอนกดเข้ามาใหม่").
+//
+// Prefer the LOCAL copy only when it is strictly newer (higher draftRevision).
+// Cloud wins on a tie (canonical), when it is ahead (another device advanced
+// the draft), and ALWAYS when it has reached a terminal state — an unsynced
+// local draft must never resurrect over a submitted/signed cloud inspection.
+function _preferFresherInspection(cloud, local) {
+  if (!cloud) return local || null;
+  if (!local) return cloud;
+  const cloudTerminal = cloud.workflowStatus && cloud.workflowStatus !== 'draft';
+  if (cloudTerminal) return cloud;
+  const localRev = Number(local.draftRevision || 0);
+  const cloudRev = Number(cloud.draftRevision || 0);
+  return localRev > cloudRev ? local : cloud;
+}
+
 async function getInspection(unitId) {
   const history = await getInspectionHistory(unitId);
-  return history[0] || null;
+  const top = history[0] || null;
+  if (!top || !top.id) return top;
+  // Reconcile the latest cloud inspection with its local copy so unsynced
+  // local edits (e.g. a pending photo) are not lost on reopen.
+  let local = null;
+  try {
+    const all = _localGet(LOCAL_KEYS.INSPECTIONS) || {};
+    local = all[top.id] ? _normalizeInspection(all[top.id]) : null;
+  } catch (e) { /* localStorage unavailable — use cloud */ }
+  return _preferFresherInspection(top, local);
 }
 
 async function getInspectionHistory(unitId) {
@@ -265,6 +295,13 @@ function _pruneStaleDraftQueue(inspectionId, savedRevision) {
 
 async function getInspectionById(inspectionId) {
   if (!inspectionId) return null;
+  // Read the local copy first (cheap) so we can keep unsynced edits if the
+  // cloud doc is behind. See _preferFresherInspection.
+  let local = null;
+  try {
+    const all = _localGet(LOCAL_KEYS.INSPECTIONS) || {};
+    local = all[inspectionId] ? _normalizeInspection(all[inspectionId]) : null;
+  } catch (e) { /* localStorage unavailable */ }
   if (USE_FIREBASE && db) {
     try {
       const doc = await _queueWithTimeout(
@@ -272,11 +309,14 @@ async function getInspectionById(inspectionId) {
         8000,
         'inspection read'
       );
-      return doc.exists ? _normalizeInspection({ id: doc.id, ...doc.data() }) : null;
+      const cloud = doc.exists ? _normalizeInspection({ id: doc.id, ...doc.data() }) : null;
+      // Prefer local when it has unsynced edits (higher draftRevision) — e.g. a
+      // just-attached pending photo whose fire-and-forget cloud write had not
+      // landed before the user navigated away. Falls back to local on the catch.
+      return _preferFresherInspection(cloud, local);
     } catch (e) { console.warn('getInspectionById:', e.message); }
   }
-  const all = _localGet(LOCAL_KEYS.INSPECTIONS) || {};
-  return all[inspectionId] ? _normalizeInspection(all[inspectionId]) : null;
+  return local;
 }
 
 async function getAllInspections() {
@@ -369,4 +409,10 @@ function _buildCarriedItems(prevInspection, prevDefects, newInspId, newRound) {
         isCustom: Boolean(it.isCustom)                      // preserve custom-item flag
       };
     });
+}
+
+// Node-only export for unit tests (browser <script> load: `module` is undefined
+// so this is skipped). Pure helper, no external globals — safe to require.
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { _preferFresherInspection: _preferFresherInspection };
 }
