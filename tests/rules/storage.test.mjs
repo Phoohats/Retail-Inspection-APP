@@ -125,6 +125,15 @@ test('contractor cannot upload evidence photo (Phase 3 will widen)', async () =>
   await assertFails(uploadBytes(ref(s, path), FAKE_JPEG, JPEG_META));
 });
 
+// 2026-06-03 — developer (role:'developer', NOT admin/manager/inspector) must be
+// able to upload evidence (incl. cross-org via the dev bypass). Without the
+// canWriteEvidence developer bypass this 403'd → photos stuck "Upload pending".
+test('developer can upload evidence photo (even cross-org)', async () => {
+  const s = await asUserStorage('devUser', claims.developerRole);
+  const path = `inspections/p2/u2/${INSP_B}/item9/dev.jpg`;
+  await assertSucceeds(uploadBytes(ref(s, path), FAKE_JPEG, JPEG_META));
+});
+
 // ─────────────────── defect photo reads ───────────────────
 
 test('inspector can read defect photo in own org', async () => {

@@ -2486,7 +2486,10 @@ function renderDefectPoints(item) {
         '<textarea class="form-textarea" style="min-height:44px" placeholder="รายละเอียดจุดนี้..." data-dp-item="' + item.id + '" data-dp-inst="' + inst.id + '" ' + dis + ' oninput="setDefectPointNote(\'' + item.id + '\',\'' + inst.id + '\',this.value)">' + escapeHtml(inst.note || '') + '</textarea>' +
         // Phase 1 — per-point photos (A1): each จุด has its own photo strip.
         '<div class="photo-grid" id="iphotos-' + item.id + '-' + inst.id + '" style="margin-top:8px">' + renderInstancePhotoGrid(item, inst) + '</div>' +
-        (locked ? '' : '<input type="file" id="ipf-' + item.id + '-' + inst.id + '" accept="image/*" capture="environment" style="display:none" onchange="handleInstancePhoto(\'' + item.id + '\',\'' + inst.id + '\',this)">') +
+        // No `capture` attr → the OS picker offers BOTH camera and gallery
+        // (capture="environment" forced camera-only, blocking existing photos).
+        // `multiple` mirrors the item-level file input.
+        (locked ? '' : '<input type="file" id="ipf-' + item.id + '-' + inst.id + '" accept="image/*" multiple style="display:none" onchange="handleInstancePhoto(\'' + item.id + '\',\'' + inst.id + '\',this)">') +
       '</div>';
   }).join('');
   var addBtn = locked ? '' : '<button type="button" style="margin-top:10px;font-size:13px;color:#0F4E49;border:1px dashed #0F4E49;border-radius:9px;padding:7px 13px;background:#f0faf8" onclick="addDefectPoint(\'' + item.id + '\')">＋ เพิ่มจุด (จุดที่ ' + (insts.length + 2) + ')</button>';
