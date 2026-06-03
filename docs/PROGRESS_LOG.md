@@ -4254,3 +4254,23 @@ Multi-agent loop (Codex WIP → Claude senior → Gemini junior verify-only). Ne
 **After gray.tnw confirms working:** ingest the failure into PT Brain (developer locked out by expiresAt gate / claim-vs-doc drift; lesson: never blind-bypass a client gate when server rules also enforce the same claim — fix the claim, offer a refresh, don't mask). Currently logged as PENDING-VERIFY in vault `log.md`.
 
 **Bundle already live (earlier today):** `c5332b4` note-loss 2A/2B · `aef5e9f` photo-persist reopen · `5496c79` buildInspectUrl · `90aab63` P2 createdBy heal (all deployed + user-confirmed working).
+
+---
+
+## 2026-06-03 — Phase 2A: Excel row restructure (one row per defect point) — AI handoff
+
+**What / why:** After the Phase 2/3 architecture review, Codex said NOT to make client-side ExcelJS the official export on iPhone/LINE WebView (bundle/memory/ZIP risk). Smallest safe slice chosen = **Phase 2A only**: restructure the existing lightweight (HTML-blob) export to one row per defect point; NO embedded images yet; warn (not block) on pending photos. True embedded images deferred to **Phase 2B (server-first Cloud Function)** — plan needed before building.
+
+**Scope (only `src/export/inspectionExcel.js`, NOT deployed):**
+- One row per point: point #1 = item-level finding; point #2+ = each VISIBLE `instances[]` (soft-deleted excluded via `visibleInstances`, consistent with on-screen + no-hard-delete audit rule).
+- Columns now include **จุดที่** (point #) + reserved **ตำแหน่งบนแบบ** placeholder (for Phase 4 plan pins).
+- `photoLinks(photos)` works for item.photos AND instance.photos; a pending photo (no https cloud URL) renders **"(รออัปโหลด)" text**, never a broken `href`.
+- Warn toast if any photo is still pending (links would be dead in the .xls). Lightweight fallback is NOT blocked; the official embedded-image export (Phase 2B) should require a clean sync.
+
+**Tests:** new `tests/inspection-excel-checks.js` — vm-sandbox loads the real module, stubs globals, captures the generated HTML, asserts all 6 required behaviors (item=#1 row / instance=#2 rows / soft-deleted excluded / item+instance photo links don't crash / pending=text / existing export still downloads) + empty-inspection regression + static contracts → **16/0**. Wired into `check` + `check:syntax`. `npm run check` + `check:syntax` green. Cache key `20260603-excel2a-r1` (uniform on 5 pages).
+
+**NOT done (by design / awaiting decision):**
+- Phase 2B true embedded images → needs a **server-first Cloud Function plan** first (do NOT ship client-side ExcelJS as default).
+- Phase 3 Layout Plan → foundation only when ready: `unit.planImage` preserve, `projects.planEnabled`, pins as **subcollection** `units/{unitId}/planPins/{pointKey}` (pointKey = `item:{itemId}` / `instance:{instId}`), coords x/y 0–1, Storage path `plans/{orgId}/{projectId}/{unitId}/{file}` (+ storage.rules match avoiding firestore.get() for tenant isolation).
+
+**Deploy status:** committed, NOT deployed. Bundled with the awaiting-deploy Phase 1 per-point photos (df26aec/666cd5c). Gate: Codex re-review of Phase 1 → deploy.

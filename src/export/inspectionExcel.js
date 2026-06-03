@@ -33,11 +33,26 @@ function exportThisInspection() {
 
   function resultText(value) { return resultLabel[value] || value || ''; }
   function safeDate(value) { return value ? escapeHtml(printDateValue(value) || value) : ''; }
-  function photoLinks(item) {
-    return (item.photos || []).slice(0, 4).map(function(ph, idx) {
+  // Phase 2A (2026-06-03): takes a photos[] array (works for item.photos AND
+  // instance.photos). A pending photo (no https cloud URL yet) renders as
+  // "(รออัปโหลด)" TEXT — never a broken/empty link in the .xls.
+  function photoLinks(photos) {
+    return (photos || []).slice(0, 6).map(function(ph, idx) {
       var url = ph && (ph.downloadUrl || ph.url || '');
-      return url ? '<a href="' + escapeHtml(url) + '">รูป ' + (idx + 1) + '</a>' : '';
+      if (url && String(url).indexOf('https:') === 0) return '<a href="' + escapeHtml(url) + '">รูป ' + (idx + 1) + '</a>';
+      if (ph && (ph.pendingUpload || ph.uploadFailed || ph.previewOnly)) return '<span class="muted">รูป ' + (idx + 1) + ' (รออัปโหลด)</span>';
+      return '';
     }).filter(Boolean).join('<br>');
+  }
+  // Count photos (item-level + per-point) not yet on the cloud — their links
+  // would be dead in the exported .xls, so we warn before an "official" export.
+  function _countPendingExportPhotos() {
+    var n = 0;
+    function tally(arr) { (arr || []).forEach(function(p) {
+      if (p && String(p.downloadUrl || p.url || '').indexOf('https:') !== 0 && (p.pendingUpload || p.uploadFailed || p.previewOnly)) n++;
+    }); }
+    items.forEach(function(it) { tally(it.photos); (it.instances || []).forEach(function(ins) { tally(ins.photos); }); });
+    return n;
   }
 
   var signatures = (window.InspectionSignatures && typeof window.InspectionSignatures.collect === 'function')
@@ -69,19 +84,44 @@ function exportThisInspection() {
     }).join('');
   }
 
-  var itemRows = items.length ? items.map(function(item, idx) {
-    var itemResult = item.result || item.status || 'pending';
+  // Phase 2A — ONE ROW PER DEFECT POINT. Point #1 = the item-level finding;
+  // point #2+ = each VISIBLE defect sub-instance (soft-deleted ones are excluded
+  // here, consistent with the on-screen view + the "no hard-delete, hide in
+  // views" audit rule). "ตำแหน่งบนแบบ" is reserved for Phase 4 (plan pins).
+  function pointRow(no, category, name, pointNo, result, severity, note, forcePass, photos) {
     return '<tr>' +
-      '<td class="center">' + (idx + 1) + '</td>' +
-      '<td>' + escapeHtml(categoryName(item.category) || item.category || '-') + '</td>' +
-      '<td class="item-name">' + escapeHtml(item.name || '-') + '</td>' +
-      '<td class="result-' + escapeHtml(itemResult) + '">' + escapeHtml(resultText(itemResult)) + '</td>' +
-      '<td>' + escapeHtml(itemResult === 'fail' ? (severityLabel[item.severity] || item.severity || '-') : '-') + '</td>' +
-      '<td>' + escapeHtml(item.note || '') + '</td>' +
-      '<td>' + (item.forcedPass ? escapeHtml(item.forcePassReason || 'Force pass') : '') + '</td>' +
-      '<td>' + (photoLinks(item) || '<span class="muted">ไม่มีภาพ</span>') + '</td>' +
+      '<td class="center">' + no + '</td>' +
+      '<td>' + escapeHtml(categoryName(category) || category || '-') + '</td>' +
+      '<td class="item-name">' + escapeHtml(name || '-') + '</td>' +
+      '<td class="center">' + escapeHtml(String(pointNo)) + '</td>' +
+      '<td class="result-' + escapeHtml(result) + '">' + escapeHtml(resultText(result)) + '</td>' +
+      '<td>' + escapeHtml(result === 'fail' ? (severityLabel[severity] || severity || '-') : '-') + '</td>' +
+      '<td>' + escapeHtml(note || '') + '</td>' +
+      '<td>' + (forcePass ? escapeHtml(forcePass) : '') + '</td>' +
+      '<td>' + (photos || '<span class="muted">ไม่มีภาพ</span>') + '</td>' +
+      '<td class="muted">-</td>' +
       '</tr>';
-  }).join('') : '<tr><td class="center">1</td><td colspan="7" class="muted">ยังไม่มีรายการตรวจ</td></tr>';
+  }
+  var _rowNo = 0;
+  var itemRows = '';
+  if (items.length) {
+    items.forEach(function(item) {
+      var itemResult = item.result || item.status || 'pending';
+      var insts = (typeof visibleInstances === 'function')
+        ? visibleInstances(item.instances || [])
+        : (item.instances || []).filter(function(x) { return !x || !x.deletedAt; });
+      _rowNo++;
+      itemRows += pointRow(_rowNo, item.category, item.name, '1', itemResult, item.severity, item.note,
+        item.forcedPass ? (item.forcePassReason || 'Force pass') : '', photoLinks(item.photos));
+      insts.forEach(function(inst, i) {
+        _rowNo++;
+        itemRows += pointRow(_rowNo, item.category, item.name, String(i + 2),
+          inst.result || 'fail', inst.severity, inst.note, '', photoLinks(inst.photos));
+      });
+    });
+  } else {
+    itemRows = '<tr><td class="center">1</td><td colspan="9" class="muted">ยังไม่มีรายการตรวจ</td></tr>';
+  }
 
   var html = '<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">' +
     '<head><meta charset="UTF-8">' +
@@ -125,8 +165,8 @@ function exportThisInspection() {
     '</tbody></table>' +
     '<table class="summary"><tbody><tr><td>รวม ' + items.length + ' รายการ</td><td class="pass">Pass ' + pass + '</td><td class="fail">Fail ' + fail + '</td><td class="na">N/A ' + na + '</td><td class="pending">Pending ' + pending + '</td></tr></tbody></table>' +
     '<div class="section-title">Checklist</div>' +
-    '<table><colgroup><col style="width:5%"><col style="width:16%"><col style="width:28%"><col style="width:10%"><col style="width:10%"><col style="width:15%"><col style="width:10%"><col style="width:12%"></colgroup>' +
-    '<thead><tr><th>#</th><th>หมวด</th><th>รายการ</th><th>ผล</th><th>ระดับ</th><th>หมายเหตุ</th><th>Force Pass</th><th>ภาพ/Links</th></tr></thead><tbody>' + itemRows + '</tbody></table>' +
+    '<table><colgroup><col style="width:4%"><col style="width:13%"><col style="width:22%"><col style="width:6%"><col style="width:9%"><col style="width:8%"><col style="width:15%"><col style="width:8%"><col style="width:8%"><col style="width:11%"></colgroup>' +
+    '<thead><tr><th>#</th><th>หมวด</th><th>รายการ</th><th>จุดที่</th><th>ผล</th><th>ระดับ</th><th>หมายเหตุ</th><th>Force Pass</th><th>ภาพ/Links</th><th>ตำแหน่งบนแบบ</th></tr></thead><tbody>' + itemRows + '</tbody></table>' +
     '<div class="section-title">ลายเซ็น / Signatures</div>' +
     '<table><thead><tr><th>บทบาท</th><th>ชื่อ</th><th>หน่วยงาน</th><th>วันที่ลงนาม</th><th>ลายเซ็น</th></tr></thead><tbody>' + excelSignatureRows() + '</tbody></table>' +
     '<div class="footer">' + escapeHtml(footerText) + ' · Doc ' + escapeHtml(insp.id || '-') + '</div>' +
@@ -143,4 +183,11 @@ function exportThisInspection() {
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
   showToast('ส่งออก Excel สำเร็จ (' + items.length + ' รายการ)');
+  // Warn (don't block this lightweight fallback): pending photos have no cloud
+  // URL, so their links won't resolve in the .xls. Official embedded-image
+  // export (server-first, Phase 2B) should require a clean sync first.
+  var _pend = _countPendingExportPhotos();
+  if (_pend > 0) {
+    showToast('⚠️ มี ' + _pend + ' รูปยังไม่ขึ้น cloud — ลิงก์ในไฟล์จะใช้ไม่ได้ ควร sync ก่อน export ทางการ', 'error');
+  }
 }
