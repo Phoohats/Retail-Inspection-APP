@@ -5,6 +5,14 @@
 
 const MAX_PHOTO_WIDTH = 960;
 const JPEG_QUALITY = 0.72;
+// Phase 3b — per-unit floor-plan image. Plans carry fine lines/text that pins
+// are placed against, so they need more detail than evidence photos: a wider
+// cap + higher quality. Kept well under the 5 MiB validImage Storage cap.
+const MAX_PLAN_WIDTH = 1600;
+const PLAN_JPEG_QUALITY = 0.85;
+// Mirror the storage.rules validImage cap so the user gets a clear message
+// BEFORE a doomed upload instead of a raw storage/unauthorized.
+const MAX_PLAN_BYTES = 5 * 1024 * 1024;
 const MAX_PHOTOS_ITEM = 5;
 // 2026-06-03 — per defect sub-point photo cap. "Unlimited" was rejected as
 // unrealistic; a single defect point rarely needs more than ~6 shots
@@ -99,6 +107,125 @@ async function uploadPhotoDiagnostic(file, inspectionId, itemId, context = {}) {
   } catch (e) {
     return { ok: false, code: (e && e.code) || 'storage/throw', message: (e && e.message) || '' };
   }
+}
+
+// Storage rule keys plan tenant isolation on orgId-in-path (no firestore.get):
+//   plans/{orgId}/{projectId}/{unitId}/{fileName}
+// A stable fileName keeps ONE image per unit (re-upload overwrites). orgId MUST
+// be the caller's canonical organizationId claim (== callerOrg() in the rule),
+// or the write is denied. Pure + side-effect-free so it is unit-testable.
+function _planStoragePath(orgId, projectId, unitId, floorId) {
+  // orgId is the trusted canonical claim and must match callerOrg() exactly, so
+  // it is NOT rewritten. projectId/unitId/floorId can come from URL params or
+  // user input, so sanitize them to safe object-name segments (mirror the
+  // signatureRole sanitizer). Phase 3d: per-floor filename ({floorId}.jpg) so a
+  // unit can hold several plans; defaults to 'plan' for the legacy single plan.
+  const safe = (s, fallback) => String(s || fallback).replace(/[^A-Za-z0-9_-]/g, '_');
+  return `plans/${orgId}/${safe(projectId, 'default-project')}/${safe(unitId, 'unknown-unit')}/${safe(floorId, 'plan')}.jpg`;
+}
+
+// Phase 3b — upload a unit's floor-plan image. Mirrors uploadPhoto (resize →
+// put → getDownloadURL → degrade-graceful payload) but writes to the plans/
+// path and persists width/height so Phase 3c can map pin coords (0–1) → pixels.
+async function uploadPlanImage(file, context = {}) {
+  const orgId = context.orgId || '';
+  const projectId = context.projectId || 'default-project';
+  const unitId = context.unitId || context.roomId || 'unknown-unit';
+  const planId = context.planId || _uid('plan');
+  const floorId = context.floorId || 'plan'; // Phase 3d — per-floor file segment
+
+  // Fail fast WITHOUT resizing if orgId is missing — the path can't satisfy the
+  // rule, so there is nothing to attempt. (Also keeps this branch testable.)
+  if (!orgId) {
+    return _planPayload({
+      planId, storagePath: '', downloadUrl: '', width: 0, height: 0,
+      sizeBytes: file && file.size ? file.size : 0,
+      local: true, uploadFailed: true, errorCode: 'plan/no-org'
+    });
+  }
+
+  // accept="image/*" is only a dialog hint — enforce the type so a non-image
+  // gets a clear message instead of a canvas decode error mid-flow.
+  if (!file || !/^image\//.test(file.type || '')) {
+    return _planPayload({
+      planId, storagePath: '', downloadUrl: '', width: 0, height: 0,
+      sizeBytes: file && file.size ? file.size : 0,
+      local: true, uploadFailed: true, errorCode: 'plan/not-image'
+    });
+  }
+
+  // _resizeImage rejects on a corrupt/undecodable file — keep this function's
+  // never-throws contract by converting that into a degrade-graceful payload.
+  let resized;
+  try {
+    resized = await _resizeImage(file, MAX_PLAN_WIDTH, PLAN_JPEG_QUALITY);
+  } catch (e) {
+    return _planPayload({
+      planId, storagePath: '', downloadUrl: '', width: 0, height: 0,
+      sizeBytes: file.size || 0,
+      local: true, uploadFailed: true, errorCode: 'plan/decode-failed'
+    });
+  }
+
+  // Pre-flight the 5 MiB Storage cap so the user isn't told "unauthorized" by
+  // the rule after waiting for a doomed upload.
+  if (resized.blob.size > MAX_PLAN_BYTES) {
+    return _planPayload({
+      planId, storagePath: '', downloadUrl: '',
+      width: resized.width, height: resized.height, sizeBytes: resized.blob.size,
+      local: true, uploadFailed: true, errorCode: 'plan/too-large'
+    });
+  }
+
+  const storagePath = _planStoragePath(orgId, projectId, unitId, floorId);
+
+  if (USE_FIREBASE && storage) {
+    try {
+      const ref = storage.ref(storagePath);
+      const snap = await ref.put(resized.blob, {
+        contentType: resized.blob.type || 'image/jpeg',
+        customMetadata: { planId, photoType: 'plan', orgId, projectId, unitId, floorId }
+      });
+      const downloadUrl = await snap.ref.getDownloadURL();
+      if (typeof window !== 'undefined') window.__lastStorageError = null;
+      return _planPayload({
+        planId, storagePath, downloadUrl,
+        width: resized.width, height: resized.height, sizeBytes: resized.blob.size
+      });
+    } catch (e) {
+      const code = e && e.code ? String(e.code) : 'storage/unknown';
+      const bucket = (storage && storage.app && storage.app.options && storage.app.options.storageBucket) || '';
+      console.warn(`[uploadPlanImage] code=${code} bucket=${bucket} message=${e && e.message ? e.message : ''}`);
+      if (typeof window !== 'undefined') {
+        window.__lastStorageError = { code, message: e && e.message ? e.message : '', bucket, at: new Date().toISOString() };
+      }
+      return _planPayload({
+        planId, storagePath: '', downloadUrl: '',
+        width: resized.width, height: resized.height, sizeBytes: resized.blob.size,
+        local: true, uploadFailed: true, errorCode: code
+      });
+    }
+  }
+
+  return _planPayload({
+    planId, storagePath: '', downloadUrl: '',
+    width: resized.width, height: resized.height, sizeBytes: resized.blob.size,
+    local: true, uploadFailed: true, errorCode: 'storage/no-sdk'
+  });
+}
+
+function _planPayload({ planId, storagePath, downloadUrl, width, height, sizeBytes, local = false, uploadFailed = false, errorCode = '' }) {
+  const addedAt = new Date().toISOString();
+  // AUTH-FIRST attribution — same rule as _photoPayload / firestore _currentUid.
+  const addedBy = (auth && auth.currentUser && auth.currentUser.uid)
+    ? auth.currentUser.uid
+    : (typeof PUBLIC_USER_ID !== 'undefined' && PUBLIC_USER_ID ? PUBLIC_USER_ID : 'local-user');
+  return {
+    planId, storagePath, downloadUrl,
+    width: width || 0, height: height || 0,
+    sizeBytes: sizeBytes || 0,
+    addedAt, addedBy, local, uploadFailed, errorCode
+  };
 }
 
 async function uploadSignature(blobOrFile, inspectionId, context = {}) {
@@ -332,6 +459,7 @@ if (typeof window !== 'undefined') {
     getPendingPhotoFile,
     getPendingPhotoObjectUrl,
     removePendingPhotoBlob,
-    uploadPhotoDiagnostic
+    uploadPhotoDiagnostic,
+    uploadPlanImage
   });
 }

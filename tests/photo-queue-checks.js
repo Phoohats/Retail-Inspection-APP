@@ -359,7 +359,7 @@ check('createDefectFromItem-opts-timeoutMs',
   /createDefectFromItem\([\s\S]{0,200}opts\s*=\s*\{\}\)[\s\S]{0,2000}timeoutMs\s*=\s*Number\(opts\.timeoutMs\)\s*>\s*0\s*\?\s*Number\(opts\.timeoutMs\)\s*:\s*15000/.test(firestore),
   'createDefectFromItem accepts opts.timeoutMs (default 15000)');
 check('createDefectFromItem-where-tag',
-  /createDefectFromItem[\s\S]{0,3000}window\.__lastFirestoreError\s*=\s*\{[\s\S]{0,300}where:\s*['"]createDefectFromItem['"]/.test(firestore),
+  /createDefectFromItem[\s\S]{0,3600}window\.__lastFirestoreError\s*=\s*\{[\s\S]{0,300}where:\s*['"]createDefectFromItem['"]/.test(firestore),
   'createDefectFromItem tags __lastFirestoreError.where');
 
 // 5) submitInspection must thread the long strict budgets through every

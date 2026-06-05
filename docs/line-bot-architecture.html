@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LINE Chatbot — สถาปัตยกรรม &amp; Flow (PiChang Inspect)</title>
+<style>
+  :root{
+    --navy:#0D1D3D; --navy-2:#16264a; --teal:#2C7D7B; --teal-tint:#EAF4F2;
+    --gold:#D4AF37; --gold-tint:#FBF6E7; --ink:#0F172A; --soft:#5b6576;
+    --bg:#F6F8FB; --surface:#fff; --border:#E3E8EF; --danger:#DC2626; --ok:#16A34A;
+    --code-bg:#0c1730;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",-apple-system,"Sarabun",Tahoma,sans-serif;
+    background:var(--bg);color:var(--ink);line-height:1.7;font-size:16px}
+  .wrap{max-width:1080px;margin:0 auto;padding:32px 20px 80px}
+  header.hero{background:linear-gradient(135deg,var(--navy),var(--navy-2));color:#fff;
+    border-radius:18px;padding:34px 34px 30px;box-shadow:0 10px 30px rgba(13,29,61,.25)}
+  .hero .eyebrow{color:var(--gold);font-weight:700;letter-spacing:.12em;font-size:12px;text-transform:uppercase}
+  .hero h1{margin:.3em 0 .2em;font-size:30px;line-height:1.25}
+  .hero p{margin:.2em 0;color:#cdd6e6;font-size:15px}
+  .hero .tags{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap}
+  .tag{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);
+    color:#e8eefb;padding:4px 11px;border-radius:999px;font-size:12.5px}
+  h2{font-size:22px;margin:42px 0 6px;color:var(--navy);display:flex;align-items:center;gap:10px}
+  h2 .n{background:var(--teal);color:#fff;width:30px;height:30px;border-radius:8px;
+    display:inline-flex;align-items:center;justify-content:center;font-size:15px;flex:none}
+  h3{font-size:17px;margin:22px 0 4px;color:var(--navy)}
+  .lead{color:var(--soft);margin:2px 0 14px}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:14px;
+    padding:20px 22px;margin:14px 0;box-shadow:0 1px 3px rgba(15,23,42,.04)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:760px){.grid2{grid-template-columns:1fr}.hero h1{font-size:24px}}
+  table{width:100%;border-collapse:collapse;margin:10px 0;font-size:14.5px}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:top}
+  th{background:var(--teal-tint);color:var(--navy);font-weight:700}
+  tr:last-child td{border-bottom:none}
+  code{background:#eef2f8;padding:1.5px 6px;border-radius:5px;font-family:"JetBrains Mono",Consolas,monospace;font-size:13px;color:#1d3a8a}
+  pre{background:var(--code-bg);color:#dce6ff;border-radius:12px;padding:16px 18px;overflow:auto;
+    font-family:"JetBrains Mono",Consolas,monospace;font-size:13px;line-height:1.65;margin:12px 0}
+  pre .c{color:#7f93c0}      /* comment */
+  pre .k{color:#79c0ff}      /* keyword */
+  pre .s{color:#9ece6a}      /* string */
+  pre .f{color:#e3b341}      /* func/ident */
+  .pill{display:inline-block;padding:2px 9px;border-radius:6px;font-size:12px;font-weight:700}
+  .pill.glue{background:#e7eefc;color:#1e40af}
+  .pill.pure{background:var(--teal-tint);color:var(--teal)}
+  .pill.secret{background:var(--gold-tint);color:#8a6d12}
+  .note{border-left:4px solid var(--teal);background:var(--teal-tint);padding:12px 16px;border-radius:0 10px 10px 0;margin:12px 0}
+  .warn{border-left:4px solid var(--gold);background:var(--gold-tint);padding:12px 16px;border-radius:0 10px 10px 0;margin:12px 0}
+  .danger{border-left:4px solid var(--danger);background:#fdecec;padding:12px 16px;border-radius:0 10px 10px 0;margin:12px 0}
+
+  /* ── flow diagram ── */
+  .flow{display:flex;flex-direction:column;gap:0;margin:8px 0}
+  .step{display:flex;gap:14px;align-items:stretch}
+  .rail{display:flex;flex-direction:column;align-items:center;flex:none;width:34px}
+  .dot{width:34px;height:34px;border-radius:50%;background:var(--navy);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex:none}
+  .line{width:2px;flex:1;background:var(--border);min-height:14px}
+  .step:last-child .line{display:none}
+  .box{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:12px;
+    padding:12px 16px;margin-bottom:12px}
+  .box b{color:var(--navy)}
+  .box .meta{font-size:12.5px;color:var(--soft);margin-top:2px}
+  .box.line-side{border-left:4px solid #06C755}
+  .box.glue-side{border-left:4px solid #1e40af}
+  .box.ai-side{border-left:4px solid var(--teal)}
+  .box.out-side{border-left:4px solid var(--gold)}
+  .branch{font-size:12.5px;background:#f1f5fb;border:1px dashed #c4d0e4;border-radius:8px;padding:7px 10px;margin-top:8px}
+  .arrow{color:var(--soft);font-weight:700}
+
+  /* key map */
+  .keymap{display:grid;grid-template-columns:1fr;gap:10px}
+  .keyrow{display:grid;grid-template-columns:230px 1fr;gap:12px;align-items:center;
+    border:1px solid var(--border);border-radius:12px;padding:12px 14px;background:#fff}
+  .keyrow .kname{font-family:"JetBrains Mono",monospace;font-size:12.5px;font-weight:700;color:#8a6d12;
+    background:var(--gold-tint);padding:8px 10px;border-radius:8px;text-align:center}
+  @media(max-width:680px){.keyrow{grid-template-columns:1fr}}
+  .dir{font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;margin-right:6px}
+  .in{background:#e7f6ee;color:var(--ok)} .out{background:#fdeee7;color:#b45309}
+  .files{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+  @media(max-width:760px){.files{grid-template-columns:1fr}}
+  .filecard{border:1px solid var(--border);border-radius:12px;padding:14px 16px;background:#fff}
+  .filecard .fn{font-family:"JetBrains Mono",monospace;font-weight:700;color:var(--navy);font-size:14px}
+  .filecard ul{margin:8px 0 0;padding-left:18px;font-size:13.5px;color:var(--soft)}
+  .filecard li{margin:3px 0}
+  .edit-here{margin-top:10px;font-size:12.5px;font-weight:700;color:var(--teal)}
+  footer{margin-top:50px;color:var(--soft);font-size:13px;text-align:center;border-top:1px solid var(--border);padding-top:18px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;margin:10px 0;font-size:13px}
+  .legend span{display:flex;align-items:center;gap:6px}
+  .sw{width:14px;height:14px;border-radius:4px;display:inline-block}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <div class="eyebrow">PiChang Inspect · Developer Note</div>
+    <h1>LINE Chatbot — สถาปัตยกรรม &amp; Flow ของ API / Key</h1>
+    <p>โค้ดผูกกันยังไง · request เดินทางยังไง · key 3 ตัวทำงานที่ไหน · จะแก้อะไรต้องไปไฟล์ไหน · ต่อยอดหลายโปรแกรมได้แค่ไหน</p>
+    <div class="tags">
+      <span class="tag">Firebase Cloud Functions (Gen2)</span>
+      <span class="tag">LINE Messaging API</span>
+      <span class="tag">Gemini 2.5 Flash</span>
+      <span class="tag">Secret Manager</span>
+      <span class="tag">อัปเดต 2026-05-30</span>
+    </div>
+  </header>
+
+  <!-- 1 -->
+  <h2><span class="n">1</span> ตอบคำถามหลักก่อน: รองรับหลายโปรแกรมได้ไหม?</h2>
+  <div class="card">
+    <p style="margin-top:0"><b>ได้ครับ — แต่ตอนนี้ยัง "ยังไม่ได้" โดยอัตโนมัติ</b> ต้องแก้นิดหน่อย</p>
+    <div class="grid2">
+      <div>
+        <h3 style="margin-top:6px">สถานะตอนนี้ = โปรแกรมเดียว</h3>
+        <p class="lead">ความรู้ทั้งหมด (ราคา/วิธีใช้/บุคลิก) <b>ฮาร์ดโค้ดเป็นของ PiChang Inspect อย่างเดียว</b>
+        อยู่ในไฟล์ <code>line-faq.js</code> — ตัวแปร <code>PRICING</code>, <code>faqReply()</code>, <code>SYSTEM_PROMPT</code>.
+        1 LINE OA → 1 webhook → ตอบเรื่อง PiChang อย่างเดียว</p>
+      </div>
+      <div>
+        <h3 style="margin-top:6px">อนาคต = หลายโปรแกรม</h3>
+        <p class="lead">ทำได้ 3 แนวทาง (อยู่ใน <b>หัวข้อ 6</b>) ตั้งแต่ง่ายสุด (บอทเดียวรู้หลาย product)
+        ไปจนถึงสะอาดสุด (<b>1 webhook + ทะเบียน product</b> แยก knowledge/บุคลิก/คีย์ต่อโปรแกรม
+        แล้ว route อัตโนมัติว่าข้อความมาจาก OA ของโปรแกรมไหน)</p>
+      </div>
+    </div>
+    <div class="note">สรุป: โครงปัจจุบันออกแบบมาดี — แยก "เนื้อหา" (<code>line-faq.js</code>) ออกจาก "กลไก" (<code>line.js</code>) อยู่แล้ว
+    การต่อยอดหลายโปรแกรมจึงทำได้โดย<b>ไม่ต้องรื้อกลไก</b> แค่เปลี่ยนเนื้อหาให้เป็น "ทะเบียนหลายโปรแกรม"</div>
+  </div>
+
+  <!-- 2 -->
+  <h2><span class="n">2</span> โค้ดผูกกันยังไง — แผนที่ไฟล์</h2>
+  <p class="lead">ระบบมี 3 ไฟล์โค้ด + 2 ที่เก็บค่าภายนอก (LINE console &amp; Secret Manager)</p>
+
+  <div class="legend">
+    <span><i class="sw" style="background:#1e40af"></i> Glue (กลไก Firebase/LINE)</span>
+    <span><i class="sw" style="background:var(--teal)"></i> Pure (เนื้อหา/ตรรกะตอบ)</span>
+    <span><i class="sw" style="background:var(--gold)"></i> Config/Secret (ค่าภายนอก)</span>
+  </div>
+
+  <div class="files">
+    <div class="filecard" style="border-top:3px solid #1e40af">
+      <div class="fn">functions/index.js</div>
+      <span class="pill glue">glue · entry</span>
+      <ul>
+        <li>บรรทัด ~1395: <code>exports.cloudFn_lineWebhook = require("./line")...</code></li>
+        <li>หน้าที่เดียว: <b>เปิดเผย (export)</b> ฟังก์ชัน webhook ให้ Firebase เห็น</li>
+      </ul>
+      <div class="edit-here">↳ แทบไม่ต้องแตะ</div>
+    </div>
+    <div class="filecard" style="border-top:3px solid #1e40af">
+      <div class="fn">functions/line.js</div>
+      <span class="pill glue">glue · กลไก</span>
+      <ul>
+        <li>รับ HTTP request จาก LINE (<code>onRequest</code>)</li>
+        <li><code>verify()</code> เช็กลายเซ็น</li>
+        <li><code>handleEvent()</code> ตัดสินใจตอบ</li>
+        <li><code>aiReply()</code> เรียก Gemini</li>
+        <li><code>lineReply()</code> ส่งกลับ LINE</li>
+        <li>ประกาศ <b>secret 3 ตัว</b></li>
+      </ul>
+      <div class="edit-here">↳ แก้เมื่อเปลี่ยน "กลไก/โมเดล AI/การ route"</div>
+    </div>
+    <div class="filecard" style="border-top:3px solid var(--teal)">
+      <div class="fn">functions/line-faq.js</div>
+      <span class="pill pure">pure · เนื้อหา</span>
+      <ul>
+        <li><code>PRICING</code> — ราคาแพ็กเกจ</li>
+        <li><code>faqReply()</code> — keyword → คำตอบ</li>
+        <li><code>SYSTEM_PROMPT</code> — บุคลิก + กฎ AI</li>
+        <li><code>welcomeMessages / menuQuickReply</code></li>
+        <li><b>ไม่มี dependency Firebase</b> → เทสต์ได้ตรง ๆ</li>
+      </ul>
+      <div class="edit-here">↳ <b>จุดที่แก้บ่อยสุด</b>: ราคา/คำตอบ/บุคลิก</div>
+    </div>
+  </div>
+
+  <div class="grid2" style="margin-top:14px">
+    <div class="filecard" style="border-top:3px solid var(--gold)">
+      <div class="fn">LINE OA Console <span class="pill secret">ภายนอก</span></div>
+      <ul>
+        <li>ตั้ง <b>Webhook URL</b> ให้ชี้มาที่ฟังก์ชันเรา</li>
+        <li>ออก <b>Channel access token</b> + <b>Channel secret</b></li>
+        <li>เปิด/ปิด auto-reply, greeting</li>
+      </ul>
+    </div>
+    <div class="filecard" style="border-top:3px solid var(--gold)">
+      <div class="fn">Firebase Secret Manager <span class="pill secret">ภายนอก</span></div>
+      <ul>
+        <li>เก็บคีย์ลับ 3 ตัว (ไม่อยู่ในโค้ด/ไม่ขึ้น git)</li>
+        <li><code>firebase functions:secrets:set</code></li>
+        <li>ผูกเข้าฟังก์ชันตอน deploy → อ่านด้วย <code>.value()</code></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0">ความสัมพันธ์แบบย่อ</h3>
+<pre><span class="c">// ใครเรียกใคร</span>
+LINE OA Console ──(ตั้ง Webhook URL)──▶ <span class="f">cloudFn_lineWebhook</span>  <span class="c">(อยู่ใน line.js)</span>
+index.js ──(export)──▶ line.js
+line.js  ──(require)──▶ line-faq.js        <span class="c">// กลไก เรียก เนื้อหา</span>
+line.js  ──(.value())──▶ Secret Manager    <span class="c">// อ่าน 3 คีย์ตอนรัน</span>
+line.js  ──(https fetch)──▶ Gemini API / LINE reply API</pre>
+  </div>
+
+  <!-- 3 -->
+  <h2><span class="n">3</span> Flow — request เดินทางยังไง (ตั้งแต่ลูกค้าพิมพ์ จนบอทตอบ)</h2>
+  <div class="card">
+    <div class="flow">
+      <div class="step"><div class="rail"><div class="dot">1</div><div class="line"></div></div>
+        <div class="box line-side"><b>ลูกค้าพิมพ์ใน LINE</b> → LINE ยิง <code>POST</code> มาที่ Webhook URL ของเรา
+          <div class="meta">แนบ header <code>x-line-signature</code> + body (events) + <code>rawBody</code></div></div></div>
+
+      <div class="step"><div class="rail"><div class="dot">2</div><div class="line"></div></div>
+        <div class="box glue-side"><b>ตรวจลายเซ็น</b> <code>verify(rawBody, sig, LINE_CHANNEL_SECRET)</code>
+          <div class="meta">HMAC-SHA256 ของ rawBody ด้วย channel secret → ต้องตรงกับ signature</div>
+          <div class="branch">❌ ไม่ตรง → ตอบ <code>401</code> ทันที (กันคนปลอม) &nbsp;·&nbsp; ✅ ตรง → ไปต่อ</div></div></div>
+
+      <div class="step"><div class="rail"><div class="dot">3</div><div class="line"></div></div>
+        <div class="box glue-side"><b>วน events → <code>handleEvent()</code></b>
+          <div class="meta">แยกชนิด event: follow (เพิ่มเพื่อน) / message-text / อื่น ๆ</div></div></div>
+
+      <div class="step"><div class="rail"><div class="dot">4</div><div class="line"></div></div>
+        <div class="box ai-side"><b>ตัดสินใจตอบ — 3 ชั้น fall-through</b>
+          <div class="branch">① <code>faqReply(text)</code> เจอ keyword (ราคา/ทดลอง/วิธีใช้/คุยกับทีม) → ตอบเลย <b>(ฟรี ไม่เรียก AI)</b></div>
+          <div class="branch">② ไม่เจอ → <code>aiReply(text)</code> ยิง <b>Gemini 2.5 Flash</b> (ใช้ <code>SYSTEM_PROMPT</code> คุมบุคลิก+กฎ)</div>
+          <div class="branch">③ AI ล่ม/เกินโควต้า/ตอบว่าง → <code>defaultMessages()</code> (เมนูสำรอง) — บอท<b>ไม่มีวันเงียบ</b></div></div></div>
+
+      <div class="step"><div class="rail"><div class="dot">5</div><div class="line"></div></div>
+        <div class="box out-side"><b>ส่งกลับ</b> <code>lineReply(replyToken, messages)</code>
+          <div class="meta">ยิง POST ไป LINE reply API พร้อม <code>Authorization: Bearer &lt;ACCESS_TOKEN&gt;</code> (จำกัด 5 ข้อความ)</div></div></div>
+
+      <div class="step"><div class="rail"><div class="dot">6</div></div>
+        <div class="box glue-side"><b>ตอบ <code>200 ok</code> ให้ LINE เสมอ</b>
+          <div class="meta">แม้ภายในจะ error — กัน LINE ปิด webhook ทิ้ง</div></div></div>
+    </div>
+  </div>
+
+  <!-- 4 -->
+  <h2><span class="n">4</span> Key 3 ตัวทำงานยังไง (หัวใจของคำถาม)</h2>
+  <p class="lead">ทั้ง 3 คีย์เก็บใน <b>Secret Manager</b> → ประกาศด้วย <code>defineSecret()</code> → ผูกตอน deploy ผ่าน <code>secrets:[...]</code> → อ่านตอนรันด้วย <code>.value().trim()</code></p>
+
+  <div class="keymap">
+    <div class="keyrow">
+      <div class="kname">LINE_CHANNEL_SECRET</div>
+      <div><span class="dir in">ขาเข้า</span> ใช้<b>ตรวจลายเซ็น</b> request ที่ LINE ส่งมา — พิสูจน์ว่า "มาจาก LINE จริง ไม่ใช่คนปลอม" (<code>verify()</code>)</div>
+    </div>
+    <div class="keyrow">
+      <div class="kname">LINE_CHANNEL_ACCESS_TOKEN</div>
+      <div><span class="dir out">ขาออก</span> ใช้เป็น <b>Bearer token</b> ตอนเรา<b>ส่งคำตอบกลับ</b>ไป LINE — พิสูจน์ว่า "เราคือเจ้าของ OA นี้" (<code>lineReply()</code>)</div>
+    </div>
+    <div class="keyrow">
+      <div class="kname">GEMINI_API_KEY</div>
+      <div><span class="dir out">ขาออก</span> ใช้เรียก <b>Gemini API</b> ตอน keyword ไม่ match — ให้ AI ช่วยตอบ (<code>aiReply()</code>)</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0">ชีวิตของ secret 1 ตัว (จากเครื่องคุณ → ถึง runtime)</h3>
+<pre><span class="c">// 1) เก็บค่า (ครั้งเดียว, ไม่ขึ้น git)</span>
+$ firebase functions:secrets:set GEMINI_API_KEY   <span class="c">// → Secret Manager</span>
+
+<span class="c">// 2) ประกาศในโค้ด (line.js)</span>
+<span class="k">const</span> GEMINI_API_KEY = <span class="f">defineSecret</span>(<span class="s">"GEMINI_API_KEY"</span>);
+
+<span class="c">// 3) ผูกเข้าฟังก์ชันตอน deploy</span>
+<span class="f">onRequest</span>({ secrets:[LINE_CHANNEL_ACCESS_TOKEN, LINE_CHANNEL_SECRET, GEMINI_API_KEY] }, ...)
+
+<span class="c">// 4) อ่านค่าจริงตอนรัน (.trim() กัน newline หลุดมา)</span>
+<span class="k">const</span> key = (GEMINI_API_KEY.<span class="f">value</span>() || <span class="s">""</span>).<span class="f">trim</span>();</pre>
+    <div class="warn"><b>บทเรียนที่เพิ่งเจอ:</b> ห้าม <code>'ค่า' | secrets:set --data-file -</code> ใน PowerShell — pipe เติม
+      newline ต่อท้าย ทำให้ HMAC ไม่ตรง → webhook 401 ทุก request. ใช้ไฟล์ที่ไม่มี newline + <code>.trim()</code> ใน
+      โค้ดกันไว้แล้ว</div>
+  </div>
+
+  <!-- 5 -->
+  <h2><span class="n">5</span> Code Control — จะแก้อะไร ไปไฟล์ไหน</h2>
+  <table>
+    <tr><th>อยากเปลี่ยน...</th><th>ไปที่</th><th>ตรงไหน</th></tr>
+    <tr><td>ราคา / แพ็กเกจ</td><td><code>line-faq.js</code></td><td>ตัวแปร <code>PRICING</code></td></tr>
+    <tr><td>คำตอบ keyword (ราคา/ทดลอง/วิธีใช้/จ่ายเงิน/คุยกับทีม)</td><td><code>line-faq.js</code></td><td><code>faqReply()</code> — เพิ่ม/แก้ regex + ข้อความ</td></tr>
+    <tr><td><b>บุคลิก / น้ำเสียง / ความรู้ของ AI</b></td><td><code>line-faq.js</code></td><td><code>SYSTEM_PROMPT</code> (+ ใส่ few-shot ได้)</td></tr>
+    <tr><td>ข้อความต้อนรับ / เมนูปุ่ม</td><td><code>line-faq.js</code></td><td><code>welcomeMessages()</code> / <code>menuQuickReply()</code></td></tr>
+    <tr><td>เปลี่ยนโมเดล AI / อุณหภูมิ / ความยาว</td><td><code>line.js</code></td><td><code>aiReply()</code> — URL โมเดล + <code>generationConfig</code></td></tr>
+    <tr><td>ตรรกะการตัดสินใจตอบ (เพิ่มชนิด event, รูป/สลิป)</td><td><code>line.js</code></td><td><code>handleEvent()</code></td></tr>
+    <tr><td>คีย์/โทเคน</td><td>Secret Manager</td><td><code>functions:secrets:set</code> → redeploy</td></tr>
+    <tr><td>Webhook URL / auto-reply</td><td>LINE OA Console</td><td>ไม่ต้องแตะโค้ด</td></tr>
+  </table>
+  <div class="note">ทุกครั้งที่แก้ <code>.js</code> → <code>npm run check</code> (เทสต์ router 16 ข้อ) → <code>firebase deploy --only functions:cloudFn_lineWebhook</code></div>
+
+  <!-- 6 -->
+  <h2><span class="n">6</span> ต่อยอดหลายโปรแกรมในอนาคต — 3 แนวทาง</h2>
+
+  <div class="card">
+    <h3 style="margin-top:0">แนวทาง A — บอทเดียว รู้หลายโปรแกรม <span class="pill pure">ง่ายสุด</span></h3>
+    <p class="lead">ใส่ข้อมูลทุกโปรแกรมลงใน <code>SYSTEM_PROMPT</code> + keyword เดียว ลูกค้าทักเข้า OA เดียว ถามได้ทุกโปรแกรม</p>
+    <p style="margin:0"><b style="color:var(--ok)">ข้อดี:</b> แก้ไฟล์เดียว ทำได้วันนี้ &nbsp; <b style="color:var(--danger)">ข้อเสีย:</b> พอโปรแกรมเยอะ AI สับสน/ตอบข้ามโปรแกรม, prompt ยาว, แยกแบรนด์ไม่ได้</p>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0">แนวทาง B — 1 LINE OA ต่อ 1 โปรแกรม <span class="pill glue">แยกแบรนด์ชัด</span></h3>
+    <p class="lead">แต่ละโปรแกรมมี OA + คีย์ + webhook ของตัวเอง (deploy ฟังก์ชันคนละตัว เช่น <code>cloudFn_lineWebhook_appB</code>)</p>
+    <p style="margin:0"><b style="color:var(--ok)">ข้อดี:</b> แยกขาด ทั้งแบรนด์/บิล/ความรู้ &nbsp; <b style="color:var(--danger)">ข้อเสีย:</b> ดูแลหลาย OA + หลายฟังก์ชัน ซ้ำซ้อน</p>
+  </div>
+
+  <div class="card" style="border:2px solid var(--teal)">
+    <h3 style="margin-top:0">แนวทาง C — 1 webhook + "ทะเบียนโปรแกรม" (route อัตโนมัติ) <span class="pill pure">แนะนำเมื่อ scale</span></h3>
+    <p class="lead">webhook ตัวเดียว แต่<b>ดูจากฟิลด์ <code>destination</code></b> ใน payload (= ID ของ OA ที่ลูกค้าทักเข้า)
+      แล้วโหลด config ของโปรแกรมนั้น (ราคา/บุคลิก/คีย์) จากทะเบียน — เหมือนหลักการ multi-tenant ที่แอปหลักใช้</p>
+<pre><span class="c">// line-products.js (ทะเบียน) — แทนการฮาร์ดโค้ดของ PiChang อย่างเดียว</span>
+<span class="k">const</span> PRODUCTS = {
+  <span class="s">"Uxxxxa..."</span>: { name:<span class="s">"PiChang Inspect"</span>, PRICING:{...}, SYSTEM_PROMPT:<span class="s">"พี่ช่าง..."</span> },
+  <span class="s">"Uyyyyb..."</span>: { name:<span class="s">"โปรแกรม B"</span>,     PRICING:{...}, SYSTEM_PROMPT:<span class="s">"น้อง B..."</span> },
+};
+<span class="k">function</span> <span class="f">productFor</span>(destination){ <span class="k">return</span> PRODUCTS[destination] || PRODUCTS.<span class="f">_default</span>; }
+
+<span class="c">// line.js — webhook อ่าน destination แล้วเลือก config</span>
+<span class="k">const</span> p = <span class="f">productFor</span>(req.body.destination);
+<span class="c">// faqReply / SYSTEM_PROMPT / aiReply ใช้ p.* แทนค่าคงที่</span></pre>
+    <p style="margin:6px 0 0"><b style="color:var(--ok)">ข้อดี:</b> เพิ่มโปรแกรมใหม่ = เพิ่ม 1 แถวในทะเบียน, deploy ครั้งเดียว, กลไกใช้ร่วมกัน &nbsp;
+      <b style="color:var(--danger)">ข้อเสีย:</b> ต้อง refactor <code>line-faq.js</code> จาก "ค่าคงที่" → "ฟังก์ชันรับ config"
+      + ถ้าแต่ละ OA คนละ channel ต้องเก็บ access token/secret หลายชุด</p>
+  </div>
+
+  <div class="warn">เริ่มจาก <b>A</b> ตอนมี 2 โปรแกรม → พอเกิน 2-3 หรืออยากแยกแบรนด์/บิล ค่อยขยับไป <b>C</b>
+    (โครงปัจจุบันแยก glue/pure ไว้แล้ว การไป C จึงไม่ต้องรื้อกลไก)</div>
+
+  <footer>
+    PiChang Inspect · LINE Chatbot Architecture · ไฟล์อ้างอิง: <code>functions/line.js</code>, <code>functions/line-faq.js</code>, <code>functions/index.js</code><br>
+    เอกสารตั้งค่า: <code>docs/LINE_BOT_SETUP.md</code> · อัปเดต 2026-05-30
+  </footer>
+
+</div>
+</body>
+</html>

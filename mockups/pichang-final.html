@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Anvinest Retail · Manager Dashboard — Powered by PiChang</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* Palette from A (Editorial Premium) */
+    --ink:        #1A2826;
+    --ink-soft:   #4A5856;
+    --muted:      #8A9694;
+    --bone:       #FAF7F2;
+    --paper:      #FFFFFF;
+    --teal:       #0F4E49;
+    --teal-2:     #176A61;
+    --teal-soft:  rgba(15, 78, 73, 0.08);
+    --gold:       #B88A44;
+    --gold-soft:  #FBF6EC;
+    --gold-line:  #EAD4AD;
+    --line:       rgba(15, 78, 73, 0.12);
+    --line-hair:  rgba(15, 78, 73, 0.06);
+    --pass:       #2D6B4F;
+    --warn:       #B47817;
+    --fail:       #9B2D24;
+    --teal-tint:  rgba(15, 78, 73, 0.04);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Inter", "Sarabun", system-ui, sans-serif;
+    background: var(--bone);
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  .serif { font-family: "Cormorant Garamond", "Sarabun", Georgia, serif; }
+  .mono  { font-family: "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+
+  /* ── Topbar (A style + new PiChang wordmark) ───────────────── */
+  .topbar {
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+    padding: 16px 32px;
+    display: flex;
+    align-items: center;
+    gap: 28px;
+  }
+  .wordmark {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.05;
+    gap: 4px;
+  }
+  .word-name {
+    font-family: "Cormorant Garamond", serif;
+    font-weight: 600;
+    font-size: 26px;
+    letter-spacing: 0.12em;
+    color: var(--teal);
+    text-transform: uppercase;
+  }
+  .word-sub {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    line-height: 1;
+  }
+  .word-by {
+    font-family: "Inter", sans-serif;
+    font-weight: 700;
+    font-size: 9px;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .breadcrumb {
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .breadcrumb b { color: var(--ink); font-weight: 700; }
+  .topbar .sp { flex: 1; }
+  .topbar-meta {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .topbar-meta .acct {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    background: var(--teal);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    font-family: "Inter", sans-serif;
+  }
+
+  /* ── Page hero ─────────────────────────────────────────────── */
+  .page-head {
+    padding: 48px 32px 32px;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, var(--bone) 0%, var(--paper) 100%);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 24px;
+    align-items: end;
+  }
+  .page-eyebrow {
+    font-size: 10px;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    color: var(--gold);
+    font-weight: 700;
+    margin-bottom: 14px;
+  }
+  .page-title {
+    font-family: "Cormorant Garamond", serif;
+    font-weight: 500;
+    font-size: 44px;
+    line-height: 1.05;
+    color: var(--ink);
+    letter-spacing: -0.01em;
+    margin: 0 0 10px 0;
+  }
+  .page-sub {
+    font-size: 14px;
+    color: var(--ink-soft);
+    max-width: 540px;
+    line-height: 1.5;
+  }
+  .page-actions { display: flex; gap: 10px; }
+  .btn {
+    height: 38px;
+    padding: 0 16px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    font-family: "Inter", sans-serif;
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--ink);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: all .15s;
+  }
+  .btn:hover { border-color: var(--teal); color: var(--teal); }
+  .btn-primary {
+    background: var(--teal);
+    border-color: var(--teal);
+    color: #fff;
+  }
+  .btn-primary:hover { background: var(--ink); border-color: var(--ink); }
+  .btn .icon { font-family: monospace; font-size: 14px; line-height: 1; }
+
+  /* ── KPI row (BIGGER text + sparkline) ─────────────────────── */
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 0;
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+  }
+  .kpi {
+    padding: 32px 24px 28px;
+    border-right: 1px solid var(--line-hair);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+  .kpi:last-child { border-right: 0; }
+  .kpi::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--teal);
+    opacity: 0;
+  }
+  .kpi.pass::before { opacity: 1; background: var(--pass); }
+  .kpi.warn::before { opacity: 1; background: var(--warn); }
+  .kpi.fail::before { opacity: 1; background: var(--fail); }
+  .kpi.flat::before { opacity: 1; background: var(--muted); }
+
+  .kpi-label {
+    font-size: 12px;             /* was 10px */
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 700;
+    margin-bottom: 14px;
+  }
+  .kpi-value {
+    font-family: "Cormorant Garamond", serif;
+    font-weight: 500;
+    font-size: 60px;             /* was 52px */
+    line-height: 1;
+    color: var(--ink);
+    letter-spacing: -0.02em;
+    margin-bottom: 10px;
+  }
+  .kpi-value .unit {
+    font-size: 18px;             /* was 16px */
+    color: var(--muted);
+    margin-left: 4px;
+    font-family: "Inter", sans-serif;
+    font-weight: 500;
+  }
+  .kpi-delta {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12px;             /* was 11px */
+    color: var(--pass);
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    margin-bottom: 14px;
+  }
+  .kpi-delta.down { color: var(--fail); }
+  .kpi-delta.flat { color: var(--muted); }
+
+  /* Sparkline (from B, restyled to A's palette) */
+  .spark {
+    height: 32px;
+    margin-top: auto;
+    position: relative;
+    border-radius: 4px;
+    overflow: hidden;
+    background: linear-gradient(180deg, var(--teal-soft) 0%, transparent 100%);
+  }
+  .spark::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+  }
+  /* Each trend pattern is a separate SVG */
+  .spark.flat::before {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 32' preserveAspectRatio='none'><polyline points='0,16 14,16 28,15 42,17 56,16 70,16 84,15 100,16' fill='none' stroke='%238A9694' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  }
+  .spark.up-pass {
+    background: linear-gradient(180deg, rgba(45,107,79,0.14) 0%, transparent 100%);
+  }
+  .spark.up-pass::before {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 32' preserveAspectRatio='none'><polyline points='0,26 14,22 28,24 42,18 56,20 70,12 84,10 100,5' fill='none' stroke='%232D6B4F' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  }
+  .spark.up-warn {
+    background: linear-gradient(180deg, rgba(180,120,23,0.14) 0%, transparent 100%);
+  }
+  .spark.up-warn::before {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 32' preserveAspectRatio='none'><polyline points='0,22 14,20 28,22 42,16 56,18 70,14 84,10 100,7' fill='none' stroke='%23B47817' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  }
+  .spark.up-fail {
+    background: linear-gradient(180deg, rgba(155,45,36,0.14) 0%, transparent 100%);
+  }
+  .spark.up-fail::before {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 32' preserveAspectRatio='none'><polyline points='0,24 14,20 28,22 42,15 56,17 70,12 84,9 100,4' fill='none' stroke='%239B2D24' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  }
+  .spark.up-teal {
+    background: linear-gradient(180deg, rgba(15,78,73,0.12) 0%, transparent 100%);
+  }
+  .spark.up-teal::before {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 32' preserveAspectRatio='none'><polyline points='0,28 14,22 28,25 42,18 56,16 70,10 84,8 100,4' fill='none' stroke='%230F4E49' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  }
+
+  /* ── Main grid ─────────────────────────────────────────────── */
+  .main {
+    padding: 32px;
+    display: grid;
+    grid-template-columns: 1.7fr 1fr;
+    gap: 24px;
+  }
+  @media (max-width: 980px) {
+    .main { grid-template-columns: 1fr; }
+    .kpi-row { grid-template-columns: repeat(2, 1fr); }
+    .kpi { border-right: 0; border-bottom: 1px solid var(--line-hair); }
+    .page-title { font-size: 32px; }
+    .page-head { grid-template-columns: 1fr; }
+  }
+
+  /* ── Panel + table + log (same as D) ───────────────────────── */
+  .panel {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+  .panel-head {
+    padding: 18px 22px;
+    border-bottom: 1px solid var(--line-hair);
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .panel-title {
+    font-family: "Cormorant Garamond", serif;
+    font-weight: 600;
+    font-size: 22px;
+    color: var(--ink);
+    letter-spacing: 0.01em;
+  }
+  .panel-title .count {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    color: var(--muted);
+    margin-left: 10px;
+    font-weight: 500;
+    vertical-align: 3px;
+    letter-spacing: 0.04em;
+  }
+  .panel-action {
+    font-family: "Inter", sans-serif;
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--teal-2);
+    text-decoration: none;
+    font-weight: 600;
+    border-bottom: 1px solid var(--gold);
+    padding-bottom: 1px;
+  }
+  .panel-action:hover { color: var(--teal); }
+
+  table.units {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  table.units thead th {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-align: left;
+    padding: 12px 22px;
+    border-bottom: 1px solid var(--line);
+    background: var(--bone);
+    font-weight: 600;
+  }
+  table.units thead th.num { text-align: right; }
+  table.units tbody td {
+    padding: 16px 22px;
+    border-bottom: 1px solid var(--line-hair);
+    vertical-align: middle;
+  }
+  table.units tbody tr:last-child td { border-bottom: 0; }
+  table.units tbody tr { transition: background .12s; }
+  table.units tbody tr:hover td { background: var(--teal-tint); }
+  .unit-code {
+    font-family: "JetBrains Mono", monospace;
+    font-weight: 600;
+    color: var(--teal);
+    font-size: 13px;
+    letter-spacing: 0.02em;
+  }
+  .unit-name {
+    font-weight: 600;
+    color: var(--ink);
+    font-size: 14px;
+    margin-bottom: 2px;
+  }
+  .unit-meta {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.02em;
+  }
+  td.num {
+    text-align: right;
+    font-family: "JetBrains Mono", monospace;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    font-weight: 500;
+  }
+  td.num.muted { color: var(--muted); }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 2px;
+    font-family: "Inter", sans-serif;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    border: 1px solid currentColor;
+    background: transparent;
+  }
+  .pill::before { content: "■"; font-family: monospace; font-size: 8px; line-height: 1; }
+  .pill.pass { color: var(--pass); background: rgba(45,107,79,0.06); }
+  .pill.warn { color: var(--warn); background: rgba(180,120,23,0.06); }
+  .pill.fail { color: var(--fail); background: rgba(155,45,36,0.06); }
+  .pill.draft { color: var(--muted); background: rgba(138,150,148,0.08); }
+  .pill.signed {
+    color: var(--teal);
+    background: var(--gold-soft);
+    border-color: var(--gold);
+  }
+  .pill.signed::before { color: var(--gold); }
+
+  /* Audit log */
+  .log-row {
+    padding: 14px 22px;
+    border-bottom: 1px solid var(--line-hair);
+    display: grid;
+    grid-template-columns: 60px 1fr;
+    gap: 14px;
+    align-items: flex-start;
+  }
+  .log-row:last-child { border-bottom: 0; }
+  .log-row:hover { background: var(--teal-tint); }
+  .log-time {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    color: var(--muted);
+    padding-top: 2px;
+    letter-spacing: 0.02em;
+  }
+  .log-content { font-size: 13px; line-height: 1.5; color: var(--ink-soft); }
+  .log-content b { color: var(--ink); font-weight: 600; }
+  .log-content .actor {
+    color: var(--teal);
+    font-weight: 600;
+  }
+  .log-tag {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 2px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    margin-right: 6px;
+    background: var(--line-hair);
+    color: var(--ink-soft);
+    border: 1px solid var(--line);
+  }
+  .log-tag.sign  { background: var(--gold-soft); color: var(--teal); border-color: var(--gold-line); }
+  .log-tag.pass  { background: rgba(45,107,79,0.08); color: var(--pass); border-color: rgba(45,107,79,0.20); }
+  .log-tag.warn  { background: rgba(180,120,23,0.08); color: var(--warn); border-color: rgba(180,120,23,0.20); }
+  .log-tag.fail  { background: rgba(155,45,36,0.08); color: var(--fail); border-color: rgba(155,45,36,0.20); }
+  .log-tag.fix   { background: rgba(45,107,79,0.06); color: var(--pass); border-color: rgba(45,107,79,0.15); }
+  .log-tag.round { background: var(--teal-tint); color: var(--teal); border-color: var(--line); }
+
+  /* Footer */
+  .footer {
+    padding: 36px 32px 48px;
+    border-top: 1px solid var(--line);
+    background: var(--bone);
+    text-align: center;
+  }
+  .footer blockquote {
+    font-family: "Cormorant Garamond", serif;
+    font-size: 18px;
+    color: var(--teal);
+    font-style: italic;
+    margin: 0 auto;
+    max-width: 580px;
+    line-height: 1.5;
+  }
+  .footer cite {
+    display: block;
+    font-family: "Inter", sans-serif;
+    font-size: 10px;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-top: 14px;
+    font-style: normal;
+    font-weight: 600;
+  }
+  .powered-by {
+    margin-top: 28px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line-hair);
+    font-size: 10px;
+    letter-spacing: 0.10em;
+    color: var(--muted);
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .powered-by .pichang-mark {
+    font-family: "Cormorant Garamond", serif;
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--teal);
+    letter-spacing: 0.04em;
+    text-transform: none;
+  }
+  .powered-by .pichang-th {
+    font-family: "Sarabun", sans-serif;
+    font-weight: 700;
+    font-size: 11px;
+    color: var(--teal-2);
+    text-transform: none;
+  }
+  .powered-by .pichang-by {
+    color: var(--gold);
+    font-weight: 700;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+  }
+  .powered-by .dot { color: var(--gold); }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wordmark">
+    <span class="word-name">Anvinest</span>
+    <span class="word-sub">
+      <span class="word-by">RETAIL · MANAGER</span>
+    </span>
+  </div>
+  <nav class="breadcrumb">PROJECTS / KASEMTHANA RESIDENCE / <b>OVERVIEW</b></nav>
+  <div class="sp"></div>
+  <div class="topbar-meta">
+    22 พ.ค. 2569 · 14:42
+    <span class="acct">ส</span>
+  </div>
+</header>
+
+<section class="page-head">
+  <div>
+    <div class="page-eyebrow">EXECUTIVE OVERVIEW · MAY 2026</div>
+    <h1 class="page-title">Kasemthana Residence<br>Handover Inspection Report</h1>
+    <p class="page-sub">รายงานความคืบหน้าการตรวจรับ <span class="serif">ณ วันที่ 22 พฤษภาคม 2569</span> ครอบคลุม 48 ยูนิตของโครงการ Phase 2 — สรุปผล KPI, ยูนิตล่าสุด และความเคลื่อนไหวสำคัญในรอบ 24 ชั่วโมง</p>
+  </div>
+  <div class="page-actions">
+    <button class="btn"><span class="icon">⤓</span> Export</button>
+    <button class="btn btn-primary"><span class="icon">＋</span> New Inspection</button>
+  </div>
+</section>
+
+<section class="kpi-row">
+  <div class="kpi flat">
+    <div class="kpi-label">Total Units</div>
+    <div class="kpi-value">48</div>
+    <div class="kpi-delta flat">→ เท่าเดิม · 7 วัน</div>
+    <div class="spark flat"></div>
+  </div>
+  <div class="kpi pass">
+    <div class="kpi-label">Inspected</div>
+    <div class="kpi-value">36<span class="unit">/48</span></div>
+    <div class="kpi-delta">↑ +5 หน่วย · 24 ชม.</div>
+    <div class="spark up-pass"></div>
+  </div>
+  <div class="kpi warn">
+    <div class="kpi-label">Pending Sign-off</div>
+    <div class="kpi-value">8</div>
+    <div class="kpi-delta down">↑ +2 · ค้างเกิน 48 ชม.</div>
+    <div class="spark up-warn"></div>
+  </div>
+  <div class="kpi pass">
+    <div class="kpi-label">Pass Rate</div>
+    <div class="kpi-value">87<span class="unit">%</span></div>
+    <div class="kpi-delta">↑ +3% · สัปดาห์นี้</div>
+    <div class="spark up-teal"></div>
+  </div>
+  <div class="kpi fail">
+    <div class="kpi-label">Open Defects</div>
+    <div class="kpi-value">142</div>
+    <div class="kpi-delta down">↑ +15 · 23 critical</div>
+    <div class="spark up-fail"></div>
+  </div>
+</section>
+
+<main class="main">
+
+  <section class="panel">
+    <div class="panel-head">
+      <div class="panel-title">Recent Units<span class="count">36 / 48 inspected</span></div>
+      <a class="panel-action" href="#">View All →</a>
+    </div>
+    <table class="units">
+      <thead>
+        <tr>
+          <th style="width:88px">UNIT</th>
+          <th>PROJECT / TYPE</th>
+          <th class="num">AREA</th>
+          <th>STATUS</th>
+          <th class="num">PASS%</th>
+          <th class="num">DEFECTS</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="unit-code">A-205</span></td>
+          <td>
+            <div class="unit-name">Tower A · 2 ห้องนอน</div>
+            <div class="unit-meta">signed 22/05 14:30</div>
+          </td>
+          <td class="num">68.5 m²</td>
+          <td><span class="pill signed">Signed</span></td>
+          <td class="num">96%</td>
+          <td class="num">2</td>
+        </tr>
+        <tr>
+          <td><span class="unit-code">A-208</span></td>
+          <td>
+            <div class="unit-name">Tower A · 1 ห้องนอน</div>
+            <div class="unit-meta">signed 22/05 11:15</div>
+          </td>
+          <td class="num">42.0 m²</td>
+          <td><span class="pill pass">Pass</span></td>
+          <td class="num">100%</td>
+          <td class="num muted">0</td>
+        </tr>
+        <tr>
+          <td><span class="unit-code">B-112</span></td>
+          <td>
+            <div class="unit-name">Tower B · 2 ห้องนอน</div>
+            <div class="unit-meta">waiting manager sign</div>
+          </td>
+          <td class="num">65.0 m²</td>
+          <td><span class="pill warn">Pending</span></td>
+          <td class="num">88%</td>
+          <td class="num">5</td>
+        </tr>
+        <tr>
+          <td><span class="unit-code">A-111</span></td>
+          <td>
+            <div class="unit-name">Tower A · Studio</div>
+            <div class="unit-meta">1 critical defect</div>
+          </td>
+          <td class="num">32.0 m²</td>
+          <td><span class="pill fail">Rework</span></td>
+          <td class="num">62%</td>
+          <td class="num">15</td>
+        </tr>
+        <tr>
+          <td><span class="unit-code">B-301</span></td>
+          <td>
+            <div class="unit-name">Tower B · Penthouse 3BR</div>
+            <div class="unit-meta">no inspection yet</div>
+          </td>
+          <td class="num">145 m²</td>
+          <td><span class="pill draft">Draft</span></td>
+          <td class="num muted">—</td>
+          <td class="num muted">—</td>
+        </tr>
+        <tr>
+          <td><span class="unit-code">A-302</span></td>
+          <td>
+            <div class="unit-name">Tower A · 1 ห้องนอน</div>
+            <div class="unit-meta">round 2 in progress</div>
+          </td>
+          <td class="num">44.0 m²</td>
+          <td><span class="pill warn">Round 2</span></td>
+          <td class="num">78%</td>
+          <td class="num">4</td>
+        </tr>
+        <tr>
+          <td><span class="unit-code">B-225</span></td>
+          <td>
+            <div class="unit-name">Tower B · 2 ห้องนอน</div>
+            <div class="unit-meta">round 2 starting</div>
+          </td>
+          <td class="num">66.0 m²</td>
+          <td><span class="pill warn">Round 2</span></td>
+          <td class="num">71%</td>
+          <td class="num">8</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <aside class="panel">
+    <div class="panel-head">
+      <div class="panel-title">Audit Log<span class="count">last 24h</span></div>
+      <a class="panel-action" href="#">Full Log →</a>
+    </div>
+    <div class="log-row">
+      <div class="log-time">14:30</div>
+      <div class="log-content"><span class="log-tag sign">SIGN</span> <span class="actor">คุณสมชาย</span> ลงนาม Sign-off ห้อง <b>A-205</b> · ผลคะแนน 96%</div>
+    </div>
+    <div class="log-row">
+      <div class="log-time">13:12</div>
+      <div class="log-content"><span class="log-tag warn">FORCE</span> <span class="actor">Manager</span> Force-Pass ห้อง <b>B-118</b> · เหตุผล: รอวัสดุทดแทน · approve 7 วัน</div>
+    </div>
+    <div class="log-row">
+      <div class="log-time">11:48</div>
+      <div class="log-content"><span class="log-tag fail">DEFECT</span> เปิด <b>15 รายการ</b> ห้อง <b>A-111</b> · 1 critical, 4 major, 10 minor</div>
+    </div>
+    <div class="log-row">
+      <div class="log-time">11:15</div>
+      <div class="log-content"><span class="log-tag sign">SIGN</span> <span class="actor">คุณสมชาย</span> ลงนาม Sign-off ห้อง <b>A-208</b> · ผลคะแนน 100%</div>
+    </div>
+    <div class="log-row">
+      <div class="log-time">10:22</div>
+      <div class="log-content"><span class="log-tag fix">FIX</span> <span class="actor">คุณพรพิมล</span> ปิดงาน Defect <b>8 รายการ</b> รอบ 2 ห้อง B-225</div>
+    </div>
+    <div class="log-row">
+      <div class="log-time">09:05</div>
+      <div class="log-content"><span class="log-tag round">ROUND</span> เปิดรอบที่ 2 ห้อง <b>B-225, B-227</b> · ผู้ตรวจ: คุณสมชาย</div>
+    </div>
+    <div class="log-row">
+      <div class="log-time">YDA</div>
+      <div class="log-content"><span class="log-tag pass">PASS</span> <span class="actor">คุณสมชาย</span> ตรวจ <b>5 ยูนิต</b> ผ่านทั้งหมด · Tower A floor 2</div>
+    </div>
+  </aside>
+
+</main>
+
+<footer class="footer">
+  <blockquote>
+    "ความเรียบของรายงานสะท้อนถึงความเข้มงวดของการตรวจ — แต่ละหน้าคือสัญญาว่าสิ่งที่ส่งมอบไม่มีข้อบกพร่อง"
+    <cite>— Anvinest Inspection Standard 3.1</cite>
+  </blockquote>
+  <div class="powered-by">
+    Powered by
+    <span class="pichang-mark">PiChang</span>
+    <span class="dot">·</span>
+    <span class="pichang-th">พี่ช่าง</span>
+    <span class="pichang-by">by BuildFlow</span>
+  </div>
+</footer>
+
+</body>
+</html>

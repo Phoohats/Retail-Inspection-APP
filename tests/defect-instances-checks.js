@@ -64,6 +64,27 @@ ok('readd-no-id-collision', a4.id !== a3.id && !arr.some(x => x.id === a4.id), a
 let safe = di.instanceId('INS A/1', 'item 7#', 1, 1);
 ok('id-sanitised', /^defect_[A-Za-z0-9_-]+_[A-Za-z0-9_-]+_1_r1$/.test(safe), safe);
 
+// ── 8b. Phase 3a planPointKey — doc-id-safe, deterministic, COLLISION-FREE ──
+let pkInst = di.planPointKey('item-7', 'defect_INS-A_item-7_2_r1');
+ok('planPointKey-no-slash', pkInst.indexOf('/') === -1, 'doc id must not contain "/"');
+ok('planPointKey-shape', /^item_[0-9a-f]+__inst_(self|[0-9a-f]+)$/.test(pkInst), pkInst);
+ok('planPointKey-item-level', /__inst_self$/.test(di.planPointKey('item-7')),
+   di.planPointKey('item-7'));
+ok('planPointKey-item-level-empty', di.planPointKey('item-7', '') === di.planPointKey('item-7'));
+ok('planPointKey-stable', di.planPointKey('item-7', 'x') === di.planPointKey('item-7', 'x'),
+   'same inputs → same key (deterministic)');
+ok('planPointKey-distinct', di.planPointKey('item-7', 'a') !== di.planPointKey('item-7', 'b'));
+// Codex regressions — these collided under the old lossy _diClean encoding:
+ok('planPointKey-collision-1',
+   di.planPointKey('a__inst_b', '') !== di.planPointKey('a', 'b__inst_self'),
+   'separator-in-fragment must NOT collide');
+ok('planPointKey-collision-2',
+   di.planPointKey('a/b', 'x') !== di.planPointKey('ab', 'x'),
+   'lossy-strip collision (a/b vs ab) must be gone');
+ok('planPointKey-collision-3',
+   di.planPointKey('a/b', 'x') !== di.planPointKey('a b', 'x'),
+   'two distinct strings cleaning to the same value must NOT collide');
+
 // ── 9. Save-path regression: _normalizeItem / _normalizeInspection in
 //      src/data/firestore.js must PRESERVE item.instances (notes/results/
 //      seq/deletedAt). Regression for "defect sub-instance notes disappear":

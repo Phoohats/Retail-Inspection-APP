@@ -1,0 +1,716 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anvinest Theme Mockup - Retail Inspection APP</title>
+  <style>
+    :root {
+      --brand: #176a61;
+      --brand-2: #0f4e49;
+      --brand-soft: #e6f1ef;
+      --ink: #142321;
+      --muted: #687775;
+      --line: #dbe4e2;
+      --surface: #ffffff;
+      --page: #f6f8f7;
+      --gold: #b88a44;
+      --danger: #b42318;
+      --warning: #b76e00;
+      --success: #187447;
+      --shadow: 0 18px 45px rgba(17, 35, 32, .12);
+      --radius: 8px;
+      font-family: "Inter", "Sarabun", "Segoe UI", system-ui, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        linear-gradient(180deg, rgba(23, 106, 97, .08), rgba(246, 248, 247, 0) 320px),
+        var(--page);
+    }
+
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+
+    .app-shell {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 276px minmax(0, 1fr);
+    }
+
+    .sidebar {
+      background: var(--brand-2);
+      color: #fff;
+      padding: 28px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+      min-height: 100vh;
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .logo-tile {
+      width: 52px;
+      height: 52px;
+      border: 1px solid rgba(255, 255, 255, .26);
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      background: rgba(255, 255, 255, .08);
+      overflow: hidden;
+      flex: 0 0 auto;
+    }
+
+    .logo-tile img {
+      max-width: 86%;
+      max-height: 86%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .company-name {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: .28em;
+      line-height: 1.15;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .company-sub {
+      margin-top: 5px;
+      color: rgba(255, 255, 255, .72);
+      font-size: 11px;
+      letter-spacing: .22em;
+      text-transform: uppercase;
+    }
+
+    .nav {
+      display: grid;
+      gap: 6px;
+    }
+
+    .nav button {
+      min-height: 44px;
+      border: 0;
+      border-radius: 8px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: transparent;
+      color: rgba(255, 255, 255, .76);
+      text-align: left;
+    }
+
+    .nav button.active {
+      color: #fff;
+      background: rgba(255, 255, 255, .13);
+    }
+
+    .sidebar-card {
+      margin-top: auto;
+      padding: 16px;
+      border: 1px solid rgba(255, 255, 255, .16);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, .08);
+    }
+
+    .sidebar-card strong {
+      display: block;
+      font-size: 13px;
+      margin-bottom: 6px;
+    }
+
+    .sidebar-card p {
+      margin: 0;
+      color: rgba(255, 255, 255, .72);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .main {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      height: 76px;
+      padding: 0 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255, 255, 255, .76);
+      border-bottom: 1px solid rgba(219, 228, 226, .8);
+      backdrop-filter: blur(16px);
+      position: sticky;
+      top: 0;
+      z-index: 5;
+    }
+
+    .title-block h1 {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: -.01em;
+    }
+
+    .title-block p {
+      margin: 3px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn {
+      min-height: 40px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      padding: 0 14px;
+      background: #fff;
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .btn.primary {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #fff;
+      box-shadow: 0 10px 20px rgba(23, 106, 97, .18);
+    }
+
+    .btn.gold {
+      background: #fff9ef;
+      border-color: #ead4ad;
+      color: #805a22;
+    }
+
+    .content {
+      padding: 28px 32px 40px;
+      display: grid;
+      gap: 24px;
+    }
+
+    .hero-panel {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(280px, .8fr);
+      gap: 22px;
+      align-items: stretch;
+    }
+
+    .hero-card {
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--brand);
+      color: #fff;
+      box-shadow: var(--shadow);
+      min-height: 244px;
+      position: relative;
+      isolation: isolate;
+    }
+
+    .hero-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(90deg, rgba(15, 78, 73, .92), rgba(15, 78, 73, .72)),
+        url("https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1400&q=80");
+      background-size: cover;
+      background-position: center;
+      z-index: -1;
+    }
+
+    .hero-inner {
+      padding: 30px;
+      max-width: 620px;
+    }
+
+    .eyebrow {
+      margin: 0 0 12px;
+      color: rgba(255, 255, 255, .7);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .24em;
+      text-transform: uppercase;
+    }
+
+    .hero-card h2 {
+      margin: 0;
+      font-size: clamp(28px, 4vw, 44px);
+      line-height: 1.04;
+      letter-spacing: -.02em;
+      max-width: 11ch;
+    }
+
+    .hero-card p {
+      margin: 18px 0 0;
+      color: rgba(255, 255, 255, .82);
+      line-height: 1.65;
+      max-width: 52ch;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .kpi {
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    .kpi span {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .kpi strong {
+      display: block;
+      margin-top: 8px;
+      font-size: 26px;
+      letter-spacing: -.02em;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 360px;
+      gap: 24px;
+      align-items: start;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      box-shadow: 0 12px 30px rgba(17, 35, 32, .06);
+      overflow: hidden;
+    }
+
+    .panel-head {
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: center;
+    }
+
+    .panel-head h3 {
+      margin: 0;
+      font-size: 16px;
+    }
+
+    .panel-head p {
+      margin: 3px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .status-pill {
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 800;
+      background: var(--brand-soft);
+      color: var(--brand-2);
+      white-space: nowrap;
+    }
+
+    .inspection-list {
+      display: grid;
+    }
+
+    .row {
+      min-height: 76px;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--line);
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .row:last-child { border-bottom: 0; }
+    .row strong { display: block; font-size: 14px; }
+    .row small { color: var(--muted); display: block; margin-top: 4px; }
+
+    .row-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .score {
+      min-width: 44px;
+      text-align: center;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-weight: 900;
+      background: #f2f6f5;
+      color: var(--brand-2);
+    }
+
+    .brand-panel {
+      padding: 20px;
+      display: grid;
+      gap: 18px;
+    }
+
+    .field {
+      display: grid;
+      gap: 7px;
+    }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 800;
+      color: #344542;
+    }
+
+    .field input, .field select {
+      width: 100%;
+      min-height: 42px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 0 12px;
+      background: #fff;
+      color: var(--ink);
+    }
+
+    .brand-preview {
+      border: 1px dashed #b9c9c6;
+      border-radius: 8px;
+      padding: 16px;
+      background: #f9fbfa;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .color-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .swatch {
+      height: 40px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+    }
+
+    .mobile-frame {
+      max-width: 390px;
+      border: 10px solid #111;
+      border-radius: 34px;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: var(--shadow);
+    }
+
+    .mobile-top {
+      padding: 18px;
+      background: var(--brand);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .mobile-content {
+      padding: 16px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .mobile-card {
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    .mobile-card strong { display: block; }
+    .mobile-card span { color: var(--muted); font-size: 12px; }
+
+    @media (max-width: 1080px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar {
+        min-height: auto;
+        padding: 18px 22px;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .nav, .sidebar-card { display: none; }
+      .hero-panel, .workspace { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 680px) {
+      .topbar {
+        height: auto;
+        padding: 16px;
+        align-items: flex-start;
+        gap: 14px;
+        flex-direction: column;
+      }
+      .content { padding: 18px 16px 28px; }
+      .hero-inner { padding: 24px; }
+      .kpi-grid { grid-template-columns: 1fr; }
+      .row {
+        grid-template-columns: 1fr;
+      }
+      .row-actions {
+        justify-content: space-between;
+      }
+      .company-name { max-width: 180px; }
+      .top-actions { width: 100%; }
+      .top-actions .btn { flex: 1; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand-lockup">
+        <div class="logo-tile"><img id="sidebarLogo" alt="Company logo"></div>
+        <div>
+          <div class="company-name" data-company-name>ANVINEST</div>
+          <div class="company-sub">Development Partners</div>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Main navigation">
+        <button class="active">Dashboard</button>
+        <button>Inspection</button>
+        <button>Defects</button>
+        <button>Reports</button>
+        <button>Brand Settings</button>
+      </nav>
+
+      <div class="sidebar-card">
+        <strong>Internal Theme Preview</strong>
+        <p>Designed for in-company usage before production hardening.</p>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="title-block">
+          <h1>Retail Inspection Control</h1>
+          <p>Branded handover workflow for <span data-company-name>Anvinest</span></p>
+        </div>
+        <div class="top-actions">
+          <button class="btn">Export</button>
+          <button class="btn primary">New Inspection</button>
+        </div>
+      </header>
+
+      <section class="content">
+        <div class="hero-panel">
+          <section class="hero-card" aria-label="Brand hero">
+            <div class="hero-inner">
+              <p class="eyebrow">End-to-End Property Operations</p>
+              <h2>Inspection made executive-ready.</h2>
+              <p>ภาพรวมตรวจรับห้องถูกจัดให้ดูเป็นระบบ ชัดเจน และเหมาะกับงานภายในองค์กร ตั้งแต่ตรวจหน้างานจนถึง PDF รายงานลงนาม.</p>
+            </div>
+          </section>
+
+          <div class="kpi-grid">
+            <div class="kpi"><span>Ready to Sign</span><strong>18</strong></div>
+            <div class="kpi"><span>Open Defects</span><strong>42</strong></div>
+            <div class="kpi"><span>Passed Units</span><strong>86%</strong></div>
+            <div class="kpi"><span>Avg. Review</span><strong>14m</strong></div>
+          </div>
+        </div>
+
+        <div class="workspace">
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h3>Today’s Handover Queue</h3>
+                <p>Prioritized by readiness, signature status, and defect risk</p>
+              </div>
+              <span class="status-pill">Live Sync</span>
+            </div>
+            <div class="inspection-list">
+              <div class="row">
+                <div>
+                  <strong>Porsche Design Tower - Unit 2601</strong>
+                  <small>Ready for Review & Sign · 2 minor notes</small>
+                </div>
+                <div class="row-actions">
+                  <span class="score">A</span>
+                  <button class="btn primary">Open</button>
+                </div>
+              </div>
+              <div class="row">
+                <div>
+                  <strong>The Residences 38 - Unit 1208</strong>
+                  <small>Waiting owner signature · PDF ready</small>
+                </div>
+                <div class="row-actions">
+                  <span class="score">B+</span>
+                  <button class="btn">Review</button>
+                </div>
+              </div>
+              <div class="row">
+                <div>
+                  <strong>Somerset Rama 9 - Unit 803</strong>
+                  <small>Open defects · requires third-party check</small>
+                </div>
+                <div class="row-actions">
+                  <span class="score" style="color:var(--warning)">C</span>
+                  <button class="btn">Resolve</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <aside class="panel">
+            <div class="panel-head">
+              <div>
+                <h3>Brand Settings</h3>
+                <p>Mockup: เปลี่ยนชื่อบริษัทและโลโก้ได้</p>
+              </div>
+            </div>
+            <div class="brand-panel">
+              <div class="brand-preview">
+                <div class="logo-tile" style="background:var(--brand)"><img id="previewLogo" alt="Logo preview"></div>
+                <div>
+                  <strong data-company-name>ANVINEST</strong>
+                  <div style="color:var(--muted);font-size:12px">Shown in header, PDF, Excel, and print</div>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="companyName">Company Name</label>
+                <input id="companyName" value="ANVINEST">
+              </div>
+
+              <div class="field">
+                <label for="tagline">Company Tagline</label>
+                <input id="tagline" value="Development Partners">
+              </div>
+
+              <div class="field">
+                <label for="logoFile">Company Logo</label>
+                <input id="logoFile" type="file" accept="image/*">
+              </div>
+
+              <div class="field">
+                <label>Theme Palette</label>
+                <div class="color-grid">
+                  <div class="swatch" style="background:#176a61"></div>
+                  <div class="swatch" style="background:#0f4e49"></div>
+                  <div class="swatch" style="background:#b88a44"></div>
+                  <div class="swatch" style="background:#f6f8f7"></div>
+                </div>
+              </div>
+
+              <button class="btn primary" style="width:100%">Save Brand Theme</button>
+              <button class="btn gold" style="width:100%">Preview PDF Header</button>
+            </div>
+          </aside>
+        </div>
+
+        <section class="panel" style="padding:22px">
+          <div class="panel-head" style="padding:0 0 18px;border-bottom:0">
+            <div>
+              <h3>Mobile Signature Flow Preview</h3>
+              <p>Optimized for LINE/iPhone: clear primary action, visible footer, no hidden confirm button</p>
+            </div>
+          </div>
+          <div class="mobile-frame">
+            <div class="mobile-top">
+              <div class="brand-lockup">
+                <div class="logo-tile" style="width:38px;height:38px"><img id="mobileLogo" alt="Mobile logo"></div>
+                <div>
+                  <div class="company-name" style="font-size:13px;letter-spacing:.18em" data-company-name>ANVINEST</div>
+                  <div class="company-sub" style="font-size:9px">Inspection</div>
+                </div>
+              </div>
+              <strong>82%</strong>
+            </div>
+            <div class="mobile-content">
+              <div class="mobile-card">
+                <span>Current Unit</span>
+                <strong>The Residences 38 - 1208</strong>
+              </div>
+              <div class="mobile-card">
+                <span>Status</span>
+                <strong>Ready for Review & Sign</strong>
+              </div>
+              <button class="btn primary" style="width:100%;min-height:48px">Review & Sign</button>
+              <button class="btn" style="width:100%;min-height:48px">Print / PDF</button>
+            </div>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const logoSvg = `data:image/svg+xml;utf8,${encodeURIComponent(`
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 160">
+        <rect width="220" height="160" fill="#176a61"/>
+        <path d="M48 52h28l36-28h38l36 28h-28l-28-22h-20L76 52H48Z" fill="#fff"/>
+        <path d="M130 52h28l36-28h28l-50 38h-28l-14-10Z" fill="#fff"/>
+        <text x="110" y="104" text-anchor="middle" font-family="Arial, sans-serif" font-size="28" letter-spacing="14" fill="#fff">ANVINEST</text>
+        <text x="110" y="130" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" letter-spacing="8" fill="#fff">DEVELOPMENT PARTNERS</text>
+      </svg>
+    `)}`;
+
+    const logoTargets = ["sidebarLogo", "previewLogo", "mobileLogo"].map(id => document.getElementById(id));
+    logoTargets.forEach(img => img.src = logoSvg);
+
+    const companyInput = document.getElementById("companyName");
+    const taglineInput = document.getElementById("tagline");
+    const logoInput = document.getElementById("logoFile");
+
+    companyInput.addEventListener("input", () => {
+      const value = companyInput.value.trim() || "Company";
+      document.querySelectorAll("[data-company-name]").forEach(el => el.textContent = value);
+    });
+
+    taglineInput.addEventListener("input", () => {
+      const value = taglineInput.value.trim() || "Development Partners";
+      document.querySelectorAll(".company-sub").forEach(el => {
+        if (el.textContent !== "Inspection") el.textContent = value;
+      });
+    });
+
+    logoInput.addEventListener("change", event => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      logoTargets.forEach(img => img.src = url);
+    });
+  </script>
+</body>
+</html>

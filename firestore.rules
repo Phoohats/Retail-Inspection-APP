@@ -149,6 +149,33 @@ service cloud.firestore {
           && sameOrg(get(/databases/$(database)/documents/units/$(unitId)).data);
         allow delete: if false;
       }
+
+      // ── Phase 3a (Layout Plan) — plan pins ──────────────────────────
+      // A pin marks a defect point's position on the unit plan image.
+      // pointKey = item_{hex(itemId)}__inst_{hex(instId)} | __inst_self
+      // (see defect-instances.planPointKey — injective/collision-free).
+      //
+      // SECURITY (Codex NO-GO fix 2026-06-03): gate on the PARENT UNIT's
+      // org via get(), NOT the pin doc's own organizationId. Trusting the
+      // child's field let an orgA caller create a pin under another
+      // tenant's unit (units/unit_orgB/planPins/...) by setting
+      // payload.organizationId='orgA' — cross-tenant path pollution. The
+      // parent-unit get() (same pattern as the pii subcollection) makes
+      // org membership depend on the unit that actually owns the path, so
+      // a lying/stale child organizationId field can't grant access.
+      // sameOrg() keeps the isDeveloper() bypass. Pins are UI annotations
+      // (re-creatable) — NOT legal records — so inspector+ may HARD-delete.
+      match /planPins/{pointKey} {
+        allow read:   if isInspector()
+          && sameOrg(get(/databases/$(database)/documents/units/$(unitId)).data);
+        allow create: if isInspector()
+          && sameOrg(get(/databases/$(database)/documents/units/$(unitId)).data)
+          && request.resource.data.createdBy == callerUid();
+        allow update: if isInspector()
+          && sameOrg(get(/databases/$(database)/documents/units/$(unitId)).data);
+        allow delete: if isInspector()
+          && sameOrg(get(/databases/$(database)/documents/units/$(unitId)).data);
+      }
     }
 
     // ──────────────────────────── inspections ────────────────────────

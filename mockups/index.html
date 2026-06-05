@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Anvinest · Premium UI Mockups — Compare 3 Directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0F1E1B;
+    --ink-soft: #4A5856;
+    --muted: #8A9694;
+    --line: #E5E7E5;
+    --line-hair: #F0F2F1;
+    --paper: #FFFFFF;
+    --bg: #F6F8F7;
+    --teal: #176A61;
+    --teal-deep: #0F4E49;
+    --gold: #B88A44;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Inter", "Sarabun", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .header {
+    background: var(--teal-deep);
+    color: #fff;
+    padding: 48px 32px 36px;
+    text-align: center;
+  }
+  .header .eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: var(--gold);
+    font-weight: 700;
+    margin-bottom: 14px;
+  }
+  .header h1 {
+    font-size: 38px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin: 0 0 10px 0;
+  }
+  .header p {
+    font-size: 15px;
+    color: rgba(255,255,255,0.72);
+    max-width: 560px;
+    margin: 0 auto;
+  }
+
+  .nav {
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+    padding: 12px 32px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    overflow-x: auto;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .nav-label {
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 700;
+    margin-right: 8px;
+  }
+  .nav-btn {
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-soft);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all .15s;
+    font-family: inherit;
+  }
+  .nav-btn:hover { border-color: var(--teal); color: var(--teal); }
+  .nav-btn.active { background: var(--teal-deep); border-color: var(--teal-deep); color: #fff; }
+  .nav-spacer { flex: 1; }
+  .device-toggle {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    background: var(--bg);
+    border-radius: 8px;
+    border: 1px solid var(--line);
+  }
+  .device-toggle button {
+    border: 0;
+    background: transparent;
+    padding: 5px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-soft);
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .device-toggle button.active {
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+
+  /* Grid mode */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+    padding: 24px 32px;
+  }
+  @media (max-width: 1100px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: all .15s;
+  }
+  .card:hover {
+    box-shadow: 0 12px 32px -8px rgba(15, 78, 73, 0.18);
+    transform: translateY(-2px);
+  }
+  .card-meta {
+    padding: 18px 18px 14px;
+    border-bottom: 1px solid var(--line-hair);
+  }
+  .card-letter {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: var(--teal-deep);
+    color: #fff;
+    font-weight: 800;
+    font-size: 15px;
+    margin-bottom: 10px;
+  }
+  .card-A .card-letter { background: #2D6B4F; }
+  .card-B .card-letter { background: linear-gradient(135deg, #176A61 0%, #5CA89E 100%); }
+  .card-C .card-letter { background: #0A0A0A; }
+
+  .card-title {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+    margin: 0 0 4px 0;
+  }
+  .card-tagline {
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .card-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 10px;
+  }
+  .tag {
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: var(--bg);
+    color: var(--ink-soft);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    border: 1px solid var(--line);
+  }
+
+  .iframe-wrap {
+    position: relative;
+    flex: 1;
+    background: var(--bg);
+    overflow: hidden;
+  }
+  .iframe-wrap iframe {
+    width: 100%;
+    height: 540px;
+    border: 0;
+    display: block;
+    transform-origin: top left;
+    transform: scale(0.65);
+    width: 153.85%;
+    height: 830px;
+    pointer-events: none;
+  }
+  body.is-mobile .iframe-wrap iframe {
+    width: 137%;
+    transform: scale(0.73);
+  }
+  .iframe-fade {
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 80px;
+    background: linear-gradient(180deg, transparent, var(--paper));
+    pointer-events: none;
+  }
+
+  .card-actions {
+    padding: 12px 14px;
+    display: flex;
+    gap: 8px;
+    border-top: 1px solid var(--line-hair);
+    background: #FAFBFA;
+  }
+  .btn {
+    flex: 1;
+    padding: 9px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--ink);
+    cursor: pointer;
+    font-family: inherit;
+    transition: all .15s;
+  }
+  .btn:hover { border-color: var(--teal); color: var(--teal); }
+  .btn-primary {
+    background: var(--teal-deep);
+    border-color: var(--teal-deep);
+    color: #fff;
+  }
+  .btn-primary:hover { background: var(--teal); border-color: var(--teal); color: #fff; }
+
+  /* Full mode */
+  .full {
+    display: none;
+    padding: 24px 32px;
+  }
+  .full.active { display: block; }
+  .full iframe {
+    width: 100%;
+    height: calc(100vh - 200px);
+    min-height: 700px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: 0 8px 32px -12px rgba(15, 78, 73, 0.15);
+    background: #fff;
+  }
+  .grid.hidden { display: none; }
+
+  /* Summary table */
+  .compare-section {
+    padding: 32px;
+    border-top: 1px solid var(--line);
+    background: var(--paper);
+  }
+  .compare-section h2 {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    margin: 0 0 6px 0;
+  }
+  .compare-section .sub {
+    font-size: 14px;
+    color: var(--muted);
+    margin-bottom: 22px;
+  }
+  table.compare {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  table.compare th, table.compare td {
+    text-align: left;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line-hair);
+    vertical-align: top;
+  }
+  table.compare th {
+    font-size: 11px;
+    letter-spacing: 0.10em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 700;
+    background: var(--bg);
+  }
+  table.compare th.A { color: #2D6B4F; }
+  table.compare th.B { color: var(--teal); }
+  table.compare th.C { color: #0A0A0A; }
+  table.compare td.label {
+    font-weight: 600;
+    color: var(--ink);
+    background: #FAFBFA;
+    width: 140px;
+  }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="eyebrow">PREMIUM UI MOCKUPS · 2026-05-22</div>
+  <h1>3 Design Directions to Choose</h1>
+  <p>Mockups เปรียบเทียบสำหรับ Anvinest Retail Inspection — เลือก direction ที่ใช่แล้วเราจะ roll out ไปทั้งแอป</p>
+</header>
+
+<nav class="nav">
+  <span class="nav-label">View:</span>
+  <button class="nav-btn active" data-view="grid">เปรียบเทียบ 3 แบบ</button>
+  <button class="nav-btn" data-view="A">A · Editorial</button>
+  <button class="nav-btn" data-view="B">B · Glassmorphic</button>
+  <button class="nav-btn" data-view="C">C · Architectural</button>
+  <div class="nav-spacer"></div>
+  <div class="device-toggle">
+    <button class="active" data-device="desktop">🖥️ Desktop</button>
+    <button data-device="mobile">📱 Mobile</button>
+  </div>
+</nav>
+
+<section class="grid" id="gridView">
+
+  <article class="card card-A">
+    <div class="card-meta">
+      <div class="card-letter">A</div>
+      <h3 class="card-title">Editorial Premium</h3>
+      <p class="card-tagline">Boutique consultancy · NYT Real Estate · McKinsey report</p>
+      <div class="card-tags">
+        <span class="tag">Cormorant serif</span>
+        <span class="tag">Bone + Gold</span>
+        <span class="tag">Hairline borders</span>
+        <span class="tag">Generous whitespace</span>
+      </div>
+    </div>
+    <div class="iframe-wrap">
+      <iframe src="anvinest-A-editorial.html" loading="lazy"></iframe>
+      <div class="iframe-fade"></div>
+    </div>
+    <div class="card-actions">
+      <a class="btn" href="anvinest-A-editorial.html" target="_blank">เปิดเต็มหน้า ↗</a>
+      <button class="btn btn-primary" data-pick="A">✓ เลือก A</button>
+    </div>
+  </article>
+
+  <article class="card card-B">
+    <div class="card-meta">
+      <div class="card-letter">B</div>
+      <h3 class="card-title">Glassmorphic Modern</h3>
+      <p class="card-tagline">Linear · Stripe · Vercel · contemporary fintech</p>
+      <div class="card-tags">
+        <span class="tag">Inter Tight</span>
+        <span class="tag">Mint gradient</span>
+        <span class="tag">Frosted glass</span>
+        <span class="tag">Soft shadows</span>
+      </div>
+    </div>
+    <div class="iframe-wrap">
+      <iframe src="anvinest-B-glassmorphic.html" loading="lazy"></iframe>
+      <div class="iframe-fade"></div>
+    </div>
+    <div class="card-actions">
+      <a class="btn" href="anvinest-B-glassmorphic.html" target="_blank">เปิดเต็มหน้า ↗</a>
+      <button class="btn btn-primary" data-pick="B">✓ เลือก B</button>
+    </div>
+  </article>
+
+  <article class="card card-C">
+    <div class="card-meta">
+      <div class="card-letter">C</div>
+      <h3 class="card-title">Architectural Minimal</h3>
+      <p class="card-tagline">Notion · Linear · Bloomberg Pro · architect's deliverable</p>
+      <div class="card-tags">
+        <span class="tag">Inter 800 + Mono</span>
+        <span class="tag">Black + 1 accent</span>
+        <span class="tag">Grid lines</span>
+        <span class="tag">Data-dense</span>
+      </div>
+    </div>
+    <div class="iframe-wrap">
+      <iframe src="anvinest-C-architectural.html" loading="lazy"></iframe>
+      <div class="iframe-fade"></div>
+    </div>
+    <div class="card-actions">
+      <a class="btn" href="anvinest-C-architectural.html" target="_blank">เปิดเต็มหน้า ↗</a>
+      <button class="btn btn-primary" data-pick="C">✓ เลือก C</button>
+    </div>
+  </article>
+
+</section>
+
+<section class="full" id="fullView">
+  <iframe id="fullFrame" src=""></iframe>
+</section>
+
+<section class="compare-section">
+  <h2>เปรียบเทียบรายละเอียด</h2>
+  <p class="sub">ตารางสรุปคุณสมบัติของแต่ละ direction เพื่อช่วยตัดสินใจ</p>
+  <table class="compare">
+    <thead>
+      <tr>
+        <th></th>
+        <th class="A">A · Editorial</th>
+        <th class="B">B · Glassmorphic</th>
+        <th class="C">C · Architectural</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="label">มู้ดอ้างอิง</td>
+        <td>NYT Real Estate, McKinsey, สำนักงานสถาปนิก hi-end</td>
+        <td>Linear.app, Stripe Dashboard, Vercel</td>
+        <td>Notion, Bloomberg Pro, Linear engineering view</td>
+      </tr>
+      <tr>
+        <td class="label">Type</td>
+        <td>Cormorant Garamond (serif) สำหรับ display + Inter body</td>
+        <td>Inter Tight 700 + Inter body</td>
+        <td>Inter 800 (tight) + JetBrains Mono labels</td>
+      </tr>
+      <tr>
+        <td class="label">Palette</td>
+        <td>Deep teal + bone + gold hairline · warm + เรียบ</td>
+        <td>Teal-mint gradient + frosted white + gold</td>
+        <td>Pure black + teal accent (สีเดียว) · cool</td>
+      </tr>
+      <tr>
+        <td class="label">การ์ด</td>
+        <td>0.5px hairline border, no shadow</td>
+        <td>Frosted glass + backdrop-blur + soft shadow</td>
+        <td>1px grid lines, 4px sharp corners</td>
+      </tr>
+      <tr>
+        <td class="label">KPI numbers</td>
+        <td>56px serif (สวยเหมือนรายงาน)</td>
+        <td>34px Inter Tight + sparkline</td>
+        <td>38px tabular numbers + bar chart</td>
+      </tr>
+      <tr>
+        <td class="label">เหมาะกับ</td>
+        <td>Manager / executive view, รายงานส่งลูกค้า, PDF export</td>
+        <td>Mobile inspect.html, daily UX, on-site usage</td>
+        <td>Power users, manager.html, defects.html, data review</td>
+      </tr>
+      <tr>
+        <td class="label">ข้อระวัง</td>
+        <td>Thai serif fallback ของ Cormorant ไม่สวยมาก — Sarabun รับช่วง</td>
+        <td>backdrop-filter เปลือง GPU บน iOS LINE WebView — ต้อง test</td>
+        <td>อาจ "เย็น" เกินไปสำหรับ field inspectors / lay users</td>
+      </tr>
+      <tr>
+        <td class="label">ความใหม่ vs เดิม</td>
+        <td>เปลี่ยน palette + type drastically</td>
+        <td>คง palette เดิม + เพิ่ม depth layers</td>
+        <td>เปลี่ยน type + ลด color, แต่ retain readability</td>
+      </tr>
+      <tr>
+        <td class="label">Implementation effort</td>
+        <td>กลาง · เพิ่ม Cormorant font + แก้ tokens</td>
+        <td>กลาง · ต้องระวัง backdrop-filter perf</td>
+        <td>เบา · ปรับ tokens + type ส่วนใหญ่</td>
+      </tr>
+      <tr>
+        <td class="label">เหมาะกับขั้นต่อไป</td>
+        <td>Roll out ที่ manager.html + PDF report ก่อน</td>
+        <td>Roll out ที่ dashboard.html + inspect.html ก่อน</td>
+        <td>Roll out ที่ manager.html + defects.html ก่อน</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<script>
+  // View toggle
+  document.querySelectorAll('.nav-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const view = btn.dataset.view;
+      const grid = document.getElementById('gridView');
+      const full = document.getElementById('fullView');
+      const frame = document.getElementById('fullFrame');
+      if (view === 'grid') {
+        grid.classList.remove('hidden');
+        full.classList.remove('active');
+      } else {
+        grid.classList.add('hidden');
+        full.classList.add('active');
+        const map = { A: 'anvinest-A-editorial.html', B: 'anvinest-B-glassmorphic.html', C: 'anvinest-C-architectural.html' };
+        frame.src = map[view];
+      }
+    });
+  });
+
+  // Device toggle
+  document.querySelectorAll('.device-toggle button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.device-toggle button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.body.classList.toggle('is-mobile', btn.dataset.device === 'mobile');
+    });
+  });
+
+  // Pick handler
+  document.querySelectorAll('[data-pick]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const pick = btn.dataset.pick;
+      alert(`คุณเลือก Direction ${pick}\n\nบอก Claude ใน chat ได้เลยว่า "ใช้ ${pick}" เพื่อ roll out ทั้งแอป`);
+    });
+  });
+</script>
+
+</body>
+</html>

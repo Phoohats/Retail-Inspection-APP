@@ -35,6 +35,14 @@
         const u = p && (p.downloadUrl || p.url);
         if (typeof u === 'string' && /^https?:\/\//i.test(u)) urls.push(u);
       });
+      // 2A — sub-defect point (instance) photos must also reach the PDF imageMap
+      // so per-instance rows render their own evidence (was item-level only).
+      (item.instances || []).filter(x => x && !x.deletedAt).forEach(inst => {
+        (inst.photos || []).forEach(p => {
+          const u = p && (p.downloadUrl || p.url);
+          if (typeof u === 'string' && /^https?:\/\//i.test(u)) urls.push(u);
+        });
+      });
     });
     const sigUrls = _collectSignatureValues(insp);
     sigUrls.forEach(s => {
@@ -371,6 +379,44 @@
       log: (typeof window !== 'undefined') ? window.__lastPdfFetchLog : null
     });
 
+    // Phase 3d (B3) — bake the unit plan + each defect's pin into a per-item
+    // data URL for the PDF "ตำแหน่ง" cell. The plan loads once (compositePlanPin
+    // reuses the same 2-layer photo loader, so the CORS/taint path is handled);
+    // pins come from getPlanPins(unit.id). Non-fatal — on any failure the report
+    // simply renders without the location thumbnails.
+    const planPinMap = {};
+    try {
+      const unitId = unit && (unit.id || unit.unitId);
+      // Phase 3d — multi-floor: each pin sits on its own floor plan (pin.floorId).
+      // Prefer planFloors[]; fall back to a legacy single planImage as floors[0].
+      let floors = (unit && Array.isArray(unit.planFloors)) ? unit.planFloors : [];
+      if (!floors.length && unit && unit.planImage && unit.planImage.downloadUrl) {
+        floors = [{ floorId: 'f_legacy', label: 'ชั้น 1', downloadUrl: unit.planImage.downloadUrl }];
+      }
+      if (floors.length && unitId && typeof getPlanPins === 'function') {
+        const byFloor = {};
+        floors.forEach(function (f) { byFloor[f.floorId] = f; });
+        const pins = await getPlanPins(unitId);
+        for (const pin of (pins || [])) {
+          if (!pin || !pin.itemId) continue;
+          // Legacy pin (no floorId) → first floor; a SET-yet-unmatched floorId
+          // means that floor was deleted → skip (never bake onto the wrong floor).
+          const fl = pin.floorId ? byFloor[pin.floorId] : floors[0];
+          if (!fl || !fl.downloadUrl) continue;
+          const baked = await root.PdfImages.compositePlanPin(fl.downloadUrl, pin, {
+            timeoutMs: opts.imageTimeoutMs || 8000,
+            // The location cell renders at ~120pt — a 360px bake is ample and
+            // avoids embedding N full-res (~1280px) plan copies (PDF bloat).
+            maxImageDimension: 360,
+            jpegQuality: opts.jpegQuality || 0.72
+          });
+          // 2A — key by itemId|instId so item-level AND each sub-defect point
+          // (instance) resolve to their own baked thumbnail in their own row.
+          if (baked) planPinMap[String(pin.itemId) + '|' + String(pin.instId || '')] = { img: baked, label: fl.label || '' };
+        }
+      }
+    } catch (e) { console.warn('[pdfReport] plan-pin composite skipped:', e && e.message); }
+
     // Resolve the actual registered font BEFORE building the doc-def.
     // If Sarabun failed to load, we MUST switch to Roboto here or pdfmake
     // will throw "Font 'Sarabun' in style 'bold' is not defined" deep in
@@ -389,7 +435,10 @@
       fontFamily: fontFamily,
       branding: branding,
       publicUrl: publicUrl,
-      watermark: watermark
+      watermark: watermark,
+      planPinMap: planPinMap,
+      // 2A — the ตำแหน่ง column appears only when this inspection uses plans.
+      planEnabled: !!(inspection && inspection.planPinEnabled)
     });
 
     onProgress({ stage: 'render-pdf' });

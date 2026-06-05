@@ -4274,3 +4274,119 @@ Multi-agent loop (Codex WIP → Claude senior → Gemini junior verify-only). Ne
 - Phase 3 Layout Plan → foundation only when ready: `unit.planImage` preserve, `projects.planEnabled`, pins as **subcollection** `units/{unitId}/planPins/{pointKey}` (pointKey = `item:{itemId}` / `instance:{instId}`), coords x/y 0–1, Storage path `plans/{orgId}/{projectId}/{unitId}/{file}` (+ storage.rules match avoiding firestore.get() for tenant isolation).
 
 **Deploy status:** committed, NOT deployed. Bundled with the awaiting-deploy Phase 1 per-point photos (df26aec/666cd5c). Gate: Codex re-review of Phase 1 → deploy.
+
+---
+
+## 2026-06-03 — Codex follow-ups #4 / #2 / #3 — AI handoff
+
+Context: after the storage-403 fix (commit `68edbff`), Codex P-report recommended 4 follow-ups. /scrutinize verdict → do the 3 small/confirmed ones; #1 (strict-save before first photo upload) deferred (transient — photo_retry self-heals; verify on real device before adding camera latency).
+
+**#4 — `cloudFn_approveUser` TDZ bug (CONFIRMED REAL, fixed).**
+- Root cause: `functions/index.js:~913` referenced `role` in the org-scope line, but `let role` is declared at `~938` → **TDZ → `ReferenceError: Cannot access 'role' before initialization` on EVERY call** → approving a pending user always threw `internal`. Latent because `wrappedApproveUser` was declared in the test file but **never invoked**.
+- Fix (1 line): use `request.data.role` (the requested role) at line 913 instead of the not-yet-declared resolved `role`. Disproof: `node -e` repro of the exact pattern throws the TDZ pre-fix, returns normally post-fix.
+- Regression test added: `tests/functions/cloud-functions.test.js` "REGRESSION: tenant admin can approve a pending user (no TDZ throw)" — mocks `admin.auth()` (setCustomUserClaims/revokeRefreshTokens), seeds tenant+pending user, asserts approval succeeds + claim written + pendingApproval cleared. **check:functions 41/41, exit 0.**
+
+**#2 — storage.rules `isAuthed()` ignored `expiresAt` (security drift, fixed).**
+- `storage.rules isAuthed()` checked only signed-in + organizationId; an **EXPIRED** token could still write Storage while Firestore (which honours expiresAt) rejected it. Same gate-drift meta-pattern as the isDeveloper() gap (see vault `Failure - Developer bypass drifts across parallel security gates`).
+- Fix: mirror firestore tolerance using storage's `.get()` style — `request.auth.token.get('expiresAt',0)==0 || request.time.toMillis() < ...get('expiresAt',0)`. Missing/0 = lifetime (developers get expiresAt=0 → pass unchanged); past = denied.
+- Tests added: `tests/rules/storage.test.mjs` "EXPIRED inspector token cannot upload" + "non-expired (future expiresAt) CAN upload" (+ `expiredInspectorA`/`futureInspectorA` claims in `_harness.mjs`). **check:rules 179/179, exit 0.**
+
+**#3 — check:rules parallel Storage harness (could NOT reproduce → left alone).**
+- debug-mantra rule 1: no reliable repro. `check:rules` runs **clean, exit 0, "Script exited successfully", clean SIGINT, 179/179**. Harness already carries the documented fixes (`needsStorage` argv sniff + single `PROJECT_ID` so storage.rules firestore.get() resolves). The earlier one-off EXIT=2 was a transient emulator-shutdown signal, not a harness defect. Recommendation: leave unless it recurs; if it does, capture exact exit+stderr and fix the real cause (don't guess).
+
+**Files touched (5):** `functions/index.js` (1 line + comment), `storage.rules` (isAuthed), `tests/rules/_harness.mjs` (2 claims), `tests/rules/storage.test.mjs` (2 tests), `tests/functions/cloud-functions.test.js` (1 test). Backups: `versions/preFix_followups_<ts>_*`.
+
+**Checks:** check:syntax EXIT=0 · check (node suites) EXIT=0 · check:rules 179/179 EXIT=0 · check:functions 41/41 EXIT=0. **No client/HTML asset changed → no cache-bump needed.**
+
+**Deploy status:** committed-pending. NOT deployed. Pre-deploy gate: Codex review (User+Engineer lens) → user go. Deploy targets when approved: `functions:cloudFn_approveUser` (#4) + `firestore:rules,storage` (#2). #3 = none.
+
+**NEXT (separate focused builds, per /scrutinize — NOT bundled with security fixes):**
+- Phase 3 Layout Plan **foundation** (data model + storage.rules `plans/{orgId}/{projectId}/{unitId}/{file}` + planPins subcollection + tests; NO pin UI yet).
+- Phase 2B server XLSX (new Cloud Function + ExcelJS server-side dependency — needs the dependency decision first; do NOT ship client ExcelJS as default on iPhone/LINE WebView).
+
+### 2026-06-03 — follow-up #2b (Codex review of #2: storage.rules NO-GO → resolved)
+Codex GO on #4 + firestore.rules; **NO-GO on storage.rules** until isDeveloper() honours expiry in the READ path + an expired-developer read-deny test.
+- /scrutinize: finding is real (read path `inspectionInCallerOrg = isDeveloper() || …` short-circuits on isDeveloper(), which ignored expiresAt → an EXPIRED developer could READ cross-org photos while firestore denied). Codex's framing ("guard the read path") was too narrow — fixed the **predicate** instead so read + write + defectInCallerOrg are all covered at once.
+- Fix: extracted `notExpired()` helper (single source for the expiry tolerance — anti-drift); `isAuthed()` and `isDeveloper()` both use it. Did NOT gate isDeveloper() on full isAuthed() (that also requires callerOrg(), which bare/cross-org developers lack) — only the expiry part applies. Net: storage isDeveloper() now identical to firestore isDeveloper() semantics.
+- Tests (+3): EXPIRED developer cannot read cross-org / cannot upload / non-expired developer CAN still read cross-org (over-tighten guard). **check:rules 182/182, exit 0.**
+- storage.rules is now GO-able. Recommend re-sending the storage delta to Codex (it explicitly asked for this) before deploy, or deploy with #4+firestore.
+
+### 2026-06-03 (night) — Phase 3a foundation (Layout Plan data/rules) — SANDBOX, not deployed
+Per P-report feedback (order B: 3a foundation first → 2B). /scrutinize: built the smallest safe additive slice (data/rules + tests), deferred 2B (sharp + getSignedUrl IAM can't be fully tested in emulator → own build).
+- **pointKey** locked = `item_{itemId}__inst_{instId}` / `__inst_self` (Firestore doc IDs can't contain `/` — the original `item:{id}/instance:{id}` was illegal). New pure helper `defect-instances.planPointKey()` (uses `_diClean` → id-safe) + 6 unit tests.
+- **firestore.rules** `units/{unitId}/planPins/{pointKey}` subcollection: read/create/update/HARD-delete by inspector+ same org (pins store own `organizationId` → `sameOrg()` without get()-ing the unit). Pins are annotations (re-creatable) → hard-delete allowed (unlike inspections/defects delete:false). +10 rules tests.
+- **storage.rules** `plans/{orgId}/{projectId}/{unitId}/{file}`: read/write inspector+ / developer, orgId-in-path (NO firestore.get — verified in-project that firestore.get in Storage rules denies non-developer callers; mirrors the reports block). Reuses isAuthed/isDeveloper/notExpired (anti-drift). +9 rules tests (incl. expired-deny, cross-org-deny, developer cross-org, non-image reject).
+- Tests: check:syntax 0 · defect-instances 65/0 · check (node) 0 · **check:rules 201/201**.
+- NOT deployed (no client writes to these paths yet — 3b/3c will). firestore.rules + storage.rules now in deploy scope when 3b ships. Pending Codex review.
+- Next: Phase 2B (confirm scope §7 first: editable xlsx vs PDF-already-embeds-photos) then 3b (plan upload UI) → 3c (pins UI).
+
+### 2026-06-03 (night) — Phase 2B-1: pure server XLSX builder (embedded images) — SANDBOX
+Scope §7 confirmed by user: customer needs EDITABLE xlsx (PDF's embedded-photo report is not enough — they sort/filter/add columns). Proceeding with Option C (server-first + keep 2A as fallback).
+- /scrutinize: sliced 2B into 2B-1 (pure, testable core) + 2B-2 (impure orchestration: getSignedUrl IAM + sharp + Firestore/Storage + deploy — can't be fully tested in emulator).
+- **2B-1 built:** added `exceljs@4.4.0` to functions/ deps. New PURE module `functions/inspectionXlsx.js` → `buildInspectionWorkbook({points, images})` returns a real .xlsx Buffer with photos EMBEDDED (one row per defect point; columns mirror Phase 2A inspectionExcel.js; 'ภาพ' column = embedded thumbnails instead of links). No Firebase/signing/network.
+- **Test `tests/functions-xlsx-checks.js` (9/0):** build → assert PK-zip header (real xlsx, not HTML) → RELOAD bytes via ExcelJS → assert worksheet, headers match 2A, 2 point rows, severity label, pass-row shows "-", **2 images embedded + 2 media blobs**. Wired into check + check:syntax.
+- Gates: check:syntax 0 · check 0 (functions-xlsx 9/0) · (rules/functions suites unaffected).
+- Core technical risk RETIRED: server-side embedded-image xlsx works.
+- **2B-2 next (own build + Codex review + deploy):** callable `cloudFn_exportInspectionExcel` — assertActiveAuth + org-check (reuse predicate), read Firestore (inspection/defects/instances), download photos from Storage (admin, no CORS), `sharp` downscale, call buildInspectionWorkbook, write `exports/{orgId}/{inspId}/r{n}.xlsx`, `getSignedUrl` (⚠️ needs runtime SA `iam.serviceAccountTokenCreator`), return {signedUrl, pendingCount}. Client "Export (ฉบับเต็ม/รูปจริง)" button calls it; keep 2A as quick/offline fallback. Real-device test: open .xlsx on iPhone/LINE.
+
+### 2026-06-03 (night) — Phase 3a Codex NO-GO fixes (2 blocking issues) — SANDBOX
+Codex NO-GO on Phase 3a; both real, both fixed.
+- **Issue 1 — planPointKey collisions.** `_diClean` was lossy (strips '/') + the '__' delimiter could appear inside a cleaned fragment → distinct tuples collided (`'a/b'`↔`'ab'`, `'a b'`↔`'a/b'`, `('a__inst_b','')`↔`('a','b__inst_self')`). Fixed: `planPointKey` now HEX-encodes each raw fragment (UTF-8→[0-9a-f], injective/lossless) — `item_{hex}__inst_{hex|self}`. 'self' sentinel can't collide (non-hex). +3 collision regression tests (defect-instances 68/0).
+- **Issue 2 — planPins trusted the child doc's org.** create used creatingInOwnOrg() = `payload.organizationId==callerOrg()`, so an orgA caller could create a pin under `units/unit_orgB/planPins/...` by setting org='orgA' (cross-tenant path pollution); read/update/delete trusted the pin's own (possibly stale/lying) organizationId. Fixed: ALL planPins ops now gate on the PARENT UNIT via `sameOrg(get(/databases/$(database)/documents/units/$(unitId)).data)` (same pattern as the pii subcollection). A lying child field can't grant access. isDeveloper() bypass preserved. +5 rules tests (path-pollution deny, stale-child read/update/delete deny, developer cross-org allow).
+- Files: src/data/defect-instances.js, firestore.rules, tests/defect-instances-checks.js, tests/rules/units.test.mjs. (storage.rules untouched — Codex marked plans path GO.)
+- Tests: check:syntax 0 · defect-instances 68/0 · **check:rules 202/202**.
+- Deploy target firestore.rules + storage.rules: now GO (pending user go). storage.rules already GO from earlier; firestore.rules NO-GO→GO after this fix.
+
+### 2026-06-04 — Phase 2B-2: export callable + lazy-load + HEIC spike — SANDBOX, not deployed
+Server orchestrator for the embedded-photo xlsx. /scrutinize: built the testable slice; deferred IAM/real-device parts to the deploy step.
+- **`cloudFn_exportInspectionExcel`** (functions/index.js, appended): auth (assertActiveAuth) + tenant gate (org match / isDeveloper) → read inspection → download photos from Storage (admin) → **sharp** rotate+resize(1024 inside)+jpeg(70) (also converts png/avif→jpeg) → pure `buildInspectionWorkbook` → write `exports/{orgId}/{inspId}/inspection-r{n}.xlsx` → `getSignedUrl` (30 min). Returns {signedUrl, pointCount, embeddedPhotos, pendingCount}. Per-photo try/catch → one bad/undecodable photo can't fail the export.
+- **Codex lazy-load applied:** exceljs + sharp + inspectionXlsx + inspectionExportModel are `require()`d INSIDE the handler (not module top level) so other functions don't pay the cold-start cost. Locked by `tests/functions-lazyload-checks.js` (7/0, asserts no top-level require + that the lazy requires exist).
+- **`functions/inspectionExportModel.js`** (PURE): Firestore doc → points[] (mirrors Phase 2A loop; visible instances only; photo refs w/ storagePath+pendingUpload). Test `tests/functions-export-model-checks.js` 11/0.
+- **storage.rules `exports/{orgId}/{inspectionId}/{file}`**: read own-org/developer (orgId-in-path, no firestore.get); **write:false** (Cloud Function/admin only). +4 rules tests.
+- **HEIC spike:** sharp 0.34.5 / libvips 8.17.3 → `heif input` enabled but `fileSuffix:['.avif']` only → AVIF decodes, **iPhone HEIC (HEVC) does NOT** (patent/codec not in prebuilt). Mitigation: per-photo try/catch skips it + counts pendingCount (graceful); real fix = convert HEIC→jpeg at upload (separate task). Note: iOS web file-input often already yields jpeg.
+- Gates: check:syntax 0 · check 0 (functions-xlsx 9/0, export-model 11/0, lazyload 7/0) · check:rules 207/207.
+- **Deferred to DEPLOY step (NOT done):** grant runtime SA `roles/iam.serviceAccountTokenCreator` (getSignedUrl) · client "Export (ฉบับเต็ม/รูปจริง)" button in inspect.html (keep 2A as quick/offline fallback) · real-device open-.xlsx on iPhone/LINE · deploy functions:cloudFn_exportInspectionExcel + storage:rules.
+
+### 2026-06-04 — Phase 2B-2 Codex NO-GO fixes (3 P2) — SANDBOX, not deployed
+Codex NO-GO (no P1 leak; 3 blocking P2). All fixed; lazy-load design kept.
+- **#1 Tenant canonicalization bug:** callable canonicalized token org but compared vs RAW inspection.organizationId → legacy `org_anvinest_001` doc vs `org_anvinest` token = same tenant DENIED wrongly. Fixed via new pure `resolveExportAccess()` that canonicalizes BOTH sides; export path now keys on the CANONICAL org. +alias regression test (token org_anvinest vs doc org_anvinest_001 → allowed).
+- **#2 Export permission too broad:** export = evidence photos + full detail, but any same-org user (incl viewer/contractor) could generate/read. Now: developer OR same-org role in [admin,manager,inspector]; viewer/contractor denied. storage.rules `exports/` read mirrors the role gate (callerRole() in [...]). The signed-URL flow is unaffected (bypasses rules).
+- **#3 Workload caps:** added EXPORT_CAPS (maxPhotos 60, maxPhotoBytes 8MB, maxTotalRawBytes 120MB). Loop skips extras gracefully (count cap + per-photo byte cap + total-byte cap), never fatal; returns `skippedPhotos` + `warnings:["Some photos were skipped…"]`. Per-photo try/catch + HEIC degrade-graceful kept.
+- New PURE module `functions/inspectionExportAccess.js` (resolveExportAccess + EXPORT_CAPS + selectPhotosWithinCount) — unit-tested without emulator.
+- Files: functions/index.js (callable), functions/inspectionExportAccess.js (new), storage.rules (exports read role gate), tests/functions-export-access-checks.js (new, 20/0), tests/rules/storage.test.mjs (+role/expired/dev export-read), tests/rules/_harness.mjs (+viewerA), tests/functions/cloud-functions.test.js (+5 export denial tests), package.json.
+- Tests: check:syntax 0 · check 0 (export-access 20/0) · **check:rules 212/212** · **check:functions 46/46**.
+- **GO** on functions:cloudFn_exportInspectionExcel + storage.rules (pending user go). Kept: write:false, 30-min signed URL, lazy-load. **Remaining before live:** runtime SA needs `roles/iam.serviceAccountTokenCreator` for getSignedUrl; client button + real-device .xlsx test.
+
+### 2026-06-04 — Phase 2B-2 Codex GO (conditional) — 2 P3 follow-ups
+Codex verdict: **GO** (no P1/P2). 2 P3 noted:
+- **P3a (FIXED now):** total-raw-byte cap only checked pre-download → a final photo could overshoot maxTotalRawBytes by up to maxPhotoBytes. Added a post-download `totalRawBytes + raw.length > maxTotalRawBytes` skip BEFORE sharp. functions/index.js. (syntax 0, lazy-load guard 7/0; impure loop not covered by emulator suites.)
+- **P3b (DEFERRED, documented):** storage.rules `exports/` direct read doesn't canonicalize an alias token org (org_anvinest_001 token vs exports/org_anvinest/ path). The live flow uses signed URLs ONLY (bypass rules), so this path is never exercised; hardcoding an alias map into storage rules adds complexity for an unreachable case. Revisit only if direct-SDK export reads are ever added.
+- Deploy readiness: functions:cloudFn_exportInspectionExcel + storage.rules = GO. Live needs runtime SA `roles/iam.serviceAccountTokenCreator` (getSignedUrl) + client button + real-device test.
+
+### 2026-06-04 — Phase 2B-2 client button (Export ฉบับเต็ม/รูปจริง) — SANDBOX, not deployed
+- inspect.html: new `exportFullInspection()` (inline) → `httpsCallable('cloudFn_exportInspectionExcel')({inspectionId: inspection.id})` via withTimeout(90s) → opens signed .xlsx URL. Same flag guard as signOff (USE_FIREBASE && USE_CALLABLE_FUNCTIONS && firebase.functions).
+- Honesty: warns when `pendingCount + skippedPhotos > 0` ("N รูปไม่อยู่ในไฟล์"). Offline / callable-off → falls back to the quick client export `exportThisInspection()` (links only). Popup-block fallback: window.open → window.location.href.
+- Overflow menu: added "📊 Export Excel (รูปจริง)" + relabeled 2A to "📥 Export Excel (ลิงก์รูป)" (quick/offline fallback kept).
+- **No cache-bump:** change is inspect.html's OWN inline JS only (no shared src/assets touched) — per the cache-key invariant, inline-only edits don't bump.
+- Test: tests/functions-export-client-checks.js (10/0, static contract) wired into check + check:syntax. check:syntax 0 (inline JS parses) · check 0.
+- **Remaining before live:** grant runtime SA `roles/iam.serviceAccountTokenCreator` (getSignedUrl) → deploy functions:cloudFn_exportInspectionExcel + storage:rules → real-device QA (open .xlsx on iPhone Safari + LINE; verify window.open-vs-navigate after async).
+
+### 2026-06-04 — Phase 2B-2 IAM granted + pre-deploy QA (NOT deployed yet)
+- **IAM:** granted `roles/iam.serviceAccountTokenCreator` to runtime SA `205090425910-compute@developer.gserviceaccount.com` (self-binding) → getSignedUrl ready. Verified via get-iam-policy. Was not previously present.
+- Re-ran all gates post-changes: check:syntax 0 · check 0 · check:rules 212/212 · check:functions 46/46. Deploy-ready (functions:cloudFn_exportInspectionExcel + storage:rules), awaiting user go. NOT deployed.
+- User watch-points triaged:
+  - [P1-live] getSignedUrl + open-.xlsx can only be verified post-deploy on a real device — first step after deploy. IAM now removes the main risk.
+  - [P2 — QUEUED] inspect.html shows privileged buttons (Export/menu) when not authed; callable+rules already reject (data-safe) but the buttons shouldn't be active for anon → disable + "Sign in required". Queue with the a11y polish task (/impeccable harden). NOT a 2B-2 blocker.
+  - [P3 — harden later] photo size cap downloads-then-checks (one ~8MB raw held briefly); total-byte overshoot already fixed. Future: read GCS object metadata size before download to skip oversized without pulling into memory.
+
+### 2026-06-04 — Phase 2B-2 hosting shipped (client button live)
+- Cache-key bump (defect-instances.js changed): 20260603-excel2a-r1 → 20260604-export2b2-r1, uniform across all 5 pages (100 occurrences). Tests cache-key-bumped-on-all-pages + no-stale-cache-keys-remaining PASS.
+- Deployed hosting (7 files). Live-verified: inspect.html (200) serves new key + "Export Excel (รูปจริง)" button + exportFullInspection(). Phase 2B-2 now end-to-end LIVE (backend fn + storage rules + IAM + client button).
+- PENDING: real-device live-verify (export a unit with photos on iPhone/LINE → open .xlsx → confirm photos embedded + pendingCount/warnings). Queued task: a11y polish (contrast/touch) + privileged-buttons-when-anon (P2). harden cap via GCS metadata (P3).
+
+### 2026-06-04 — BUGFIX: "Export รูปจริง" gave a links file (live) — root cause + fix
+- Symptom (live mobile): tapping "Export Excel (รูปจริง)" produced the 2A LINKS file, no crash.
+- Root cause (debug-mantra knob enumeration): exportFullInspection guard was `USE_FIREBASE && USE_CALLABLE_FUNCTIONS && firebase.functions`, but `USE_CALLABLE_FUNCTIONS = false` in prod (src/config/firebase.js:25) → guard never passed → fell back to exportThisInspection() (2A links) every time. The server (embedded) path was NEVER called → getSignedUrl/IAM never exercised (hence "IAM risk unverified").
+- Mistake: copied signOff's guard (signOff has a direct-write fallback when the flag is false; export has NO client equivalent — embedded export is server-only). Worse, the static test ASSERTED the guard contained USE_CALLABLE_FUNCTIONS → the test encoded the bug.
+- Fix: guard = `USE_FIREBASE && typeof firebase !== 'undefined' && firebase.functions` (drop USE_CALLABLE_FUNCTIONS). +regression test asserting the flag is NOT in the export guard. check:syntax 0 · check 0 · client 11/0.
+- Hosting-only change (inspect.html inline JS, no src/asset change) → NO cache-bump. Needs hosting redeploy. After redeploy, the server path finally runs → THEN live-verify getSignedUrl/IAM + embedded photos.

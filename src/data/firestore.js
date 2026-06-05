@@ -487,8 +487,27 @@ function _normalizeUnit(unit) {
     createdBy: unit.createdBy || _currentUid(),
     updatedBy: unit.updatedBy || _currentUid(),
     createdAt: unit.createdAt || _now(),
-    updatedAt: unit.updatedAt || _now()
+    updatedAt: unit.updatedAt || _now(),
+    // Phase 3b — preserve the per-unit plan image reference through the
+    // normalizer whitelist (see PT Brain: "Normalize whitelist drops nested
+    // feature state"). planImage is the legacy SINGLE-plan field; planFloors is
+    // the Phase 3d multi-floor array. Keep both: planImage for read-compat,
+    // planFloors as the canonical source (migrated from planImage for old units).
+    planImage: unit.planImage || null,
+    planFloors: _migratePlanFloors(unit)
   };
+}
+
+// Phase 3d — multi-floor plans. A unit can have several floor plans, each with
+// a USER-EDITABLE label (e.g. "ชั้น 35" for a condo — must not auto-start at 1).
+// Old units carry a single `planImage`; migrate it to planFloors[0] so they keep
+// working while new units write the array directly.
+function _migratePlanFloors(unit) {
+  if (Array.isArray(unit.planFloors) && unit.planFloors.length) return unit.planFloors;
+  if (unit.planImage && (unit.planImage.downloadUrl || unit.planImage.storagePath)) {
+    return [Object.assign({ floorId: 'f_legacy', label: 'ชั้น 1', order: 1 }, unit.planImage)];
+  }
+  return [];
 }
 
 function _normalizeInspection(insp) {
@@ -509,6 +528,10 @@ function _normalizeInspection(insp) {
     handoverStage: insp.handoverStage || 'before',
     workflowStatus: insp.workflowStatus || 'draft',
     isFinal: Boolean(insp.isFinal),
+    // Phase 3d — per-inspection toggle for the plan + pin feature. Off by
+    // default so inspections that don't use floor plans stay clean; the
+    // inspector turns it on to attach plans and pin defects.
+    planPinEnabled: Boolean(insp.planPinEnabled),
     lockedAt: insp.lockedAt || null,
     lockedBy: insp.lockedBy || '',
     inspectedBy: insp.inspectedBy || '',

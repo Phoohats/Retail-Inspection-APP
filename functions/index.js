@@ -910,7 +910,10 @@ exports.cloudFn_approveUser = onCall(async (request) => {
   } catch (_) { /* non-fatal — fall back to adminOrg */ }
 
   // ─── Org scope: admins forced to own org; devs may specify any ───
-  const requestedOrganizationId = isDev && role !== "developer"
+  // NOTE: use request.data.role here, NOT the resolved `role` var — that is
+  // declared with `let` further down (TDZ). Referencing `role` before its
+  // declaration threw ReferenceError on every call (approveUser was broken).
+  const requestedOrganizationId = isDev && request.data.role !== "developer"
     ? canonicalOrgId(request.data.organizationId || "")
     : "";
   if (requestedOrganizationId) {
@@ -1493,5 +1496,192 @@ exports.cloudFn_setSignupNotifyTargets = onCall(
     const snap = await ref.get();
     const targets = (snap.exists && snap.data() && snap.data().ownerLineUserIds) || [];
     return { ok: true, targets: targets.filter(function (x) { return typeof x === "string" && x; }) };
+  }
+);
+
+// Phase 3d (R4) — resolve a unit's plan floors + pins for the Excel bake.
+// Mirrors getUnitById's docId→unitNumber fallback so the planPins subcollection
+// (stored under the RESOLVED unit DOC id) is read from the right place, and the
+// legacy single-planImage migration (defects.html / pdfReport) so old units
+// still get a floors[0]. → { floors, pins }.
+async function loadUnitPlanData(db, inspection) {
+  const empty = { floors: [], pins: [] };
+  const unitId = (inspection && (inspection.unitId || inspection.roomId)) || "";
+  if (!unitId) return empty;
+
+  let unitDoc = await db.collection("units").doc(unitId).get();
+  if (!unitDoc.exists) {
+    // The inspection may reference a human unitNumber, not the docId.
+    const org = (inspection && inspection.organizationId) || "";
+    let q = db.collection("units").where("unitNumber", "==", unitId);
+    if (org) q = q.where("organizationId", "==", org);
+    const snap = await q.limit(1).get();
+    if (snap.empty) return empty;
+    unitDoc = snap.docs[0];
+  }
+  const unit = unitDoc.data() || {};
+
+  let floors = Array.isArray(unit.planFloors) ? unit.planFloors : [];
+  if (!floors.length && unit.planImage && unit.planImage.downloadUrl) {
+    floors = [Object.assign({ floorId: "f_legacy", label: "ชั้น 1", order: 1 }, unit.planImage)];
+  }
+  if (!floors.length) return empty;
+
+  const pinsSnap = await db.collection("units").doc(unitDoc.id).collection("planPins").get();
+  const pins = pinsSnap.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+  return { floors: floors, pins: pins };
+}
+
+// ════════════════════════════════════════════════════════════════════
+// cloudFn_exportInspectionExcel (Phase 2B-2) — server-side .xlsx with
+// EMBEDDED photos. Impure orchestrator: auth → Firestore read → Storage
+// download → sharp resize/convert → pure builder → upload → signed URL.
+//
+// LAZY-LOAD (Codex review): exceljs + sharp are required INSIDE the
+// handler, not at module top level — Firebase evaluates this whole file
+// on every function's cold start, so a top-level require of these heavy
+// deps would tax signOff/approveUser/line/etc. The pure builder + model
+// keep the testable core out of this impure path.
+// ════════════════════════════════════════════════════════════════════
+exports.cloudFn_exportInspectionExcel = onCall(
+  { memory: "512MiB", timeoutSeconds: 120 },
+  async (request) => {
+    const token = assertActiveAuth(request);
+    const isDev = isPlatformAdminToken(token);
+    const { inspectionId } = request.data || {};
+    if (!inspectionId) {
+      throw new HttpsError("invalid-argument", "inspectionId required.");
+    }
+
+    const snap = await db.collection("inspections").doc(inspectionId).get();
+    if (!snap.exists) throw new HttpsError("not-found", "Inspection not found.");
+    const inspection = snap.data();
+
+    // Tenant + role gate (pure, unit-tested). Canonicalizes BOTH the token
+    // org and the doc org (legacy alias org_anvinest_001 vs org_anvinest is
+    // the same tenant). Export = evidence photos + full detail → restricted
+    // to developer OR same-org admin/manager/inspector (viewer/contractor
+    // denied). canonicalOrg is what we key the export path on.
+    const { resolveExportAccess, EXPORT_CAPS } = require("./inspectionExportAccess");
+    const access = resolveExportAccess({
+      tokenOrg: token.organizationId,
+      tokenRole: token.role,
+      isDeveloper: isDev,
+      inspectionOrg: inspection.organizationId,
+      canonicalize: canonicalOrgId,
+    });
+    if (!access.allowed) {
+      throw new HttpsError(access.code || "permission-denied",
+        access.reason || "Export not allowed.");
+    }
+    const orgId = access.canonicalOrg;
+
+    // Lazy — only the export path pays the heavy require cost.
+    const { buildExportModel } = require("./inspectionExportModel");
+    const { buildInspectionWorkbook } = require("./inspectionXlsx");
+    const sharp = require("sharp");
+
+    const model = buildExportModel(inspection);
+
+    // Download + downscale every NON-pending photo to a jpeg buffer. The loop
+    // lives in inspectionPhotoFetch so its workload caps + pre-download size
+    // gate are unit-testable with a fake bucket/sharp (see
+    // tests/functions-photo-fetch-checks.js): an oversized photo must be
+    // skipped from metadata WITHOUT ever calling download(). Caps protect the
+    // 512MiB function; exceeding any cap SKIPS the extra photo gracefully
+    // (counted), never fails the export — same degrade-graceful rule as HEIC.
+    const bucket = admin.storage().bucket();
+    const { fetchPhotoBuffers } = require("./inspectionPhotoFetch");
+    const { images, skippedPhotos, capHit } = await fetchPhotoBuffers({
+      points: model.points,
+      bucket: bucket,
+      sharp: sharp,
+      caps: EXPORT_CAPS,
+      onWarn: (photoId, msg) => console.warn("export: skip photo", photoId, msg),
+    });
+
+    // Phase 3d (R4) — bake each Fail point's plan pin onto its floor plan so the
+    // Excel "ตำแหน่งบนแบบ" column MATCHES the PDF report. Reads the unit's
+    // planFloors[] + planPins subcollection with the admin SDK; the bake loop
+    // (caps + pre-download size gate) lives in inspectionPlanFetch so it is
+    // unit-testable with a fake bucket/sharp. Non-fatal: the export still
+    // renders without thumbnails if anything here fails.
+    const { fetchPlanPinImages, _pkey } = require("./inspectionPlanFetch");
+    let planImages = {};
+    try {
+      const planData = await loadUnitPlanData(db, inspection);
+      if (planData.floors.length && planData.pins.length) {
+        const res = await fetchPlanPinImages({
+          points: model.points,
+          floors: planData.floors,
+          pins: planData.pins,
+          bucket: bucket,
+          sharp: sharp,
+          onWarn: (id, msg) => console.warn("export: skip plan", id, msg),
+        });
+        planImages = res.planImages;
+      }
+    } catch (e) {
+      console.warn("export: plan-pin bake skipped", e && e.message);
+    }
+
+    // Shape model points → builder points (photoIds that actually embedded;
+    // planKey matches a baked plan thumbnail to its row).
+    const builderPoints = model.points.map((p) => ({
+      no: p.no, category: p.category, name: p.name, pointNo: p.pointNo,
+      result: p.result, severity: p.severity, note: p.note, forcePass: p.forcePass,
+      photoIds: (p.photos || []).map((r) => r.photoId).filter((id) => images[id]),
+      planKey: _pkey(p.itemId, p.instId),
+    }));
+
+    const xlsxBuffer = await buildInspectionWorkbook({
+      sheetName: "Inspection",
+      points: builderPoints,
+      images,
+      planImages,
+      // The "ตำแหน่งบนแบบ" column is shown only when the inspection uses plans.
+      planEnabled: !!inspection.planPinEnabled,
+    });
+
+    // Photos that could not be embedded (pending upload, download/decode
+    // failed, or skipped by a workload cap).
+    const embedded = Object.keys(images).length;
+    let totalReal = 0;
+    model.points.forEach((p) => (p.photos || []).forEach((r) => { if (!r.pendingUpload) totalReal++; }));
+    const pendingCount = model.pendingCount + Math.max(0, totalReal - embedded);
+
+    const warnings = [];
+    if (capHit) {
+      warnings.push("Some photos were skipped because the export size limit was reached.");
+    }
+
+    const round = inspection.round || 1;
+    // orgId = the CANONICAL org from the access gate (path stays stable even
+    // for legacy alias docs).
+    const outPath = `exports/${orgId}/${inspectionId}/inspection-r${round}.xlsx`;
+    const file = bucket.file(outPath);
+    await file.save(xlsxBuffer, {
+      contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      resumable: false,
+      metadata: { cacheControl: "private, max-age=0" },
+    });
+
+    // Short-lived signed URL. NOTE (deploy): the runtime service account
+    // needs roles/iam.serviceAccountTokenCreator for getSignedUrl to sign.
+    const [signedUrl] = await file.getSignedUrl({
+      action: "read",
+      expires: Date.now() + 30 * 60 * 1000,   // 30 min
+    });
+
+    return {
+      ok: true,
+      signedUrl,
+      fileName: `inspection-r${round}.xlsx`,
+      pointCount: builderPoints.length,
+      embeddedPhotos: embedded,
+      skippedPhotos,
+      pendingCount,
+      warnings,
+    };
   }
 );

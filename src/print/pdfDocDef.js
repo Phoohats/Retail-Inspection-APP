@@ -155,6 +155,14 @@
       : PAL.pendingFill;
   }
 
+  // 2026-05-21 — a round is "superseded" when the unit has moved to a later
+  // round (unit.currentRound > insp.round): the inspector started over, so this
+  // round renders as FAIL in BOTH the result banner and the ผลรวม cell. Single
+  // source of truth — the two render sites must never compute this differently.
+  function _isSupersededRound(insp, u) {
+    return (Number(u && u.currentRound) || 0) > (Number(insp && insp.round) || 1);
+  }
+
   function _stageLabel(s) {
     return s === 'before' ? 'ก่อนรับมอบ'
       : s === 'after' ? 'หลังรับมอบ'
@@ -290,20 +298,53 @@
     return { stack: rows };
   }
 
-  function _itemRow(no, item, imageMap) {
+  // Phase 3d (fix_column) + 2A — dedicated ตำแหน่ง cell: the unit plan with this
+  // point's pin baked in (PdfImages.compositePlanPin), keyed by itemId|instId
+  // (instId='' = the item-level point), or '-' when no pin was placed.
+  function _planCell(itemId, instId, planPinMap) {
+    const key = String(itemId || '') + '|' + String(instId || '');
+    const entry = planPinMap && planPinMap[key];
+    if (!entry || !entry.img) return { text: '-', alignment: 'center', color: '#bbb', fontSize: 9 };
+    const stack = [{ image: entry.img, width: 92, alignment: 'center', margin: [0, 2, 0, 1] }];
+    if (entry.label) stack.push({ text: entry.label, alignment: 'center', fontSize: 8, color: '#777' });
+    return { stack: stack };
+  }
+
+  // The item-level row (point 1). planEnabled appends the ตำแหน่ง cell.
+  function _itemRow(no, item, imageMap, planPinMap, planEnabled) {
     const r = item.result || item.status || 'pending';
-    return [
+    const row = [
       { text: String(no), alignment: 'center', color: PAL.bodyText },
       { text: _esc(item.name), color: PAL.bodyText },
       // 2026-05-19 v4: result cell gets a pill-style fill matching status
       { text: _resultLabel(r), color: _resultColor(r), fillColor: _resultFill(r), bold: true, alignment: 'center' },
       { text: _esc(item.severity || (r === 'fail' ? 'minor' : '-')), alignment: 'center', fontSize: 9, color: PAL.naText },
-      { text: _esc(item.note), fontSize: 9, color: PAL.bodyText },
-      _photoRow(item, imageMap)
+      { text: _esc(item.note), fontSize: 9, color: PAL.bodyText }
     ];
+    if (planEnabled) row.push(_planCell(item.id, '', planPinMap));
+    row.push(_photoRow(item, imageMap));
+    return row;
   }
 
-  function _categoryHeaderRow(catName, brand) {
+  // 2A — a sub-defect point (instance) row: indented "จุดที่ N" with its own
+  // ผล/ระดับ/หมายเหตุ/ตำแหน่ง(its pin)/ภาพ(its photos). Matches Excel + screen.
+  function _instanceRow(item, inst, idx, imageMap, planPinMap, planEnabled) {
+    const r = inst.result || 'fail';
+    const row = [
+      { text: '', alignment: 'center' },
+      // No special glyph (Sarabun has no ↳); a left indent signals the sub-row.
+      { text: 'จุดที่ ' + (idx + 2), margin: [12, 0, 0, 0], italics: true, color: PAL.naText },
+      { text: _resultLabel(r), color: _resultColor(r), fillColor: _resultFill(r), bold: true, alignment: 'center', fontSize: 9 },
+      { text: _esc(inst.severity || 'minor'), alignment: 'center', fontSize: 9, color: PAL.naText },
+      { text: _esc(inst.note), fontSize: 9, color: PAL.bodyText }
+    ];
+    if (planEnabled) row.push(_planCell(item.id, inst.id, planPinMap));
+    row.push(_photoRow(inst, imageMap));
+    return row;
+  }
+
+  function _categoryHeaderRow(catName, brand, cols) {
+    const c = cols || 7;
     // 2026-05-19 v4: opaque palette fill (pdfmake doesn't support
     // rgba — using hex from PAL.section* set).
     // 2026-05-29 — Dropped leading '▸' (U+25B8 BLACK RIGHT-POINTING SMALL
@@ -312,16 +353,18 @@
     // + bold + upper-case characterSpacing already provide the section-
     // header visual cue; the bullet was decorative. Verified via cmap
     // probe — see commit message + versions/preFix_pdfTofuIcons_20260529.
+    const fillers = [];
+    for (let i = 1; i < c; i++) fillers.push('');
     return [{
       text: _esc(catName),
-      colSpan: 6,
+      colSpan: c,
       fillColor: PAL.sectionFill,
       bold: true,
       color: PAL.sectionText,
       margin: [10, 6, 4, 6],
       fontSize: 10,
       characterSpacing: 0.5
-    }, '', '', '', '', ''];
+    }].concat(fillers);
   }
 
   // Resolve a signature reference (URL or data URL) to its embeddable
@@ -440,6 +483,10 @@
     // ── Round 5: pull branding tokens ─────────────────────────
     const brand = _brand(opts.branding || opts.brand);
     const publicUrl = opts.publicUrl || opts.qrUrl || '';
+    // Phase 3d (B3) + 2A — "itemId|instId" → baked plan+pin data URL.
+    const planPinMap = opts.planPinMap || {};
+    // 2A — the ตำแหน่ง column appears only when the inspection uses plans.
+    const planEnabled = !!opts.planEnabled;
 
     // Group items by category so the table reads naturally with section headers
     const byCat = {};
@@ -451,21 +498,23 @@
     // ── 2026-05-19 v4 (user feedback): corporate green palette ──
     // pdfmake renders rgba() as black/orange — all fills are now
     // explicit hex per user-supplied palette.
-    const tableBody = [
-      [
-        { text: '#',           bold: true, fillColor: PAL.headerFill, color: PAL.headerText, alignment: 'center', fontSize: 10 },
-        { text: 'รายการ',      bold: true, fillColor: PAL.headerFill, color: PAL.headerText, fontSize: 10 },
-        { text: 'ผล',          bold: true, fillColor: PAL.headerFill, color: PAL.headerText, alignment: 'center', fontSize: 10 },
-        { text: 'ระดับ',       bold: true, fillColor: PAL.headerFill, color: PAL.headerText, alignment: 'center', fontSize: 10 },
-        { text: 'หมายเหตุ',    bold: true, fillColor: PAL.headerFill, color: PAL.headerText, fontSize: 10 },
-        { text: 'ภาพหลักฐาน', bold: true, fillColor: PAL.headerFill, color: PAL.headerText, alignment: 'center', fontSize: 10 }
-      ]
+    const _hCell = (t, ctr) => ({ text: t, bold: true, fillColor: PAL.headerFill, color: PAL.headerText, fontSize: 10, alignment: ctr ? 'center' : undefined });
+    const headerRow = [
+      _hCell('#', true), _hCell('รายการ'), _hCell('ผล', true), _hCell('ระดับ', true), _hCell('หมายเหตุ')
     ];
+    if (planEnabled) headerRow.push(_hCell('ตำแหน่ง', true));
+    headerRow.push(_hCell('ภาพหลักฐาน', true));
+    const tableBody = [headerRow];
+    const colCount = planEnabled ? 7 : 6;
     let no = 1;
     Object.keys(byCat).forEach(catName => {
-      tableBody.push(_categoryHeaderRow(catName, brand));
+      tableBody.push(_categoryHeaderRow(catName, brand, colCount));
       byCat[catName].forEach(item => {
-        tableBody.push(_itemRow(no++, item, imageMap));
+        tableBody.push(_itemRow(no++, item, imageMap, planPinMap, planEnabled));
+        // 2A — one sub-row per visible sub-defect point (instance).
+        (item.instances || []).filter(x => x && !x.deletedAt).forEach((inst, idx) => {
+          tableBody.push(_instanceRow(item, inst, idx, imageMap, planPinMap, planEnabled));
+        });
       });
     });
 
@@ -560,9 +609,8 @@
         // running is, in practice, a fail — the inspector judged it
         // wasn't ready and started over.
         (function () {
-          const inspRound = Number(insp.round) || 1;
-          const unitRound = Number(u.currentRound) || 0;
-          const isSuperseded = unitRound > inspRound;
+          const unitRound = Number(u.currentRound) || 0;   // shown in the banner label
+          const isSuperseded = _isSupersededRound(insp, u);
           const r = insp.overallResult || insp.overallStatus;
           if (isSuperseded) {
             const banner = {
@@ -640,12 +688,9 @@
                 { text: _stageLabel(insp.handoverStage), color: PAL.bodyText },
                 { text: 'ผลรวม', fillColor: PAL.topInfoFill, bold: true, color: PAL.topInfoText },
                 (function () {
-                  // 2026-05-21: superseded round shows FAIL in the
-                  // ผลรวม cell too — matches the banner override above.
-                  const inspRoundLocal = Number(insp.round) || 1;
-                  const unitRoundLocal = Number(u.currentRound) || 0;
-                  const isSupersededLocal = unitRoundLocal > inspRoundLocal;
-                  const effective = isSupersededLocal ? 'fail' : (insp.overallResult || 'pending');
+                  // superseded round shows FAIL in the ผลรวม cell too — same
+                  // single-source predicate as the banner override above.
+                  const effective = _isSupersededRound(insp, u) ? 'fail' : (insp.overallResult || 'pending');
                   return {
                     text: _resultLabel(effective),
                     color: _resultColor(effective),
@@ -685,7 +730,7 @@
         {
           table: {
             headerRows: 1,
-            widths: [20, '*', 36, 40, 110, 170],
+            widths: planEnabled ? [18, '*', 30, 34, 85, 100, 120] : [18, '*', 30, 34, 110, 120],
             body: tableBody,
             dontBreakRows: true,
             keepWithHeaderRows: 1

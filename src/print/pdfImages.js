@@ -80,6 +80,28 @@
     return Math.max(0.45, Math.min(0.9, q));
   }
 
+  // Phase 3d — draw a defect-location pin at a normalised (0–1) position on an
+  // already-drawn canvas context. PURE w.r.t. the DOM: takes a 2d context only
+  // (no document), so the coordinate math is unit-testable with a fake ctx.
+  // No-op (returns false) if the pin is missing or its coords are non-finite;
+  // coords are clamped to [0,1] so a bad pin can never draw off-canvas.
+  function _drawPinMarker(ctx, pin, w, h, opts) {
+    if (!ctx || !pin || typeof ctx.beginPath !== 'function') return false;
+    const nx = Number(pin.x), ny = Number(pin.y);
+    if (!isFinite(nx) || !isFinite(ny)) return false;
+    const cx = Math.max(0, Math.min(1, nx)) * w;
+    const cy = Math.max(0, Math.min(1, ny)) * h;
+    const r = Math.max(4, Math.round(Math.min(w, h) * 0.035)); // ~3.5% of short edge
+    const o = opts || {};
+    // White halo first (contrast on any plan colour), then the red dot. Solid
+    // hex, not rgba — keeps parity with the project's pdfmake colour rules.
+    ctx.beginPath(); ctx.arc(cx, cy, r + 2, 0, Math.PI * 2);
+    ctx.fillStyle = o.pinRing || '#ffffff'; ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = o.pinColor || '#e5484d'; ctx.fill();
+    return true;
+  }
+
   function _canvasToCompressedDataUrl(source, width, height, opts) {
     if (typeof document === 'undefined' || !document.createElement) throw new Error('canvas unavailable');
     const size = _scaleSize(width, height, opts && opts.maxImageDimension);
@@ -94,6 +116,9 @@
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, size.width, size.height);
     ctx.drawImage(source, 0, 0, size.width, size.height);
+    // Phase 3d — overlay a defect pin on the scaled canvas (screen + PDF share
+    // this composite step, so the pin renders identically in both).
+    if (opts && opts.pin) _drawPinMarker(ctx, opts.pin, size.width, size.height, opts);
     return canvas.toDataURL('image/jpeg', _jpegQuality(opts));
   }
 
@@ -111,7 +136,10 @@
   }
 
   async function _blobToOptimizedDataUrl(blob, mime, opts) {
-    if (mime === 'image/png' && blob && blob.size > 0 && blob.size < 384 * 1024 && !(opts && opts.forceCompressPng)) {
+    // A pinned plan MUST go through the canvas path (the small-PNG fast path
+    // skips canvas → the pin would never be drawn).
+    if (mime === 'image/png' && blob && blob.size > 0 && blob.size < 384 * 1024
+        && !(opts && opts.forceCompressPng) && !(opts && opts.pin)) {
       return _blobToDataUrl(blob, mime);
     }
     try {
@@ -278,5 +306,33 @@
     return map;
   }
 
-  root.PdfImages = { fetchImagesAsDataUrls, _isCloudUrl, _isDataUrl, _normaliseMime, _scaleSize, _blobToOptimizedDataUrl };
+  // Phase 3d — load a unit's plan image and bake one defect pin onto it,
+  // returning a jpeg data URL usable on-screen AND by pdfmake. Reuses the same
+  // proven 2-layer loader as photos (fetch→blob, then <img crossorigin>→canvas)
+  // so the known iOS LINE WebView CORS/taint path is already handled. Call once
+  // per defect with that defect's pin; the browser caches the plan after the
+  // first fetch. Returns null if the plan can't be loaded (caller renders a
+  // plain/empty cell).
+  async function compositePlanPin(planUrl, pin, opts = {}) {
+    if (!planUrl) return null;
+    const timeoutMs = opts.timeoutMs || DEFAULT_TIMEOUT_MS;
+    const merged = Object.assign({}, opts, { pin: pin || null });
+    // A data: URL plan would short-circuit _fetchOne (returned as-is, bypassing
+    // the canvas) so the pin would never be baked in. When a pin is requested,
+    // route a data: URL straight through the <img>+canvas path so the pin gets
+    // drawn (an <img> loads a data: URL same-origin → toDataURL not tainted).
+    if (pin && _isDataUrl(planUrl)) {
+      try { return await _imageElementToDataUrl(planUrl, timeoutMs, merged); }
+      catch (e) { return null; }
+    }
+    const log = [];
+    const dataUrl = await _fetchOne(planUrl, timeoutMs, log, merged);
+    if (typeof window !== 'undefined') window.__pdfPlanPinLog = log;
+    return dataUrl || null;
+  }
+
+  root.PdfImages = {
+    fetchImagesAsDataUrls, compositePlanPin,
+    _isCloudUrl, _isDataUrl, _normaliseMime, _scaleSize, _blobToOptimizedDataUrl, _drawPinMarker,
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

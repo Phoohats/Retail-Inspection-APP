@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PiChang Inspect Promotional Posters</title>
+  <style>
+    :root {
+      --ink: #0d1d3d;
+      --navy: #0b1d3d;
+      --teal: #0f5b55;
+      --teal-2: #2c7d7b;
+      --gold: #d4af37;
+      --paper: #f5f8f7;
+      --line: #dbe4e2;
+      --muted: #64748b;
+      --green: #16a34a;
+      --red: #dc2626;
+      --amber: #b45309;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #e5ecea;
+      font-family: Inter, "Noto Sans Thai", "Segoe UI", system-ui, sans-serif;
+      color: #142321;
+    }
+    .poster {
+      position: relative;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 12% 6%, rgba(212,175,55,.24), transparent 22%),
+        radial-gradient(circle at 100% 18%, rgba(44,125,123,.28), transparent 26%),
+        linear-gradient(145deg, #081a38 0%, #0f5b55 58%, #f7faf9 58%, #f7faf9 100%);
+    }
+    #posterVertical { width: 1080px; height: 1920px; }
+    #posterLandscape { width: 1600px; height: 900px; margin-top: 40px; }
+    .brand-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      background: #fff;
+      color: var(--ink);
+      border-radius: 28px;
+      padding: 14px 22px;
+      box-shadow: 0 18px 46px rgba(0,0,0,.18);
+      font-weight: 900;
+    }
+    .brand-mark {
+      width: 54px;
+      height: 54px;
+      border-radius: 14px;
+      background: linear-gradient(145deg, var(--ink), var(--teal));
+      position: relative;
+    }
+    .brand-mark:before {
+      content: "";
+      position: absolute;
+      left: 15px;
+      top: 10px;
+      width: 22px;
+      height: 32px;
+      border: 5px solid #fff;
+      border-bottom: 0;
+      transform: skewY(-18deg);
+    }
+    .brand-mark:after {
+      content: "";
+      position: absolute;
+      right: -6px;
+      bottom: 8px;
+      width: 38px;
+      height: 16px;
+      border-left: 8px solid var(--gold);
+      border-bottom: 8px solid var(--gold);
+      transform: rotate(-42deg);
+    }
+    .brand-title { font-size: 28px; line-height: 1.05; }
+    .brand-sub { font-size: 11px; letter-spacing: .12em; color: var(--teal-2); text-transform: uppercase; }
+    .headline {
+      color: #fff;
+      font-size: 76px;
+      line-height: 1.05;
+      letter-spacing: 0;
+      margin: 34px 0 18px;
+      font-weight: 950;
+    }
+    .subhead {
+      color: rgba(255,255,255,.84);
+      font-size: 30px;
+      line-height: 1.45;
+      max-width: 840px;
+    }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 28px; }
+    .badge {
+      background: rgba(255,255,255,.12);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,.22);
+      border-radius: 999px;
+      padding: 12px 18px;
+      font-size: 20px;
+      font-weight: 800;
+    }
+    .phone-shot {
+      background: #fff;
+      border: 1px solid rgba(255,255,255,.62);
+      border-radius: 36px;
+      padding: 12px;
+      box-shadow: 0 30px 90px rgba(13,29,61,.28);
+    }
+    .phone-shot img {
+      width: 100%;
+      display: block;
+      border-radius: 26px;
+    }
+    .steps {
+      display: grid;
+      gap: 16px;
+    }
+    .step {
+      display: grid;
+      grid-template-columns: 48px 1fr;
+      gap: 16px;
+      align-items: start;
+      background: rgba(255,255,255,.92);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      padding: 18px 20px;
+      box-shadow: 0 14px 34px rgba(13,29,61,.08);
+    }
+    .step-num {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: var(--teal);
+      color: #fff;
+      font-weight: 950;
+      font-size: 22px;
+    }
+    .step h3 { margin: 0 0 4px; font-size: 23px; color: var(--ink); }
+    .step p { margin: 0; color: var(--muted); font-size: 18px; line-height: 1.35; }
+    .report-card {
+      background: #fff;
+      border: 1px solid #cfe0dc;
+      border-radius: 26px;
+      box-shadow: 0 26px 80px rgba(13,29,61,.18);
+      padding: 28px;
+    }
+    .report-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 22px;
+      align-items: flex-start;
+      padding-bottom: 16px;
+      border-bottom: 7px solid var(--teal);
+    }
+    .client-logo {
+      font-size: 30px;
+      letter-spacing: .34em;
+      color: var(--teal);
+      font-weight: 500;
+    }
+    .report-meta { text-align: right; font-size: 15px; color: var(--muted); }
+    .status-strip {
+      margin: 18px 0;
+      background: #fff4cc;
+      color: #92400e;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-weight: 800;
+      font-size: 18px;
+    }
+    .report-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 16px;
+    }
+    .report-table th,
+    .report-table td {
+      border: 1px solid #b7d8d2;
+      padding: 10px;
+      text-align: left;
+    }
+    .report-table th { background: #e8f4f1; color: var(--teal); }
+    .pass { color: var(--green); font-weight: 950; }
+    .fail { color: var(--red); font-weight: 950; }
+    .sign-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-top: 18px;
+    }
+    .sign-box {
+      border: 1px solid #cbd5e1;
+      border-radius: 16px;
+      min-height: 128px;
+      padding: 12px;
+      display: grid;
+      grid-template-rows: 1fr auto;
+      background: #fff;
+    }
+    .sig-svg { width: 100%; height: 70px; }
+    .sign-name {
+      border-top: 1px solid #475569;
+      padding-top: 6px;
+      color: #475569;
+      font-size: 14px;
+      text-align: center;
+    }
+    .footline {
+      position: absolute;
+      left: 64px;
+      right: 64px;
+      bottom: 44px;
+      color: rgba(13,29,61,.72);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 20px;
+      font-weight: 800;
+    }
+    .qr {
+      width: 96px;
+      height: 96px;
+      border-radius: 14px;
+      background:
+        linear-gradient(90deg, #10201f 9px, transparent 9px) 0 0/24px 24px,
+        linear-gradient(#10201f 9px, transparent 9px) 0 0/24px 24px,
+        #fff;
+      border: 10px solid #fff;
+      box-shadow: 0 8px 22px rgba(13,29,61,.14);
+    }
+    .v-content { padding: 70px 70px 0; }
+    .v-grid {
+      display: grid;
+      grid-template-columns: 430px 1fr;
+      gap: 34px;
+      margin-top: 52px;
+      align-items: start;
+    }
+    .v-report {
+      position: absolute;
+      left: 70px;
+      right: 70px;
+      bottom: 124px;
+    }
+    .landscape-content {
+      padding: 50px 60px;
+      height: 100%;
+      display: grid;
+      grid-template-columns: 1.02fr .78fr .95fr;
+      gap: 32px;
+      align-items: center;
+    }
+    #posterLandscape .headline { font-size: 55px; margin-top: 26px; }
+    #posterLandscape .subhead { font-size: 22px; }
+    #posterLandscape .step h3 { font-size: 20px; }
+    #posterLandscape .step p { font-size: 15px; }
+    #posterLandscape .report-card { padding: 20px; }
+    #posterLandscape .report-table { font-size: 12px; }
+    #posterLandscape .sign-box { min-height: 92px; }
+    #posterLandscape .sig-svg { height: 46px; }
+    #posterLandscape .phone-shot { max-height: 790px; overflow: hidden; }
+  </style>
+</head>
+<body>
+  <section class="poster" id="posterVertical">
+    <div class="v-content">
+      <div class="brand-pill">
+        <div class="brand-mark"></div>
+        <div>
+          <div class="brand-title">PiChang Inspect</div>
+          <div class="brand-sub">by BuildFlow</div>
+        </div>
+      </div>
+      <h1 class="headline">ตรวจรับมอบห้อง<br>จบครบในมือถือ</h1>
+      <p class="subhead">Checklist หน้างาน · รูปถ่ายหลักฐาน · ลายเซ็นรับมอบ · PDF/Excel พร้อมส่งลูกค้า</p>
+      <div class="badge-row">
+        <span class="badge">Multi-tenant Branding</span>
+        <span class="badge">Real-time Sync</span>
+        <span class="badge">Defect Tracking</span>
+      </div>
+
+      <div class="v-grid">
+        <div class="phone-shot">
+          <img src="assets/pichang-mobile-guide-20260602/05-inspection-checklist-mobile.png" alt="Mobile inspection checklist">
+        </div>
+        <div class="steps">
+          <div class="step"><div class="step-num">1</div><div><h3>เลือกห้อง</h3><p>เปิดรายการห้อง กรองตามโครงการ/สถานะ แล้วแตะตรวจ</p></div></div>
+          <div class="step"><div class="step-num">2</div><div><h3>ตรวจ Checklist</h3><p>กด Pass/Fail ใส่หมายเหตุ และแนบรูป defect ได้ทันที</p></div></div>
+          <div class="step"><div class="step-num">3</div><div><h3>Review & Sign</h3><p>ระบบบันทึก ส่งขึ้น cloud และเปิดหน้าลงนามพร้อม step ชัดเจน</p></div></div>
+          <div class="step"><div class="step-num">4</div><div><h3>ออก Report</h3><p>ได้รายงาน PDF/Excel พร้อมลายเซ็นและ QR ตรวจสอบย้อนหลัง</p></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="v-report">
+      <div class="report-card">
+        <div class="report-head">
+          <div>
+            <div class="client-logo">ANVINEST</div>
+            <div style="color:var(--muted);font-size:15px">Inspection Report · Final Round</div>
+          </div>
+          <div class="report-meta">
+            DOC: PC-2026-A101<br>
+            02 Jun 2026<br>
+            QR Verified
+          </div>
+        </div>
+        <div class="status-strip">ผ่านมีเงื่อนไข — มี defect ค้าง 1 รายการ</div>
+        <table class="report-table">
+          <tr><th>Unit</th><td>A101 · Penthouse</td><th>Project</th><td>Demo Residence</td></tr>
+          <tr><th>Inspector</th><td>Site QA Team</td><th>Owner</th><td>Client Representative</td></tr>
+          <tr><th>Total</th><td>60 Items</td><th>Result</th><td><span class="pass">Pass 52</span> · <span class="fail">Fail 7</span></td></tr>
+        </table>
+        <div class="sign-row">
+          <div class="sign-box">
+            <svg class="sig-svg" viewBox="0 0 240 80" aria-label="Sample signature">
+              <path d="M18 55 C50 12, 78 12, 62 45 C52 70, 90 60, 120 25 C102 78, 166 68, 218 30" fill="none" stroke="#0d1d3d" stroke-width="5" stroke-linecap="round"/>
+            </svg>
+            <div class="sign-name">ผู้ส่งมอบ / Inspector</div>
+          </div>
+          <div class="sign-box">
+            <svg class="sig-svg" viewBox="0 0 240 80" aria-label="Sample signature">
+              <path d="M20 45 C45 20, 72 24, 76 50 C80 72, 112 54, 132 28 C126 58, 162 70, 220 40" fill="none" stroke="#0f5b55" stroke-width="5" stroke-linecap="round"/>
+            </svg>
+            <div class="sign-name">ผู้รับมอบ / Owner</div>
+          </div>
+          <div class="sign-box">
+            <svg class="sig-svg" viewBox="0 0 240 80" aria-label="Sample signature">
+              <path d="M28 58 C70 18, 112 15, 98 48 C90 68, 136 60, 158 24 C154 62, 190 66, 222 44" fill="none" stroke="#d4af37" stroke-width="5" stroke-linecap="round"/>
+            </svg>
+            <div class="sign-name">Third Party</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footline">
+      <span>พี่ช่าง · PiChang · by BuildFlow</span>
+      <span>Scan · Inspect · Sign · Report</span>
+    </div>
+  </section>
+
+  <section class="poster" id="posterLandscape">
+    <div class="landscape-content">
+      <div>
+        <div class="brand-pill">
+          <div class="brand-mark"></div>
+          <div>
+            <div class="brand-title">PiChang Inspect</div>
+            <div class="brand-sub">by BuildFlow</div>
+          </div>
+        </div>
+        <h1 class="headline">Inspection workflow<br>สำหรับทีมอสังหาฯ</h1>
+        <p class="subhead">จากหน้างานถึงรายงานผู้บริหารในระบบเดียว: ตรวจ checklist, เก็บรูป, ลงลายเซ็น, ออกเอกสารพร้อมแบรนด์ลูกค้า</p>
+        <div class="badge-row">
+          <span class="badge">Mobile-first</span>
+          <span class="badge">PDF / Excel</span>
+          <span class="badge">Tenant Template</span>
+        </div>
+      </div>
+
+      <div class="phone-shot">
+        <img src="assets/pichang-mobile-guide-20260602/06-review-sign-modal-mobile.png" alt="Review and sign mobile screen">
+      </div>
+
+      <div>
+        <div class="steps" style="margin-bottom:18px">
+          <div class="step"><div class="step-num">1</div><div><h3>ตรวจและแนบรูป</h3><p>Checklist + Photo evidence + defect note</p></div></div>
+          <div class="step"><div class="step-num">2</div><div><h3>ลงนามรับมอบ</h3><p>ลายเซ็นผู้ส่งมอบ ผู้รับมอบ และ third party</p></div></div>
+          <div class="step"><div class="step-num">3</div><div><h3>ส่งรายงานทันที</h3><p>PDF/Excel พร้อมหัวกระดาษและท้ายกระดาษตามบริษัท</p></div></div>
+        </div>
+        <div class="report-card">
+          <div class="report-head">
+            <div>
+              <div class="client-logo" style="font-size:20px">ANVINEST</div>
+              <div style="color:var(--muted);font-size:12px">Sample Inspection Report</div>
+            </div>
+            <div class="qr"></div>
+          </div>
+          <div class="status-strip" style="font-size:13px">Conditional Pass · 1 open defect</div>
+          <table class="report-table">
+            <tr><th>Unit</th><td>A101</td><th>Result</th><td><span class="pass">52 Pass</span> / <span class="fail">7 Fail</span></td></tr>
+            <tr><th>Inspector</th><td>QA Team</td><th>Owner</th><td>Client Rep</td></tr>
+          </table>
+          <div class="sign-row">
+            <div class="sign-box"><svg class="sig-svg" viewBox="0 0 240 80"><path d="M18 55 C50 12, 78 12, 62 45 C52 70, 90 60, 120 25 C102 78, 166 68, 218 30" fill="none" stroke="#0d1d3d" stroke-width="5" stroke-linecap="round"/></svg><div class="sign-name">Inspector</div></div>
+            <div class="sign-box"><svg class="sig-svg" viewBox="0 0 240 80"><path d="M20 45 C45 20, 72 24, 76 50 C80 72, 112 54, 132 28 C126 58, 162 70, 220 40" fill="none" stroke="#0f5b55" stroke-width="5" stroke-linecap="round"/></svg><div class="sign-name">Owner</div></div>
+            <div class="sign-box"><svg class="sig-svg" viewBox="0 0 240 80"><path d="M28 58 C70 18, 112 15, 98 48 C90 68, 136 60, 158 24 C154 62, 190 66, 222 44" fill="none" stroke="#d4af37" stroke-width="5" stroke-linecap="round"/></svg><div class="sign-name">Third Party</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</body>
+</html>

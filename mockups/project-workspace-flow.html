@@ -1,0 +1,820 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anvinest Project Workspace Mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink: #172522;
+  --ink-soft: #495956;
+  --muted: #87928f;
+  --paper: #ffffff;
+  --bone: #f7f4ee;
+  --mist: #eef3f1;
+  --teal: #0f4e49;
+  --teal-2: #176a61;
+  --teal-soft: rgba(15, 78, 73, .08);
+  --gold: #b88a44;
+  --gold-soft: #fbf5e9;
+  --line: rgba(15, 78, 73, .14);
+  --hair: rgba(15, 78, 73, .08);
+  --pass: #23664b;
+  --warn: #a96f18;
+  --fail: #9b2d24;
+  --blue: #315f83;
+  --shadow: 0 24px 60px rgba(23, 37, 34, .10);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  font-family: "Inter", "Sarabun", system-ui, sans-serif;
+  background: var(--bone);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+.app {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 280px 1fr;
+}
+.sidebar {
+  background: #0f4e49;
+  color: #fff;
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.brand-mark {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.brand-symbol {
+  width: 52px;
+  height: 28px;
+  color: #fff;
+}
+.brand-word {
+  font-family: "Cormorant Garamond", serif;
+  letter-spacing: .16em;
+  font-size: 24px;
+  line-height: 1;
+}
+.brand-sub {
+  font-size: 9px;
+  letter-spacing: .26em;
+  text-transform: uppercase;
+  opacity: .76;
+}
+.side-action {
+  width: 100%;
+  height: 42px;
+  border: 1px solid rgba(255,255,255,.28);
+  color: #fff;
+  background: rgba(255,255,255,.08);
+  border-radius: 6px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.side-action.primary {
+  background: #fff;
+  color: var(--teal);
+  border-color: #fff;
+}
+.nav-title {
+  margin: 6px 0 10px;
+  color: rgba(255,255,255,.58);
+  font-size: 10px;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  font-weight: 800;
+}
+.project-list { display: grid; gap: 8px; }
+.project-link {
+  border: 1px solid rgba(255,255,255,.12);
+  background: rgba(255,255,255,.05);
+  color: #fff;
+  border-radius: 6px;
+  padding: 12px;
+  text-align: left;
+}
+.project-link.active {
+  background: rgba(255,255,255,.18);
+  border-color: rgba(255,255,255,.42);
+}
+.project-link strong { display: block; font-size: 13px; margin-bottom: 4px; }
+.project-link strong,
+.project-link span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.project-link span { color: rgba(255,255,255,.68); font-size: 11px; }
+.side-status {
+  margin-top: auto;
+  border-top: 1px solid rgba(255,255,255,.14);
+  padding-top: 18px;
+  color: rgba(255,255,255,.72);
+  font-size: 12px;
+}
+.developer-brand {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255,255,255,.12);
+  color: rgba(255,255,255,.58);
+  font-size: 11px;
+  letter-spacing: .08em;
+}
+.main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.topbar {
+  height: 72px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 28px;
+}
+.crumb {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  font-weight: 800;
+}
+.topbar-spacer { flex: 1; }
+.sync-pill {
+  border: 1px solid var(--line);
+  background: var(--mist);
+  color: var(--teal);
+  border-radius: 999px;
+  padding: 8px 12px;
+  font-size: 11px;
+  font-weight: 800;
+}
+.user-chip {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--teal);
+  color: #fff;
+  font-weight: 800;
+}
+.workspace {
+  padding: 28px;
+  display: grid;
+  gap: 22px;
+}
+.hero {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) 360px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+.hero-main {
+  padding: 30px;
+}
+.hero h1 {
+  margin: 0 0 10px;
+  font-family: "Cormorant Garamond", "Sarabun", serif;
+  font-size: 44px;
+  line-height: 1;
+  font-weight: 600;
+  color: var(--ink);
+}
+.hero-copy {
+  max-width: 640px;
+  margin: 0 0 24px;
+  color: var(--ink-soft);
+  font-size: 15px;
+}
+.hero-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.btn {
+  min-height: 40px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 6px;
+  padding: 0 14px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.btn.primary { background: var(--teal); border-color: var(--teal); color: #fff; }
+.btn.gold { background: var(--gold); border-color: var(--gold); color: #fff; }
+.btn.ghost { background: transparent; }
+.hero-card {
+  background: linear-gradient(160deg, var(--teal), #143a37);
+  color: #fff;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.progress-ring {
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  background:
+    conic-gradient(var(--gold) 0 64%, rgba(255,255,255,.18) 64% 100%);
+  display: grid;
+  place-items: center;
+}
+.progress-ring > div {
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  background: #113d39;
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+.progress-ring strong {
+  display: block;
+  font-family: "Inter", "JetBrains Mono", monospace;
+  font-size: 24px;
+  font-weight: 800;
+}
+.hero-card dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 18px;
+  margin: 0;
+  color: rgba(255,255,255,.76);
+}
+.hero-card dt { font-size: 12px; }
+.hero-card dd { margin: 0; font-weight: 800; color: #fff; }
+.hero-card dd,
+.kpi strong {
+  font-family: "Inter", "JetBrains Mono", monospace;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: 0;
+}
+.stepper {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 18px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+}
+.step {
+  position: relative;
+  padding: 12px;
+  border: 1px solid var(--hair);
+  border-radius: 6px;
+  background: #fff;
+}
+.step.active { border-color: var(--gold); background: var(--gold-soft); }
+.step.done { border-color: rgba(35,102,75,.3); background: rgba(35,102,75,.06); }
+.step small {
+  display: block;
+  font-family: "JetBrains Mono", monospace;
+  color: var(--muted);
+  font-size: 10px;
+  margin-bottom: 5px;
+}
+.step strong { display: block; font-size: 13px; }
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) 380px;
+  gap: 22px;
+  align-items: start;
+}
+.panel {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.panel-head {
+  min-height: 62px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--hair);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+}
+.panel-title {
+  margin: 0;
+  font-family: "Cormorant Garamond", "Sarabun", serif;
+  font-size: 26px;
+  font-weight: 600;
+}
+.panel-note {
+  color: var(--muted);
+  font-size: 12px;
+}
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-bottom: 1px solid var(--hair);
+}
+.kpi {
+  padding: 18px;
+  border-right: 1px solid var(--hair);
+}
+.kpi:last-child { border-right: 0; }
+.kpi span {
+  display: block;
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  font-weight: 800;
+}
+.kpi strong {
+  display: block;
+  margin-top: 8px;
+  font-size: 30px;
+  line-height: 1;
+  font-weight: 800;
+}
+.ops-toolbar {
+  padding: 14px 18px;
+  display: grid;
+  grid-template-columns: 1.2fr 160px 140px auto;
+  gap: 10px;
+  border-bottom: 1px solid var(--hair);
+}
+.field {
+  min-width: 0;
+  height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  padding: 0 12px;
+  color: var(--ink);
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.table th {
+  text-align: left;
+  padding: 12px 18px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--hair);
+  font-size: 10px;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+}
+.table td {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--hair);
+  vertical-align: middle;
+}
+.unit {
+  font-weight: 800;
+  color: var(--ink);
+}
+.sub {
+  color: var(--muted);
+  font-size: 12px;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.pill.pass { color: var(--pass); background: rgba(35,102,75,.08); }
+.pill.warn { color: var(--warn); background: rgba(169,111,24,.10); }
+.pill.fail { color: var(--fail); background: rgba(155,45,36,.08); }
+.pill.draft { color: var(--blue); background: rgba(49,95,131,.10); }
+.mini-bars {
+  display: flex;
+  gap: 3px;
+  min-width: 108px;
+}
+.bar {
+  height: 8px;
+  flex: 1;
+  border-radius: 999px;
+  background: var(--mist);
+}
+.bar.done { background: var(--teal); }
+.bar.warn { background: var(--gold); }
+.assignment {
+  padding: 18px;
+  display: grid;
+  gap: 12px;
+}
+.inspector-row {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid var(--hair);
+  border-radius: 7px;
+  background: #fff;
+  min-width: 0;
+}
+.avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--teal-soft);
+  color: var(--teal);
+  font-weight: 800;
+}
+.lock {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  color: var(--muted);
+}
+.zone-map {
+  padding: 18px;
+  display: grid;
+  gap: 10px;
+}
+.zone {
+  border: 1px solid var(--hair);
+  border-radius: 6px;
+  background: linear-gradient(90deg, rgba(15,78,73,.08), #fff);
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.zone b { font-size: 13px; }
+.zone b,
+.inspector-row b,
+.sub,
+.panel-note,
+.hero-copy {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(440px, 100%);
+  background: var(--paper);
+  border-left: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  transform: translateX(102%);
+  transition: transform .2s ease;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+}
+.drawer.open { transform: translateX(0); }
+.drawer-head {
+  padding: 22px;
+  border-bottom: 1px solid var(--hair);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.drawer-head h2 {
+  margin: 0;
+  font-family: "Cormorant Garamond", serif;
+  font-size: 30px;
+}
+.drawer-body {
+  padding: 22px;
+  display: grid;
+  gap: 14px;
+  overflow: auto;
+}
+.form-row label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 800;
+}
+.form-row input, .form-row select, .form-row textarea {
+  width: 100%;
+  min-height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 9px 11px;
+  resize: vertical;
+}
+.drawer-foot {
+  margin-top: auto;
+  padding: 18px 22px;
+  border-top: 1px solid var(--hair);
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 10px;
+}
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(23,37,34,.30);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s ease;
+  z-index: 19;
+}
+.overlay.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+.mobile-tabs { display: none; }
+@media (max-width: 1100px) {
+  .app { grid-template-columns: 1fr; }
+  .sidebar { display: none; }
+  .hero { grid-template-columns: 1fr; }
+  .hero-card { display: grid; grid-template-columns: auto 1fr; align-items: center; }
+  .grid { grid-template-columns: 1fr; }
+  .stepper { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 720px) {
+  .topbar { height: auto; padding: 14px 16px; flex-wrap: wrap; }
+  .workspace { padding: 16px; gap: 16px; }
+  .hero-main { padding: 22px; }
+  .hero h1 { font-size: 32px; }
+  .hero-card { grid-template-columns: 1fr; }
+  .stepper { grid-template-columns: 1fr; }
+  .kpis { grid-template-columns: repeat(2, 1fr); }
+  .ops-toolbar { grid-template-columns: 1fr; }
+  .table, .table tbody, .table tr, .table td { display: block; width: 100%; }
+  .table thead { display: none; }
+  .table tr { border-bottom: 1px solid var(--hair); padding: 10px 0; }
+  .table td { border: 0; padding: 6px 16px; }
+  .mobile-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    position: sticky;
+    bottom: 0;
+    background: var(--paper);
+    border-top: 1px solid var(--line);
+    z-index: 10;
+  }
+  .mobile-tabs button {
+    min-height: 52px;
+    border: 0;
+    background: transparent;
+    color: var(--ink-soft);
+    font-size: 11px;
+    font-weight: 800;
+  }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand-mark">
+      <svg class="brand-symbol" viewBox="75 0 120 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M163.637 20.8572L190.16 2.90527H179.216L155.214 19.4977H153.576L129.74 2.90527H103.819L77.3081 20.8572H88.24L112.242 4.26469H113.66L137.728 20.8572H163.637Z" fill="currentColor"/></svg>
+      <div>
+        <div class="brand-word">ANVINEST</div>
+        <div class="brand-sub">Inspection</div>
+      </div>
+    </div>
+    <button class="side-action primary" onclick="openDrawer()">สร้างโครงการ</button>
+    <button class="side-action">นำเข้าห้อง</button>
+
+    <div>
+      <div class="nav-title">Projects</div>
+      <div class="project-list">
+        <button class="project-link active">
+          <strong>Anvinest Retail 2026</strong>
+          <span>500 rooms · 5 inspectors</span>
+        </button>
+        <button class="project-link">
+          <strong>Rama IX Mixed Use</strong>
+          <span>128 rooms · draft setup</span>
+        </button>
+        <button class="project-link">
+          <strong>Thonglor Retail Pods</strong>
+          <span>42 rooms · completed</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="side-status">
+      <strong>Workspace mode</strong><br>
+      Project-first flow separates project setup, room operation, assignment, inspection, sign-off, and report output.
+      <div class="developer-brand">พี่ช่าง · PiChang · by BuildFlow</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="crumb">Project Workspace / <b>Anvinest Retail 2026</b></div>
+      <div class="topbar-spacer"></div>
+      <div class="sync-pill">Synced 13:42</div>
+      <div class="user-chip">PH</div>
+    </header>
+
+    <section class="workspace">
+      <div class="hero">
+        <div class="hero-main">
+          <h1>จัดการโครงการก่อนเริ่มตรวจ</h1>
+          <p class="hero-copy">หน้าแรกเปลี่ยนจากรายการห้องยาว ๆ เป็น project command center: สร้างโครงการ, นำเข้าห้อง, assign inspector, แล้วค่อยเริ่มตรวจตาม zone หรือ checklist section.</p>
+          <div class="hero-actions">
+            <button class="btn primary" onclick="openDrawer()">สร้างโครงการใหม่</button>
+            <button class="btn gold">นำเข้า 500 ห้อง</button>
+            <button class="btn">Assign inspector</button>
+          </div>
+        </div>
+        <aside class="hero-card">
+          <div class="progress-ring"><div><strong>64%</strong><span>ready</span></div></div>
+          <dl>
+            <dt>Rooms loaded</dt><dd>500</dd>
+            <dt>Assigned</dt><dd>5 teams</dd>
+            <dt>Open defects</dt><dd>37</dd>
+            <dt>Ready to sign</dt><dd>84</dd>
+          </dl>
+        </aside>
+      </div>
+
+      <div class="stepper" aria-label="Project workflow">
+        <div class="step done"><small>01</small><strong>สร้างโครงการ</strong></div>
+        <div class="step done"><small>02</small><strong>นำเข้าห้อง</strong></div>
+        <div class="step active"><small>03</small><strong>แบ่งงาน inspector</strong></div>
+        <div class="step"><small>04</small><strong>ตรวจและลงนาม</strong></div>
+        <div class="step"><small>05</small><strong>ส่งรายงาน</strong></div>
+      </div>
+
+      <div class="grid">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Room Operations</h2>
+              <div class="panel-note">รองรับ 500 ห้องด้วย search, filter, floor, status และ owner ชัดเจน</div>
+            </div>
+            <button class="btn primary">เริ่มตรวจห้องที่เลือก</button>
+          </div>
+          <div class="kpis">
+            <div class="kpi"><span>All rooms</span><strong>500</strong></div>
+            <div class="kpi"><span>In progress</span><strong>112</strong></div>
+            <div class="kpi"><span>Signed</span><strong>84</strong></div>
+            <div class="kpi"><span>Defects</span><strong>37</strong></div>
+          </div>
+          <div class="ops-toolbar">
+            <input class="field" value="" placeholder="ค้นหา A-1201 / ชั้น / ผู้ตรวจ">
+            <select class="field"><option>อาคารทั้งหมด</option><option>Tower A</option><option>Tower B</option></select>
+            <select class="field"><option>ทุกสถานะ</option><option>Ready</option><option>In progress</option><option>Defect</option></select>
+            <button class="btn">ล้างตัวกรอง</button>
+          </div>
+          <table class="table">
+            <thead>
+              <tr><th>Room</th><th>Status</th><th>Inspector</th><th>Sections</th><th>Next action</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><div class="unit">A-1201</div><div class="sub">Tower A · Floor 12 · 2BR</div></td>
+                <td><span class="pill draft">In progress</span></td>
+                <td>Team 01 · Narin</td>
+                <td><div class="mini-bars"><span class="bar done"></span><span class="bar done"></span><span class="bar warn"></span><span class="bar"></span><span class="bar"></span></div></td>
+                <td><button class="btn primary">ตรวจต่อ</button></td>
+              </tr>
+              <tr>
+                <td><div class="unit">A-1202</div><div class="sub">Tower A · Floor 12 · 1BR</div></td>
+                <td><span class="pill pass">Ready sign</span></td>
+                <td>Team 02 · May</td>
+                <td><div class="mini-bars"><span class="bar done"></span><span class="bar done"></span><span class="bar done"></span><span class="bar done"></span><span class="bar done"></span></div></td>
+                <td><button class="btn gold">Review & sign</button></td>
+              </tr>
+              <tr>
+                <td><div class="unit">B-0808</div><div class="sub">Tower B · Floor 8 · Shop</div></td>
+                <td><span class="pill fail">Defect</span></td>
+                <td>Team 04 · Beam</td>
+                <td><div class="mini-bars"><span class="bar done"></span><span class="bar done"></span><span class="bar warn"></span><span class="bar done"></span><span class="bar"></span></div></td>
+                <td><button class="btn">เปิด defect</button></td>
+              </tr>
+              <tr>
+                <td><div class="unit">B-2104</div><div class="sub">Tower B · Floor 21 · Penthouse</div></td>
+                <td><span class="pill warn">Waiting</span></td>
+                <td>Unassigned</td>
+                <td><div class="mini-bars"><span class="bar"></span><span class="bar"></span><span class="bar"></span><span class="bar"></span><span class="bar"></span></div></td>
+                <td><button class="btn">Assign</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <aside class="panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">5 Inspectors</h2>
+              <div class="panel-note">ทางกลาง: แบ่ง zone/section เพื่อเลี่ยงแก้ทับกัน</div>
+            </div>
+          </div>
+          <div class="assignment">
+            <div class="inspector-row"><div class="avatar">N</div><div><b>Narin</b><div class="sub">Living / Kitchen</div></div><div class="lock">LOCKED</div></div>
+            <div class="inspector-row"><div class="avatar">M</div><div><b>May</b><div class="sub">Bedroom / Balcony</div></div><div class="lock">ACTIVE</div></div>
+            <div class="inspector-row"><div class="avatar">K</div><div><b>Krit</b><div class="sub">Bathroom / MEP</div></div><div class="lock">ACTIVE</div></div>
+            <div class="inspector-row"><div class="avatar">B</div><div><b>Beam</b><div class="sub">Defect photo review</div></div><div class="lock">SYNC</div></div>
+            <div class="inspector-row"><div class="avatar">P</div><div><b>Phoohats</b><div class="sub">Final review / sign-off</div></div><div class="lock">OWNER</div></div>
+          </div>
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Section Map</h2>
+              <div class="panel-note">แต่ละ section บอก owner และสถานะ save</div>
+            </div>
+          </div>
+          <div class="zone-map">
+            <div class="zone"><b>Living & Entrance</b><span class="pill pass">done</span></div>
+            <div class="zone"><b>Kitchen & Built-in</b><span class="pill draft">active</span></div>
+            <div class="zone"><b>Bedroom</b><span class="pill warn">review</span></div>
+            <div class="zone"><b>Bathroom / MEP</b><span class="pill fail">defect</span></div>
+            <div class="zone"><b>Signature & Report</b><span class="pill draft">locked</span></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="overlay" id="overlay" onclick="closeDrawer()"></div>
+<aside class="drawer" id="drawer" aria-label="Create project drawer">
+  <div class="drawer-head">
+    <h2>สร้างโครงการ</h2>
+    <button class="btn" onclick="closeDrawer()">ปิด</button>
+  </div>
+  <div class="drawer-body">
+    <div class="form-row">
+      <label>ชื่อโครงการ</label>
+      <input value="Anvinest Retail 2026">
+    </div>
+    <div class="form-row">
+      <label>บริษัท / Brand</label>
+      <input value="ANVINEST DEVELOPMENT PARTNERS">
+    </div>
+    <div class="form-row">
+      <label>ตราบริษัท</label>
+      <input value="Anvinest logo · uploaded">
+    </div>
+    <div class="form-row">
+      <label>Checklist template</label>
+      <select><option>Retail handover checklist v2</option><option>Condominium standard</option></select>
+    </div>
+    <div class="form-row">
+      <label>จำนวนห้องโดยประมาณ</label>
+      <input value="500">
+    </div>
+    <div class="form-row">
+      <label>วิธีแบ่งงาน inspector</label>
+      <select><option>แบ่งตาม Zone / Checklist Section</option><option>แบ่งตามชั้น</option><option>แบ่งตามอาคาร</option></select>
+    </div>
+    <div class="form-row">
+      <label>หมายเหตุโครงการ</label>
+      <textarea rows="4">ใช้สำหรับ internal company pilot ก่อน production rollout</textarea>
+    </div>
+  </div>
+  <div class="drawer-foot">
+    <button class="btn" onclick="closeDrawer()">ยกเลิก</button>
+    <button class="btn primary" onclick="closeDrawer()">สร้างและไปนำเข้าห้อง</button>
+  </div>
+</aside>
+
+<nav class="mobile-tabs" aria-label="Mobile navigation">
+  <button>Project</button>
+  <button>Rooms</button>
+  <button>Assign</button>
+  <button>Report</button>
+</nav>
+
+<script>
+function openDrawer() {
+  document.getElementById('drawer').classList.add('open');
+  document.getElementById('overlay').classList.add('open');
+}
+function closeDrawer() {
+  document.getElementById('drawer').classList.remove('open');
+  document.getElementById('overlay').classList.remove('open');
+}
+</script>
+</body>
+</html>

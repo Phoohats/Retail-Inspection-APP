@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Anvinest · Direction A — Editorial Premium</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink:        #1A2826;
+    --ink-soft:   #4A5856;
+    --muted:      #8A9694;
+    --bone:       #FAF7F2;
+    --paper:      #FFFFFF;
+    --teal:       #0F4E49;
+    --teal-2:     #176A61;
+    --gold:       #B88A44;
+    --gold-soft:  #FBF6EC;
+    --line:       rgba(15, 78, 73, 0.12);
+    --line-hair:  rgba(15, 78, 73, 0.06);
+    --pass:       #2D6B4F;
+    --warn:       #B47817;
+    --fail:       #9B2D24;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Inter", "Sarabun", system-ui, sans-serif;
+    background: var(--bone);
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  .serif { font-family: "Cormorant Garamond", "Sarabun", Georgia, serif; }
+  .mono  { font-family: "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+
+  /* ── Header ── */
+  .topbar {
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+    padding: 18px 32px;
+    display: flex;
+    align-items: baseline;
+    gap: 28px;
+  }
+  .wordmark {
+    font-family: "Cormorant Garamond", serif;
+    font-weight: 600;
+    font-size: 24px;
+    letter-spacing: 0.08em;
+    color: var(--teal);
+  }
+  .wordmark sup {
+    font-size: 9px;
+    letter-spacing: 0.25em;
+    color: var(--gold);
+    text-transform: uppercase;
+    font-weight: 700;
+    font-family: "Inter", sans-serif;
+    margin-left: 6px;
+  }
+  .breadcrumb {
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .breadcrumb b { color: var(--ink); font-weight: 700; }
+
+  /* ── Page header ── */
+  .page-head {
+    padding: 56px 32px 36px;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, var(--bone) 0%, var(--paper) 100%);
+  }
+  .page-eyebrow {
+    font-size: 10px;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    color: var(--gold);
+    font-weight: 700;
+    margin-bottom: 14px;
+  }
+  .page-title {
+    font-family: "Cormorant Garamond", serif;
+    font-weight: 500;
+    font-size: 48px;
+    line-height: 1.05;
+    color: var(--ink);
+    letter-spacing: -0.01em;
+    margin: 0 0 10px 0;
+  }
+  .page-sub {
+    font-size: 15px;
+    color: var(--ink-soft);
+    max-width: 560px;
+    line-height: 1.5;
+  }
+
+  /* ── KPI grid ── */
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0;
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+  }
+  .kpi {
+    padding: 28px 24px 32px;
+    border-right: 1px solid var(--line-hair);
+    position: relative;
+  }
+  .kpi:last-child { border-right: 0; }
+  .kpi-label {
+    font-size: 10px;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 600;
+    margin-bottom: 12px;
+  }
+  .kpi-value {
+    font-family: "Cormorant Garamond", serif;
+    font-weight: 500;
+    font-size: 56px;
+    line-height: 1;
+    color: var(--ink);
+    letter-spacing: -0.02em;
+    margin-bottom: 8px;
+  }
+  .kpi-value .unit {
+    font-size: 18px;
+    color: var(--muted);
+    margin-left: 4px;
+    font-family: "Inter", sans-serif;
+    font-weight: 500;
+  }
+  .kpi-delta {
+    font-size: 12px;
+    font-family: "Inter", sans-serif;
+    color: var(--pass);
+    font-weight: 600;
+  }
+  .kpi-delta.down { color: var(--fail); }
+  .kpi-delta.flat { color: var(--muted); }
+  .kpi-delta::before { content: "↑ "; }
+  .kpi-delta.down::before { content: "↓ "; }
+  .kpi-delta.flat::before { content: "→ "; }
+
+  /* ── Main grid ── */
+  .grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 28px;
+    padding: 36px 32px;
+  }
+  @media (max-width: 880px) {
+    .grid { grid-template-columns: 1fr; }
+    .kpi-row { grid-template-columns: repeat(2, 1fr); }
+    .kpi { border-right: 0; border-bottom: 1px solid var(--line-hair); }
+    .page-title { font-size: 36px; }
+  }
+
+  .panel {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+  .panel-head {
+    padding: 20px 24px 16px;
+    border-bottom: 1px solid var(--line-hair);
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .panel-title {
+    font-family: "Cormorant Garamond", serif;
+    font-weight: 600;
+    font-size: 22px;
+    color: var(--ink);
+    letter-spacing: 0.01em;
+  }
+  .panel-action {
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--teal-2);
+    text-decoration: none;
+    font-weight: 600;
+    border-bottom: 1px solid var(--gold);
+    padding-bottom: 1px;
+  }
+
+  /* Unit list */
+  .unit-list .row {
+    display: grid;
+    grid-template-columns: auto 1fr auto auto;
+    gap: 18px;
+    align-items: center;
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--line-hair);
+  }
+  .unit-list .row:last-child { border-bottom: 0; }
+  .unit-no {
+    font-family: "Cormorant Garamond", serif;
+    font-size: 28px;
+    font-weight: 500;
+    color: var(--ink);
+    line-height: 1;
+    letter-spacing: -0.01em;
+    min-width: 56px;
+  }
+  .unit-meta { min-width: 0; }
+  .unit-project {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+    line-height: 1.3;
+    margin-bottom: 4px;
+  }
+  .unit-sub {
+    font-size: 12px;
+    color: var(--ink-soft);
+    letter-spacing: 0.02em;
+  }
+  .unit-sub .dot { color: var(--gold); margin: 0 6px; }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    padding: 5px 10px;
+    border-radius: 2px;
+    border: 1px solid currentColor;
+    background: transparent;
+  }
+  .pill.pass { color: var(--pass); background: rgba(45,107,79,0.06); }
+  .pill.warn { color: var(--warn); background: rgba(180,120,23,0.06); }
+  .pill.fail { color: var(--fail); background: rgba(155,45,36,0.06); }
+  .pill.draft { color: var(--muted); background: rgba(138,150,148,0.08); }
+  .pill.signed { color: var(--teal); background: var(--gold-soft); border-color: var(--gold); }
+
+  .grade {
+    font-family: "Cormorant Garamond", serif;
+    font-weight: 600;
+    font-size: 28px;
+    color: var(--ink);
+    line-height: 1;
+    width: 44px;
+    height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--line);
+    border-radius: 2px;
+  }
+  .grade.A { color: var(--pass); border-color: rgba(45,107,79,0.3); background: rgba(45,107,79,0.04); }
+  .grade.B { color: var(--teal); border-color: rgba(15,78,73,0.25); background: var(--gold-soft); }
+  .grade.C { color: var(--warn); border-color: rgba(180,120,23,0.3); background: rgba(180,120,23,0.04); }
+  .grade.F { color: var(--fail); border-color: rgba(155,45,36,0.3); background: rgba(155,45,36,0.04); }
+
+  /* Activity */
+  .timeline { padding: 8px 0; }
+  .tl-item {
+    padding: 14px 24px;
+    border-bottom: 1px solid var(--line-hair);
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 14px;
+    align-items: flex-start;
+  }
+  .tl-item:last-child { border-bottom: 0; }
+  .tl-mark {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--gold);
+    margin-top: 7px;
+  }
+  .tl-mark.pass { background: var(--pass); }
+  .tl-mark.fail { background: var(--fail); }
+  .tl-mark.warn { background: var(--warn); }
+  .tl-text {
+    font-size: 13px;
+    color: var(--ink);
+    line-height: 1.45;
+  }
+  .tl-text .actor { font-weight: 600; }
+  .tl-time {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+    margin-top: 2px;
+  }
+
+  /* CTA primary */
+  .cta-primary {
+    background: var(--teal);
+    color: #fff;
+    padding: 12px 22px;
+    font-size: 11px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    font-weight: 700;
+    border: 0;
+    border-radius: 2px;
+    cursor: pointer;
+    font-family: "Inter", sans-serif;
+    transition: background .15s;
+  }
+  .cta-primary:hover { background: var(--ink); }
+
+  .quote {
+    padding: 24px;
+    background: var(--gold-soft);
+    border-left: 2px solid var(--gold);
+    margin: 0;
+    font-family: "Cormorant Garamond", serif;
+    font-size: 18px;
+    color: var(--teal);
+    line-height: 1.5;
+    font-style: italic;
+  }
+  .quote cite {
+    display: block;
+    font-family: "Inter", sans-serif;
+    font-size: 11px;
+    font-style: normal;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-top: 12px;
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wordmark">ANVINEST <sup>RETAIL · MANAGER</sup></div>
+  <nav class="breadcrumb">PROJECTS / KASEMTHANA RESIDENCE / <b>OVERVIEW</b></nav>
+</header>
+
+<section class="page-head">
+  <div class="page-eyebrow">EXECUTIVE OVERVIEW · MAY 2026</div>
+  <h1 class="page-title">Kasemthana Residence<br>Handover Inspection Report</h1>
+  <p class="page-sub">รายงานความคืบหน้าการตรวจรับ <span class="serif">ณ วันที่ 22 พฤษภาคม 2569</span> ครอบคลุม 48 ยูนิตของโครงการ Phase 2 — แสดงสรุปผล KPI, ยูนิตล่าสุด และความเคลื่อนไหวสำคัญในรอบ 24 ชั่วโมง</p>
+</section>
+
+<section class="kpi-row">
+  <div class="kpi">
+    <div class="kpi-label">Total Units</div>
+    <div class="kpi-value">48</div>
+    <div class="kpi-delta flat">เท่าเดิม · 7 วัน</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Inspected</div>
+    <div class="kpi-value">36<span class="unit">/48</span></div>
+    <div class="kpi-delta">+5 หน่วย · 24 ชม.</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Pending Sign-off</div>
+    <div class="kpi-value">8</div>
+    <div class="kpi-delta down">+2 · ค้างเกิน 48 ชม.</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Pass Rate</div>
+    <div class="kpi-value">87<span class="unit">%</span></div>
+    <div class="kpi-delta">+3% · WoW</div>
+  </div>
+</section>
+
+<main class="grid">
+  <section class="panel">
+    <div class="panel-head">
+      <div class="panel-title">Recently Signed Units</div>
+      <a class="panel-action" href="#">View All</a>
+    </div>
+    <div class="unit-list">
+      <div class="row">
+        <div class="unit-no">A-205</div>
+        <div class="unit-meta">
+          <div class="unit-project">Kasemthana Residence · Tower A</div>
+          <div class="unit-sub">ห้องชุด 2 ห้องนอน <span class="dot">◆</span> 68.5 ตร.ม. <span class="dot">◆</span> ลงนาม 22/05 14:30</div>
+        </div>
+        <span class="pill signed">SIGNED</span>
+        <span class="grade A">A</span>
+      </div>
+      <div class="row">
+        <div class="unit-no">A-208</div>
+        <div class="unit-meta">
+          <div class="unit-project">Kasemthana Residence · Tower A</div>
+          <div class="unit-sub">ห้องชุด 1 ห้องนอน <span class="dot">◆</span> 42.0 ตร.ม. <span class="dot">◆</span> ลงนาม 22/05 11:15</div>
+        </div>
+        <span class="pill signed">SIGNED</span>
+        <span class="grade A">A</span>
+      </div>
+      <div class="row">
+        <div class="unit-no">B-112</div>
+        <div class="unit-meta">
+          <div class="unit-project">Kasemthana Residence · Tower B</div>
+          <div class="unit-sub">ห้องชุด 2 ห้องนอน <span class="dot">◆</span> 65.0 ตร.ม. <span class="dot">◆</span> รอเซ็น Manager</div>
+        </div>
+        <span class="pill warn">PENDING</span>
+        <span class="grade B">B</span>
+      </div>
+      <div class="row">
+        <div class="unit-no">A-111</div>
+        <div class="unit-meta">
+          <div class="unit-project">Kasemthana Residence · Tower A</div>
+          <div class="unit-sub">ห้องชุด Studio <span class="dot">◆</span> 32.0 ตร.ม. <span class="dot">◆</span> มี Critical 1 รายการ</div>
+        </div>
+        <span class="pill fail">REWORK</span>
+        <span class="grade F">F</span>
+      </div>
+      <div class="row">
+        <div class="unit-no">B-301</div>
+        <div class="unit-meta">
+          <div class="unit-project">Kasemthana Residence · Tower B</div>
+          <div class="unit-sub">เพนต์เฮาส์ 3 ห้องนอน <span class="dot">◆</span> 145 ตร.ม. <span class="dot">◆</span> รอผู้เข้าตรวจ</div>
+        </div>
+        <span class="pill draft">DRAFT</span>
+        <span class="grade">—</span>
+      </div>
+    </div>
+  </section>
+
+  <aside style="display:flex;flex-direction:column;gap:20px">
+    <blockquote class="quote">
+      "ความเรียบของรายงานสะท้อนถึงความเข้มงวดของการตรวจ — แต่ละหน้าคือสัญญาว่าสิ่งที่ส่งมอบไม่มีข้อบกพร่อง"
+      <cite>— Anvinest Inspection Standard 3.1</cite>
+    </blockquote>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div class="panel-title">Activity · 24h</div>
+      </div>
+      <div class="timeline">
+        <div class="tl-item">
+          <div class="tl-mark pass"></div>
+          <div>
+            <div class="tl-text"><span class="actor">คุณสมชาย</span> ลงนาม Sign-off ยูนิต <b>A-205</b></div>
+            <div class="tl-time">14:30 · TODAY</div>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-mark warn"></div>
+          <div>
+            <div class="tl-text"><span class="actor">Manager</span> Force-Pass ยูนิต <b>B-118</b> — เหตุผล: รอวัสดุทดแทน</div>
+            <div class="tl-time">13:12 · TODAY</div>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-mark fail"></div>
+          <div>
+            <div class="tl-text">เปิด Defect ใหม่ <b>15 รายการ</b> ที่ยูนิต A-111</div>
+            <div class="tl-time">11:48 · TODAY</div>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-mark pass"></div>
+          <div>
+            <div class="tl-text"><span class="actor">คุณพรพิมล</span> ปิดงาน Defect <b>8 รายการ</b> รอบ 2</div>
+            <div class="tl-time">เมื่อวาน · 17:22</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <button class="cta-primary">Begin New Inspection</button>
+  </aside>
+</main>
+
+</body>
+</html>

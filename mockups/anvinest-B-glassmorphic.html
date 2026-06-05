@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Anvinest · Direction B — Glassmorphic Modern</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --teal:        #176A61;
+    --teal-deep:   #0F4E49;
+    --teal-soft:   #5CA89E;
+    --mint:        #E6F1EF;
+    --cream:       #FBF6EC;
+    --gold:        #C49B5C;
+    --ink:         #0F1E1B;
+    --ink-soft:    #4A5856;
+    --muted:       #8A9694;
+    --line:        rgba(15, 78, 73, 0.10);
+    --line-hair:   rgba(15, 78, 73, 0.05);
+    --pass:        #16A34A;
+    --warn:        #D97706;
+    --fail:        #DC2626;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Inter", "Sarabun", system-ui, sans-serif;
+    background:
+      radial-gradient(at 12% 0%, rgba(92, 168, 158, 0.18) 0px, transparent 50%),
+      radial-gradient(at 92% 8%, rgba(196, 155, 92, 0.15) 0px, transparent 45%),
+      linear-gradient(180deg, #F0F7F5 0%, #FFFFFF 60%, #FBF6EC 100%);
+    background-attachment: fixed;
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+  .tight { font-family: "Inter Tight", "Inter", sans-serif; }
+  .mono  { font-family: ui-monospace, "JetBrains Mono", monospace; font-variant-numeric: tabular-nums; }
+
+  /* ── Glass card primitive ── */
+  .glass {
+    background: rgba(255, 255, 255, 0.62);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.65);
+    border-radius: 18px;
+    box-shadow:
+      0 1px 0 0 rgba(255,255,255,0.85) inset,
+      0 10px 30px -8px rgba(15, 78, 73, 0.12),
+      0 2px 8px -2px rgba(15, 78, 73, 0.06);
+  }
+
+  /* ── Top nav ── */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    margin: 18px 22px 0;
+    padding: 12px 18px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.75);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    box-shadow:
+      0 1px 0 rgba(255,255,255,0.9) inset,
+      0 4px 18px -4px rgba(15, 78, 73, 0.10);
+  }
+  .logo-pill {
+    width: 36px; height: 36px;
+    border-radius: 11px;
+    background: linear-gradient(160deg, var(--teal) 0%, var(--teal-deep) 100%);
+    display: flex; align-items: center; justify-content: center;
+    color: #fff;
+    font-family: "Inter Tight", sans-serif;
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: 0.12em;
+    box-shadow:
+      0 1px 0 rgba(255,255,255,0.25) inset,
+      0 6px 14px -4px rgba(15, 78, 73, 0.35);
+  }
+  .brand-text { display: flex; flex-direction: column; line-height: 1.1; }
+  .brand-name {
+    font-family: "Inter Tight", sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.20em;
+    color: var(--teal-deep);
+    text-transform: uppercase;
+  }
+  .brand-sub {
+    font-size: 10px;
+    letter-spacing: 0.10em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-top: 2px;
+    font-weight: 500;
+  }
+  .navsep { flex: 1; }
+  .nav-chip {
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.6);
+    border: 1px solid rgba(15, 78, 73, 0.10);
+    font-size: 12px;
+    color: var(--ink-soft);
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .nav-chip:hover, .nav-chip.active {
+    background: var(--teal-deep);
+    color: #fff;
+    border-color: var(--teal-deep);
+  }
+  .avatar {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--gold) 0%, #C77D3B 100%);
+    color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700;
+    box-shadow: 0 4px 10px -2px rgba(196, 155, 92, 0.40);
+  }
+
+  /* ── Page hero ── */
+  .hero {
+    padding: 36px 32px 24px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 24px;
+    align-items: end;
+  }
+  .hero-eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--teal);
+    font-weight: 700;
+    margin-bottom: 10px;
+  }
+  .hero-title {
+    font-family: "Inter Tight", sans-serif;
+    font-weight: 700;
+    font-size: 36px;
+    line-height: 1.05;
+    color: var(--ink);
+    letter-spacing: -0.025em;
+    margin: 0;
+  }
+  .hero-title .accent {
+    background: linear-gradient(120deg, var(--teal) 0%, var(--teal-soft) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .hero-actions { display: flex; gap: 10px; }
+  .btn {
+    border: 0;
+    border-radius: 12px;
+    padding: 11px 18px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    cursor: pointer;
+    transition: transform .15s, box-shadow .15s;
+  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn-primary {
+    background: linear-gradient(160deg, var(--teal) 0%, var(--teal-deep) 100%);
+    color: #fff;
+    box-shadow:
+      0 1px 0 rgba(255,255,255,0.18) inset,
+      0 8px 18px -4px rgba(15, 78, 73, 0.40);
+  }
+  .btn-ghost {
+    background: rgba(255,255,255,0.55);
+    color: var(--teal-deep);
+    border: 1px solid rgba(15,78,73,0.12);
+  }
+
+  /* ── KPI cards ── */
+  .kpis {
+    padding: 0 32px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .kpi {
+    padding: 20px 18px;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.62);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.65);
+    box-shadow:
+      0 1px 0 rgba(255,255,255,0.85) inset,
+      0 10px 30px -8px rgba(15, 78, 73, 0.12);
+    position: relative;
+    overflow: hidden;
+  }
+  .kpi::after {
+    content: "";
+    position: absolute;
+    inset: auto -20% -40% auto;
+    width: 140px; height: 140px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(92, 168, 158, 0.20) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .kpi.warn::after { background: radial-gradient(circle, rgba(217, 119, 6, 0.18) 0%, transparent 70%); }
+  .kpi.pass::after { background: radial-gradient(circle, rgba(22, 163, 74, 0.18) 0%, transparent 70%); }
+
+  .kpi-icon {
+    width: 38px; height: 38px;
+    border-radius: 11px;
+    background: linear-gradient(160deg, rgba(23, 106, 97, 0.12) 0%, rgba(23, 106, 97, 0.06) 100%);
+    border: 1px solid rgba(23, 106, 97, 0.15);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+    color: var(--teal-deep);
+    margin-bottom: 14px;
+  }
+  .kpi.warn .kpi-icon { background: linear-gradient(160deg, rgba(217, 119, 6, 0.14) 0%, rgba(217, 119, 6, 0.06) 100%); color: var(--warn); border-color: rgba(217, 119, 6, 0.20); }
+  .kpi.pass .kpi-icon { background: linear-gradient(160deg, rgba(22, 163, 74, 0.14) 0%, rgba(22, 163, 74, 0.06) 100%); color: var(--pass); border-color: rgba(22, 163, 74, 0.20); }
+
+  .kpi-label {
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    margin-bottom: 6px;
+  }
+  .kpi-value {
+    font-family: "Inter Tight", sans-serif;
+    font-weight: 700;
+    font-size: 34px;
+    line-height: 1;
+    color: var(--ink);
+    letter-spacing: -0.02em;
+  }
+  .kpi-value .unit { font-size: 16px; color: var(--muted); font-weight: 500; margin-left: 2px; }
+  .kpi-delta {
+    margin-top: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--pass);
+    display: flex; align-items: center; gap: 4px;
+  }
+  .kpi-delta.down { color: var(--fail); }
+  .kpi-delta.flat { color: var(--muted); }
+  .spark {
+    height: 28px;
+    background:
+      linear-gradient(180deg, rgba(23, 106, 97, 0.18) 0%, transparent 100%);
+    margin-top: 10px;
+    border-radius: 6px;
+    position: relative;
+    overflow: hidden;
+  }
+  .spark::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 28' preserveAspectRatio='none'><polyline points='0,22 12,18 24,20 36,14 48,16 60,9 72,11 84,6 100,4' fill='none' stroke='%23176A61' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>") no-repeat;
+    background-size: 100% 100%;
+  }
+
+  /* ── Main grid ── */
+  .grid {
+    display: grid;
+    grid-template-columns: 1.6fr 1fr;
+    gap: 16px;
+    padding: 0 32px 32px;
+  }
+  @media (max-width: 880px) {
+    .grid { grid-template-columns: 1fr; }
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+    .hero { grid-template-columns: 1fr; }
+    .hero-title { font-size: 28px; }
+  }
+
+  .panel {
+    padding: 22px;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.62);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.65);
+    box-shadow:
+      0 1px 0 rgba(255,255,255,0.85) inset,
+      0 10px 30px -8px rgba(15, 78, 73, 0.12);
+  }
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .panel-title {
+    font-family: "Inter Tight", sans-serif;
+    font-weight: 700;
+    font-size: 17px;
+    color: var(--ink);
+    letter-spacing: -0.01em;
+  }
+  .panel-action {
+    font-size: 12px;
+    color: var(--teal);
+    text-decoration: none;
+    font-weight: 600;
+  }
+
+  /* Unit card */
+  .unit-card {
+    padding: 14px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.45);
+    border: 1px solid rgba(15, 78, 73, 0.08);
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 10px;
+    transition: all .15s;
+    cursor: pointer;
+  }
+  .unit-card:hover {
+    background: rgba(255, 255, 255, 0.75);
+    border-color: var(--teal);
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px -6px rgba(15, 78, 73, 0.12);
+  }
+  .unit-card:last-child { margin-bottom: 0; }
+  .unit-avatar {
+    width: 44px; height: 44px;
+    border-radius: 12px;
+    background: linear-gradient(160deg, rgba(23,106,97,0.15) 0%, rgba(15,78,73,0.08) 100%);
+    border: 1px solid rgba(15,78,73,0.12);
+    color: var(--teal-deep);
+    font-family: "Inter Tight", sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    display: flex; align-items: center; justify-content: center;
+    letter-spacing: 0.05em;
+  }
+  .unit-info { min-width: 0; }
+  .unit-name {
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--ink);
+    margin-bottom: 3px;
+  }
+  .unit-sub {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+  .pill.pass   { background: rgba(22, 163, 74, 0.12); color: #15803D; }
+  .pill.warn   { background: rgba(217, 119, 6, 0.13); color: #B45309; }
+  .pill.fail   { background: rgba(220, 38, 38, 0.12); color: #B91C1C; }
+  .pill.draft  { background: rgba(138, 150, 148, 0.15); color: var(--ink-soft); }
+  .pill.signed { background: linear-gradient(135deg, var(--teal) 0%, var(--teal-deep) 100%); color: #fff; }
+
+  /* Activity ticker */
+  .tick {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 12px;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid rgba(15,78,73,0.08);
+  }
+  .tick:last-child { border-bottom: 0; }
+  .tick-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--teal);
+    box-shadow: 0 0 0 4px rgba(23, 106, 97, 0.15);
+  }
+  .tick-dot.pass { background: var(--pass); box-shadow: 0 0 0 4px rgba(22,163,74,0.15); }
+  .tick-dot.warn { background: var(--warn); box-shadow: 0 0 0 4px rgba(217,119,6,0.15); }
+  .tick-dot.fail { background: var(--fail); box-shadow: 0 0 0 4px rgba(220,38,38,0.15); }
+  .tick-text { font-size: 13px; color: var(--ink); line-height: 1.4; }
+  .tick-text b { color: var(--teal-deep); }
+  .tick-time { font-size: 11px; color: var(--muted); font-weight: 500; white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="logo-pill">AN</div>
+  <div class="brand-text">
+    <span class="brand-name">ANVINEST</span>
+    <span class="brand-sub">RETAIL INSPECTION</span>
+  </div>
+  <div class="navsep"></div>
+  <button class="nav-chip active">Dashboard</button>
+  <button class="nav-chip">Units</button>
+  <button class="nav-chip">Defects</button>
+  <button class="nav-chip">Reports</button>
+  <div class="avatar">ส</div>
+</header>
+
+<section class="hero">
+  <div>
+    <div class="hero-eyebrow">DASHBOARD · 22 พฤษภาคม 2569</div>
+    <h1 class="hero-title">สวัสดี <span class="accent">คุณสมชาย</span>, <br>วันนี้คิว 8 ห้องรอเซ็น</h1>
+  </div>
+  <div class="hero-actions">
+    <button class="btn btn-ghost">📤 ส่งออก Excel</button>
+    <button class="btn btn-primary">＋ เริ่มตรวจห้องใหม่</button>
+  </div>
+</section>
+
+<section class="kpis">
+  <div class="kpi">
+    <div class="kpi-icon">🏠</div>
+    <div class="kpi-label">ห้องทั้งหมด</div>
+    <div class="kpi-value">48</div>
+    <div class="kpi-delta flat">เท่าเดิม · 7 วัน</div>
+    <div class="spark"></div>
+  </div>
+  <div class="kpi pass">
+    <div class="kpi-icon">✓</div>
+    <div class="kpi-label">ตรวจแล้ว</div>
+    <div class="kpi-value">36<span class="unit">/48</span></div>
+    <div class="kpi-delta">↑ +5 · 24 ชม.</div>
+    <div class="spark"></div>
+  </div>
+  <div class="kpi warn">
+    <div class="kpi-icon">⏳</div>
+    <div class="kpi-label">รอเซ็น Sign-off</div>
+    <div class="kpi-value">8</div>
+    <div class="kpi-delta down">↑ +2 ค้างเกิน 48 ชม.</div>
+    <div class="spark"></div>
+  </div>
+  <div class="kpi pass">
+    <div class="kpi-icon">📊</div>
+    <div class="kpi-label">Pass Rate</div>
+    <div class="kpi-value">87<span class="unit">%</span></div>
+    <div class="kpi-delta">↑ +3% สัปดาห์นี้</div>
+    <div class="spark"></div>
+  </div>
+</section>
+
+<main class="grid">
+  <section class="panel">
+    <div class="panel-head">
+      <div class="panel-title">ห้องล่าสุด</div>
+      <a class="panel-action" href="#">ดูทั้งหมด →</a>
+    </div>
+    <div class="unit-card">
+      <div class="unit-avatar">A205</div>
+      <div class="unit-info">
+        <div class="unit-name">Kasemthana Tower A — A-205</div>
+        <div class="unit-sub">2 ห้องนอน · 68.5 ตร.ม. · ลงนามแล้ว 14:30</div>
+      </div>
+      <span class="pill signed">เซ็นแล้ว</span>
+    </div>
+    <div class="unit-card">
+      <div class="unit-avatar">A208</div>
+      <div class="unit-info">
+        <div class="unit-name">Kasemthana Tower A — A-208</div>
+        <div class="unit-sub">1 ห้องนอน · 42 ตร.ม. · ลงนามแล้ว 11:15</div>
+      </div>
+      <span class="pill pass">ผ่าน</span>
+    </div>
+    <div class="unit-card">
+      <div class="unit-avatar">B112</div>
+      <div class="unit-info">
+        <div class="unit-name">Kasemthana Tower B — B-112</div>
+        <div class="unit-sub">2 ห้องนอน · 65 ตร.ม. · รอเซ็น Manager</div>
+      </div>
+      <span class="pill warn">รอเซ็น</span>
+    </div>
+    <div class="unit-card">
+      <div class="unit-avatar">A111</div>
+      <div class="unit-info">
+        <div class="unit-name">Kasemthana Tower A — A-111</div>
+        <div class="unit-sub">Studio · 32 ตร.ม. · Critical 1 รายการ</div>
+      </div>
+      <span class="pill fail">ทำใหม่</span>
+    </div>
+    <div class="unit-card">
+      <div class="unit-avatar">B301</div>
+      <div class="unit-info">
+        <div class="unit-name">Kasemthana Tower B — B-301 Penthouse</div>
+        <div class="unit-sub">3 ห้องนอน · 145 ตร.ม. · ยังไม่ได้ตรวจ</div>
+      </div>
+      <span class="pill draft">Draft</span>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <div class="panel-head">
+      <div class="panel-title">Activity Feed</div>
+      <a class="panel-action" href="#">ดู Log</a>
+    </div>
+    <div class="tick">
+      <span class="tick-dot pass"></span>
+      <div class="tick-text"><b>คุณสมชาย</b> ลงนาม Sign-off ห้อง A-205</div>
+      <span class="tick-time">14:30</span>
+    </div>
+    <div class="tick">
+      <span class="tick-dot warn"></span>
+      <div class="tick-text"><b>Manager</b> Force-Pass ห้อง B-118</div>
+      <span class="tick-time">13:12</span>
+    </div>
+    <div class="tick">
+      <span class="tick-dot fail"></span>
+      <div class="tick-text">เปิด Defect 15 รายการ ห้อง A-111</div>
+      <span class="tick-time">11:48</span>
+    </div>
+    <div class="tick">
+      <span class="tick-dot pass"></span>
+      <div class="tick-text"><b>คุณพรพิมล</b> ปิดงาน Defect 8 รายการ</div>
+      <span class="tick-time">เมื่อวาน</span>
+    </div>
+    <div class="tick">
+      <span class="tick-dot"></span>
+      <div class="tick-text">รอบ 2 เริ่ม ห้อง B-225, B-227</div>
+      <span class="tick-time">เมื่อวาน</span>
+    </div>
+  </aside>
+</main>
+
+</body>
+</html>

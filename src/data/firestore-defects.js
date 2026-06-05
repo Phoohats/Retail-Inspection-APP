@@ -42,6 +42,22 @@ async function createDefectFromItem(inspection, item, opts = {}) {
     err.code = 'missing-org';
     throw err;
   }
+  // Phase 2B(c) — embed each visible sub-defect point (instance) so the punch
+  // list (defects.html) can render per-instance rows + their plan pins WITHOUT
+  // multiplying defect docs (dashboard counts stay per-item). subPoint.instId is
+  // the instance .id the plan pin was saved under (savePlanPin uses inst.id).
+  const _vis = (typeof visibleInstances === 'function')
+    ? visibleInstances(item.instances || [])
+    : (item.instances || []).filter(function (x) { return x && !x.deletedAt; });
+  const subPoints = _vis.map(function (inst) {
+    return {
+      instId: inst.id || '',
+      note: inst.note || '',
+      severity: inst.severity || '',
+      photos: inst.photos || []
+    };
+  });
+
   const data = {
     id,
     organizationId: orgId,
@@ -60,6 +76,7 @@ async function createDefectFromItem(inspection, item, opts = {}) {
     dueDate: '',
     fixNotes: '',
     photos: item.photos || [],
+    subPoints: subPoints,   // per-instance location detail (see above)
     isArchived: false,
     createdBy: _currentUid(),
     updatedBy: _currentUid(),
@@ -183,6 +200,12 @@ async function carryForwardOpenDefects(prevInspId, newInspId, newRound, prevDefe
       dueDate: prev.dueDate || '',
       fixNotes: prev.fixNotes || '',
       photos: [],                       // empty per locked decision #5
+      // Phase 2B(c) — carry the open defect's sub-locations forward (instId +
+      // note keep the punch-list pins visible across rounds; photos emptied to
+      // match the item-level photos:[] decision — inspector re-documents).
+      subPoints: (prev.subPoints || []).map(function (sp) {
+        return { instId: sp.instId || '', note: sp.note || '', severity: sp.severity || '', photos: [] };
+      }),
       previousDefectId: prev.id,
       isArchived: false,
       createdBy: _currentUid(),

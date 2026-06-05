@@ -1,0 +1,843 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Anvinest · Units — Powered by PiChang</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="pichang-shared.css">
+<style>
+  body { padding-bottom: 80px; }
+
+  /* ── Page hero ─────────────────────────────────────────────── */
+  .page-head {
+    padding: 36px 32px 24px;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, var(--bone) 0%, var(--paper) 100%);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 24px;
+    align-items: end;
+  }
+  .page-eyebrow {
+    font-size: 10px;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    color: var(--gold);
+    font-weight: 700;
+    margin-bottom: 12px;
+  }
+  .page-title {
+    font-family: "Cormorant Garamond", serif;
+    font-weight: 500;
+    font-size: 38px;
+    line-height: 1.05;
+    color: var(--ink);
+    letter-spacing: -0.01em;
+    margin: 0;
+  }
+  .page-actions { display: flex; gap: 10px; }
+
+  /* ── KPI mini strip ────────────────────────────────────────── */
+  .kpi-mini {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+  }
+  .kpi-mini > div {
+    padding: 20px 24px;
+    border-right: 1px solid var(--line-hair);
+  }
+  .kpi-mini > div:last-child { border-right: 0; }
+  .kpi-mini .l {
+    font-size: 10px;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .kpi-mini .v {
+    font-family: "Cormorant Garamond", serif;
+    font-weight: 500;
+    font-size: 34px;
+    line-height: 1;
+    color: var(--ink);
+    letter-spacing: -0.02em;
+  }
+  .kpi-mini .v .u {
+    font-size: 13px;
+    color: var(--muted);
+    font-family: "Inter", sans-serif;
+  }
+
+  /* ── Filter strip ──────────────────────────────────────────── */
+  .filter-strip {
+    background: var(--paper);
+    border-bottom: 1px solid var(--line-hair);
+    padding: 14px 32px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .filter-strip .label {
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 700;
+    margin-right: 4px;
+  }
+  .chip {
+    padding: 7px 12px;
+    border-radius: 999px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-soft);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all .12s;
+  }
+  .chip:hover { border-color: var(--teal); color: var(--teal); }
+  .chip.active {
+    background: var(--teal);
+    border-color: var(--teal);
+    color: #fff;
+  }
+  .chip .count {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px;
+    background: rgba(0,0,0,0.10);
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-weight: 700;
+  }
+  .chip.active .count {
+    background: rgba(255,255,255,0.22);
+    color: #fff;
+  }
+  .filter-strip .sep {
+    width: 1px;
+    height: 22px;
+    background: var(--line);
+    margin: 0 6px;
+  }
+  .search {
+    margin-left: auto;
+    height: 32px;
+    padding: 0 12px 0 32px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--paper);
+    font-family: inherit;
+    font-size: 13px;
+    width: 240px;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%238A9694' stroke-width='2'><circle cx='11' cy='11' r='7'/><path d='M21 21l-4.35-4.35'/></svg>");
+    background-repeat: no-repeat;
+    background-position: 10px center;
+  }
+  .search:focus { outline: 2px solid var(--teal); border-color: var(--teal); }
+
+  /* ── Table toolbar ─────────────────────────────────────────── */
+  .toolbar {
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+    padding: 12px 32px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .toolbar .count-text {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 0.02em;
+  }
+  .toolbar .count-text b { color: var(--ink); font-weight: 600; }
+  .toolbar-sp { flex: 1; }
+  .seg {
+    display: flex;
+    gap: 0;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow: hidden;
+    height: 30px;
+  }
+  .seg button {
+    border: 0;
+    background: var(--paper);
+    padding: 0 12px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-soft);
+    cursor: pointer;
+    border-right: 1px solid var(--line);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    letter-spacing: 0.02em;
+  }
+  .seg button:last-child { border-right: 0; }
+  .seg button:hover { background: var(--bone); color: var(--ink); }
+  .seg button.active {
+    background: var(--ink);
+    color: #fff;
+  }
+  .seg .ico { font-family: monospace; font-size: 14px; line-height: 1; }
+
+  /* ── Table ─────────────────────────────────────────────────── */
+  .table-wrap {
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+  }
+  table.units-list {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  table.units-list thead {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--bone);
+    box-shadow: 0 1px 0 var(--line);
+  }
+  table.units-list thead th {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-align: left;
+    padding: 12px 16px;
+    background: var(--bone);
+    font-weight: 600;
+    border-bottom: 1px solid var(--line);
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+  table.units-list thead th.num { text-align: right; }
+  table.units-list thead th:hover { color: var(--ink); }
+  table.units-list thead th .sort {
+    display: inline-block;
+    margin-left: 4px;
+    color: var(--gold);
+    font-size: 9px;
+    opacity: 0;
+    transition: opacity .12s;
+  }
+  table.units-list thead th:hover .sort,
+  table.units-list thead th.sorted .sort { opacity: 1; }
+  table.units-list thead th.sorted { color: var(--teal); }
+
+  /* Sticky checkbox column */
+  table.units-list .col-check {
+    width: 38px;
+    padding: 0 0 0 18px;
+  }
+  table.units-list .col-check input {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--teal);
+    cursor: pointer;
+  }
+
+  table.units-list tbody td {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line-hair);
+    vertical-align: middle;
+    position: relative;
+  }
+  /* Status left-border accent */
+  table.units-list tbody tr {
+    transition: background .12s;
+  }
+  table.units-list tbody tr:hover td { background: var(--teal-tint); cursor: pointer; }
+  table.units-list tbody tr.selected td { background: var(--gold-soft); }
+  table.units-list tbody tr.selected td:first-of-type::before { background: var(--gold); }
+  table.units-list tbody td:first-of-type {
+    border-left: 3px solid transparent;
+  }
+  table.units-list tbody tr.signed td:first-of-type { border-left-color: var(--gold); }
+  table.units-list tbody tr.pass   td:first-of-type { border-left-color: var(--pass); }
+  table.units-list tbody tr.warn   td:first-of-type { border-left-color: var(--warn); }
+  table.units-list tbody tr.fail   td:first-of-type { border-left-color: var(--fail); }
+  table.units-list tbody tr.draft  td:first-of-type { border-left-color: var(--muted); }
+
+  /* Density variants */
+  body.compact table.units-list tbody td { padding: 8px 16px; }
+  body.compact .unit-name { font-size: 13px; }
+  body.compact .unit-meta { display: none; }
+  body.comfort table.units-list tbody td { padding: 20px 16px; }
+
+  /* Cell content */
+  .unit-code {
+    font-family: "JetBrains Mono", monospace;
+    font-weight: 700;
+    color: var(--teal);
+    font-size: 13px;
+    letter-spacing: 0.02em;
+  }
+  .unit-name {
+    font-weight: 600;
+    color: var(--ink);
+    font-size: 14px;
+    margin-bottom: 2px;
+  }
+  .unit-meta {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.02em;
+  }
+  td.num {
+    text-align: right;
+    font-family: "JetBrains Mono", monospace;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    font-weight: 500;
+  }
+  td.num.muted { color: var(--muted); }
+  td.num.warn { color: var(--warn); font-weight: 600; }
+  td.num.fail { color: var(--fail); font-weight: 600; }
+
+  .age {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .age.stale { color: var(--fail); font-weight: 600; }
+
+  .open-arrow {
+    color: var(--line);
+    font-size: 16px;
+    width: 24px;
+    text-align: center;
+    opacity: 0;
+    transition: opacity .12s;
+  }
+  table.units-list tbody tr:hover .open-arrow {
+    opacity: 1;
+    color: var(--teal);
+  }
+
+  /* ── Bulk action bar (floats up when selected) ─────────────── */
+  .bulk-bar {
+    position: fixed;
+    bottom: 90px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--ink);
+    color: #fff;
+    padding: 12px 18px 12px 22px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    box-shadow: 0 12px 36px -8px rgba(15, 78, 73, 0.40);
+    z-index: 90;
+  }
+  .bulk-bar .bb-count {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12px;
+    letter-spacing: 0.04em;
+  }
+  .bulk-bar .bb-count b {
+    font-family: "Cormorant Garamond", serif;
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--gold);
+    margin-right: 4px;
+  }
+  .bulk-bar .bb-sep {
+    width: 1px;
+    height: 18px;
+    background: rgba(255,255,255,0.20);
+  }
+  .bulk-bar button {
+    background: transparent;
+    border: 1px solid rgba(255,255,255,0.18);
+    color: #fff;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    transition: all .12s;
+  }
+  .bulk-bar button:hover { background: rgba(255,255,255,0.10); border-color: rgba(255,255,255,0.40); }
+  .bulk-bar .bb-primary {
+    background: var(--gold);
+    border-color: var(--gold);
+    color: #fff;
+    font-weight: 700;
+  }
+  .bulk-bar .bb-primary:hover { filter: brightness(1.08); border-color: var(--gold); }
+  .bulk-bar .bb-cancel {
+    background: transparent;
+    border: 0;
+    opacity: 0.6;
+    padding: 6px 8px;
+  }
+  .bulk-bar .bb-cancel:hover { opacity: 1; }
+
+  /* ── Pagination ────────────────────────────────────────────── */
+  .pagination {
+    padding: 18px 32px;
+    background: var(--paper);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .pagination .count-text {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .pagination .count-text b { color: var(--ink); font-weight: 600; }
+  .pg-sp { flex: 1; }
+  .pg-btn {
+    height: 30px;
+    min-width: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    background: var(--paper);
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-soft);
+    cursor: pointer;
+  }
+  .pg-btn:hover { border-color: var(--teal); color: var(--teal); }
+  .pg-btn.active {
+    background: var(--teal);
+    border-color: var(--teal);
+    color: #fff;
+  }
+  .pg-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .pg-perpage {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .pg-perpage select {
+    border: 1px solid var(--line);
+    background: var(--paper);
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-family: inherit;
+    font-size: 12px;
+    color: var(--ink);
+    margin-left: 4px;
+  }
+
+  /* Hide pagenav slightly to make room for bulk bar */
+  .pagenav { bottom: 20px; }
+
+  @media (max-width: 880px) {
+    .filter-strip { padding: 12px 16px; }
+    .search { width: 100%; margin-left: 0; }
+    .toolbar { padding: 12px 16px; flex-wrap: wrap; }
+    table.units-list thead th,
+    table.units-list tbody td { padding: 10px 12px; }
+    .col-hide-mobile { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wordmark">
+    <span class="word-name">Anvinest</span>
+    <span class="word-sub"><span class="word-by">RETAIL · INSPECTOR</span></span>
+  </div>
+  <nav class="breadcrumb">PROJECTS / KASEMTHANA RESIDENCE / <b>UNITS</b></nav>
+  <div class="sp"></div>
+  <div class="topbar-meta">22 พ.ค. · 14:42 <span class="acct">ส</span></div>
+</header>
+
+<section class="page-head">
+  <div>
+    <div class="page-eyebrow">UNIT INVENTORY · 142 UNITS</div>
+    <h1 class="page-title">Kasemthana Residence — Units</h1>
+  </div>
+  <div class="page-actions">
+    <button class="btn"><span class="icon">⤓</span> Import CSV</button>
+    <button class="btn btn-primary"><span class="icon">＋</span> เพิ่มห้อง</button>
+  </div>
+</section>
+
+<section class="kpi-mini">
+  <div><div class="l">Total Units</div><div class="v">142</div></div>
+  <div><div class="l">Inspected</div><div class="v">98<span class="u">/142</span></div></div>
+  <div><div class="l">Pending Sign</div><div class="v">14</div></div>
+  <div><div class="l">Pass Rate</div><div class="v">87<span class="u">%</span></div></div>
+</section>
+
+<section class="filter-strip">
+  <span class="label">FILTER</span>
+  <button class="chip active">ทั้งหมด <span class="count">142</span></button>
+  <button class="chip">Draft <span class="count">28</span></button>
+  <button class="chip">Inspecting <span class="count">16</span></button>
+  <button class="chip">Pending <span class="count">14</span></button>
+  <button class="chip">Signed <span class="count">68</span></button>
+  <button class="chip">Rework <span class="count">16</span></button>
+  <div class="sep"></div>
+  <span class="label">TOWER</span>
+  <button class="chip">A <span class="count">72</span></button>
+  <button class="chip">B <span class="count">70</span></button>
+  <input class="search" placeholder="ค้นหา A-205, Tower B floor 3..." />
+</section>
+
+<section class="toolbar">
+  <span class="count-text"><b>2</b> ห้องถูกเลือก · จากทั้งหมด <b>142</b></span>
+  <div class="toolbar-sp"></div>
+  <div class="seg">
+    <button title="Compact density">≡</button>
+    <button class="active" title="Default density">≡≡</button>
+    <button title="Comfort density">≡≡≡</button>
+  </div>
+  <div class="seg">
+    <button class="active"><span class="ico">≡</span> List</button>
+    <button><span class="ico">⊞</span> Grid</button>
+  </div>
+</section>
+
+<div class="table-wrap">
+  <table class="units-list">
+    <thead>
+      <tr>
+        <th class="col-check"><input type="checkbox" /></th>
+        <th class="sorted">Unit <span class="sort">▲</span></th>
+        <th>Project / Type</th>
+        <th class="num">Area <span class="sort">↕</span></th>
+        <th>Status</th>
+        <th class="num">Pass% <span class="sort">↕</span></th>
+        <th class="num">Defects <span class="sort">↕</span></th>
+        <th class="col-hide-mobile">Last Activity <span class="sort">↕</span></th>
+        <th style="width:32px"></th>
+      </tr>
+    </thead>
+    <tbody>
+
+      <tr class="signed selected">
+        <td class="col-check"><input type="checkbox" checked /></td>
+        <td><span class="unit-code">A-205</span></td>
+        <td><div class="unit-name">Tower A · 2 ห้องนอน</div><div class="unit-meta">floor 2</div></td>
+        <td class="num">68.5 m²</td>
+        <td><span class="pill signed">Signed</span></td>
+        <td class="num">96%</td>
+        <td class="num">2</td>
+        <td class="col-hide-mobile"><div class="age">22/05 14:30</div><div class="unit-meta">คุณสมชาย</div></td>
+        <td><span class="open-arrow">→</span></td>
+      </tr>
+
+      <tr class="pass">
+        <td class="col-check"><input type="checkbox" /></td>
+        <td><span class="unit-code">A-208</span></td>
+        <td><div class="unit-name">Tower A · 1 ห้องนอน</div><div class="unit-meta">floor 2</div></td>
+        <td class="num">42.0 m²</td>
+        <td><span class="pill pass">Pass</span></td>
+        <td class="num">100%</td>
+        <td class="num muted">0</td>
+        <td class="col-hide-mobile"><div class="age">22/05 11:15</div><div class="unit-meta">คุณสมชาย</div></td>
+        <td><span class="open-arrow">→</span></td>
+      </tr>
+
+      <tr class="warn">
+        <td class="col-check"><input type="checkbox" /></td>
+        <td><span class="unit-code">B-112</span></td>
+        <td><div class="unit-name">Tower B · 2 ห้องนอน</div><div class="unit-meta">floor 1</div></td>
+        <td class="num">65.0 m²</td>
+        <td><span class="pill warn">Pending Sign</span></td>
+        <td class="num">88%</td>
+        <td class="num">5</td>
+        <td class="col-hide-mobile"><div class="age">22/05 09:48</div><div class="unit-meta">waiting manager</div></td>
+        <td><span class="open-arrow">→</span></td>
+      </tr>
+
+      <tr class="fail selected">
+        <td class="col-check"><input type="checkbox" checked /></td>
+        <td><span class="unit-code">A-111</span></td>
+        <td><div class="unit-name">Tower A · Studio</div><div class="unit-meta">floor 1</div></td>
+        <td class="num">32.0 m²</td>
+        <td><span class="pill fail">Rework</span></td>
+        <td class="num">62%</td>
+        <td class="num fail">15</td>
+        <td class="col-hide-mobile"><div class="age stale">21/05</div><div class="unit-meta">1 critical</div></td>
+        <td><span class="open-arrow">→</span></td>
+      </tr>
+
+      <tr class="warn">
+        <td class="col-check"><input type="checkbox" /></td>
+        <td><span class="unit-code">A-302</span></td>
+        <td><div class="unit-name">Tower A · 1 ห้องนอน</div><div class="unit-meta">floor 3</div></td>
+        <td class="num">44.0 m²</td>
+        <td><span class="pill warn">Round 2</span></td>
+        <td class="num">78%</td>
+        <td class="num warn">4</td>
+        <td class="col-hide-mobile"><div class="age">22/05 08:20</div><div class="unit-meta">in progress</div></td>
+        <td><span class="open-arrow">→</span></td>
+      </tr>
+
+      <tr class="warn">
+        <td class="col-check"><input type="checkbox" /></td>
+        <td><span class="unit-code">B-225</span></td>
+        <td><div class="unit-name">Tower B · 2 ห้องนอน</div><div class="unit-meta">floor 2</div></td>
+        <td class="num">66.0 m²</td>
+        <td><span class="pill warn">Round 2</span></td>
+        <td class="num">71%</td>
+        <td class="num">8</td>
+        <td class="col-hide-mobile"><div class="age">22/05 09:05</div><div class="unit-meta">starting</div></td>
+        <td><span class="open-arrow">→</span></td>
+      </tr>
+
+      <tr class="draft">
+        <td class="col-check"><input type="checkbox" /></td>
+        <td><span class="unit-code">B-227</span></td>
+        <td><div class="unit-name">Tower B · 2 ห้องนอน</div><div class="unit-meta">floor 2</div></td>
+        <td class="num">66.0 m²</td>
+        <td><span class="pill draft">Draft</span></td>
+        <td class="num muted">—</td>
+        <td class="num muted">—</td>
+        <td class="col-hide-mobile"><div class="age">—</div></td>
+        <td><span class="open-arrow">→</span></td>
+      </tr>
+
+      <tr class="draft">
+        <td class="col-check"><input type="checkbox" /></td>
+        <td><span class="unit-code">B-301</span></td>
+        <td><div class="unit-name">Tower B · Penthouse 3BR</div><div class="unit-meta">floor 3 · corner</div></td>
+        <td class="num">145.0 m²</td>
+        <td><span class="pill draft">Draft</span></td>
+        <td class="num muted">—</td>
+        <td class="num muted">—</td>
+        <td class="col-hide-mobile"><div class="age">—</div></td>
+        <td><span class="open-arrow">→</span></td>
+      </tr>
+
+      <tr class="signed">
+        <td class="col-check"><input type="checkbox" /></td>
+        <td><span class="unit-code">A-201</span></td>
+        <td><div class="unit-name">Tower A · Studio</div><div class="unit-meta">floor 2</div></td>
+        <td class="num">32.0 m²</td>
+        <td><span class="pill signed">Signed</span></td>
+        <td class="num">98%</td>
+        <td class="num">1</td>
+        <td class="col-hide-mobile"><div class="age">21/05 16:42</div><div class="unit-meta">คุณพรพิมล</div></td>
+        <td><span class="open-arrow">→</span></td>
+      </tr>
+
+      <tr class="signed">
+        <td class="col-check"><input type="checkbox" /></td>
+        <td><span class="unit-code">A-202</span></td>
+        <td><div class="unit-name">Tower A · 1 ห้องนอน</div><div class="unit-meta">floor 2</div></td>
+        <td class="num">42.0 m²</td>
+        <td><span class="pill signed">Signed</span></td>
+        <td class="num">100%</td>
+        <td class="num muted">0</td>
+        <td class="col-hide-mobile"><div class="age">21/05 15:11</div><div class="unit-meta">คุณพรพิมล</div></td>
+        <td><span class="open-arrow">→</span></td>
+      </tr>
+
+      <tr class="signed">
+        <td class="col-check"><input type="checkbox" /></td>
+        <td><span class="unit-code">A-203</span></td>
+        <td><div class="unit-name">Tower A · 1 ห้องนอน</div><div class="unit-meta">floor 2</div></td>
+        <td class="num">42.0 m²</td>
+        <td><span class="pill signed">Signed</span></td>
+        <td class="num">95%</td>
+        <td class="num">3</td>
+        <td class="col-hide-mobile"><div class="age">21/05 13:28</div><div class="unit-meta">คุณพรพิมล</div></td>
+        <td><span class="open-arrow">→</span></td>
+      </tr>
+
+      <tr class="signed">
+        <td class="col-check"><input type="checkbox" /></td>
+        <td><span class="unit-code">A-204</span></td>
+        <td><div class="unit-name">Tower A · 2 ห้องนอน</div><div class="unit-meta">floor 2</div></td>
+        <td class="num">68.5 m²</td>
+        <td><span class="pill signed">Signed</span></td>
+        <td class="num">100%</td>
+        <td class="num muted">0</td>
+        <td class="col-hide-mobile"><div class="age">21/05 11:05</div><div class="unit-meta">คุณสมชาย</div></td>
+        <td><span class="open-arrow">→</span></td>
+      </tr>
+
+      <tr class="warn">
+        <td class="col-check"><input type="checkbox" /></td>
+        <td><span class="unit-code">A-206</span></td>
+        <td><div class="unit-name">Tower A · 2 ห้องนอน</div><div class="unit-meta">floor 2</div></td>
+        <td class="num">68.5 m²</td>
+        <td><span class="pill warn">Pending Sign</span></td>
+        <td class="num">92%</td>
+        <td class="num">3</td>
+        <td class="col-hide-mobile"><div class="age stale">19/05</div><div class="unit-meta">3 days stale</div></td>
+        <td><span class="open-arrow">→</span></td>
+      </tr>
+
+      <tr class="warn">
+        <td class="col-check"><input type="checkbox" /></td>
+        <td><span class="unit-code">A-207</span></td>
+        <td><div class="unit-name">Tower A · 2 ห้องนอน</div><div class="unit-meta">floor 2</div></td>
+        <td class="num">68.5 m²</td>
+        <td><span class="pill warn">Inspecting</span></td>
+        <td class="num">—%</td>
+        <td class="num">—</td>
+        <td class="col-hide-mobile"><div class="age">22/05 14:00</div><div class="unit-meta">in progress 42%</div></td>
+        <td><span class="open-arrow">→</span></td>
+      </tr>
+
+      <tr class="signed">
+        <td class="col-check"><input type="checkbox" /></td>
+        <td><span class="unit-code">A-301</span></td>
+        <td><div class="unit-name">Tower A · 2 ห้องนอน</div><div class="unit-meta">floor 3</div></td>
+        <td class="num">72.0 m²</td>
+        <td><span class="pill signed">Signed</span></td>
+        <td class="num">99%</td>
+        <td class="num">1</td>
+        <td class="col-hide-mobile"><div class="age">20/05 16:48</div><div class="unit-meta">คุณสมชาย</div></td>
+        <td><span class="open-arrow">→</span></td>
+      </tr>
+
+      <tr class="fail">
+        <td class="col-check"><input type="checkbox" /></td>
+        <td><span class="unit-code">B-118</span></td>
+        <td><div class="unit-name">Tower B · 1 ห้องนอน</div><div class="unit-meta">floor 1</div></td>
+        <td class="num">44.0 m²</td>
+        <td><span class="pill fail">Rework</span></td>
+        <td class="num">58%</td>
+        <td class="num fail">11</td>
+        <td class="col-hide-mobile"><div class="age stale">18/05</div><div class="unit-meta">force pass · 4d</div></td>
+        <td><span class="open-arrow">→</span></td>
+      </tr>
+
+      <tr class="signed">
+        <td class="col-check"><input type="checkbox" /></td>
+        <td><span class="unit-code">B-115</span></td>
+        <td><div class="unit-name">Tower B · 1 ห้องนอน</div><div class="unit-meta">floor 1</div></td>
+        <td class="num">44.0 m²</td>
+        <td><span class="pill signed">Signed</span></td>
+        <td class="num">100%</td>
+        <td class="num muted">0</td>
+        <td class="col-hide-mobile"><div class="age">20/05 10:22</div><div class="unit-meta">คุณพรพิมล</div></td>
+        <td><span class="open-arrow">→</span></td>
+      </tr>
+
+      <tr class="signed">
+        <td class="col-check"><input type="checkbox" /></td>
+        <td><span class="unit-code">B-220</span></td>
+        <td><div class="unit-name">Tower B · 2 ห้องนอน</div><div class="unit-meta">floor 2</div></td>
+        <td class="num">66.0 m²</td>
+        <td><span class="pill signed">Signed</span></td>
+        <td class="num">94%</td>
+        <td class="num">4</td>
+        <td class="col-hide-mobile"><div class="age">19/05 14:55</div><div class="unit-meta">คุณสมชาย</div></td>
+        <td><span class="open-arrow">→</span></td>
+      </tr>
+
+      <tr class="warn">
+        <td class="col-check"><input type="checkbox" /></td>
+        <td><span class="unit-code">B-228</span></td>
+        <td><div class="unit-name">Tower B · 2 ห้องนอน</div><div class="unit-meta">floor 2</div></td>
+        <td class="num">66.0 m²</td>
+        <td><span class="pill warn">Inspecting</span></td>
+        <td class="num">—%</td>
+        <td class="num">—</td>
+        <td class="col-hide-mobile"><div class="age">22/05 13:18</div><div class="unit-meta">in progress 68%</div></td>
+        <td><span class="open-arrow">→</span></td>
+      </tr>
+
+      <tr class="draft">
+        <td class="col-check"><input type="checkbox" /></td>
+        <td><span class="unit-code">B-302</span></td>
+        <td><div class="unit-name">Tower B · 2 ห้องนอน</div><div class="unit-meta">floor 3</div></td>
+        <td class="num">72.0 m²</td>
+        <td><span class="pill draft">Draft</span></td>
+        <td class="num muted">—</td>
+        <td class="num muted">—</td>
+        <td class="col-hide-mobile"><div class="age">—</div></td>
+        <td><span class="open-arrow">→</span></td>
+      </tr>
+
+      <tr class="draft">
+        <td class="col-check"><input type="checkbox" /></td>
+        <td><span class="unit-code">B-303</span></td>
+        <td><div class="unit-name">Tower B · 2 ห้องนอน</div><div class="unit-meta">floor 3</div></td>
+        <td class="num">72.0 m²</td>
+        <td><span class="pill draft">Draft</span></td>
+        <td class="num muted">—</td>
+        <td class="num muted">—</td>
+        <td class="col-hide-mobile"><div class="age">—</div></td>
+        <td><span class="open-arrow">→</span></td>
+      </tr>
+
+    </tbody>
+  </table>
+</div>
+
+<section class="pagination">
+  <span class="count-text">แสดง <b>1–21</b> จาก <b>142</b> ห้อง</span>
+  <div class="pg-sp"></div>
+  <span class="pg-perpage">ต่อหน้า:
+    <select>
+      <option>25</option>
+      <option selected>50</option>
+      <option>100</option>
+    </select>
+  </span>
+  <button class="pg-btn" disabled>‹ Prev</button>
+  <button class="pg-btn active">1</button>
+  <button class="pg-btn">2</button>
+  <button class="pg-btn">3</button>
+  <span style="color:var(--muted);font-size:11px">…</span>
+  <button class="pg-btn">6</button>
+  <button class="pg-btn">Next ›</button>
+</section>
+
+<!-- Floating bulk action bar (appears when items selected) -->
+<div class="bulk-bar">
+  <span class="bb-count"><b>2</b>ห้องถูกเลือก</span>
+  <span class="bb-sep"></span>
+  <button>👤 มอบหมาย</button>
+  <button>⤓ Export</button>
+  <button>🗂 Archive</button>
+  <button class="bb-primary">ส่งตรวจรอบใหม่</button>
+  <span class="bb-sep"></span>
+  <button class="bb-cancel">✕</button>
+</div>
+
+<footer class="footer">
+  <div class="powered-by">
+    Powered by
+    <span class="pichang-mark">PiChang</span>
+    <span class="dot">·</span>
+    <span class="pichang-th">พี่ช่าง</span>
+    <span class="pichang-by">by BuildFlow</span>
+  </div>
+</footer>
+
+<nav class="pagenav">
+  <a href="pichang-units.html" class="active">Units</a>
+  <a href="pichang-dashboard.html">Dashboard</a>
+  <a href="pichang-inspect.html">Inspect</a>
+  <a href="pichang-defects.html">Defects</a>
+</nav>
+
+</body>
+</html>

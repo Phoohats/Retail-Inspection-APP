@@ -110,6 +110,41 @@ function instanceDisplayNumbers(parentIndex, instances) {
   return map;
 }
 
+// ── Phase 3a (Layout Plan) — plan-pin key ──────────────────────────────
+// UTF-8 → lowercase hex ([0-9a-f] = Firestore-doc-id-safe). Pure + sync;
+// no TextEncoder dependency (works in old WebViews too).
+function _hexFrag(s) {
+  s = String(s == null ? '' : s);
+  var esc = encodeURIComponent(s), out = '';
+  for (var i = 0; i < esc.length; i++) {
+    var b;
+    if (esc.charCodeAt(i) === 37) {            // '%' → next 2 chars are a UTF-8 byte
+      b = parseInt(esc.substr(i + 1, 2), 16); i += 2;
+    } else {
+      b = esc.charCodeAt(i);                   // unescaped char = single ASCII byte
+    }
+    out += (b < 16 ? '0' : '') + b.toString(16);
+  }
+  return out;
+}
+
+// Deterministic, Firestore-doc-id-SAFE, COLLISION-FREE key for a pin on
+// the unit plan. A pin maps to a defect point = (itemId [+ instId]).
+// The plan said `item:{itemId}/instance:{instId}` but a doc id can't contain
+// '/'. We HEX-encode each raw fragment (lossless/injective) — NOT _diClean,
+// which was lossy: stripped chars made distinct tuples collide
+//   ('a/b' vs 'ab'),  and the '__' separator could appear inside a cleaned
+//   fragment ('a__inst_b' + '' vs 'a' + 'b__inst_self').
+// Hex output is [0-9a-f]; the 'self' sentinel ('s','l' are non-hex) can
+// never collide with an encoded instId. Distinct (itemId,instId) tuples →
+// distinct keys, guaranteed. Pin docs still store itemId/instId as fields;
+// the key is never parsed back.
+function planPointKey(itemId, instId) {
+  var item = _hexFrag(itemId);
+  var inst = (instId == null || instId === '') ? 'self' : _hexFrag(instId);
+  return 'item_' + item + '__inst_' + inst;
+}
+
 // Default undo window (ms) — UI shows the "เลิกทำ" toast this long.
 var DEFECT_UNDO_MS = 6000;
 
@@ -124,6 +159,7 @@ if (typeof window !== 'undefined') {
   window.softRemoveInstance    = softRemoveInstance;
   window.undoRemoveInstance    = undoRemoveInstance;
   window.instanceDisplayNumbers = instanceDisplayNumbers;
+  window.planPointKey          = planPointKey;
   window.DEFECT_UNDO_MS        = DEFECT_UNDO_MS;
 }
 if (typeof module !== 'undefined' && module.exports) {
@@ -132,6 +168,7 @@ if (typeof module !== 'undefined' && module.exports) {
     isInstanceDeleted: isInstanceDeleted, visibleInstances: visibleInstances,
     nextInstanceSeq: nextInstanceSeq, makeInstance: makeInstance,
     softRemoveInstance: softRemoveInstance, undoRemoveInstance: undoRemoveInstance,
-    instanceDisplayNumbers: instanceDisplayNumbers, DEFECT_UNDO_MS: DEFECT_UNDO_MS
+    instanceDisplayNumbers: instanceDisplayNumbers, planPointKey: planPointKey,
+    DEFECT_UNDO_MS: DEFECT_UNDO_MS
   };
 }

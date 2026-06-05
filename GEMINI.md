@@ -91,3 +91,12 @@ are senior-owned — you scaffold and flag, you do not finalize.
 
 When you start: print a 3-line summary proving you read §1 (one fact from the graphify report + one from the
 PT Brain Master Note + the current `subscription` field semantics) so the senior knows you're grounded.
+## Current shared-brain override
+
+Before any task, read:
+
+1. `docs/agent-brief-current.md`
+2. `docs/agent-coordination-workflow.md`
+3. `C:\My Vault\PT Brain\01-Projects\Retail-Inspection-APP\Retail-Inspection-APP Master Note.md`
+
+The current task is whatever Codex/Claude hands you in a scoped prompt. If this file and the live brief conflict, report the conflict and wait for senior clarification.

@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Anvinest · Direction C — Architectural Minimal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink:        #0A0A0A;
+    --ink-2:      #1F1F1F;
+    --ink-3:      #525252;
+    --muted:      #737373;
+    --line-2:     #262626;
+    --line:       #E5E5E5;
+    --line-hair:  #F0F0F0;
+    --paper:      #FFFFFF;
+    --bg:         #FAFAFA;
+    --teal:       #176A61;
+    --teal-soft:  #E6F1EF;
+    --pass:       #16A34A;
+    --warn:       #EA580C;
+    --fail:       #DC2626;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Inter", "Sarabun", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 13px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  .mono { font-family: "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+
+  /* ── Top bar ── */
+  .topbar {
+    background: var(--ink);
+    color: #fff;
+    padding: 0 24px;
+    height: 52px;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    border-bottom: 1px solid var(--line-2);
+  }
+  .logo {
+    font-family: "Inter", sans-serif;
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: 0.28em;
+    color: #fff;
+  }
+  .logo::before {
+    content: "▎";
+    color: var(--teal);
+    margin-right: 6px;
+    font-weight: 400;
+  }
+  .crumbs {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 11px;
+    color: #A3A3A3;
+    font-family: "JetBrains Mono", monospace;
+    letter-spacing: 0.02em;
+  }
+  .crumbs .sep { color: #525252; }
+  .crumbs .here { color: #fff; }
+  .sp { flex: 1; }
+  .topbar-tools { display: flex; align-items: center; gap: 10px; }
+  .kbd {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    padding: 3px 7px;
+    border: 1px solid #404040;
+    border-radius: 4px;
+    color: #A3A3A3;
+    background: #171717;
+  }
+  .pill-acct {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: var(--teal);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  /* ── Subnav ── */
+  .subnav {
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+    padding: 0 24px;
+    display: flex;
+    gap: 24px;
+    height: 42px;
+    align-items: center;
+  }
+  .subnav a {
+    font-size: 12px;
+    color: var(--ink-3);
+    text-decoration: none;
+    font-weight: 500;
+    padding: 12px 0;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    letter-spacing: 0.01em;
+  }
+  .subnav a.active {
+    color: var(--ink);
+    border-bottom-color: var(--ink);
+    font-weight: 700;
+  }
+  .subnav a:hover { color: var(--ink); }
+
+  /* ── Page title ── */
+  .page-head {
+    padding: 28px 24px 18px;
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 16px;
+    align-items: end;
+  }
+  .page-eyebrow {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+    margin-bottom: 8px;
+  }
+  .page-title {
+    font-family: "Inter", sans-serif;
+    font-weight: 800;
+    font-size: 26px;
+    letter-spacing: -0.025em;
+    color: var(--ink);
+    line-height: 1.1;
+    margin: 0;
+  }
+  .page-actions { display: flex; gap: 8px; align-items: center; }
+  .btn {
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    font-family: inherit;
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--ink);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all .12s;
+  }
+  .btn:hover { border-color: var(--ink); }
+  .btn-primary {
+    background: var(--ink);
+    color: #fff;
+    border-color: var(--ink);
+  }
+  .btn-primary:hover { background: var(--teal); border-color: var(--teal); }
+  .btn .icon { font-family: monospace; font-size: 14px; line-height: 1; }
+
+  /* ── KPI grid ── */
+  .kpis {
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    border-collapse: collapse;
+  }
+  .kpi {
+    padding: 20px 22px 24px;
+    border-right: 1px solid var(--line-hair);
+    position: relative;
+  }
+  .kpi:last-child { border-right: 0; }
+  .kpi-bar {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--ink);
+  }
+  .kpi.pass .kpi-bar { background: var(--pass); }
+  .kpi.warn .kpi-bar { background: var(--warn); }
+  .kpi.fail .kpi-bar { background: var(--fail); }
+  .kpi.teal .kpi-bar { background: var(--teal); }
+  .kpi-label {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .kpi-value {
+    font-family: "Inter", sans-serif;
+    font-weight: 800;
+    font-size: 38px;
+    line-height: 1;
+    color: var(--ink);
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+  }
+  .kpi-value .unit { font-size: 16px; color: var(--muted); font-weight: 600; }
+  .kpi-row2 {
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+  }
+  .kpi-row2 .delta { color: var(--pass); }
+  .kpi-row2 .delta.down { color: var(--fail); }
+  .kpi-row2 .delta.flat { color: var(--muted); }
+  .kpi-row2 .target { color: var(--muted); }
+
+  /* Mini bar chart inside a KPI */
+  .bars {
+    display: flex; gap: 2px; align-items: flex-end;
+    height: 24px; margin-top: 8px;
+  }
+  .bars span {
+    flex: 1;
+    background: var(--line);
+    border-radius: 1px;
+  }
+  .bars span.hi { background: var(--ink); }
+  .bars span.tl { background: var(--teal); }
+
+  /* ── Table ── */
+  .main {
+    padding: 24px;
+    display: grid;
+    grid-template-columns: 1.7fr 1fr;
+    gap: 20px;
+  }
+  @media (max-width: 880px) {
+    .main { grid-template-columns: 1fr; }
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+    .kpi { border-right: 0; border-bottom: 1px solid var(--line-hair); }
+  }
+
+  .panel {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+  .panel-head {
+    height: 44px;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .panel-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+    letter-spacing: -0.005em;
+  }
+  .panel-title .count {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    color: var(--muted);
+    margin-left: 8px;
+    font-weight: 500;
+  }
+  .panel-action {
+    font-size: 12px;
+    color: var(--ink-3);
+    text-decoration: none;
+    font-family: "JetBrains Mono", monospace;
+  }
+  .panel-action:hover { color: var(--ink); }
+
+  table.units {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  table.units thead th {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-align: left;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--line);
+    background: #FAFAFA;
+    font-weight: 600;
+  }
+  table.units thead th.num { text-align: right; }
+  table.units tbody td {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line-hair);
+    vertical-align: middle;
+  }
+  table.units tbody tr:last-child td { border-bottom: 0; }
+  table.units tbody tr:hover td { background: #FAFAFA; }
+  .unit-code {
+    font-family: "JetBrains Mono", monospace;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .unit-name { font-weight: 600; color: var(--ink); }
+  .unit-meta {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  td.num {
+    text-align: right;
+    font-family: "JetBrains Mono", monospace;
+    font-variant-numeric: tabular-nums;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    font-family: "JetBrains Mono", monospace;
+    letter-spacing: 0.02em;
+  }
+  .pill::before { content: "■"; font-size: 8px; }
+  .pill.pass { background: rgba(22,163,74,0.08); color: var(--pass); }
+  .pill.warn { background: rgba(234,88,12,0.08); color: var(--warn); }
+  .pill.fail { background: rgba(220,38,38,0.08); color: var(--fail); }
+  .pill.draft { background: var(--line-hair); color: var(--muted); }
+  .pill.signed { background: var(--ink); color: #fff; }
+
+  /* Side log */
+  .log-row {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line-hair);
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .log-row:last-child { border-bottom: 0; }
+  .log-time {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    color: var(--muted);
+    min-width: 50px;
+    padding-top: 1px;
+  }
+  .log-content { font-size: 12px; line-height: 1.45; color: var(--ink-2); }
+  .log-content b { color: var(--ink); font-weight: 600; }
+  .log-content .tag {
+    display: inline-block;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 10px;
+    font-family: "JetBrains Mono", monospace;
+    font-weight: 600;
+    margin-right: 4px;
+    background: var(--line-hair);
+    color: var(--ink-2);
+  }
+  .log-content .tag.pass { background: rgba(22,163,74,0.10); color: var(--pass); }
+  .log-content .tag.warn { background: rgba(234,88,12,0.10); color: var(--warn); }
+  .log-content .tag.fail { background: rgba(220,38,38,0.10); color: var(--fail); }
+
+  /* Search input */
+  .search {
+    height: 32px;
+    padding: 0 12px 0 30px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--paper);
+    font-family: inherit;
+    font-size: 12px;
+    width: 240px;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23737373' stroke-width='2'><circle cx='11' cy='11' r='7'/><path d='M21 21l-4.35-4.35'/></svg>");
+    background-repeat: no-repeat;
+    background-position: 10px center;
+  }
+  .search:focus { outline: 2px solid var(--teal); border-color: var(--teal); }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="logo">ANVINEST</div>
+  <nav class="crumbs">
+    <span>Kasemthana Residence</span>
+    <span class="sep">/</span>
+    <span>Phase 2</span>
+    <span class="sep">/</span>
+    <span class="here">Overview</span>
+  </nav>
+  <div class="sp"></div>
+  <div class="topbar-tools">
+    <span class="kbd">⌘K</span>
+    <span class="kbd">22 พ.ค. 14:42</span>
+    <div class="pill-acct">ส</div>
+  </div>
+</header>
+
+<nav class="subnav">
+  <a href="#" class="active">Overview</a>
+  <a href="#">Units</a>
+  <a href="#">Inspections</a>
+  <a href="#">Defects</a>
+  <a href="#">Reports</a>
+  <a href="#">Audit Log</a>
+</nav>
+
+<header class="page-head">
+  <div>
+    <div class="page-eyebrow">PROJECT · KASEMTHANA · 48 UNITS</div>
+    <h1 class="page-title">Overview</h1>
+  </div>
+  <div class="page-actions">
+    <input class="search" placeholder="ค้นหาห้อง / ห้อง..." />
+    <button class="btn"><span class="icon">⤓</span> Export</button>
+    <button class="btn btn-primary"><span class="icon">＋</span> New Inspection</button>
+  </div>
+</header>
+
+<section class="kpis">
+  <div class="kpi"><div class="kpi-bar"></div>
+    <div class="kpi-label">Total Units</div>
+    <div class="kpi-value">48</div>
+    <div class="kpi-row2">
+      <span class="delta flat">→ 0</span>
+      <span class="target">target 48</span>
+    </div>
+  </div>
+  <div class="kpi pass"><div class="kpi-bar"></div>
+    <div class="kpi-label">Inspected</div>
+    <div class="kpi-value">36<span class="unit">/48</span></div>
+    <div class="kpi-row2">
+      <span class="delta">↑ +5 (24h)</span>
+      <span class="target">75% of total</span>
+    </div>
+  </div>
+  <div class="kpi warn"><div class="kpi-bar"></div>
+    <div class="kpi-label">Pending Sign-off</div>
+    <div class="kpi-value">8</div>
+    <div class="kpi-row2">
+      <span class="delta down">↑ +2 stale</span>
+      <span class="target">SLA 48h</span>
+    </div>
+  </div>
+  <div class="kpi pass"><div class="kpi-bar"></div>
+    <div class="kpi-label">Pass Rate</div>
+    <div class="kpi-value">87<span class="unit">%</span></div>
+    <div class="kpi-row2">
+      <span class="delta">↑ +3%</span>
+      <span class="target">vs LW</span>
+    </div>
+    <div class="bars">
+      <span style="height:30%"></span>
+      <span style="height:55%"></span>
+      <span style="height:45%"></span>
+      <span style="height:65%"></span>
+      <span style="height:70%" class="tl"></span>
+      <span style="height:80%" class="tl"></span>
+      <span style="height:87%" class="tl"></span>
+    </div>
+  </div>
+  <div class="kpi fail"><div class="kpi-bar"></div>
+    <div class="kpi-label">Open Defects</div>
+    <div class="kpi-value">142</div>
+    <div class="kpi-row2">
+      <span class="delta down">↑ +15 (24h)</span>
+      <span class="target">23 critical</span>
+    </div>
+  </div>
+</section>
+
+<main class="main">
+  <section class="panel">
+    <div class="panel-head">
+      <div class="panel-title">Recent Units <span class="count">36 inspected</span></div>
+      <a class="panel-action" href="#">VIEW ALL →</a>
+    </div>
+    <table class="units">
+      <thead>
+        <tr>
+          <th style="width:88px">UNIT</th>
+          <th>PROJECT / TYPE</th>
+          <th class="num">AREA</th>
+          <th>STATUS</th>
+          <th class="num">PASS%</th>
+          <th class="num">DEFECTS</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="unit-code">A-205</span></td>
+          <td><div class="unit-name">Tower A · 2BR</div><div class="unit-meta">signed 22/05 14:30</div></td>
+          <td class="num">68.5 m²</td>
+          <td><span class="pill signed">SIGNED</span></td>
+          <td class="num">96%</td>
+          <td class="num">2</td>
+        </tr>
+        <tr>
+          <td><span class="unit-code">A-208</span></td>
+          <td><div class="unit-name">Tower A · 1BR</div><div class="unit-meta">signed 22/05 11:15</div></td>
+          <td class="num">42.0 m²</td>
+          <td><span class="pill pass">PASS</span></td>
+          <td class="num">100%</td>
+          <td class="num">0</td>
+        </tr>
+        <tr>
+          <td><span class="unit-code">B-112</span></td>
+          <td><div class="unit-name">Tower B · 2BR</div><div class="unit-meta">waiting manager sign</div></td>
+          <td class="num">65.0 m²</td>
+          <td><span class="pill warn">PENDING</span></td>
+          <td class="num">88%</td>
+          <td class="num">5</td>
+        </tr>
+        <tr>
+          <td><span class="unit-code">A-111</span></td>
+          <td><div class="unit-name">Tower A · Studio</div><div class="unit-meta">1 critical defect</div></td>
+          <td class="num">32.0 m²</td>
+          <td><span class="pill fail">REWORK</span></td>
+          <td class="num">62%</td>
+          <td class="num">15</td>
+        </tr>
+        <tr>
+          <td><span class="unit-code">B-301</span></td>
+          <td><div class="unit-name">Tower B · Penthouse 3BR</div><div class="unit-meta">no inspection yet</div></td>
+          <td class="num">145 m²</td>
+          <td><span class="pill draft">DRAFT</span></td>
+          <td class="num">—</td>
+          <td class="num">—</td>
+        </tr>
+        <tr>
+          <td><span class="unit-code">A-302</span></td>
+          <td><div class="unit-name">Tower A · 1BR</div><div class="unit-meta">round 2 in progress</div></td>
+          <td class="num">44.0 m²</td>
+          <td><span class="pill warn">ROUND 2</span></td>
+          <td class="num">78%</td>
+          <td class="num">4</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <aside class="panel">
+    <div class="panel-head">
+      <div class="panel-title">Audit Log <span class="count">last 24h</span></div>
+      <a class="panel-action" href="#">FULL LOG</a>
+    </div>
+    <div class="log-row">
+      <div class="log-time">14:30</div>
+      <div class="log-content"><span class="tag pass">SIGN</span> <b>somchai@anvinest.co</b> ลงนาม Sign-off ห้อง <b>A-205</b> · ผลคะแนน 96%</div>
+    </div>
+    <div class="log-row">
+      <div class="log-time">13:12</div>
+      <div class="log-content"><span class="tag warn">FORCE</span> <b>Manager</b> Force-Pass ห้อง <b>B-118</b> · เหตุผล: รอวัสดุทดแทน · approve 7 วัน</div>
+    </div>
+    <div class="log-row">
+      <div class="log-time">11:48</div>
+      <div class="log-content"><span class="tag fail">DEFECT</span> เปิด <b>15 รายการ</b> ห้อง <b>A-111</b> · 1 critical, 4 major, 10 minor</div>
+    </div>
+    <div class="log-row">
+      <div class="log-time">11:15</div>
+      <div class="log-content"><span class="tag pass">SIGN</span> <b>somchai@anvinest.co</b> ลงนาม Sign-off ห้อง <b>A-208</b> · ผลคะแนน 100%</div>
+    </div>
+    <div class="log-row">
+      <div class="log-time">10:22</div>
+      <div class="log-content"><span class="tag pass">FIX</span> <b>pornpimon@anvinest.co</b> ปิดงาน Defect <b>8 รายการ</b> รอบ 2 ห้อง B-225</div>
+    </div>
+    <div class="log-row">
+      <div class="log-time">YDA</div>
+      <div class="log-content"><span class="tag">ROUND</span> เปิดรอบที่ 2 ห้อง <b>B-225, B-227</b> · ผู้ตรวจ: somchai</div>
+    </div>
+  </aside>
+</main>
+
+</body>
+</html>

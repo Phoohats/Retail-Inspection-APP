@@ -29,9 +29,19 @@ service firebase.storage {
     // is now denied — exactly the lockdown the Firestore side enforced.
     // ────────────────────────────────────────────────────────────
 
+    // Legacy tenant alias — MUST mirror firestore.rules canonicalOrg() exactly.
+    // Without this, a user whose claim is the legacy `org_anvinest_001` form
+    // builds an orgId-in-path from the canonical `_currentOrgId()` (= org_anvinest)
+    // but Storage compared it to the RAW claim → org_anvinest != org_anvinest_001
+    // → upload DENIED while the Firestore patch (which DOES canonicalize)
+    // succeeded → doc says a plan exists but Storage has no file. Canonicalize
+    // BOTH sides of every org comparison (the recurring gate-drift failure).
+    function canonicalOrg(orgId) {
+      return orgId == "org_anvinest_001" ? "org_anvinest" : orgId;
+    }
     function callerOrg() {
       return request.auth != null
-        ? request.auth.token.get('organizationId', '')
+        ? canonicalOrg(request.auth.token.get('organizationId', ''))
         : '';
     }
     function callerRole() {
@@ -39,22 +49,46 @@ service firebase.storage {
         ? request.auth.token.get('role', 'viewer')
         : 'viewer';
     }
+    // Single source for the expiresAt tolerance (mirrors firestore.rules):
+    // missing claim (default 0) or ==0 = lifetime; otherwise now must be
+    // before expiry. Callers MUST guard `request.auth != null` first (&&
+    // short-circuits, so .token is only read when auth is present).
+    // Kept as one helper so the expiry rule cannot drift between isAuthed()
+    // and isDeveloper() — the exact meta-pattern this whole gate keeps hitting.
+    function notExpired() {
+      return request.auth.token.get('expiresAt', 0) == 0
+        || request.time.toMillis() < request.auth.token.get('expiresAt', 0);
+    }
     function isAuthed() {
-      return request.auth != null && callerOrg() != '';
+      // Mirrors firestore.rules isAuthed(): signed in + (org for tenant scope) +
+      // not expired. Previously ignored expiresAt → an EXPIRED token could still
+      // write to Storage while Firestore rejected it.
+      return request.auth != null
+        && callerOrg() != ''
+        && notExpired();
     }
     // 2026-05-22 (Phase A) — Developer bypass: a caller with the
     // `developer: true` custom claim skips per-tenant org isolation
     // (system-level platform admin tooling). Mirrors firestore.rules.
     function isDeveloper() {
-      // MUST mirror firestore.rules isDeveloper() — was narrower (only the
-      // `developer:true` claim), so a role:'developer' / org_builtflow token
-      // WITHOUT that claim was treated as a normal user and got 403 on photo
-      // upload (canWriteEvidence + inspectionInCallerOrg both failed).
-      return request.auth != null && (
-        request.auth.token.get('developer', false) == true
-        || request.auth.token.get('role', '') == 'developer'
-        || request.auth.token.get('organizationId', '') == 'org_builtflow'
-      );
+      // MUST mirror firestore.rules isDeveloper(). Two drifts fixed:
+      //  (1) was narrower (only `developer:true`) → role:'developer'/org_builtflow
+      //      tokens got 403 on upload (fixed 2026-06-03, commit 68edbff).
+      //  (2) ignored expiresAt while firestore's isDeveloper() = isAuthed() && …
+      //      honours it → an EXPIRED developer could still READ cross-org photos
+      //      (the read path short-circuits on isDeveloper(), bypassing isAuthed).
+      //      Fixed 2026-06-03 (follow-up #2b) by adding notExpired() here.
+      // NOTE: we do NOT gate on full isAuthed() — that also requires callerOrg(),
+      // and developers may carry NO org (bare/cross-org). expiry is the only part
+      // of isAuthed() that must apply to developers. Net effect: identical to
+      // firestore isDeveloper() (firestore isAuthed() has no org requirement).
+      return request.auth != null
+        && notExpired()
+        && (
+          request.auth.token.get('developer', false) == true
+          || request.auth.token.get('role', '') == 'developer'
+          || request.auth.token.get('organizationId', '') == 'org_builtflow'
+        );
     }
     function canWriteEvidence() {
       // Developers (platform admins) are trusted staff and may upload evidence
@@ -75,13 +109,16 @@ service firebase.storage {
     function inspectionInCallerOrg(inspectionId) {
       return isDeveloper() || (
         isAuthed()
-        && firestore.get(/databases/(default)/documents/inspections/$(inspectionId)).data.organizationId == callerOrg()
+        // canonicalize BOTH sides — callerOrg() canonicalizes the alias, so the
+        // doc's stored organizationId must too, else an `org_anvinest_001` doc
+        // would deny its own `_001` caller (raw doc org != canonical callerOrg).
+        && canonicalOrg(firestore.get(/databases/(default)/documents/inspections/$(inspectionId)).data.organizationId) == callerOrg()
       );
     }
     function defectInCallerOrg(defectId) {
       return isDeveloper() || (
         isAuthed()
-        && firestore.get(/databases/(default)/documents/defects/$(defectId)).data.organizationId == callerOrg()
+        && canonicalOrg(firestore.get(/databases/(default)/documents/defects/$(defectId)).data.organizationId) == callerOrg()
       );
     }
 
@@ -150,7 +187,7 @@ service firebase.storage {
       // actually executed on a non-bypass path.
       //
       // Tenant isolation on WRITE is preserved WITHOUT firestore.get:
-      //   orgId == callerOrg()  →  a caller can only write under their own
+      //   canonicalOrg(orgId) == callerOrg()  →  a caller can only write under their own
       //   org's path (orgId is the path segment; callerOrg() is the token
       //   claim). The "only final inspections get a report" guarantee is
       //   enforced client-side in pdfReport._uploadPublicPdf (uploads only
@@ -160,7 +197,43 @@ service firebase.storage {
                      && fileName.matches('report-r[0-9]+[.]pdf')
                      && request.resource.size <= 25 * 1024 * 1024
                      && request.resource.contentType == 'application/pdf'
-                     && orgId == callerOrg();
+                     && canonicalOrg(orgId) == callerOrg();
+      allow delete: if false;
+    }
+
+    // ─────────────────── unit layout-plan images (Phase 3a) ───────────
+    // Per-unit plan image (architect/floor plan) that defect pins sit on.
+    // orgId-in-path → NO firestore.get (verified in this project that
+    // firestore.get in a Storage rule denies for non-developer callers —
+    // see the reports block above). Tenant isolation = the orgId path
+    // segment must equal the caller's organizationId claim.
+    // Read/write mirror the evidence-photo semantics (isDeveloper bypass +
+    // notExpired via isAuthed/isDeveloper), but with orgId-in-path instead
+    // of inspectionInCallerOrg(). delete:false — replace by overwrite.
+    match /plans/{orgId}/{projectId}/{unitId}/{fileName} {
+      allow read:   if isDeveloper() || (isAuthed() && canonicalOrg(orgId) == callerOrg());
+      allow write:  if canWriteEvidence()
+                     && (isDeveloper() || canonicalOrg(orgId) == callerOrg())
+                     && validImage(5 * 1024 * 1024);
+      allow delete: if false;
+    }
+
+    // ─────────────────── inspection xlsx exports (Phase 2B-2) ─────────
+    // Server-generated .xlsx (cloudFn_exportInspectionExcel) with embedded
+    // photos. WRITE is by the Cloud Function only (admin SDK bypasses
+    // rules) → clients can never write here. READ is org-scoped via the
+    // orgId path segment (NO firestore.get — same reason as plans/reports).
+    // The client receives a short-lived SIGNED URL from the callable, so it
+    // does not even need this read rule for the normal flow; the rule just
+    // lets an authed same-org member (or developer) re-list/fetch directly.
+    match /exports/{orgId}/{inspectionId}/{fileName} {
+      // Export = evidence photos + full inspection detail → mirror the
+      // callable's role policy: developer, OR same-org admin/manager/
+      // inspector. viewer/contractor denied. (The normal flow uses a signed
+      // URL that bypasses rules; this gate only governs direct client reads.)
+      allow read:   if isDeveloper() || (isAuthed() && canonicalOrg(orgId) == callerOrg()
+                       && callerRole() in ['admin', 'manager', 'inspector']);
+      allow write:  if false;   // Cloud Function (admin) only
       allow delete: if false;
     }
 

@@ -580,6 +580,55 @@ test('requestAccess stamps pendingOrgId and tenant admin sees pending signup', a
   }
 });
 
+// 2026-06-03 (follow-up #4) — REGRESSION for the TDZ bug in approveUser.
+// cloudFn_approveUser referenced `role` at the org-scope line BEFORE its
+// `let role` declaration further down → ReferenceError on EVERY call, so
+// approving a pending user always threw 'internal'. There was previously
+// NO test that actually invoked wrappedApproveUser, so it stayed latent.
+// This test drives the happy path: a tenant admin approving a pending
+// signup must succeed and write the role/org claim + clear pendingApproval.
+test('REGRESSION: tenant admin can approve a pending user (no TDZ throw)', async () => {
+  const originalAuth = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(functionsAdmin), 'auth');
+  const orgId = 'org_approve_regression';
+  const uid = 'approve_pending_user';
+  let writtenClaims = null;
+  Object.defineProperty(functionsAdmin, 'auth', {
+    configurable: true,
+    value: () => ({
+      getUser: async () => ({ uid, customClaims: {} }),
+      setCustomUserClaims: async (_uid, claims) => { writtenClaims = { uid: _uid, claims }; },
+      revokeRefreshTokens: async () => {},
+    }),
+  });
+  try {
+    await db.collection('tenants').doc(orgId).set({ name: 'Approve Regression Co.', defaultRole: 'inspector' });
+    await db.collection('users').doc(uid).set({
+      email: 'pending@example.test',
+      pendingApproval: true,
+      pendingOrgId: orgId,
+    });
+    const res = await wrappedApproveUser({
+      data: { uid, role: 'inspector' },
+      auth: { uid: 'approve_admin', token: { role: 'admin', organizationId: orgId } },
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.uid, uid);
+    // Proves execution reached setCustomUserClaims (line ~999) — i.e. it did
+    // NOT die at the org-scope line. Pre-fix this whole call threw 'internal'.
+    assert.ok(writtenClaims, 'setCustomUserClaims must run on successful approval');
+    assert.equal(writtenClaims.claims.role, 'inspector');
+    assert.equal(writtenClaims.claims.organizationId, orgId);
+    const userDoc = (await db.collection('users').doc(uid).get()).data();
+    assert.equal(userDoc.pendingApproval, false);
+    assert.equal(userDoc.role, 'inspector');
+    assert.equal(userDoc.organizationId, orgId);
+  } finally {
+    Object.defineProperty(functionsAdmin, 'auth', originalAuth);
+    await cleanupUsers([uid]);
+    await cleanupTenants([orgId]);
+  }
+});
+
 test('requestAccess canonicalizes legacy Anvinest tenant alias', async () => {
   const uid = 'signup_anvinest_alias_user';
   try {
@@ -926,4 +975,43 @@ test('developer CAN self-edit (bootstrap path stays open)', async () => {
     await cleanupUsers(['devA']);
     await cleanupTenants(['orgA']);
   }
+});
+
+// ═══════════════════════════════════════════════════════════════════════
+// cloudFn_exportInspectionExcel (Phase 2B-2) — DENIAL paths only.
+// The allow path (sharp + getSignedUrl) needs real Storage/IAM, so it is
+// covered by the pure tests (functions-export-access-checks.js). These
+// denials all throw at the auth/tenant/role gate BEFORE any heavy require,
+// so they run cleanly in the firestore-only emulator.
+// ═══════════════════════════════════════════════════════════════════════
+const wrappedExport = ftest.wrap(functions.cloudFn_exportInspectionExcel);
+const callerExpiredA = { uid: 'exp', token: { role: 'inspector', organizationId: 'orgA', expiresAt: 1000 } };
+
+test('export: anonymous caller denied', async () => {
+  await expectError(wrappedExport({ data: { inspectionId: 'x' }, auth: callerAnonymous }), 'unauthenticated');
+});
+
+test('export: same-org VIEWER denied (role gate)', async () => {
+  await makeInspection('insp_exp_viewer', 'orgA', { workflowStatus: 'submitted' });
+  await expectError(
+    wrappedExport({ data: { inspectionId: 'insp_exp_viewer' }, auth: callerWrongRole }),
+    'permission-denied');
+});
+
+test('export: cross-org caller denied', async () => {
+  await makeInspection('insp_exp_xorg', 'orgA', { workflowStatus: 'submitted' });
+  await expectError(
+    wrappedExport({ data: { inspectionId: 'insp_exp_xorg' }, auth: callerManagerB }),
+    'permission-denied');
+});
+
+test('export: expired token denied', async () => {
+  await expectError(
+    wrappedExport({ data: { inspectionId: 'insp_any' }, auth: callerExpiredA }),
+    'permission-denied');
+});
+
+test('export: missing inspectionId denied', async () => {
+  await expectError(
+    wrappedExport({ data: {}, auth: callerInspectorA }), 'invalid-argument');
 });

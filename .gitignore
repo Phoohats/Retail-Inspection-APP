@@ -34,12 +34,20 @@ Thumbs.db
 .firebase/
 .runtimeconfig.json
 
-# Update Program backups
-versions/*.zip
+# Update Program backups — local pre-edit snapshots (zip + per-file .html/.js).
+# Regeneratable safety net; never belongs in git (was bloating the tree by ~7MB
+# of inspect.html backups when only *.zip was ignored).
+versions/
 
 # Temporary module staging
 modules/**/*
 !modules/README.md
+
+# QA/test/marketing capture artifacts under docs/ — regeneratable PNG/JSON run
+# outputs (p-test, smoke, mobile-guide, promo posters). docs/ is hosting-ignored
+# (firebase.json) so these never ship; keep them out of git to stay lean. The
+# durable docs (*.md specs, PROGRESS_LOG, architecture .html) are still tracked.
+docs/assets/
 
 # Marketing screenshots + sales-deck PDF — generated artifacts.
 # Re-create anytime via:

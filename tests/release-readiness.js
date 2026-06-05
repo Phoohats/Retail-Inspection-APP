@@ -87,10 +87,10 @@ if (functionsPackage) {
 const gitignore = read('.gitignore');
 ok('.gitignore excludes node_modules', gitignore.includes('node_modules/'), 'node_modules should be ignored');
 ok('.gitignore excludes service account JSON', gitignore.includes('serviceAccount*.json') || gitignore.includes('firebase-adminsdk*.json'), 'service account patterns missing');
-ok('.gitignore excludes backup zip files', gitignore.includes('versions/*.zip'), 'backup zip files should not be committed');
+ok('.gitignore excludes versions/ backups', gitignore.includes('versions/'), 'versions/ pre-edit backups (zip + html) should not be committed');
 
 const config = read('src/config/firebase.js');
-warn('Firebase config still uses placeholder project', !config.includes('YOUR_API_KEY') && !config.includes('YOUR_PROJECT_ID'), 'replace placeholders before Firebase deploy');
+warn('Firebase config uses a real (non-placeholder) project', !config.includes('YOUR_API_KEY') && !config.includes('YOUR_PROJECT_ID'), 'replace placeholders before Firebase deploy');
 
 const firebaserc = read('.firebaserc');
 warn('.firebaserc default project is configured', !firebaserc.includes('YOUR_PROJECT_ID') && !firebaserc.includes('your-firebase-project-id'), 'set real Firebase project before deploy');

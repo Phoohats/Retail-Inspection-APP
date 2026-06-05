@@ -116,6 +116,7 @@ export const claims = {
   managerA:   { organizationId: 'orgA', role: 'manager' },
   adminA:     { organizationId: 'orgA', role: 'admin' },
   contractorA:{ organizationId: 'orgA', role: 'contractor' },
+  viewerA:    { organizationId: 'orgA', role: 'viewer' },
   inspectorB: { organizationId: 'orgB', role: 'inspector' },
   adminB:     { organizationId: 'orgB', role: 'admin' },
   anvinestAliasAdmin: { organizationId: 'org_anvinest_001', role: 'admin' },
@@ -131,4 +132,15 @@ export const claims = {
   developerBare: { developer: true },
   builtflowAdmin: { organizationId: 'org_builtflow', role: 'admin' },
   developerRole: { organizationId: 'org_builtflow', role: 'developer', expiresAt: 0 },
+  // 2026-06-03 (follow-up #2) — expiresAt tolerance, mirroring firestore.
+  // expiredInspectorA: expiry in 1970 → must be DENIED on storage write.
+  // futureInspectorA: expiry in ~2100 → must still be ALLOWED (proves the
+  //   added check does not block a valid, unexpired token).
+  expiredInspectorA: { organizationId: 'orgA', role: 'inspector', expiresAt: 1000 },
+  futureInspectorA:  { organizationId: 'orgA', role: 'inspector', expiresAt: 4102444800000 },
+  // 2026-06-03 (follow-up #2b) — expired developer. Pre-fix, storage
+  // isDeveloper() ignored expiresAt, so this token could still READ cross-org
+  // photos (read path short-circuits on isDeveloper()) even though firestore
+  // denied it. Must be DENIED after the fix.
+  expiredDeveloper:  { organizationId: 'org_builtflow', role: 'developer', expiresAt: 1000 },
 };

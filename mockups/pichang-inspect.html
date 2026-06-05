@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Anvinest · Inspect A-205 — Powered by PiChang</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="pichang-shared.css">
+<style>
+  body { padding-bottom: 90px; }
+
+  /* ── Unit strip (replaces page-head — sticky context) ──────── */
+  .unit-strip {
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+    padding: 24px 32px 20px;
+  }
+  .unit-strip-inner {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 24px;
+    align-items: center;
+  }
+  .unit-display {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+  .unit-big {
+    font-family: "Cormorant Garamond", serif;
+    font-weight: 600;
+    font-size: 56px;
+    line-height: 1;
+    color: var(--teal);
+    letter-spacing: -0.02em;
+  }
+  .unit-info-block .eb {
+    font-size: 10px;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: var(--gold);
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .unit-info-block .nm {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink);
+    margin-bottom: 4px;
+  }
+  .unit-info-block .mt {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.02em;
+  }
+  .round-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    background: var(--bone);
+    border-radius: 999px;
+    border: 1px solid var(--line);
+  }
+  .round-tab {
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: transparent;
+    border: 0;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-soft);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .round-tab.active {
+    background: var(--teal);
+    color: #fff;
+  }
+
+  /* ── Category tabs ─────────────────────────────────────────── */
+  .cat-tabs {
+    background: var(--paper);
+    border-bottom: 2px solid var(--line);
+    padding: 0 32px;
+    display: flex;
+    gap: 0;
+    overflow-x: auto;
+  }
+  .cat-tab {
+    padding: 14px 18px;
+    background: transparent;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -2px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+    letter-spacing: 0.02em;
+  }
+  .cat-tab:hover { color: var(--ink); }
+  .cat-tab.active {
+    color: var(--teal);
+    border-bottom-color: var(--gold);
+  }
+  .cat-tab .ct-count {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--line-hair);
+    color: var(--ink-soft);
+    font-weight: 700;
+  }
+  .cat-tab.active .ct-count {
+    background: var(--gold-soft);
+    color: var(--teal);
+  }
+
+  /* ── Checklist content ─────────────────────────────────────── */
+  .checklist {
+    padding: 28px 32px 40px;
+    max-width: 920px;
+    margin: 0 auto;
+  }
+
+  .check-section {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    margin-bottom: 16px;
+    overflow: hidden;
+  }
+  .cs-head {
+    padding: 14px 22px;
+    background: var(--bone);
+    border-bottom: 1px solid var(--line-hair);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .cs-title {
+    font-family: "Cormorant Garamond", serif;
+    font-weight: 600;
+    font-size: 19px;
+    color: var(--teal);
+  }
+  .cs-meta {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.02em;
+  }
+  .cs-progress {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .cs-progress .bar {
+    width: 80px;
+    height: 4px;
+    background: var(--line-hair);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .cs-progress .bar > span {
+    display: block;
+    height: 100%;
+    background: var(--pass);
+    border-radius: 999px;
+  }
+
+  /* Item */
+  .item {
+    padding: 18px 22px;
+    border-bottom: 1px solid var(--line-hair);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 18px;
+    align-items: start;
+  }
+  .item:last-child { border-bottom: 0; }
+  .item.failed { background: var(--fail-soft); }
+  .item-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 4px;
+  }
+  .item-detail {
+    font-size: 12px;
+    color: var(--ink-soft);
+    line-height: 1.5;
+  }
+  .item-meta {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 6px;
+    letter-spacing: 0.02em;
+  }
+  .item-meta .badge {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 2px;
+    background: var(--gold-soft);
+    color: var(--teal);
+    border: 1px solid var(--gold-line);
+    font-weight: 600;
+    margin-right: 4px;
+  }
+
+  /* Status buttons (Pass / Fail / N/A) */
+  .status-row {
+    display: flex;
+    gap: 6px;
+  }
+  .status-btn {
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 4px;
+    border: 1.5px solid var(--line);
+    background: var(--paper);
+    font-family: "Inter", sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 80px;
+    justify-content: center;
+    transition: all .12s;
+  }
+  .status-btn:hover { border-color: var(--ink); color: var(--ink); }
+  .status-btn.active-pass {
+    border-color: var(--pass);
+    background: var(--pass-soft);
+    color: var(--pass);
+  }
+  .status-btn.active-pass::before { content: "✓"; }
+  .status-btn.active-fail {
+    border-color: var(--fail);
+    background: var(--fail-soft);
+    color: var(--fail);
+  }
+  .status-btn.active-fail::before { content: "✕"; }
+  .status-btn.active-na {
+    border-color: var(--muted);
+    background: rgba(138,150,148,0.10);
+    color: var(--ink-soft);
+  }
+
+  /* Fail expansion (severity + note + photos) */
+  .fail-detail {
+    padding: 14px 22px 18px 22px;
+    background: var(--paper);
+    border-top: 1px solid var(--fail);
+    border-bottom: 1px solid var(--line-hair);
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 200px 1fr 220px;
+    gap: 18px;
+  }
+  .fail-detail .field-label {
+    font-size: 10px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .sev-row { display: flex; gap: 4px; }
+  .sev-btn {
+    padding: 7px 10px;
+    border-radius: 4px;
+    border: 1px solid var(--line);
+    background: var(--paper);
+    font-family: "Inter", sans-serif;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    cursor: pointer;
+    flex: 1;
+  }
+  .sev-btn.active {
+    border-color: var(--fail);
+    background: var(--fail-soft);
+    color: var(--fail);
+  }
+  .note-input {
+    width: 100%;
+    min-height: 70px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--paper);
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--ink);
+    resize: vertical;
+  }
+  .note-input:focus { outline: 2px solid var(--teal); border-color: var(--teal); }
+  .photo-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .photo-cell {
+    aspect-ratio: 1;
+    border-radius: 4px;
+    background: linear-gradient(135deg, var(--teal-tint) 0%, var(--gold-soft) 100%);
+    border: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    color: var(--teal);
+  }
+  .photo-cell.add {
+    background: var(--bone);
+    border: 1.5px dashed var(--line);
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .photo-cell.add:hover { border-color: var(--teal); color: var(--teal); }
+
+  /* ── Sticky submit bar ─────────────────────────────────────── */
+  .sticky {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    background: var(--paper);
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -8px 24px -8px rgba(15, 78, 73, 0.10);
+    padding: 14px 32px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 18px;
+    align-items: center;
+    z-index: 50;
+  }
+  .progress-block { display: flex; flex-direction: column; gap: 5px; max-width: 480px; }
+  .progress-text {
+    display: flex;
+    justify-content: space-between;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+  }
+  .progress-text b { color: var(--teal); font-weight: 600; }
+  .progress-text .muted { color: var(--muted); }
+  .progress-bar {
+    width: 100%;
+    height: 5px;
+    background: var(--line-hair);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .progress-bar > span {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, var(--teal) 0%, var(--teal-2) 100%);
+    border-radius: 999px;
+  }
+  .sticky-actions { display: flex; gap: 10px; }
+
+  /* Hide pagenav on inspect since sticky bar is at bottom */
+  .pagenav { bottom: 88px; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wordmark">
+    <span class="word-name">Anvinest</span>
+    <span class="word-sub"><span class="word-by">RETAIL · INSPECTOR</span></span>
+  </div>
+  <nav class="breadcrumb">UNITS / A-205 / <b>INSPECT · ROUND 1</b></nav>
+  <div class="sp"></div>
+  <div class="topbar-meta">22 พ.ค. · 14:42 <span class="acct">ส</span></div>
+</header>
+
+<section class="unit-strip">
+  <div class="unit-strip-inner">
+    <div class="unit-display">
+      <div class="unit-big">A-205</div>
+      <div class="unit-info-block">
+        <div class="eb">TOWER A · FLOOR 2</div>
+        <div class="nm">2 ห้องนอน · 68.5 m²</div>
+        <div class="mt">project: kasemthana · template v3.1</div>
+      </div>
+    </div>
+    <div></div>
+    <div class="round-tabs">
+      <button class="round-tab active">รอบ 1</button>
+      <button class="round-tab">รอบ 2</button>
+      <button class="round-tab">＋ เพิ่มรอบ</button>
+    </div>
+  </div>
+</section>
+
+<nav class="cat-tabs">
+  <button class="cat-tab active">ห้องนั่งเล่น <span class="ct-count">12</span></button>
+  <button class="cat-tab">ห้องนอน 1 <span class="ct-count">8</span></button>
+  <button class="cat-tab">ห้องนอน 2 <span class="ct-count">8</span></button>
+  <button class="cat-tab">ห้องน้ำ 1 <span class="ct-count">14</span></button>
+  <button class="cat-tab">ห้องน้ำ 2 <span class="ct-count">14</span></button>
+  <button class="cat-tab">ห้องครัว <span class="ct-count">10</span></button>
+  <button class="cat-tab">ระเบียง <span class="ct-count">5</span></button>
+</nav>
+
+<main class="checklist">
+
+  <section class="check-section">
+    <div class="cs-head">
+      <div class="cs-title">พื้น & ผนัง</div>
+      <div class="cs-progress">
+        <span class="cs-meta">5 / 5</span>
+        <div class="bar"><span style="width:100%"></span></div>
+      </div>
+    </div>
+
+    <div class="item">
+      <div>
+        <div class="item-name">พื้นกระเบื้องไม่แตก ไม่บิ่น</div>
+        <div class="item-detail">ตรวจสภาพพื้นทั่วทั้งห้อง — มองมุมต่างๆ ตามแสง</div>
+        <div class="item-meta"><span class="badge">CHECKED</span> 14:18 · 22/05</div>
+      </div>
+      <div class="status-row">
+        <button class="status-btn active-pass">Pass</button>
+        <button class="status-btn">Fail</button>
+        <button class="status-btn">N/A</button>
+      </div>
+    </div>
+
+    <div class="item failed">
+      <div>
+        <div class="item-name">รอยต่อกระเบื้อง (Grout) เรียบสม่ำเสมอ</div>
+        <div class="item-detail">ตรวจรอยต่อทั้งแนวยาว — ต้องไม่มีรอยขาด รอยดำ หรือสีไม่สม่ำเสมอ</div>
+        <div class="item-meta"><span class="badge" style="background:var(--fail-soft);color:var(--fail);border-color:rgba(155,45,36,0.30)">FAIL</span> 14:20 · 22/05</div>
+      </div>
+      <div class="status-row">
+        <button class="status-btn">Pass</button>
+        <button class="status-btn active-fail">Fail</button>
+        <button class="status-btn">N/A</button>
+      </div>
+      <div class="fail-detail">
+        <div>
+          <div class="field-label">Severity</div>
+          <div class="sev-row">
+            <button class="sev-btn">Minor</button>
+            <button class="sev-btn active">Major</button>
+            <button class="sev-btn">Critical</button>
+          </div>
+        </div>
+        <div>
+          <div class="field-label">Note · บันทึก</div>
+          <textarea class="note-input" placeholder="ระบุรายละเอียดของปัญหา..." >รอยต่อกระเบื้องบริเวณมุมห้อง 2 จุด มีสีเข้มกว่าจุดอื่น — ต้องปูใหม่หรือยาแนวใหม่ทั้งบริเวณ</textarea>
+        </div>
+        <div>
+          <div class="field-label">Photos · ภาพหลักฐาน</div>
+          <div class="photo-row">
+            <div class="photo-cell">📷</div>
+            <div class="photo-cell">📷</div>
+            <div class="photo-cell add">＋</div>
+            <div class="photo-cell add">＋</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="item">
+      <div>
+        <div class="item-name">ผนังเรียบเสมอ ไม่มีรอยร้าวเส้นผม</div>
+        <div class="item-meta"><span class="badge">CHECKED</span> 14:22 · 22/05</div>
+      </div>
+      <div class="status-row">
+        <button class="status-btn active-pass">Pass</button>
+        <button class="status-btn">Fail</button>
+        <button class="status-btn">N/A</button>
+      </div>
+    </div>
+
+    <div class="item">
+      <div>
+        <div class="item-name">มุมผนัง ฉาก 90° เรียบร้อย</div>
+        <div class="item-meta"><span class="badge">CHECKED</span> 14:25 · 22/05</div>
+      </div>
+      <div class="status-row">
+        <button class="status-btn active-pass">Pass</button>
+        <button class="status-btn">Fail</button>
+        <button class="status-btn">N/A</button>
+      </div>
+    </div>
+
+    <div class="item">
+      <div>
+        <div class="item-name">บัวล่าง (Skirting) ติดแน่น ไม่หลุดล่อน</div>
+        <div class="item-meta"><span class="badge">CHECKED</span> 14:27 · 22/05</div>
+      </div>
+      <div class="status-row">
+        <button class="status-btn active-pass">Pass</button>
+        <button class="status-btn">Fail</button>
+        <button class="status-btn">N/A</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="check-section">
+    <div class="cs-head">
+      <div class="cs-title">ฝ้าเพดาน & ไฟ</div>
+      <div class="cs-progress">
+        <span class="cs-meta">3 / 4</span>
+        <div class="bar"><span style="width:75%"></span></div>
+      </div>
+    </div>
+
+    <div class="item">
+      <div>
+        <div class="item-name">ฝ้าฉาบเรียบ ไม่มีรอยต่อ</div>
+        <div class="item-meta"><span class="badge">CHECKED</span> 14:30 · 22/05</div>
+      </div>
+      <div class="status-row">
+        <button class="status-btn active-pass">Pass</button>
+        <button class="status-btn">Fail</button>
+        <button class="status-btn">N/A</button>
+      </div>
+    </div>
+
+    <div class="item">
+      <div>
+        <div class="item-name">ไฟเพดานเปิด-ปิดได้ปกติ ทุกจุด</div>
+        <div class="item-detail">ทดสอบสวิตช์ทุกตัว — ไฟทุกหลอดต้องทำงาน ไม่กระพริบ</div>
+        <div class="item-meta" style="color:var(--warn)">รอตรวจ · 1 / 4 หลอด</div>
+      </div>
+      <div class="status-row">
+        <button class="status-btn">Pass</button>
+        <button class="status-btn">Fail</button>
+        <button class="status-btn">N/A</button>
+      </div>
+    </div>
+
+    <div class="item">
+      <div>
+        <div class="item-name">สวิตช์ไฟติดตั้งเรียบเสมอ ตรงระดับ</div>
+        <div class="item-meta"><span class="badge">CHECKED</span> 14:32 · 22/05</div>
+      </div>
+      <div class="status-row">
+        <button class="status-btn active-pass">Pass</button>
+        <button class="status-btn">Fail</button>
+        <button class="status-btn">N/A</button>
+      </div>
+    </div>
+
+    <div class="item">
+      <div>
+        <div class="item-name">หลอด LED Downlight ใช้สเปกตามแบบ</div>
+        <div class="item-meta"><span class="badge">CHECKED</span> 14:34 · 22/05 · spec: 9W 3000K</div>
+      </div>
+      <div class="status-row">
+        <button class="status-btn active-pass">Pass</button>
+        <button class="status-btn">Fail</button>
+        <button class="status-btn">N/A</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div class="sticky">
+  <div class="progress-block">
+    <div class="progress-text">
+      <span><b>9</b><span class="muted"> / 12 ในห้องนั่งเล่น · ผ่าน 8 · ตก 1</span></span>
+      <span class="muted">75%</span>
+    </div>
+    <div class="progress-bar"><span style="width:75%"></span></div>
+  </div>
+  <div class="sticky-actions">
+    <button class="btn">บันทึก Draft</button>
+    <button class="btn btn-primary">ส่งตรวจ (Submit)</button>
+  </div>
+</div>
+
+<nav class="pagenav">
+  <a href="pichang-units.html">Units</a>
+  <a href="pichang-dashboard.html">Dashboard</a>
+  <a href="pichang-inspect.html" class="active">Inspect</a>
+  <a href="pichang-defects.html">Defects</a>
+</nav>
+
+</body>
+</html>

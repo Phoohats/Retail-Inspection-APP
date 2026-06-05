@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Anvinest · Defects — Powered by PiChang</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="pichang-shared.css">
+<style>
+  .page-head {
+    padding: 40px 32px 24px;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, var(--bone) 0%, var(--paper) 100%);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 24px;
+    align-items: end;
+  }
+  .page-eyebrow {
+    font-size: 10px;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    color: var(--gold);
+    font-weight: 700;
+    margin-bottom: 12px;
+  }
+  .page-title {
+    font-family: "Cormorant Garamond", serif;
+    font-weight: 500;
+    font-size: 40px;
+    line-height: 1.05;
+    color: var(--ink);
+    letter-spacing: -0.01em;
+    margin: 0;
+  }
+
+  /* KPI strip */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+  }
+  .kpi-strip > div {
+    padding: 22px 24px;
+    border-right: 1px solid var(--line-hair);
+    position: relative;
+  }
+  .kpi-strip > div:last-child { border-right: 0; }
+  .kpi-strip > div::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .kpi-strip .ks-1::before { background: var(--ink); }
+  .kpi-strip .ks-2::before { background: var(--fail); }
+  .kpi-strip .ks-3::before { background: var(--warn); }
+  .kpi-strip .ks-4::before { background: var(--teal); }
+  .kpi-strip .ks-5::before { background: var(--pass); }
+  .kpi-strip .l {
+    font-size: 10px;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .kpi-strip .v {
+    font-family: "Cormorant Garamond", serif;
+    font-weight: 500;
+    font-size: 38px;
+    line-height: 1;
+    color: var(--ink);
+    letter-spacing: -0.02em;
+  }
+  .kpi-strip .v .u { font-size: 14px; color: var(--muted); font-family: "Inter", sans-serif; }
+  .kpi-strip .sub {
+    margin-top: 6px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  /* Filter bar */
+  .filter-bar {
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+    padding: 16px 32px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .filter-bar .label {
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 700;
+    margin-right: 4px;
+  }
+  .filter-bar .sep {
+    width: 1px;
+    height: 24px;
+    background: var(--line);
+    margin: 0 6px;
+  }
+  .chip {
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-soft);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .chip:hover { border-color: var(--teal); color: var(--teal); }
+  .chip.active { background: var(--teal); border-color: var(--teal); color: #fff; }
+  .chip .count { font-family: "JetBrains Mono", monospace; font-size: 10px; background: rgba(0,0,0,0.10); padding: 1px 6px; border-radius: 999px; font-weight: 700; }
+  .chip.active .count { background: rgba(255,255,255,0.22); color: #fff; }
+  .chip.fail { color: var(--fail); }
+  .chip.warn { color: var(--warn); }
+  .chip.pass { color: var(--pass); }
+  .chip.fail.active { background: var(--fail); border-color: var(--fail); color: #fff; }
+  .chip.warn.active { background: var(--warn); border-color: var(--warn); color: #fff; }
+  .chip.pass.active { background: var(--pass); border-color: var(--pass); color: #fff; }
+
+  /* Defect table */
+  .defects-wrap { padding: 28px 32px 48px; }
+  .defects-panel {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .defects-panel .panel-head {
+    padding: 18px 22px;
+    border-bottom: 1px solid var(--line-hair);
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  table.defects {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  table.defects thead th {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-align: left;
+    padding: 12px 22px;
+    border-bottom: 1px solid var(--line);
+    background: var(--bone);
+    font-weight: 600;
+  }
+  table.defects thead th.num { text-align: right; }
+  table.defects thead th .sort {
+    margin-left: 4px;
+    color: var(--gold);
+    font-size: 9px;
+  }
+  table.defects tbody td {
+    padding: 16px 22px;
+    border-bottom: 1px solid var(--line-hair);
+    vertical-align: middle;
+  }
+  table.defects tbody tr:last-child td { border-bottom: 0; }
+  table.defects tbody tr:hover td { background: var(--teal-tint); cursor: pointer; }
+
+  .d-thumb {
+    width: 48px; height: 48px;
+    border-radius: 4px;
+    background: linear-gradient(135deg, var(--teal-tint) 0%, var(--gold-soft) 100%);
+    border: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    color: var(--teal);
+  }
+  .d-unit {
+    font-family: "JetBrains Mono", monospace;
+    font-weight: 600;
+    color: var(--teal);
+    font-size: 13px;
+    margin-bottom: 2px;
+  }
+  .d-location {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .d-item-name {
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 3px;
+  }
+  .d-item-note {
+    font-size: 12px;
+    color: var(--ink-soft);
+    line-height: 1.45;
+    max-width: 380px;
+  }
+  td.age {
+    text-align: right;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  td.age.stale { color: var(--fail); }
+  td.age.warn  { color: var(--warn); }
+
+  .assignee {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .av {
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    background: var(--gold);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Inter", sans-serif;
+  }
+  .av.unassigned {
+    background: var(--line);
+    color: var(--muted);
+  }
+  .assignee-name {
+    font-size: 12px;
+    color: var(--ink);
+    font-weight: 500;
+  }
+  .assignee-name.unassigned { color: var(--muted); font-style: italic; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wordmark">
+    <span class="word-name">Anvinest</span>
+    <span class="word-sub"><span class="word-by">RETAIL · MANAGER</span></span>
+  </div>
+  <nav class="breadcrumb">PROJECTS / KASEMTHANA RESIDENCE / <b>DEFECTS</b></nav>
+  <div class="sp"></div>
+  <div class="topbar-meta">22 พ.ค. · 14:42 <span class="acct">ส</span></div>
+</header>
+
+<section class="page-head">
+  <div>
+    <div class="page-eyebrow">PUNCH LIST · 142 OPEN</div>
+    <h1 class="page-title">Defects — รายการรอแก้ไข</h1>
+  </div>
+  <div style="display:flex;gap:10px">
+    <button class="btn"><span class="icon">⤓</span> Export</button>
+    <button class="btn btn-primary"><span class="icon">＋</span> สร้าง Defect</button>
+  </div>
+</section>
+
+<section class="kpi-strip">
+  <div class="ks-1"><div class="l">Total Open</div><div class="v">142</div><div class="sub">+15 · 24 ชม.</div></div>
+  <div class="ks-2"><div class="l">Critical</div><div class="v">23</div><div class="sub">เร่งด่วน · SLA 48h</div></div>
+  <div class="ks-3"><div class="l">Major</div><div class="v">68</div><div class="sub">SLA 7 วัน</div></div>
+  <div class="ks-4"><div class="l">Minor</div><div class="v">51</div><div class="sub">SLA 14 วัน</div></div>
+  <div class="ks-5"><div class="l">Closed รอบนี้</div><div class="v">38</div><div class="sub">+8 วันนี้</div></div>
+</section>
+
+<section class="filter-bar">
+  <span class="label">STATUS</span>
+  <button class="chip active">ทั้งหมด <span class="count">142</span></button>
+  <button class="chip">Open <span class="count">86</span></button>
+  <button class="chip">Assigned <span class="count">34</span></button>
+  <button class="chip">In Progress <span class="count">15</span></button>
+  <button class="chip">Pending Recheck <span class="count">7</span></button>
+
+  <div class="sep"></div>
+  <span class="label">SEVERITY</span>
+  <button class="chip fail">Critical <span class="count">23</span></button>
+  <button class="chip warn">Major <span class="count">68</span></button>
+  <button class="chip">Minor <span class="count">51</span></button>
+</section>
+
+<section class="defects-wrap">
+  <div class="defects-panel">
+    <div class="panel-head">
+      <div class="panel-title">รายการ Defects <span class="count">แสดง 8 / 142</span></div>
+      <a class="panel-action" href="#">View All →</a>
+    </div>
+
+    <table class="defects">
+      <thead>
+        <tr>
+          <th style="width:64px"></th>
+          <th style="width:130px">UNIT / LOCATION</th>
+          <th>ITEM · DESCRIPTION</th>
+          <th style="width:90px">SEVERITY</th>
+          <th style="width:120px">STATUS</th>
+          <th style="width:140px">ASSIGNED</th>
+          <th class="num" style="width:80px">AGE <span class="sort">▼</span></th>
+        </tr>
+      </thead>
+      <tbody>
+
+        <tr>
+          <td><div class="d-thumb">🛁</div></td>
+          <td>
+            <div class="d-unit">A-111</div>
+            <div class="d-location">ห้องน้ำ 1 · พื้น</div>
+          </td>
+          <td>
+            <div class="d-item-name">พื้นกระเบื้องห้องน้ำ Slope ไม่ลงท่อ</div>
+            <div class="d-item-note">ทดสอบรินน้ำแล้วน้ำขังบริเวณกลางห้อง — ต้องรื้อปูใหม่</div>
+          </td>
+          <td><span class="pill fail">Critical</span></td>
+          <td><span class="pill warn">In Progress</span></td>
+          <td><div class="assignee"><span class="av">ก</span><span class="assignee-name">ผรช. กิตติ</span></div></td>
+          <td class="age stale">12 วัน</td>
+        </tr>
+
+        <tr>
+          <td><div class="d-thumb">🪟</div></td>
+          <td>
+            <div class="d-unit">A-111</div>
+            <div class="d-location">ห้องนอน 2 · หน้าต่าง</div>
+          </td>
+          <td>
+            <div class="d-item-name">หน้าต่างปิดไม่สนิท ขอบไม่ตรง</div>
+            <div class="d-item-note">บานหน้าต่างเอียง — มีช่องว่างระหว่างบาน 4 มม.</div>
+          </td>
+          <td><span class="pill fail">Critical</span></td>
+          <td><span class="pill fail">Open</span></td>
+          <td><div class="assignee"><span class="av unassigned">?</span><span class="assignee-name unassigned">ยังไม่ได้มอบหมาย</span></div></td>
+          <td class="age stale">12 วัน</td>
+        </tr>
+
+        <tr>
+          <td><div class="d-thumb">⚡</div></td>
+          <td>
+            <div class="d-unit">B-118</div>
+            <div class="d-location">ห้องนั่งเล่น · เต้ารับ</div>
+          </td>
+          <td>
+            <div class="d-item-name">เต้ารับไฟ 3 จุดไม่ทำงาน</div>
+            <div class="d-item-note">ทดสอบด้วย circuit tester — ไม่มีไฟทั้ง 3 จุด ฝั่งผนังทิศใต้</div>
+          </td>
+          <td><span class="pill fail">Critical</span></td>
+          <td><span class="pill warn">Assigned</span></td>
+          <td><div class="assignee"><span class="av">น</span><span class="assignee-name">ผรช. นัฐพล</span></div></td>
+          <td class="age warn">8 วัน</td>
+        </tr>
+
+        <tr>
+          <td><div class="d-thumb">🚿</div></td>
+          <td>
+            <div class="d-unit">A-205</div>
+            <div class="d-location">ห้องน้ำ 1 · ก๊อก</div>
+          </td>
+          <td>
+            <div class="d-item-name">ก๊อกน้ำ Mixer หมุนติดขัด</div>
+            <div class="d-item-note">หมุนหัวก๊อกไปทางขวาแล้วฝืด ทดสอบ 3 ครั้ง</div>
+          </td>
+          <td><span class="pill warn">Major</span></td>
+          <td><span class="pill warn">In Progress</span></td>
+          <td><div class="assignee"><span class="av">ก</span><span class="assignee-name">ผรช. กิตติ</span></div></td>
+          <td class="age warn">5 วัน</td>
+        </tr>
+
+        <tr>
+          <td><div class="d-thumb">🎨</div></td>
+          <td>
+            <div class="d-unit">B-112</div>
+            <div class="d-location">ห้องนั่งเล่น · ผนัง</div>
+          </td>
+          <td>
+            <div class="d-item-name">สีผนังมีรอยปะ 2 จุด</div>
+            <div class="d-item-note">มีรอยปะสีเข้มกว่ารอบข้าง บริเวณมุมห้องและใกล้สวิตช์</div>
+          </td>
+          <td><span class="pill warn">Major</span></td>
+          <td><span class="pill warn">Assigned</span></td>
+          <td><div class="assignee"><span class="av">ส</span><span class="assignee-name">ผรช. สมบัติ</span></div></td>
+          <td class="age">3 วัน</td>
+        </tr>
+
+        <tr>
+          <td><div class="d-thumb">🔧</div></td>
+          <td>
+            <div class="d-unit">B-225</div>
+            <div class="d-location">ห้องครัว · บานพับ</div>
+          </td>
+          <td>
+            <div class="d-item-name">บานพับตู้ครัวหลวม</div>
+            <div class="d-item-note">บานล่างซ้าย — ต้องขันสกรูใหม่หรือเปลี่ยนบานพับ</div>
+          </td>
+          <td><span class="pill">Minor</span></td>
+          <td><span class="pill warn">In Progress</span></td>
+          <td><div class="assignee"><span class="av">ส</span><span class="assignee-name">ผรช. สมบัติ</span></div></td>
+          <td class="age">2 วัน</td>
+        </tr>
+
+        <tr>
+          <td><div class="d-thumb">💡</div></td>
+          <td>
+            <div class="d-unit">A-302</div>
+            <div class="d-location">ห้องนั่งเล่น · ไฟ</div>
+          </td>
+          <td>
+            <div class="d-item-name">หลอด Downlight 1 หลอดไม่ติด</div>
+            <div class="d-item-note">มุมห้องด้านในไม่ติดหลังเปิดสวิตช์ — สงสัยขั้วหลอด</div>
+          </td>
+          <td><span class="pill">Minor</span></td>
+          <td><span class="pill">Pending Recheck</span></td>
+          <td><div class="assignee"><span class="av">น</span><span class="assignee-name">ผรช. นัฐพล</span></div></td>
+          <td class="age">1 วัน</td>
+        </tr>
+
+        <tr>
+          <td><div class="d-thumb">🚪</div></td>
+          <td>
+            <div class="d-unit">A-205</div>
+            <div class="d-location">ห้องนอน 1 · ประตู</div>
+          </td>
+          <td>
+            <div class="d-item-name">รอยต่อกระเบื้อง (Grout) เรียบสม่ำเสมอ</div>
+            <div class="d-item-note">รอยต่อกระเบื้องบริเวณมุมห้อง 2 จุด มีสีเข้มกว่า — ต้องยาแนวใหม่</div>
+          </td>
+          <td><span class="pill warn">Major</span></td>
+          <td><span class="pill fail">Open</span></td>
+          <td><div class="assignee"><span class="av unassigned">?</span><span class="assignee-name unassigned">ยังไม่ได้มอบหมาย</span></div></td>
+          <td class="age">2 ชม.</td>
+        </tr>
+
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="powered-by">
+    Powered by
+    <span class="pichang-mark">PiChang</span>
+    <span class="dot">·</span>
+    <span class="pichang-th">พี่ช่าง</span>
+    <span class="pichang-by">by BuildFlow</span>
+  </div>
+</footer>
+
+<nav class="pagenav">
+  <a href="pichang-units.html">Units</a>
+  <a href="pichang-dashboard.html">Dashboard</a>
+  <a href="pichang-inspect.html">Inspect</a>
+  <a href="pichang-defects.html" class="active">Defects</a>
+</nav>
+
+</body>
+</html>

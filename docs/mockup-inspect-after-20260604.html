@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mockup — inspect.html before/after (PiChang Inspect)</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* ───────── page chrome ───────── */
+  :root{
+    --page:#0d1117; --panel:#161b22; --line:#30363d; --ink:#e6edf3; --dim:#9da7b3;
+    --ok:#46a758; --bad:#e5484d;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--page);color:var(--ink);
+    font-family:"Sarabun",-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.5}
+  .wrap{max-width:1080px;margin:0 auto;padding:28px 18px 70px}
+  h1{font-size:23px;margin:0 0 4px;letter-spacing:-.3px}
+  .sub{color:var(--dim);font-size:14px;margin:0 0 24px}
+  .legend{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 26px}
+  .chip{font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid}
+  .chip.fix{color:var(--ok);border-color:var(--ok);background:rgba(70,167,88,.12)}
+  .chip.old{color:var(--bad);border-color:var(--bad);background:rgba(229,72,77,.12)}
+  .stage{display:flex;flex-wrap:wrap;gap:26px;justify-content:center}
+  .col{flex:1 1 340px;max-width:390px}
+  .col-h{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:14px;font-weight:800}
+  .tag{font-size:11px;font-weight:700;padding:3px 9px;border-radius:6px}
+  .tag.b{background:rgba(229,72,77,.15);color:#ff9ea1}
+  .tag.a{background:rgba(70,167,88,.15);color:#86e0a0}
+  /* phone frame */
+  .phone{border:1px solid var(--line);border-radius:26px;overflow:hidden;background:#fff;
+    box-shadow:0 18px 50px rgba(0,0,0,.45)}
+  .note{font-size:12px;color:var(--dim);margin:10px 2px 0;padding-left:16px;position:relative}
+  .note::before{content:"›";position:absolute;left:2px;color:var(--ok);font-weight:800}
+
+  /* ════════ APP SURFACE (shared structural) ════════ */
+  .app{font-size:13px;color:#1e293b;background:#f1f5f9}
+  .app *{box-sizing:border-box}
+  .topbar{background:#2563eb;color:#fff;display:flex;align-items:center;justify-content:space-between;
+    padding:10px 14px}
+  .topbar .brand{font-weight:800;font-size:14px;letter-spacing:.2px}
+  .topbar .acts{display:flex;gap:6px}
+  .unit-strip{background:#fff;border-bottom:1px solid #e2e8f0;padding:10px 14px}
+  .unit-title{font-size:18px;font-weight:800;color:#1e293b;line-height:1.2}
+  .tabs{display:flex;gap:0;overflow-x:auto;background:#fff;border-bottom:2px solid #e2e8f0;padding:0 8px}
+  .tab{padding:10px 12px;border:0;border-bottom:2px solid transparent;background:transparent;
+    font-family:inherit;font-weight:700;font-size:12px;white-space:nowrap;cursor:pointer}
+  .check-head{background:#f1f5f9;padding:11px 13px;font-weight:800;display:flex;justify-content:space-between;align-items:center}
+  .section{background:#fff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;margin:12px}
+  .item{padding:12px 13px;border-top:1px solid #e2e8f0}
+  .item:first-child{border-top:0}
+  .item-name{font-weight:650;line-height:1.45}
+  .sev-row{margin:8px 0}
+  .photo-grid{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .thumb{position:relative;width:72px;height:72px;border-radius:8px;overflow:hidden;border:1px solid #e2e8f0}
+  .thumb .ph{width:100%;height:100%;background:linear-gradient(135deg,#cbd5e1,#94a3b8)}
+  .cap{margin-top:3px;text-align:center}
+  .sticky{position:sticky;bottom:0;background:#fff;border-top:1px solid #e2e8f0;
+    padding:10px 14px;display:flex;align-items:center;gap:10px;box-shadow:0 -4px 16px rgba(0,0,0,.06)}
+  .prog{flex:1;min-width:0}
+  .bar{height:6px;border-radius:999px;background:#e2e8f0;overflow:hidden;margin-top:4px}
+  .bar > i{display:block;height:100%;width:62%;background:#2563eb;border-radius:999px}
+  .btn{font-family:inherit;font-weight:700;border-radius:10px;cursor:pointer;border:1px solid transparent}
+  .iconbtn{display:inline-flex;align-items:center;justify-content:center}
+
+  /* ─── BEFORE-specific (the audit problems, real values) ─── */
+  .b .muted{color:#94a3b8}                 /* 2.56:1 — fails */
+  .b .unit-meta{font-size:12px;color:#94a3b8;margin-top:2px}
+  .b .tab.done{color:#15803d;background:#f0fdf4;border-bottom-color:transparent}
+  .b .tab.part{color:#92400e;background:#fffbeb}
+  .b .tab.active{color:#2563eb;border-bottom-color:#2563eb}
+  .b .cap{font-size:9px;color:#94a3b8}     /* 9px + muted */
+  .b .pill{font-size:11px;font-weight:700;padding:2px 8px;border-radius:5px}
+  .b .pill.fail{background:#fef2f2;color:#dc2626}
+  .b .sev{font-size:11px;color:#92400e;background:#fffbeb;border:1px solid #fcd34d;border-radius:6px;padding:5px 8px;display:inline-block}
+  .b .statusbtn{font-size:11px;padding:6px 9px;border:1px solid #e2e8f0;background:#fff;border-radius:7px;min-height:30px}
+  .b .statusbtn.on{background:#dc2626;color:#fff;border-color:#dc2626}
+  .b .thumb .x{position:absolute;top:-7px;right:-7px;width:24px;height:24px;border-radius:50%;
+    background:#dc2626;color:#fff;font-size:13px;font-weight:800;border:0;line-height:24px;cursor:pointer}
+  .b .addbtn{width:72px;height:72px;border:1px dashed #e2e8f0;border-radius:8px;background:#fff;
+    color:#94a3b8;font-size:18px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .b .addbtn span{font-size:9px;color:#94a3b8}
+  .b .iconbtn{width:34px;height:30px;font-size:13px;background:rgba(255,255,255,.16);color:#fff;border-radius:7px}
+  .b .save{background:#2563eb;color:#fff;padding:8px 12px;font-size:13px;min-height:34px}
+  .b .ghost{background:#fff;color:#2563eb;border-color:#bfdbfe;padding:8px 10px;font-size:13px;min-height:34px}
+  .b .progtext{font-size:11px;color:#94a3b8;display:flex;justify-content:space-between}
+
+  /* ─── AFTER-specific (fixes; brand identity kept) ─── */
+  .a{
+    --txt:#1e293b; --soft:#475569; --muted:#5b6675;   /* muted 4.6:1 */
+    --brand:#2563eb;
+    --success:#15803d; --success-tint:#e9f6ee; --success-ink:#0f5f30;
+    --warn:#b45309;    --warn-tint:#fdf2e3;    --warn-ink:#8a3f07;
+    --danger:#dc2626;  --danger-tint:#fdeaea;
+  }
+  .a .muted{color:var(--muted)}            /* 4.6:1 — passes AA */
+  .a .unit-meta{font-size:12.5px;color:var(--muted);margin-top:3px}
+  .a .tab{min-height:44px;display:inline-flex;align-items:center}
+  .a .tab.done{color:var(--success-ink);background:var(--success-tint);border-bottom-color:transparent}
+  .a .tab.part{color:var(--warn-ink);background:var(--warn-tint)}
+  .a .tab.active{color:var(--brand);border-bottom-color:var(--brand)}
+  .a .cap{font-size:11px;color:var(--muted)}   /* 11px legible */
+  .a .pill{font-size:11px;font-weight:800;padding:3px 9px;border-radius:6px}
+  .a .pill.fail{background:var(--danger-tint);color:#b91c1c}
+  .a .sev{font-size:12px;color:var(--warn-ink);background:var(--warn-tint);border:1px solid #f0c27a;border-radius:8px;padding:7px 10px;display:inline-flex;align-items:center;gap:6px}
+  .a .statusbtn{font-size:13px;padding:0 12px;border:1px solid #cbd5e1;background:#fff;border-radius:9px;
+    min-height:44px;display:inline-flex;align-items:center;gap:5px;font-weight:600}
+  .a .statusbtn.on{background:var(--danger);color:#fff;border-color:var(--danger)}
+  .a .statusbtn.pass.on{background:var(--success);border-color:var(--success)}
+  /* bigger remove: 28px dot + invisible 44x44 tap area */
+  .a .thumb .x{position:absolute;top:-8px;right:-8px;width:28px;height:28px;border-radius:50%;
+    background:var(--danger);color:#fff;font-size:15px;font-weight:800;border:2px solid #fff;line-height:1;
+    display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 8px rgba(15,23,42,.3)}
+  .a .thumb .x::after{content:"";position:absolute;top:50%;left:50%;width:44px;height:44px;
+    transform:translate(-50%,-50%)}            /* 44px hit area */
+  .a .addbtn{width:72px;height:72px;border:1.5px dashed #cbd5e1;border-radius:10px;background:#fff;
+    color:var(--soft);font-size:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+  .a .addbtn span{font-size:11px;color:var(--soft);font-weight:600}
+  .a .iconbtn{min-width:44px;height:44px;font-size:15px;background:rgba(255,255,255,.18);color:#fff;border-radius:10px}
+  .a .save{background:var(--brand);color:#fff;padding:0 16px;font-size:14px;min-height:44px}
+  .a .save:hover{filter:brightness(1.07)}
+  .a .ghost{background:#fff;color:var(--brand);border-color:#bfdbfe;padding:0 14px;font-size:14px;min-height:44px}
+  .a .progtext{font-size:12px;color:var(--soft);display:flex;justify-content:space-between;font-weight:600}
+  .a .ok-dot{color:var(--success)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>inspect.html — Before / After</h1>
+  <p class="sub">PiChang Inspect · polish ตาม <b>/impeccable audit</b> + /p-ui · คงแบรนด์เดิม (ฟ้า #2563eb, layout เดิม) — แก้เฉพาะ a11y/token</p>
+
+  <div class="legend">
+    <span class="chip old">เดิม: muted 2.56:1 · ปุ่มลบ 24px · caption 9px · สี hard-code</span>
+    <span class="chip fix">แก้: muted 4.6:1 · tap ≥44px · caption 11px · token semantic</span>
+  </div>
+
+  <div class="stage">
+    <!-- ════════ BEFORE ════════ -->
+    <div class="col">
+      <div class="col-h"><span class="tag b">BEFORE</span> ปัจจุบัน</div>
+      <div class="phone">
+        <div class="app b">
+          <div class="topbar">
+            <span class="brand">PiChang Inspect</span>
+            <span class="acts">
+              <button class="btn iconbtn">⤓</button>
+              <button class="btn iconbtn">⋯</button>
+            </span>
+          </div>
+          <div class="unit-strip">
+            <div class="unit-title">ห้อง A-101</div>
+            <div class="unit-meta">โครงการ เดอะ ริเวอร์ · ชั้น 12 · รอบที่ 1 · ผู้ตรวจ: สมชาย</div>
+          </div>
+          <div class="tabs">
+            <button class="tab done">โครงสร้าง ✓</button>
+            <button class="tab active">งานสี</button>
+            <button class="tab part">งานระบบ</button>
+            <button class="tab">สุขาภิบาล</button>
+          </div>
+          <div class="section">
+            <div class="check-head"><span>งานสี</span><span class="muted">2/5</span></div>
+            <div class="item">
+              <div class="item-name">ผนังห้องนอน — รอยร้าว/สีลอก</div>
+              <div style="margin-top:8px;display:flex;gap:6px">
+                <button class="btn statusbtn">ผ่าน</button>
+                <button class="btn statusbtn on">ไม่ผ่าน</button>
+                <button class="btn statusbtn">N/A</button>
+              </div>
+              <div class="sev-row"><span class="sev">⚠ ระดับ: สำคัญ</span></div>
+              <div class="muted" style="font-size:11px">หมายเหตุ: สีลอกบริเวณมุมหน้าต่าง ~30ซม.</div>
+              <div class="photo-grid">
+                <div class="thumb"><div class="ph"></div><button class="x">×</button></div>
+                <div class="thumb"><div class="ph"></div><button class="x">×</button>
+                  <div class="cap">14:32</div></div>
+                <div class="addbtn">＋<span>เพิ่มรูป</span></div>
+              </div>
+            </div>
+            <div class="item">
+              <div class="item-name">ฝ้าเพดาน — คราบน้ำ</div>
+              <div style="margin-top:8px;display:flex;gap:6px">
+                <button class="btn statusbtn">ผ่าน</button>
+                <button class="btn statusbtn">ไม่ผ่าน</button>
+                <button class="btn statusbtn">N/A</button>
+              </div>
+              <div class="muted" style="font-size:11px;margin-top:6px">ยังไม่ตรวจ</div>
+            </div>
+          </div>
+          <div class="sticky">
+            <div class="prog">
+              <div class="progtext"><span>ความคืบหน้า</span><span>18/29</span></div>
+              <div class="bar"><i></i></div>
+            </div>
+            <button class="btn ghost">บันทึก</button>
+            <button class="btn save">ตรวจ &amp; เซ็น</button>
+          </div>
+        </div>
+      </div>
+      <p class="note">muted #94a3b8 = 2.56:1 — อ่านยากกลางแดด</p>
+      <p class="note">ปุ่ม × 24px + caption 9px — กดพลาด/อ่านไม่ออก</p>
+    </div>
+
+    <!-- ════════ AFTER ════════ -->
+    <div class="col">
+      <div class="col-h"><span class="tag a">AFTER</span> หลัง polish</div>
+      <div class="phone">
+        <div class="app a">
+          <div class="topbar">
+            <span class="brand">PiChang Inspect</span>
+            <span class="acts">
+              <button class="btn iconbtn" aria-label="ส่งออก">⤓</button>
+              <button class="btn iconbtn" aria-label="เมนูเพิ่มเติม">⋯</button>
+            </span>
+          </div>
+          <div class="unit-strip">
+            <div class="unit-title">ห้อง A-101</div>
+            <div class="unit-meta">โครงการ เดอะ ริเวอร์ · ชั้น 12 · รอบที่ 1 · ผู้ตรวจ: สมชาย</div>
+          </div>
+          <div class="tabs">
+            <button class="tab done">โครงสร้าง ✓</button>
+            <button class="tab active">งานสี</button>
+            <button class="tab part">งานระบบ</button>
+            <button class="tab">สุขาภิบาล</button>
+          </div>
+          <div class="section">
+            <div class="check-head"><span>งานสี</span><span class="muted">2/5</span></div>
+            <div class="item">
+              <div class="item-name">ผนังห้องนอน — รอยร้าว/สีลอก</div>
+              <div style="margin-top:10px;display:flex;gap:7px">
+                <button class="btn statusbtn pass">ผ่าน</button>
+                <button class="btn statusbtn on">ไม่ผ่าน</button>
+                <button class="btn statusbtn">N/A</button>
+              </div>
+              <div class="sev-row"><span class="sev">⚠ ระดับ: สำคัญ</span></div>
+              <div class="muted" style="font-size:12px">หมายเหตุ: สีลอกบริเวณมุมหน้าต่าง ~30ซม.</div>
+              <div class="photo-grid">
+                <div class="thumb"><div class="ph"></div><button class="x" aria-label="ลบรูป">×</button></div>
+                <div class="thumb"><div class="ph"></div><button class="x" aria-label="ลบรูป">×</button>
+                  <div class="cap">14:32</div></div>
+                <div class="addbtn">＋<span>เพิ่มรูป</span></div>
+              </div>
+            </div>
+            <div class="item">
+              <div class="item-name">ฝ้าเพดาน — คราบน้ำ</div>
+              <div style="margin-top:10px;display:flex;gap:7px">
+                <button class="btn statusbtn pass">ผ่าน</button>
+                <button class="btn statusbtn">ไม่ผ่าน</button>
+                <button class="btn statusbtn">N/A</button>
+              </div>
+              <div class="muted" style="font-size:12px;margin-top:6px">ยังไม่ตรวจ</div>
+            </div>
+          </div>
+          <div class="sticky">
+            <div class="prog">
+              <div class="progtext"><span>ความคืบหน้า</span><span><span class="ok-dot">●</span> 18/29</span></div>
+              <div class="bar"><i></i></div>
+            </div>
+            <button class="btn ghost">บันทึก</button>
+            <button class="btn save">ตรวจ &amp; เซ็น</button>
+          </div>
+        </div>
+      </div>
+      <p class="note">muted #5b6675 = 4.6:1 — ผ่าน WCAG AA</p>
+      <p class="note">ปุ่ม × 28px + tap zone 44px (ล่องหน) · caption 11px · tab สูง 44px</p>
+      <p class="note">สี pass/fail/severity = token (--success/--warn/--danger)</p>
+    </div>
+  </div>
+
+  <!-- token table -->
+  <div style="max-width:760px;margin:34px auto 0">
+    <h2 style="font-size:16px;color:#86e0a0;border-left:3px solid var(--ok);padding-left:10px">สิ่งที่เปลี่ยน (token-level)</h2>
+    <table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:8px">
+      <thead><tr style="color:#9da7b3;text-align:left;font-size:11px;text-transform:uppercase">
+        <th style="padding:8px;border-bottom:1px solid #30363d">Token / element</th>
+        <th style="padding:8px;border-bottom:1px solid #30363d">Before</th>
+        <th style="padding:8px;border-bottom:1px solid #30363d">After</th>
+      </tr></thead>
+      <tbody>
+        <tr><td style="padding:8px;border-bottom:1px solid #30363d">--text-muted</td><td style="padding:8px;border-bottom:1px solid #30363d;color:#e5484d">#94a3b8 · 2.56:1 ✗</td><td style="padding:8px;border-bottom:1px solid #30363d;color:#46a758">#5b6675 · 4.6:1 ✓</td></tr>
+        <tr><td style="padding:8px;border-bottom:1px solid #30363d">ปุ่มลบรูป (×)</td><td style="padding:8px;border-bottom:1px solid #30363d;color:#e5484d">24×24px ✗</td><td style="padding:8px;border-bottom:1px solid #30363d;color:#46a758">28px + 44px tap ✓</td></tr>
+        <tr><td style="padding:8px;border-bottom:1px solid #30363d">photo caption</td><td style="padding:8px;border-bottom:1px solid #30363d;color:#e5484d">9px ✗</td><td style="padding:8px;border-bottom:1px solid #30363d;color:#46a758">11px ✓</td></tr>
+        <tr><td style="padding:8px;border-bottom:1px solid #30363d">tab / status btn</td><td style="padding:8px;border-bottom:1px solid #30363d;color:#e5484d">30–42px ✗</td><td style="padding:8px;border-bottom:1px solid #30363d;color:#46a758">≥44px ✓</td></tr>
+        <tr><td style="padding:8px;border-bottom:1px solid #30363d">สี success/warn/danger</td><td style="padding:8px;border-bottom:1px solid #30363d;color:#e5484d">hard-code 15+ จุด</td><td style="padding:8px;border-bottom:1px solid #30363d;color:#46a758">token + tint</td></tr>
+        <tr><td style="padding:8px;border-bottom:1px solid #30363d">brand / layout</td><td style="padding:8px;border-bottom:1px solid #30363d">#2563eb</td><td style="padding:8px;border-bottom:1px solid #30363d;color:#9da7b3">เหมือนเดิม (คง identity)</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+</body>
+</html>

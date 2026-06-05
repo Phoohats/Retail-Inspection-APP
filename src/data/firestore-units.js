@@ -252,6 +252,165 @@ async function updateUnitStatus(unitId, status, extras = {}, opts = {}) {
   _localSet(LOCAL_KEYS.UNITS, units);
 }
 
+// Shared no-silent-fallback cloud-write contract for the plan subdomain
+// (setUnitPlanImage / savePlanPin / deletePlanPin). Runs `writeFn` with a
+// timeout:
+//   • cloud success                        → { synced: true }
+//   • genuine firestore/timeout OR no SDK   → runs onLocal(), → { synced: false }
+//   • any OTHER rejection (permission-denied …) is RE-THROWN — never silently
+//     dropped to a local write, which would mask a rejected cloud write (the
+//     recurring "silent localStorage fallback" failure). Centralised so the
+//     contract can't drift between the three callers — it already drifted once
+//     on deletePlanPin (caught by the 4-agent test panel, 2026-06-05).
+async function _strictCloudWrite(writeFn, opts) {
+  opts = opts || {};
+  const label = opts.label || 'cloud write';
+  if (USE_FIREBASE && db) {
+    try {
+      await _queueWithTimeout(writeFn(), Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : 10000, label);
+      return { synced: true };
+    } catch (e) {
+      if (e && e.code !== 'firestore/timeout') {
+        console.error(label + ' rejected (no local fallback):', e.code, e.message);
+        if (typeof window !== 'undefined') {
+          window.__lastFirestoreError = {
+            code: e && e.code ? String(e.code) : 'firestore/unknown',
+            message: e && e.message ? String(e.message) : '',
+            where: opts.where || label,
+            at: _now()
+          };
+        }
+        throw e;
+      }
+      console.warn(label + ' timed out — keeping a local draft:', e.message);
+    }
+  }
+  if (typeof opts.onLocal === 'function') opts.onLocal();
+  return { synced: false };
+}
+
+// Phase 3b — patch a unit's planImage reference. Small merge patch (no items
+// array). Uses the strict no-silent-fallback contract: a real rejection
+// surfaces; only a timeout degrades to a local draft (else a different device
+// never sees the plan and the uploaded Storage object is orphaned).
+async function setUnitPlanImage(unitId, planImage, opts = {}) {
+  if (!unitId || !planImage) throw new Error('setUnitPlanImage: unitId and planImage are required');
+  const patch = { planImage, updatedBy: _currentUid(), updatedAt: _serverOrIso() };
+  const res = await _strictCloudWrite(
+    () => db.collection(COLLECTIONS.UNITS).doc(unitId).set(patch, { merge: true }),
+    {
+      timeoutMs: Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : 15000,
+      label: 'unit plan-image write', where: 'setUnitPlanImage',
+      onLocal: () => {
+        const rawU = _localGet(LOCAL_KEYS.UNITS);
+        const units = Array.isArray(rawU) ? rawU : [];
+        const unit = units.find(u => u.id === unitId);
+        if (unit) { unit.planImage = planImage; unit.updatedAt = _now(); }
+        _localSet(LOCAL_KEYS.UNITS, units);
+      }
+    }
+  );
+  return { planImage, synced: res.synced };
+}
+
+// Phase 3d — write the unit's multi-floor plan array (attach / relabel / reorder
+// / remove floors). Same strict no-silent-fallback contract as setUnitPlanImage.
+async function setUnitPlanFloors(unitId, planFloors, opts = {}) {
+  if (!unitId || !Array.isArray(planFloors)) throw new Error('setUnitPlanFloors: unitId + planFloors[] are required');
+  const patch = { planFloors, updatedBy: _currentUid(), updatedAt: _serverOrIso() };
+  const res = await _strictCloudWrite(
+    () => db.collection(COLLECTIONS.UNITS).doc(unitId).set(patch, { merge: true }),
+    {
+      timeoutMs: Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : 15000,
+      label: 'unit plan-floors write', where: 'setUnitPlanFloors',
+      onLocal: () => {
+        const rawU = _localGet(LOCAL_KEYS.UNITS);
+        const units = Array.isArray(rawU) ? rawU : [];
+        const unit = units.find(u => u.id === unitId);
+        if (unit) { unit.planFloors = planFloors; unit.updatedAt = _now(); }
+        _localSet(LOCAL_KEYS.UNITS, units);
+      }
+    }
+  );
+  return { planFloors, synced: res.synced };
+}
+
+// ── Phase 3c — plan pins (units/{unitId}/planPins/{pointKey}) ──────────────
+// Each pin links a defect (itemId, instId) to a normalised (0–1) coordinate on
+// the unit's plan image. Doc id = planPointKey(itemId, instId) so a defect maps
+// to exactly one pin (re-place overwrites). Rules gate on the PARENT unit's org
+// + createdBy == callerUid (deployed Phase 3a/3b).
+function _planPinsRef(unitId) {
+  return db.collection(COLLECTIONS.UNITS).doc(unitId).collection('planPins');
+}
+function _planPinsLocalKey(unitId) { return 'planPins_' + unitId; }
+
+async function getPlanPins(unitId) {
+  if (!unitId) return [];
+  if (USE_FIREBASE && db) {
+    try {
+      if (typeof _awaitAuthSettled === 'function') await _awaitAuthSettled();
+      const snap = await _queueWithTimeout(_planPinsRef(unitId).get(), 8000, 'planPins read');
+      return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    } catch (e) { console.warn('getPlanPins:', e.message); }
+  }
+  const local = _localGet(_planPinsLocalKey(unitId));
+  return Array.isArray(local) ? local : [];
+}
+
+async function savePlanPin(unitId, pin) {
+  if (!unitId || !pin || !isFinite(Number(pin.x)) || !isFinite(Number(pin.y))) {
+    throw new Error('savePlanPin: unitId and pin{x,y} are required');
+  }
+  const key = (typeof planPointKey === 'function')
+    ? planPointKey(pin.itemId, pin.instId)
+    : String(pin.itemId || 'item') + '__' + String(pin.instId || 'self');
+  const orgId = (typeof _currentOrgId === 'function' ? _currentOrgId() : '') || '';
+  const data = {
+    x: Math.max(0, Math.min(1, Number(pin.x))),
+    y: Math.max(0, Math.min(1, Number(pin.y))),
+    itemId: pin.itemId || '',
+    instId: pin.instId || '',
+    floorId: pin.floorId || '',   // Phase 3d — which plan/floor this pin sits on
+    organizationId: orgId, // advisory only — rules gate on the PARENT unit's org, never this field
+    createdBy: _currentUid(),
+    updatedAt: _serverOrIso()
+  };
+  const rec = { id: key, ...data };
+  const res = await _strictCloudWrite(
+    () => _planPinsRef(unitId).doc(key).set(data, { merge: true }),
+    {
+      timeoutMs: 10000, label: 'planPin write', where: 'savePlanPin',
+      onLocal: () => {
+        const arr = _localGet(_planPinsLocalKey(unitId));
+        const list = Array.isArray(arr) ? arr : [];
+        const idx = list.findIndex(p => p.id === key);
+        if (idx >= 0) list[idx] = rec; else list.push(rec);
+        _localSet(_planPinsLocalKey(unitId), list);
+      }
+    }
+  );
+  return { key, pin: rec, synced: res.synced };
+}
+
+async function deletePlanPin(unitId, pointKey) {
+  if (!unitId || !pointKey) return { synced: true };
+  // Strict contract: a real rejection (permission-denied) MUST surface —
+  // deleting only the local cache while the cloud doc survives would make the
+  // pin "reappear" on the next read and silently mislead the inspector.
+  return _strictCloudWrite(
+    () => _planPinsRef(unitId).doc(pointKey).delete(),
+    {
+      timeoutMs: 8000, label: 'planPin delete', where: 'deletePlanPin',
+      onLocal: () => {
+        const arr = _localGet(_planPinsLocalKey(unitId));
+        const list = Array.isArray(arr) ? arr : [];
+        _localSet(_planPinsLocalKey(unitId), list.filter(p => p.id !== pointKey));
+      }
+    }
+  );
+}
+
 function watchUnits(callback) {
   if (USE_FIREBASE && db) {
     // 2026-05-22 — Phase 2.5 rules require org filter; listeners are

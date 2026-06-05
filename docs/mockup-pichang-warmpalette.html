@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>พี่ช่าง Inspect — Warm/Mongkol Palette Mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --plum:#4B244A; --sand:#F7E9C8; --terra:#B85C38; --red:#B3261E; --olive:#6B7A3A;
+    --terra-d:#9A4A2C; --plum-d:#3A1B39;
+    --ink:#2E1C1A; --ink-soft:#7C6A5E; --surface:#FFFFFF; --border:#E7D6B6;
+    --sand-2:#FBF3DF; --olive-tint:#EDF0DF; --red-tint:#F7E2E0; --terra-tint:#F6E3D7;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Sarabun',-apple-system,sans-serif;background:#efe3c6;color:var(--ink);line-height:1.5}
+  .page{max-width:1200px;margin:0 auto;padding:26px 20px 60px}
+  .head{text-align:center;margin-bottom:18px}
+  .head h1{margin:0 0 4px;font-size:24px;color:var(--plum);font-weight:800}
+  .head p{margin:0;color:var(--ink-soft);font-size:14px}
+  /* palette legend */
+  .palette{display:flex;gap:8px;max-width:760px;margin:18px auto 6px;flex-wrap:wrap;justify-content:center}
+  .sw{border-radius:12px;overflow:hidden;box-shadow:0 4px 14px rgba(60,30,20,.12);width:140px}
+  .sw .cap{height:62px;display:flex;align-items:flex-end;justify-content:space-between;padding:8px 10px;color:#fff;font-weight:700;font-size:13px}
+  .sw .meta{background:#fff;padding:7px 10px;font-size:11px;color:var(--ink-soft)}
+  .sw .meta b{color:var(--ink);display:block;font-size:12px}
+  .pct{font-size:18px;font-weight:800;opacity:.95}
+  /* phones row */
+  .screens{display:flex;gap:26px;justify-content:center;flex-wrap:wrap;margin-top:24px}
+  .col{width:300px}
+  .col h3{text-align:center;font-size:13px;color:var(--plum);font-weight:700;margin:0 0 10px}
+  .phone{background:#2a1622;border-radius:30px;padding:9px;box-shadow:0 18px 44px rgba(45,20,30,.28)}
+  .scr{background:var(--sand);border-radius:23px;overflow:hidden;height:600px;display:flex;flex-direction:column;position:relative}
+  /* top bar (plum = premium/header 10%) */
+  .bar{background:var(--plum);color:#fff;padding:13px 15px;display:flex;align-items:center;justify-content:space-between}
+  .brand{display:flex;align-items:center;gap:9px}
+  .mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--terra),var(--red));display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;color:#fff}
+  .brand .t{font-weight:800;font-size:15px;line-height:1}.brand .s{font-size:9.5px;opacity:.8}
+  .av{width:30px;height:30px;border-radius:50%;background:var(--terra);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;border:2px solid rgba(255,255,255,.35)}
+  .body{flex:1;overflow:hidden;padding:14px 13px}
+  .seg{font-size:11px;color:var(--ink-soft);margin:0 0 8px;font-weight:600}
+  /* chips */
+  .chips{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+  .chip{font-size:11px;padding:4px 11px;border-radius:20px;background:#fff;border:1px solid var(--border);color:var(--ink-soft);font-weight:600}
+  .chip.on{background:var(--terra);color:#fff;border-color:var(--terra)}
+  /* unit card */
+  .card{background:var(--surface);border-radius:14px;padding:12px 13px;margin-bottom:10px;box-shadow:0 3px 12px rgba(60,30,20,.07);border-left:4px solid var(--terra)}
+  .card .row{display:flex;justify-content:space-between;align-items:center}
+  .card .nm{font-weight:700;font-size:14px}
+  .card .meta2{font-size:11px;color:var(--ink-soft);margin-top:2px}
+  .pill{font-size:10.5px;font-weight:700;padding:2px 9px;border-radius:20px;white-space:nowrap}
+  .pill.pass{background:var(--olive-tint);color:var(--olive)}
+  .pill.fail{background:var(--red-tint);color:var(--red)}
+  .pill.pend{background:#FBEFD7;color:var(--terra-d)}
+  .prog{height:6px;border-radius:4px;background:#EADFC4;margin-top:9px;overflow:hidden}
+  .prog > i{display:block;height:100%;background:var(--terra);border-radius:4px}
+  /* CTA (wealth red = money 15%) */
+  .cta{background:var(--red);color:#fff;border:0;border-radius:13px;padding:13px;width:100%;font-weight:800;font-size:14px;font-family:inherit;box-shadow:0 6px 16px rgba(179,38,30,.32);display:flex;align-items:center;justify-content:center;gap:7px}
+  .fab{position:absolute;right:15px;bottom:74px;background:var(--red);color:#fff;width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;box-shadow:0 8px 20px rgba(179,38,30,.4)}
+  .upgrade{background:var(--red);color:#fff;font-size:11px;font-weight:700;padding:5px 11px;border-radius:20px}
+  /* bottom nav (terracotta active) */
+  .nav{display:flex;background:#fff;border-top:1px solid var(--border);padding:7px 0 9px}
+  .nav a{flex:1;text-align:center;font-size:9.5px;color:var(--ink-soft);text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:3px}
+  .nav a .ic{font-size:18px}
+  .nav a.on{color:var(--terra);font-weight:700}
+  /* checklist item */
+  .item{background:#fff;border-radius:12px;padding:11px 12px;margin-bottom:9px;box-shadow:0 2px 8px rgba(60,30,20,.06)}
+  .item .q{font-size:13px;font-weight:600;margin-bottom:8px}
+  .pfn{display:flex;gap:6px}
+  .pfn button{flex:1;font-family:inherit;font-size:11px;font-weight:700;padding:7px 0;border-radius:9px;border:1.5px solid var(--border);background:#fff;color:var(--ink-soft)}
+  .pfn .pass.sel{background:var(--olive);border-color:var(--olive);color:#fff}
+  .pfn .fail.sel{background:var(--red);border-color:var(--red);color:#fff}
+  .pfn .na.sel{background:#9a8d7a;border-color:#9a8d7a;color:#fff}
+  /* KPI */
+  .kgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:12px}
+  .kpi{background:#fff;border-radius:13px;padding:11px 12px;box-shadow:0 2px 9px rgba(60,30,20,.06)}
+  .kpi .lab{font-size:10.5px;color:var(--ink-soft);font-weight:600}
+  .kpi .val{font-size:24px;font-weight:800;color:var(--terra);line-height:1.1;margin-top:2px}
+  .kpi .val.plum{color:var(--plum)}.kpi .val.red{color:var(--red)}
+  .kpi .grow{font-size:10.5px;color:var(--olive);font-weight:700;margin-top:1px}
+  .sticky{padding:11px 13px;background:linear-gradient(transparent,var(--sand) 22%)}
+  .legend2{max-width:760px;margin:30px auto 0;background:#fff;border-radius:14px;padding:16px 18px;box-shadow:0 4px 16px rgba(60,30,20,.08)}
+  .legend2 h3{margin:0 0 8px;color:var(--plum);font-size:15px}
+  .legend2 ul{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--ink)}
+  .legend2 li{margin:4px 0}
+  .legend2 b{color:var(--terra-d)}
+  @media(max-width:680px){.col{width:88vw;max-width:330px}}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="head">
+    <h1>พี่ช่าง Inspect · Warm/Mongkol Palette</h1>
+    <p>Mockup จอจริง 3 หน้า — ดูว่าสีชุดนี้ลงตัวในแอปตรวจรับมอบงานเป็นแบบไหน</p>
+  </div>
+
+  <!-- palette legend -->
+  <div class="palette">
+    <div class="sw"><div class="cap" style="background:#B85C38"><span>Terracotta</span><span class="pct">40%</span></div><div class="meta"><b>#B85C38</b>Primary brand / accent</div></div>
+    <div class="sw"><div class="cap" style="background:#F7E9C8;color:#7C6A5E"><span>Warm Sand</span><span class="pct">30%</span></div><div class="meta"><b>#F7E9C8</b>Background</div></div>
+    <div class="sw"><div class="cap" style="background:#B3261E"><span>Wealth Red</span><span class="pct">15%</span></div><div class="meta"><b>#B3261E</b>CTA / จ่ายเงิน</div></div>
+    <div class="sw"><div class="cap" style="background:#4B244A"><span>Deep Plum</span><span class="pct">10%</span></div><div class="meta"><b>#4B244A</b>Header / premium</div></div>
+    <div class="sw"><div class="cap" style="background:#6B7A3A"><span>Olive</span><span class="pct">5%</span></div><div class="meta"><b>#6B7A3A</b>ผ่าน / growth</div></div>
+  </div>
+
+  <div class="screens">
+
+    <!-- SCREEN 1: Home / Unit list -->
+    <div class="col">
+      <h3>① หน้าหลัก · รายการห้อง</h3>
+      <div class="phone"><div class="scr">
+        <div class="bar">
+          <div class="brand"><div class="mark">พ</div><div><div class="t">พี่ช่าง</div><div class="s">Inspect · by BuildFlow</div></div></div>
+          <div class="upgrade">💎 อัปเกรด</div>
+        </div>
+        <div class="body">
+          <div class="seg">โครงการ บ้านสวนริมคลอง · 24 ห้อง</div>
+          <div class="chips"><span class="chip on">ทั้งหมด</span><span class="chip">รอตรวจ</span><span class="chip">ผ่าน</span><span class="chip">ไม่ผ่าน</span></div>
+          <div class="card"><div class="row"><div><div class="nm">ห้อง A-101</div><div class="meta2">ตรวจรอบ 2 · 14 พ.ค.</div></div><span class="pill pass">ผ่าน</span></div></div>
+          <div class="card"><div class="row"><div><div class="nm">ห้อง A-102</div><div class="meta2">กำลังตรวจ · 42/60 จุด</div></div><span class="pill pend">70%</span></div><div class="prog"><i style="width:70%"></i></div></div>
+          <div class="card" style="border-left-color:var(--red)"><div class="row"><div><div class="nm">ห้อง A-103</div><div class="meta2">รอบ 1 · พบ 5 defect</div></div><span class="pill fail">ไม่ผ่าน</span></div></div>
+          <div class="card"><div class="row"><div><div class="nm">ห้อง A-104</div><div class="meta2">ยังไม่เริ่มตรวจ</div></div><span class="pill pend">รอตรวจ</span></div></div>
+        </div>
+        <div class="fab">＋</div>
+        <div class="nav"><a class="on"><span class="ic">🏠</span>ห้อง</a><a><span class="ic">📋</span>Defect</a><a><span class="ic">📊</span>Dashboard</a><a><span class="ic">⚙️</span>จัดการ</a></div>
+      </div></div>
+    </div>
+
+    <!-- SCREEN 2: Inspect checklist -->
+    <div class="col">
+      <h3>② ตรวจห้อง · เช็กลิสต์</h3>
+      <div class="phone"><div class="scr">
+        <div class="bar">
+          <div class="brand"><div class="mark" style="font-size:13px">←</div><div><div class="t" style="font-size:14px">ห้อง A-102</div><div class="s">รอบที่ 2 · งานสี</div></div></div>
+          <div style="font-size:11px;font-weight:700;background:rgba(255,255,255,.16);padding:4px 9px;border-radius:20px">42/60</div>
+        </div>
+        <div style="padding:10px 13px 0"><div class="prog" style="margin-top:0"><i style="width:70%"></i></div></div>
+        <div class="body" style="padding-top:11px">
+          <div class="chips"><span class="chip on">งานสี</span><span class="chip">พื้น</span><span class="chip">ไฟฟ้า</span><span class="chip">สุขภัณฑ์</span></div>
+          <div class="item"><div class="q">ผนังเรียบ ไม่มีรอยแตกร้าว</div><div class="pfn"><button class="pass sel">✓ ผ่าน</button><button class="fail">✕ ไม่ผ่าน</button><button class="na">N/A</button></div></div>
+          <div class="item"><div class="q">สีสม่ำเสมอ ไม่เป็นคราบ</div><div class="pfn"><button class="pass">✓ ผ่าน</button><button class="fail sel">✕ ไม่ผ่าน</button><button class="na">N/A</button></div>
+            <div style="margin-top:8px;display:flex;gap:6px;align-items:center"><div style="width:42px;height:42px;border-radius:8px;background:var(--terra-tint);display:flex;align-items:center;justify-content:center;font-size:18px">📷</div><div style="font-size:10.5px;color:var(--ink-soft)">แนบรูป 1 · ระดับ <b style="color:var(--red)">Major</b></div></div></div>
+          <div class="item"><div class="q">ขอบมุมเก็บงานเรียบร้อย</div><div class="pfn"><button class="pass">✓ ผ่าน</button><button class="fail">✕ ไม่ผ่าน</button><button class="na sel">N/A</button></div></div>
+        </div>
+        <div class="sticky"><button class="cta">📤 ส่งผลตรวจรอบนี้</button></div>
+      </div></div>
+    </div>
+
+    <!-- SCREEN 3: Dashboard -->
+    <div class="col">
+      <h3>③ Dashboard · ภาพรวม</h3>
+      <div class="phone"><div class="scr">
+        <div class="bar">
+          <div class="brand"><div class="mark">พ</div><div><div class="t">Dashboard</div><div class="s">บ้านสวนริมคลอง</div></div></div>
+          <div class="av">P</div>
+        </div>
+        <div class="body">
+          <div class="kgrid">
+            <div class="kpi"><div class="lab">ห้องผ่านแล้ว</div><div class="val">18</div><div class="grow">▲ +3 สัปดาห์นี้</div></div>
+            <div class="kpi"><div class="lab">รอตรวจ</div><div class="val plum">6</div><div class="meta2" style="margin-top:1px;color:var(--ink-soft)">จาก 24 ห้อง</div></div>
+            <div class="kpi"><div class="lab">Defect ค้าง</div><div class="val red">12</div><div class="meta2" style="margin-top:1px;color:var(--red)">3 เกินกำหนด</div></div>
+            <div class="kpi"><div class="lab">อัตราผ่าน</div><div class="val">75%</div><div class="grow">▲ ดีขึ้น 8%</div></div>
+          </div>
+          <div class="seg">Defect ล่าสุด</div>
+          <div class="card" style="border-left-color:var(--red);margin-bottom:8px"><div class="row"><div><div class="nm" style="font-size:13px">สีเป็นคราบ · A-102</div><div class="meta2">Major · มอบช่างสมชาย</div></div><span class="pill fail">in progress</span></div></div>
+          <div class="card" style="border-left-color:var(--olive);margin-bottom:8px"><div class="row"><div><div class="nm" style="font-size:13px">ปลั๊กหลวม · A-101</div><div class="meta2">แก้แล้ว · รอตรวจซ้ำ</div></div><span class="pill pass">fixed</span></div></div>
+          <button class="cta" style="background:var(--terra);box-shadow:0 6px 16px rgba(184,92,56,.28)">ดู Defect ทั้งหมด</button>
+        </div>
+        <div class="nav"><a><span class="ic">🏠</span>ห้อง</a><a><span class="ic">📋</span>Defect</a><a class="on"><span class="ic">📊</span>Dashboard</a><a><span class="ic">⚙️</span>จัดการ</a></div>
+      </div></div>
+    </div>
+
+  </div>
+
+  <div class="legend2">
+    <h3>ทำไมจัดสีแบบนี้ (ตามสัดส่วน 40/30/15/10/5)</h3>
+    <ul>
+      <li><b>Deep Plum (10%)</b> = top bar ทุกหน้า — ให้ความรู้สึก premium/น่าเชื่อถือ ใช้น้อยแต่เห็นทุกจอ</li>
+      <li><b>Warm Sand (30%)</b> = พื้นหลังทั้งแอป — อุ่น สบายตา ตัดกับการ์ดขาวให้ content เด่น</li>
+      <li><b>Terracotta (40%)</b> = สี brand หลัก: ขอบการ์ด, progress, chip ที่เลือก, nav active, ปุ่มรอง, ไอคอน — ใช้มากสุดแต่ไม่แย่งความสนใจปุ่มเงิน</li>
+      <li><b>Wealth Red (15%)</b> = สงวนไว้ให้ "action ที่สำคัญ/เกี่ยวเงิน" เท่านั้น: ส่งผลตรวจ, อัปเกรด, FAB ตรวจใหม่, defect เกินกำหนด → ตาไปหาทันที</li>
+      <li><b>Olive (5%)</b> = สถานะ "ผ่าน/แก้แล้ว/growth ▲" — ใช้น้อยสุด เป็นจุดบวกที่สบายตา</li>
+    </ul>
+    <p style="margin:10px 0 0;font-size:12.5px;color:var(--ink-soft)">⚠️ หมายเหตุ accessibility: ข้อความ body ใช้สีเข้ม <b>#2E1C1A</b> บนทรายผ่าน WCAG AA · ปุ่มแดง/ม่วง/มะกอกใช้ตัวอักษรขาวคอนทราสต์พอ · <b>โลโก้ปัจจุบัน (navy/teal/gold) จะชนกับโทนนี้</b> — ถ้าจะใช้ palette นี้จริง ต้องทำโลโก้เวอร์ชัน terracotta/plum ด้วย</p>
+  </div>
+</div>
+</body>
+</html>

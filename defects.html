@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260603-excel2a-r1">
-<link rel="stylesheet" href="assets/css/components.css?v=20260603-excel2a-r1">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260603-excel2a-r1">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260603-excel2a-r1">
+<link rel="stylesheet" href="assets/css/base.css?v=20260606-perinst-2ab">
+<link rel="stylesheet" href="assets/css/components.css?v=20260606-perinst-2ab">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260606-perinst-2ab">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260606-perinst-2ab">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -148,13 +148,13 @@
 
 <div id="toast"></div>
 
-<script src="src/config/firebase.js?v=20260603-excel2a-r1"></script>
-<script src="src/data/firestore.js?v=20260603-excel2a-r1"></script>
-<script src="src/data/firestore-units.js?v=20260603-excel2a-r1"></script>
-<script src="src/data/firestore-defects.js?v=20260603-excel2a-r1"></script>
-<script src="src/data/firestore-inspections.js?v=20260603-excel2a-r1"></script>
-<script src="src/data/firestore-finals.js?v=20260603-excel2a-r1"></script>
-<script src="src/data/defect-lifecycle.js?v=20260603-excel2a-r1"></script>
+<script src="src/config/firebase.js?v=20260606-perinst-2ab"></script>
+<script src="src/data/firestore.js?v=20260606-perinst-2ab"></script>
+<script src="src/data/firestore-units.js?v=20260606-perinst-2ab"></script>
+<script src="src/data/firestore-defects.js?v=20260606-perinst-2ab"></script>
+<script src="src/data/firestore-inspections.js?v=20260606-perinst-2ab"></script>
+<script src="src/data/firestore-finals.js?v=20260606-perinst-2ab"></script>
+<script src="src/data/defect-lifecycle.js?v=20260606-perinst-2ab"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId');
@@ -300,6 +300,9 @@ function renderList(defects, todayStr) {
       </div>
       <div class="defect-body" id="db-${d.id}">
         ${d.description ? `<p style="font-size:12px;color:var(--text-muted);margin-bottom:8px">${escHtml(d.description)}</p>` : ''}
+        ${(d.subPoints && d.subPoints.length) ? `<div style="margin:0 0 8px;border-left:2px solid var(--border);padding-left:8px">${d.subPoints.map((sp,i)=>`<div style="font-size:12px;color:var(--text-muted);padding:2px 0"><b style="color:var(--text)">จุดที่ ${i+2}:</b> ${escHtml(sp.note||'—')}</div>`).join('')}</div>` : ''}
+        <!-- Phase 3d (B2) + 2B(c) — ตำแหน่ง: plan + pin overlay per point (item + sub-points), hydrated async by unit -->
+        <div class="defect-loc" id="dloc-${d.id}"></div>
         <div class="form-grid" style="margin-bottom:8px">
           <div class="form-group">
             <label class="form-label">Assigned To</label>
@@ -324,6 +327,91 @@ function renderList(defects, todayStr) {
       </div>
     </div>`;
   }).join('');
+  hydrateDefectPlans(defects);
+}
+
+// Phase 3d (B2) — fill each defect's "ตำแหน่ง" cell with its unit's plan +
+// a red pin at the defect's saved coordinate. Screen-only OVERLAY (<img> +
+// absolutely-positioned dot) — no canvas, so no CORS/taint risk (that path is
+// reserved for the PDF bake). Grouped + cached by unit so a project with many
+// defects across few units does O(units) loads, not O(defects).
+const _defectPlanCache = {}; // unitId → { floors, pins } | null
+async function _loadUnitPlan(unitId) {
+  if (unitId in _defectPlanCache) return _defectPlanCache[unitId];
+  let entry = null;
+  try {
+    const unit = await getUnitById(unitId);
+    // Phase 3d — multi-floor. Prefer planFloors[]; fall back to a legacy single
+    // planImage migrated to floors[0]. Read pins under the RESOLVED docId.
+    let floors = (unit && Array.isArray(unit.planFloors)) ? unit.planFloors : [];
+    if (!floors.length && unit && unit.planImage && unit.planImage.downloadUrl) {
+      floors = [Object.assign({ floorId: 'f_legacy', label: 'ชั้น 1' }, unit.planImage)];
+    }
+    if (floors.length) entry = { floors: floors, pins: await getPlanPins((unit && unit.id) || unitId) };
+  } catch (e) { /* leave null — cell stays empty */ }
+  _defectPlanCache[unitId] = entry;
+  return entry;
+}
+function _pinForDefect(pins, d) {
+  const inst = d.instId || '';
+  return (pins || []).find(p => p.itemId === d.itemId && (p.instId || '') === inst) || null;
+}
+// Pick the floor plan the pin sits on (by floorId). A legacy pin (no floorId)
+// falls back to the first floor; but a SET-yet-unmatched floorId means that
+// floor was deleted — return null so we never draw the pin on the WRONG floor.
+function _floorForPin(floors, pin) {
+  const fl = floors || [];
+  const fid = (pin && pin.floorId) || '';
+  const exact = fl.find(f => f.floorId === fid);
+  if (exact) return exact;
+  return fid ? null : (fl[0] || null);
+}
+// A failed/expired plan image must degrade gracefully — remove only THIS
+// thumbnail (not every point's thumbnail in the cell), leaving the rest.
+function _planImgError(img) { const t = img && img.closest('.plan-thumb'); if (t) t.remove(); }
+// One plan thumbnail = floor image + the pin dot + a floor-label badge, and a
+// "จุดที่ N" badge when the defect has multiple points (item + sub-points).
+function _planThumbHtml(floor, pin, ptLabel) {
+  const x = Math.max(0, Math.min(1, Number(pin.x))) * 100;
+  const y = Math.max(0, Math.min(1, Number(pin.y))) * 100;
+  const flLabel = escHtml(floor.label || 'แปลน');
+  const ptBadge = ptLabel
+    ? '<div style="position:absolute;right:4px;top:4px;background:#0F4E49;color:#fff;font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px">' + escHtml(ptLabel) + '</div>'
+    : '';
+  return '<div class="plan-thumb" style="position:relative;display:inline-block;max-width:180px;margin:0 8px 8px 0;vertical-align:top">'
+    + '<img alt="ตำแหน่ง defect บนแผนผังห้อง" src="' + escHtml(floor.downloadUrl) + '" onerror="_planImgError(this)" style="max-width:180px;display:block;border-radius:6px;border:1px solid var(--line,#30363d)">'
+    + '<div title="ตำแหน่ง defect" style="position:absolute;left:' + x + '%;top:' + y + '%;transform:translate(-50%,-50%);'
+    + 'width:16px;height:16px;border-radius:50%;background:#e5484d;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25)"></div>'
+    + '<div style="position:absolute;left:4px;top:4px;background:rgba(255,255,255,.85);font-size:10px;font-weight:700;padding:1px 5px;border-radius:4px;color:#1c2430">' + flLabel + '</div>'
+    + ptBadge
+    + '</div>';
+}
+async function hydrateDefectPlans(defects) {
+  const byUnit = {};
+  (defects || []).forEach(d => { if (d.unitId) (byUnit[d.unitId] = byUnit[d.unitId] || []).push(d); });
+  // Parallel across units (cache de-dupes concurrent calls) — a many-unit view
+  // fills all cells at once instead of trickling one unit at a time.
+  await Promise.all(Object.keys(byUnit).map(async unitId => {
+    const entry = await _loadUnitPlan(unitId);
+    if (!entry) return;
+    byUnit[unitId].forEach(d => {
+      const cell = document.getElementById('dloc-' + d.id);
+      if (!cell) return;
+      // Phase 2B(c) — show a thumbnail per defect POINT: the item-level pin
+      // (instId='') plus each embedded sub-point (matched by subPoint.instId).
+      const hasSub = d.subPoints && d.subPoints.length;
+      const points = [{ instId: '', label: hasSub ? 'จุดที่ 1' : '' }];
+      (d.subPoints || []).forEach((sp, i) => points.push({ instId: sp.instId || '', label: 'จุดที่ ' + (i + 2) }));
+      const html = points.map(pt => {
+        const pin = _pinForDefect(entry.pins, { itemId: d.itemId, instId: pt.instId });
+        if (!pin) return '';
+        const floor = _floorForPin(entry.floors, pin);
+        if (!floor || !floor.downloadUrl) return '';
+        return _planThumbHtml(floor, pin, pt.label);
+      }).filter(Boolean).join('');
+      if (html) cell.innerHTML = html; // no pins for any point → leave empty (graceful)
+    });
+  }));
 }
 
 function toggleCard(id) {
@@ -432,12 +520,12 @@ function escHtml(v) {
   return String(v||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 </script>
-<script src="assets/js/anvinest-branding.js?v=20260603-excel2a-r1"></script>
-<script src="assets/js/anvinest-auth.js?v=20260603-excel2a-r1"></script>
-<script src="src/payments/promptpay.js?v=20260603-excel2a-r1"></script>
-<script src="assets/js/anvinest-billing.js?v=20260603-excel2a-r1"></script>
-<script src="assets/js/anvinest-tenant-switcher.js?v=20260603-excel2a-r1"></script>
-<script src="assets/js/anvinest-nav.js?v=20260603-excel2a-r1"></script>
+<script src="assets/js/anvinest-branding.js?v=20260606-perinst-2ab"></script>
+<script src="assets/js/anvinest-auth.js?v=20260606-perinst-2ab"></script>
+<script src="src/payments/promptpay.js?v=20260606-perinst-2ab"></script>
+<script src="assets/js/anvinest-billing.js?v=20260606-perinst-2ab"></script>
+<script src="assets/js/anvinest-tenant-switcher.js?v=20260606-perinst-2ab"></script>
+<script src="assets/js/anvinest-nav.js?v=20260606-perinst-2ab"></script>
 
 <!-- ─── PiChang platform attribution (Phase 1 design refresh) ─── -->
 <footer class="pi-powered-by">

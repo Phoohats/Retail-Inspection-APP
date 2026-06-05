@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260603-excel2a-r1">
-<link rel="stylesheet" href="assets/css/components.css?v=20260603-excel2a-r1">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260603-excel2a-r1">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260603-excel2a-r1">
+<link rel="stylesheet" href="assets/css/base.css?v=20260606-perinst-2ab">
+<link rel="stylesheet" href="assets/css/components.css?v=20260606-perinst-2ab">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260606-perinst-2ab">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260606-perinst-2ab">
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -287,7 +287,8 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
       <button class="btn btn-white btn-sm header-overflow-trigger" id="headerMoreBtn" type="button" title="เมนูเพิ่มเติม" aria-label="เมนูเพิ่มเติม" aria-haspopup="true" aria-expanded="false" onclick="toggleHeaderOverflow()">⋯</button>
       <div class="header-overflow-menu" id="headerOverflowMenu" role="menu" hidden>
         <button type="button" role="menuitem" onclick="closeHeaderOverflow();printOrShare()">🖨️ <span>Print / PDF</span></button>
-        <button type="button" role="menuitem" onclick="closeHeaderOverflow();exportThisInspection()">📥 <span>Export Excel</span></button>
+        <button type="button" role="menuitem" onclick="closeHeaderOverflow();exportFullInspection()">📊 <span>Export Excel (รูปจริง)</span></button>
+        <button type="button" role="menuitem" onclick="closeHeaderOverflow();exportThisInspection()">📥 <span>Export Excel (ลิงก์รูป)</span></button>
         <button type="button" role="menuitem" id="forcePassBtn" onclick="closeHeaderOverflow();openForcePass()" style="display:none">⚡ <span>Force Pass</span></button>
         <button type="button" role="menuitem" id="unlockEditBtn" onclick="closeHeaderOverflow();openUnlockEdit()" style="display:none">↩ <span>กลับไปแก้ไข</span></button>
       </div>
@@ -313,6 +314,43 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
     <div class="unit-meta" id="unitMeta">-</div>
   </div>
   <span class="badge badge-blue" id="overallBadge">Draft</span>
+</div>
+
+<!-- Phase 3d — plan + pin (toggle-gated). Attach floor plans ONCE (multi-floor),
+     then pin each Fail item via a popup that picks the floor. -->
+<div id="planPinSection" style="display:none;padding:10px 16px;border-top:1px solid #eef2f4">
+  <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;color:var(--text-muted)">
+    <input type="checkbox" id="planPinToggle" onchange="togglePlanPin(this.checked)" style="width:18px;height:18px;flex:0 0 auto">
+    <span>ใช้แปลน + ปักตำแหน่ง defect<small style="display:block;font-size:11px;color:#94a3b8">เปิดเมื่องานนี้ใช้แปลนผัง (ปิดไว้ถ้าไม่ใช้)</small></span>
+  </label>
+  <div id="planFloorsMgr" style="display:none;margin-top:10px">
+    <div class="unit-meta" style="margin-bottom:6px">แปลนผัง — แนบครั้งเดียวใช้ได้ทุกหัวข้อ · ตั้งชื่อชั้นเองได้ (เช่น "ชั้น 35")</div>
+    <div id="planFloorsList" style="display:flex;flex-direction:column;gap:8px"></div>
+    <button type="button" id="addFloorBtn" class="btn btn-sm btn-ghost" onclick="document.getElementById('addFloorFile').click()" style="margin-top:8px">＋ เพิ่มชั้น / แปลน</button>
+    <input type="file" id="addFloorFile" accept="image/*" style="display:none" onchange="handleAddFloor(this.files && this.files[0]); this.value='';">
+  </div>
+</div>
+
+<!-- Phase 3d — pin popup modal: pick a floor, tap the plan to place this item's pin -->
+<div id="pinModal" style="display:none;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.55);align-items:center;justify-content:center;padding:14px">
+  <div style="background:#fff;border-radius:14px;max-width:560px;width:100%;max-height:92vh;overflow:auto;padding:14px;box-shadow:0 10px 40px rgba(0,0,0,.3)">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+      <strong id="pinModalTitle" style="font-size:14px;flex:1;color:#1c2430">ปักตำแหน่งบนแปลน</strong>
+      <button type="button" class="btn btn-sm btn-ghost" onclick="closePinModal()">ปิด</button>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+      <label class="form-label" style="margin:0">ชั้น</label>
+      <select class="form-select" id="pinFloorSelect" style="flex:1" onchange="onPinFloorChange()"></select>
+    </div>
+    <div id="pinPlanWrap" style="position:relative;display:block;width:100%;touch-action:manipulation">
+      <img id="pinPlanImg" alt="แปลนห้อง" style="max-width:100%;width:100%;display:block;border-radius:8px;border:1px solid #e2e8f0" onclick="onPinPlanTap(event)">
+    </div>
+    <div class="unit-meta" id="pinStatus" style="margin-top:6px">แตะบนแปลนเพื่อปักตำแหน่ง</div>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button type="button" class="btn btn-primary btn-sm" id="pinSaveBtn" onclick="confirmPinPlacement()" disabled style="flex:1">บันทึกตำแหน่ง</button>
+      <button type="button" class="btn btn-sm btn-ghost" id="pinRemoveBtn" onclick="removeCurrentPin()" style="display:none">ลบหมุด</button>
+    </div>
+  </div>
 </div>
 
 <!-- Phase 1 (2026-05-20) — Re-inspection round selector. One pill per round
@@ -675,25 +713,25 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
-<script src="src/config/firebase.js?v=20260603-excel2a-r1"></script>
-<script src="src/data/firestore.js?v=20260603-excel2a-r1"></script>
-<script src="src/data/firestore-units.js?v=20260603-excel2a-r1"></script>
-<script src="src/data/firestore-defects.js?v=20260603-excel2a-r1"></script>
-<script src="src/data/firestore-inspections.js?v=20260603-excel2a-r1"></script>
-<script src="src/data/firestore-finals.js?v=20260603-excel2a-r1"></script>
-<script src="src/data/round-lifecycle.js?v=20260603-excel2a-r1"></script>
-<script src="src/data/defect-lifecycle.js?v=20260603-excel2a-r1"></script>
-<script src="src/data/defect-instances.js?v=20260603-excel2a-r1"></script>
-<script src="src/data/storage.js?v=20260603-excel2a-r1"></script>
-<script src="src/data/checklist-template.js?v=20260603-excel2a-r1"></script>
-<script src="src/print/pdfFonts.js?v=20260603-excel2a-r1"></script>
-<script src="src/print/pdfImages.js?v=20260603-excel2a-r1"></script>
-<script src="src/print/signatureAdapter.js?v=20260603-excel2a-r1"></script>
-<script src="src/print/pdfDocDef.js?v=20260603-excel2a-r1"></script>
-<script src="src/print/pdfReport.js?v=20260603-excel2a-r1"></script>
-<script src="src/print/pdfShare.js?v=20260603-excel2a-r1"></script>
-<script src="src/print/legacyBrowserPrint.js?v=20260603-excel2a-r1"></script>
-<script src="src/export/inspectionExcel.js?v=20260603-excel2a-r1"></script>
+<script src="src/config/firebase.js?v=20260606-perinst-2ab"></script>
+<script src="src/data/firestore.js?v=20260606-perinst-2ab"></script>
+<script src="src/data/firestore-units.js?v=20260606-perinst-2ab"></script>
+<script src="src/data/firestore-defects.js?v=20260606-perinst-2ab"></script>
+<script src="src/data/firestore-inspections.js?v=20260606-perinst-2ab"></script>
+<script src="src/data/firestore-finals.js?v=20260606-perinst-2ab"></script>
+<script src="src/data/round-lifecycle.js?v=20260606-perinst-2ab"></script>
+<script src="src/data/defect-lifecycle.js?v=20260606-perinst-2ab"></script>
+<script src="src/data/defect-instances.js?v=20260606-perinst-2ab"></script>
+<script src="src/data/storage.js?v=20260606-perinst-2ab"></script>
+<script src="src/data/checklist-template.js?v=20260606-perinst-2ab"></script>
+<script src="src/print/pdfFonts.js?v=20260606-perinst-2ab"></script>
+<script src="src/print/pdfImages.js?v=20260606-perinst-2ab"></script>
+<script src="src/print/signatureAdapter.js?v=20260606-perinst-2ab"></script>
+<script src="src/print/pdfDocDef.js?v=20260606-perinst-2ab"></script>
+<script src="src/print/pdfReport.js?v=20260606-perinst-2ab"></script>
+<script src="src/print/pdfShare.js?v=20260606-perinst-2ab"></script>
+<script src="src/print/legacyBrowserPrint.js?v=20260606-perinst-2ab"></script>
+<script src="src/export/inspectionExcel.js?v=20260606-perinst-2ab"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -844,6 +882,50 @@ function closeHeaderOverflow() {
   if (menu) menu.hidden = true;
   if (trigger) trigger.setAttribute('aria-expanded', 'false');
 }
+// Phase 2B-2 — server-side "full" Excel export with EMBEDDED photos.
+// Calls cloudFn_exportInspectionExcel (server downloads photos from Storage,
+// sharp-resizes, ExcelJS embeds) → opens the short-lived signed .xlsx URL.
+// The quick client export (exportThisInspection, links only) stays as the
+// offline / fallback path — ExcelJS+sharp must NOT run in iPhone/LINE WebView.
+const EXPORT_FULL_TIMEOUT_MS = 90000;
+async function exportFullInspection() {
+  if (!inspection || !inspection.id) { showToast('ยังไม่มีข้อมูลการตรวจ', 'error'); return; }
+  // NOTE: do NOT gate on USE_CALLABLE_FUNCTIONS. That flag toggles the app's
+  // MUTATION routing (callable vs direct client write) and is false in prod —
+  // but the embedded-photo Excel export ONLY exists server-side (no client
+  // equivalent), so it must call the callable whenever Firebase is available.
+  // Gating on the flag made this always fall back to the 2A links export
+  // (bug: "Export รูปจริง" produced a links file).
+  if (USE_FIREBASE && typeof firebase !== 'undefined' && firebase.functions) {
+    showToast('กำลังสร้าง Excel (ฝังรูป)…', 'default');
+    try {
+      const fn = firebase.functions().httpsCallable('cloudFn_exportInspectionExcel');
+      const res = await withTimeout(fn({ inspectionId: inspection.id }),
+        EXPORT_FULL_TIMEOUT_MS, 'excel-export');
+      const data = (res && res.data) || {};
+      if (!data.signedUrl) throw new Error('no download url');
+      // Honesty: photos still pending-upload or skipped by the size cap are
+      // NOT in the file — say so rather than implying a complete export.
+      const missing = (data.pendingCount || 0) + (data.skippedPhotos || 0);
+      if (missing > 0) {
+        showToast('สร้างแล้ว — แต่ ' + missing + ' รูปไม่อยู่ในไฟล์ (ยังไม่ขึ้น cloud/เกินลิมิต)', 'default');
+      } else {
+        showToast('สร้าง Excel เรียบร้อย — กำลังเปิดไฟล์…', 'success');
+      }
+      // Direct user gesture is lost after await; window.open may be blocked
+      // → fall back to navigating the tab to the file. (Real-device QA pending.)
+      const w = window.open(data.signedUrl, '_blank', 'noopener');
+      if (!w) window.location.href = data.signedUrl;
+    } catch (e) {
+      showToast('Export (รูปจริง) ไม่สำเร็จ: ' + ((e && e.message) || e) + ' — ลองใช้ Export แบบลิงก์รูป', 'error');
+    }
+  } else {
+    // Offline / callable disabled → quick client export (links only).
+    showToast('ออฟไลน์ — ใช้ Export แบบลิงก์รูปแทน', 'default');
+    if (typeof exportThisInspection === 'function') exportThisInspection();
+  }
+}
+if (typeof window !== 'undefined') window.exportFullInspection = exportFullInspection;
 function _onHeaderOverflowOutside(e) {
   const menu = document.getElementById('headerOverflowMenu');
   const trigger = document.getElementById('headerMoreBtn');
@@ -929,6 +1011,12 @@ async function init() {
   _setInitProgress(''); // clear the loading text — checklist about to render
   populateMeta();
   buildCategoryTabs();
+  // Phase 3d — render the plan/pin section AFTER inspection is loaded (the
+  // toggle reads inspection.planPinEnabled and this loads _planPins), so the
+  // checklist that follows renders the correct per-item pinned state. Calling
+  // it from renderUnitInfo() ran before `inspection` existed → toggle false +
+  // pins empty → every pinned item looked un-pinned on reload.
+  await renderPlanPinSection();
   renderChecklist(activeCatId);
   updateProgress();
   await hydratePendingPhotoPreviews();
@@ -1231,6 +1319,7 @@ async function syncPendingQueueAndRefresh() {
       if (refreshed) {
         inspection = refreshed;
         populateMeta();
+        await renderPlanPinSection();   // Phase 3d — re-sync toggle + _planPins after refresh
         renderChecklist(activeCatId);
         updateProgress();
         await hydratePendingPhotoPreviews();
@@ -1258,6 +1347,320 @@ function renderUnitInfo() {
     currentUnit.type
   ].filter(Boolean).join(' · ');
   document.getElementById('unitStrip').style.display = '';
+  // (renderPlanPinSection moved to the post-inspection-load flow — it depends on
+  //  `inspection` which isn't set yet when renderUnitInfo runs.)
+}
+
+// ── Phase 3d — plan + pin (toggle-gated, multi-floor, per-item popup) ──────
+let _pinPending = null;       // { x, y } awaiting confirm (modal)
+let _planPins = [];           // all pins for this unit (loaded once)
+let _pinModalItemId = null;   // the Fail item being pinned in the modal
+let _pinModalInstId = '';     // the sub-defect point (instance) being pinned; '' = item-level
+let _pinModalFloorId = null;  // the floor currently shown in the modal
+
+function _planFloors() { return (currentUnit && Array.isArray(currentUnit.planFloors)) ? currentUnit.planFloors : []; }
+function _floorById(fid) { return _planFloors().find(f => f.floorId === fid) || null; }
+// Pins keyed by the resolved Firestore docId (currentUnit.id), not the raw URL
+// token UNIT_ID — a legacy unitNumber link makes them differ.
+function _pinUnitId() { return (currentUnit && currentUnit.id) || UNIT_ID; }
+function _itemNameFor(itemId) {
+  const items = (inspection && Array.isArray(inspection.items)) ? inspection.items : [];
+  const it = items.find(i => i.id === itemId);
+  return it ? (it.name || it.id) : itemId;
+}
+
+// Pure: tap client coords → normalised (0–1), clamped. Unit-testable.
+function _tapToNorm(clientX, clientY, rect) {
+  if (!rect || !rect.width || !rect.height) return { x: 0, y: 0 };
+  const x = (clientX - rect.left) / rect.width;
+  const y = (clientY - rect.top) / rect.height;
+  return { x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) };
+}
+
+// Render the toggle + (when on) the multi-floor attach manager. Called on load.
+async function renderPlanPinSection() {
+  const sec = document.getElementById('planPinSection');
+  if (!sec) return;
+  const on = !!(inspection && inspection.planPinEnabled);
+  const locked = !_isInspectionEditable();
+  const tog = document.getElementById('planPinToggle');
+  if (tog) { tog.checked = on; tog.disabled = locked; }
+  document.getElementById('planFloorsMgr').style.display = on ? '' : 'none';
+  const addBtn = document.getElementById('addFloorBtn');
+  if (addBtn) addBtn.style.display = locked ? 'none' : ''; // no attaching plans on a finalized inspection
+  sec.style.display = '';
+  if (on) {
+    try { _planPins = await getPlanPins(_pinUnitId()); } catch (e) { _planPins = []; }
+    renderPlanFloors();
+  }
+}
+
+async function togglePlanPin(on) {
+  if (!inspection) return;
+  if (!_isInspectionEditable()) {
+    _refuseEditWithToast();
+    const t = document.getElementById('planPinToggle'); if (t) t.checked = !!inspection.planPinEnabled; // reset
+    return;
+  }
+  inspection.planPinEnabled = !!on;
+  document.getElementById('planFloorsMgr').style.display = on ? '' : 'none';
+  if (on) {
+    try { _planPins = await getPlanPins(_pinUnitId()); } catch (e) {}
+    renderPlanFloors();
+  }
+  try { if (typeof saveInspection === 'function') await saveInspection(inspection, { localOnly: true }); } catch (e) {}
+  if (typeof renderChecklist === 'function') renderChecklist();  // show/hide per-item pin rows
+}
+
+function renderPlanFloors() {
+  const list = document.getElementById('planFloorsList');
+  if (!list) return;
+  const floors = _planFloors();
+  const locked = !_isInspectionEditable();
+  if (!floors.length) {
+    list.innerHTML = '<div class="unit-meta" style="color:#94a3b8">' + (locked ? 'ไม่มีแปลนแนบไว้' : 'ยังไม่มีแปลน — กด "เพิ่มชั้น / แปลน"') + '</div>';
+    return;
+  }
+  list.innerHTML = floors.map((f, i) =>
+    '<div style="display:flex;align-items:center;gap:10px;border:1px solid #eef2f4;border-radius:10px;padding:8px;background:#fff">'
+    + '<img src="' + escapeHtml(f.downloadUrl || '') + '" onerror="this.style.visibility=\'hidden\'" style="width:54px;height:42px;object-fit:cover;border-radius:6px;border:1px solid #e2e8f0;flex:0 0 auto">'
+    + (locked
+        ? '<span style="flex:1;font-size:13px;color:#334155">' + escapeHtml(f.label || ('ชั้น ' + (i + 1))) + '</span>'
+        : '<input class="form-input" value="' + escapeHtml(f.label || ('ชั้น ' + (i + 1))) + '" style="flex:1;font-size:13px" '
+          + 'onchange="relabelFloor(\'' + f.floorId + '\', this.value)" placeholder="ชื่อชั้น เช่น ชั้น 35">'
+          + '<button type="button" class="btn btn-sm btn-ghost" style="color:#dc2626" onclick="removeFloor(\'' + f.floorId + '\')">ลบ</button>')
+    + '</div>').join('');
+}
+
+async function handleAddFloor(file) {
+  if (!file) return;
+  if (!_isInspectionEditable()) return _refuseEditWithToast();
+  const orgId = (typeof _currentOrgId === 'function' ? (_currentOrgId() || '') : '');
+  if (!orgId) { showToast('ยังไม่ทราบ org — เข้าสู่ระบบก่อน', 'error'); return; }
+  const floorId = 'f_' + Date.now().toString(36);
+  const order = _planFloors().length + 1;
+  showToast('กำลังอัปโหลดแปลน...', 'info');
+  try {
+    const payload = await withTimeout(
+      uploadPlanImage(file, { orgId, projectId: currentUnit.projectId || 'default-project', unitId: _pinUnitId(), floorId: floorId }),
+      30000, 'plan upload');
+    if (!payload || payload.uploadFailed) {
+      const code = (payload && payload.errorCode) || 'unknown';
+      const msg = { 'plan/not-image': 'ไฟล์ต้องเป็นรูปภาพ', 'plan/too-large': 'รูปใหญ่เกิน 5MB', 'plan/decode-failed': 'อ่านไฟล์ไม่ได้', 'plan/no-org': 'ยังไม่ทราบ org' }[code] || ('อัปโหลดไม่สำเร็จ (' + code + ')');
+      showToast(msg, 'error'); return;
+    }
+    const floor = {
+      floorId: floorId, label: 'ชั้น ' + order, order: order,
+      storagePath: payload.storagePath, downloadUrl: payload.downloadUrl,
+      width: payload.width, height: payload.height, sizeBytes: payload.sizeBytes
+    };
+    const floors = _planFloors().concat([floor]);
+    const res = await setUnitPlanFloors(_pinUnitId(), floors);
+    currentUnit.planFloors = floors;
+    renderPlanFloors();
+    showToast(res && res.synced === false ? 'เพิ่มแปลนในเครื่อง — จะ sync เมื่อพร้อม' : 'เพิ่มแปลนแล้ว', res && res.synced === false ? 'warning' : 'success');
+  } catch (e) {
+    console.warn('handleAddFloor:', e && e.message);
+    showToast('อัปโหลดแปลนไม่สำเร็จ: ' + (e && e.message ? e.message : 'error'), 'error');
+  }
+}
+
+async function relabelFloor(floorId, label) {
+  if (!_isInspectionEditable()) return _refuseEditWithToast();
+  const floors = _planFloors().map(f => f.floorId === floorId ? Object.assign({}, f, { label: String(label || '').trim() || f.label }) : f);
+  currentUnit.planFloors = floors;
+  try { await setUnitPlanFloors(_pinUnitId(), floors); } catch (e) { showToast('บันทึกชื่อชั้นไม่สำเร็จ', 'error'); }
+}
+
+async function removeFloor(floorId) {
+  if (!_isInspectionEditable()) return _refuseEditWithToast();
+  if (typeof confirm === 'function' && !confirm('ลบแปลนชั้นนี้? (หมุดบนชั้นนี้จะถูกลบด้วย)')) return;
+  // Cascade-delete the pins on this floor FIRST. deletePlanPin is deliberately
+  // strict (throws on permission-denied; a timeout degrades to local instead),
+  // so a real failure MUST surface — otherwise the floor goes but the pin doc
+  // survives in the cloud with a dangling floorId (orphan + local/cloud
+  // divergence, the "silent fallback" failure pattern). Only prune the pins that
+  // actually deleted; if ANY fail, abort the floor removal so nothing orphans.
+  const orphans = _planPins.filter(p => p.floorId === floorId);
+  const deleted = [];
+  let failures = 0;
+  for (const p of orphans) {
+    try { await deletePlanPin(_pinUnitId(), p.id); deleted.push(p.id); }
+    catch (e) { failures++; console.warn('removeFloor: pin delete failed', p.id, e && e.message); }
+  }
+  if (deleted.length) _planPins = _planPins.filter(p => deleted.indexOf(p.id) === -1);
+  if (failures) {
+    showToast('ลบบางหมุดไม่สำเร็จ — ยังไม่ลบชั้นนี้ ลองใหม่อีกครั้ง', 'error');
+    renderPlanFloors();
+    if (typeof renderChecklist === 'function') renderChecklist();
+    return; // keep the floor — never leave an orphan pin pointing at a deleted floor
+  }
+  const floors = _planFloors().filter(f => f.floorId !== floorId);
+  currentUnit.planFloors = floors;
+  renderPlanFloors();
+  try { await setUnitPlanFloors(_pinUnitId(), floors); } catch (e) { showToast('ลบชั้นไม่สำเร็จ', 'error'); }
+  if (typeof renderChecklist === 'function') renderChecklist(); // refresh per-item pin rows
+}
+
+// Shared pin row — works for BOTH the item-level point (instId='') and each
+// sub-defect point (instance). A pin is keyed by (itemId, instId): one location
+// per defect point, since the same checklist item can have several defects at
+// DIFFERENT spots on the plan. Shown only when the toggle is on.
+function _pinRow(itemId, instId) {
+  if (!inspection || !inspection.planPinEnabled) return '';
+  const inst = instId || '';
+  const locked = !_isInspectionEditable();
+  const pin = _planPins.find(p => p.itemId === itemId && (p.instId || '') === inst);
+  const fl = pin ? _floorById(pin.floorId) : null;
+  const lbl = pin ? ('ปักแล้ว · ' + escapeHtml((fl && fl.label) || 'แปลน')) : 'ปักตำแหน่งบนแปลน';
+  if (locked) {
+    // Finalized inspection → read-only: show the pinned state as text, no button.
+    return pin ? '<div class="unit-meta" style="margin:8px 0;color:#5b6675">📍 ' + lbl + '</div>' : '';
+  }
+  if (!_planFloors().length) {
+    // Item-level row nudges the inspector to attach a plan; instance rows stay
+    // quiet (the item-level row above already shows the hint once).
+    return inst ? '' : '<div class="unit-meta" style="margin:8px 0;color:#94a3b8">📍 เปิดใช้แปลนแล้ว — แนบแปลนด้านบนก่อนจึงปักตำแหน่งได้</div>';
+  }
+  return '<div style="margin:8px 0"><button type="button" class="btn btn-sm '
+    + (pin ? 'btn-ghost' : 'btn-primary') + '" onclick="openPinModal(\'' + itemId + '\',\'' + inst + '\')">📍 ' + lbl + '</button></div>';
+}
+
+// Per-item pin row (in the Fail item card, after Severity) = the item-level point.
+function renderItemPinRow(item) { return _pinRow(item.id, ''); }
+
+// Title suffix for the modal: instances show "· จุดที่ N" (N = visible index + 2,
+// matching the on-screen numbering); item-level shows nothing.
+function _instSuffix(itemId, instId) {
+  if (!instId) return '';
+  const items = (inspection && Array.isArray(inspection.items)) ? inspection.items : [];
+  const it = items.find(i => i.id === itemId);
+  if (!it) return '';
+  const insts = (typeof visibleInstances === 'function') ? visibleInstances(it.instances || []) : (it.instances || []);
+  const idx = insts.findIndex(x => x.id === instId);
+  return idx >= 0 ? ' · จุดที่ ' + (idx + 2) : '';
+}
+
+function _populatePinFloorSelect(selFloorId) {
+  const sel = document.getElementById('pinFloorSelect');
+  if (!sel) return;
+  sel.innerHTML = _planFloors().map((f, i) =>
+    '<option value="' + f.floorId + '"' + (f.floorId === selFloorId ? ' selected' : '') + '>' + escapeHtml(f.label || ('ชั้น ' + (i + 1))) + '</option>').join('');
+}
+
+// Open the big popup to pin THIS defect point (item-level or an instance).
+// Pre-selects its existing floor/pin (keyed by itemId + instId).
+async function openPinModal(itemId, instId) {
+  if (!_isInspectionEditable()) return _refuseEditWithToast();
+  if (!_planFloors().length) { showToast('แนบแปลนก่อน', 'error'); return; }
+  _pinModalItemId = itemId;
+  _pinModalInstId = instId || '';
+  _pinPending = null;
+  if (!_planPins.length) { try { _planPins = await getPlanPins(_pinUnitId()); } catch (e) {} }
+  const existing = _planPins.find(p => p.itemId === itemId && (p.instId || '') === _pinModalInstId);
+  _pinModalFloorId = (existing && existing.floorId) || _planFloors()[0].floorId;
+  _populatePinFloorSelect(_pinModalFloorId);
+  document.getElementById('pinModalTitle').textContent = 'ปักตำแหน่ง: ' + _itemNameFor(itemId) + _instSuffix(itemId, _pinModalInstId);
+  document.getElementById('pinRemoveBtn').style.display = existing ? '' : 'none';
+  document.getElementById('pinSaveBtn').disabled = true;
+  document.getElementById('pinModal').style.display = 'flex';
+  _loadPinModalFloor();
+}
+
+function _loadPinModalFloor() {
+  const fl = _floorById(_pinModalFloorId);
+  const img = document.getElementById('pinPlanImg');
+  if (img) img.src = (fl && fl.downloadUrl) || '';
+  document.getElementById('pinStatus').textContent = 'แตะบนแปลนเพื่อปักตำแหน่ง';
+  renderPinDots();
+}
+
+function onPinFloorChange() {
+  const sel = document.getElementById('pinFloorSelect');
+  _pinModalFloorId = sel && sel.value;
+  _pinPending = null;
+  document.getElementById('pinSaveBtn').disabled = true;
+  _loadPinModalFloor();
+}
+
+function closePinModal() {
+  const m = document.getElementById('pinModal');
+  if (m) m.style.display = 'none';
+  _pinPending = null; _pinModalItemId = null; _pinModalInstId = '';
+}
+
+// Dots on the CURRENT floor: the item being pinned is red+●; other items' pins
+// are grey context markers; the pending tap is amber.
+function renderPinDots() {
+  const wrap = document.getElementById('pinPlanWrap');
+  if (!wrap) return;
+  Array.prototype.slice.call(wrap.querySelectorAll('.plan-pin-dot')).forEach(d => d.remove());
+  const mk = (x, y, label, cls) => {
+    const dot = document.createElement('div');
+    dot.className = 'plan-pin-dot ' + (cls || '');
+    dot.textContent = label || '';
+    dot.style.cssText = 'position:absolute;transform:translate(-50%,-50%);width:24px;height:24px;border-radius:50%;'
+      + 'background:' + (cls === 'pending' ? '#f5a623' : (cls === 'other' ? '#94a3b8' : '#e5484d')) + ';border:2px solid #fff;color:#fff;'
+      + 'font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;'
+      + 'left:' + (x * 100) + '%;top:' + (y * 100) + '%;';
+    wrap.appendChild(dot);
+  };
+  _planPins.filter(p => (p.floorId || '') === (_pinModalFloorId || '')).forEach(p => {
+    // Red ● = the defect point being pinned (itemId+instId); grey = every other
+    // pin (same item's other points + other items) for spatial context.
+    const isCur = p.itemId === _pinModalItemId && (p.instId || '') === (_pinModalInstId || '');
+    mk(p.x, p.y, isCur ? '●' : '', isCur ? '' : 'other');
+  });
+  if (_pinPending) mk(_pinPending.x, _pinPending.y, '+', 'pending');
+}
+
+function onPinPlanTap(ev) {
+  const img = document.getElementById('pinPlanImg');
+  if (!img) return;
+  _pinPending = _tapToNorm(ev.clientX, ev.clientY, img.getBoundingClientRect());
+  renderPinDots();
+  document.getElementById('pinSaveBtn').disabled = false;
+  document.getElementById('pinStatus').textContent = 'แตะ "บันทึกตำแหน่ง" เพื่อยืนยัน';
+}
+
+async function confirmPinPlacement() {
+  if (!_isInspectionEditable()) return _refuseEditWithToast();
+  if (!_pinPending || !_pinModalItemId) return;
+  const saveBtn = document.getElementById('pinSaveBtn');
+  if (saveBtn) saveBtn.disabled = true;
+  try {
+    const res = await savePlanPin(_pinUnitId(), { x: _pinPending.x, y: _pinPending.y, itemId: _pinModalItemId, instId: _pinModalInstId || '', floorId: _pinModalFloorId });
+    // Update local state from the write result (no cloud re-read — a local
+    // degrade would otherwise drop the just-saved pin).
+    if (res && res.pin) {
+      const i = _planPins.findIndex(p => p.id === res.pin.id);
+      if (i >= 0) _planPins[i] = res.pin; else _planPins.push(res.pin);
+    }
+    _pinPending = null;
+    showToast(res && res.synced === false ? 'บันทึกตำแหน่งในเครื่อง — จะ sync เมื่อพร้อม' : 'บันทึกตำแหน่งแล้ว', res && res.synced === false ? 'warning' : 'success');
+    closePinModal();
+    if (typeof renderChecklist === 'function') renderChecklist();
+  } catch (e) {
+    console.warn('confirmPinPlacement:', e && e.message);
+    showToast('บันทึกไม่สำเร็จ: ' + (e && e.message ? e.message : 'error'), 'error');
+    if (saveBtn) saveBtn.disabled = false;
+  }
+}
+
+async function removeCurrentPin() {
+  if (!_isInspectionEditable()) return _refuseEditWithToast();
+  if (!_pinModalItemId) return;
+  const pin = _planPins.find(p => p.itemId === _pinModalItemId && (p.instId || '') === (_pinModalInstId || ''));
+  if (!pin) { closePinModal(); return; }
+  try {
+    await deletePlanPin(_pinUnitId(), pin.id);
+    _planPins = _planPins.filter(p => p.id !== pin.id);
+    showToast('ลบหมุดแล้ว', 'success');
+    closePinModal();
+    if (typeof renderChecklist === 'function') renderChecklist();
+  } catch (e) {
+    showToast('ลบไม่สำเร็จ: ' + (e && e.message ? e.message : 'error'), 'error');
+  }
 }
 
 function populateMeta() {
@@ -1417,7 +1820,30 @@ function removeDefectPoint(itemId, instId) {
   item.instances[idx] = softRemoveInstance(item.instances[idx], stamp);
   renderChecklist(activeCatId);
   autoSaveDraft();
+  // Cascade-delete this point's plan pin so it can't orphan (a dangling
+  // itemId+instId). A soft-deleted instance renders nowhere — screen, Excel and
+  // punch list all key by VISIBLE instances — so the pin would just linger in
+  // the cloud. Runs after the re-render (the instance is already soft-removed in
+  // the model); non-aborting but honors the strict deletePlanPin contract.
+  _deletePinForPoint(itemId, instId);
   _showDefectUndo(itemId, instId);
+}
+
+// Delete the plan pin (if any) for a defect point. Strict deletePlanPin throws
+// on permission-denied (timeout degrades to local) — surface a real failure
+// instead of silently swallowing it. Note: undo restores the instance's
+// note/photos but NOT the pin (re-place is one tap) — acceptable by design.
+async function _deletePinForPoint(itemId, instId) {
+  const inst = instId || '';
+  const pin = _planPins.find(p => p.itemId === itemId && (p.instId || '') === inst);
+  if (!pin) return;
+  try {
+    await deletePlanPin(_pinUnitId(), pin.id);
+    _planPins = _planPins.filter(p => p.id !== pin.id);
+  } catch (e) {
+    console.warn('removeDefectPoint: pin delete failed', pin.id, e && e.message);
+    showToast('ลบหมุดของจุดนี้ไม่สำเร็จ', 'error');
+  }
 }
 // Dynamic 6-second undo bar (soft-delete is permanent-but-hidden = audit kept).
 var _dpUndoTimer = null, _dpUndoCountTimer = null;
@@ -2456,6 +2882,7 @@ function renderItem(item) {
             <option value="critical" ${severity === 'critical' ? 'selected' : ''}>Critical</option>
           </select>
         </div>
+        ${result === 'fail' ? renderItemPinRow(item) : ''}
         <textarea class="form-textarea" placeholder="Note / defect details..." data-note-item="${item.id}" ${disAttr} oninput="setNote('${item.id}', this.value)">${escapeHtml(item.note || '')}</textarea>
         <div class="photo-grid" id="photos-${item.id}">${renderPhotoGrid(item)}</div>
         <input type="file" id="cam-${item.id}" accept="image/*" capture="environment" style="display:none" ${disAttr} onchange="handlePhoto('${item.id}', this)">
@@ -2486,6 +2913,8 @@ function renderDefectPoints(item) {
         '<textarea class="form-textarea" style="min-height:44px" placeholder="รายละเอียดจุดนี้..." data-dp-item="' + item.id + '" data-dp-inst="' + inst.id + '" ' + dis + ' oninput="setDefectPointNote(\'' + item.id + '\',\'' + inst.id + '\',this.value)">' + escapeHtml(inst.note || '') + '</textarea>' +
         // Phase 1 — per-point photos (A1): each จุด has its own photo strip.
         '<div class="photo-grid" id="iphotos-' + item.id + '-' + inst.id + '" style="margin-top:8px">' + renderInstancePhotoGrid(item, inst) + '</div>' +
+        // Per-instance plan pin — this sub-defect's own location on the plan.
+        _pinRow(item.id, inst.id) +
         // No `capture` attr → the OS picker offers BOTH camera and gallery
         // (capture="environment" forced camera-only, blocking existing photos).
         // `multiple` mirrors the item-level file input.
@@ -3568,12 +3997,12 @@ function escapeHtml(value) {
   }[ch]));
 }
 </script>
-<script src="assets/js/anvinest-branding.js?v=20260603-excel2a-r1"></script>
-<script src="assets/js/anvinest-auth.js?v=20260603-excel2a-r1"></script>
-<script src="src/payments/promptpay.js?v=20260603-excel2a-r1"></script>
-<script src="assets/js/anvinest-billing.js?v=20260603-excel2a-r1"></script>
-<script src="assets/js/anvinest-tenant-switcher.js?v=20260603-excel2a-r1"></script>
-<script src="assets/js/anvinest-nav.js?v=20260603-excel2a-r1"></script>
+<script src="assets/js/anvinest-branding.js?v=20260606-perinst-2ab"></script>
+<script src="assets/js/anvinest-auth.js?v=20260606-perinst-2ab"></script>
+<script src="src/payments/promptpay.js?v=20260606-perinst-2ab"></script>
+<script src="assets/js/anvinest-billing.js?v=20260606-perinst-2ab"></script>
+<script src="assets/js/anvinest-tenant-switcher.js?v=20260606-perinst-2ab"></script>
+<script src="assets/js/anvinest-nav.js?v=20260606-perinst-2ab"></script>
 
 <!-- ─── PiChang platform attribution (Phase 1 design refresh) ─── -->
 <footer class="pi-powered-by">
