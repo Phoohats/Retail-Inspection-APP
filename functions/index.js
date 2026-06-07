@@ -688,6 +688,11 @@ exports.cloudFn_requestAccess = onCall(async (request) => {
 // Abuse posture (growth stage): one org per verified email; email
 // verification required; trial is TTL-bound (30d); free is watermarked.
 // ────────────────────────────────────────────────────────────────────
+// P1 toggle — self-serve org signup. false = closed (admin onboards new users);
+// flip to true when opening Layer C self-serve (then add seat/identity/device
+// abuse controls from the auth-hardening design first).
+const SELF_PROVISION_ENABLED = false;
+
 exports.cloudFn_selfProvision = onCall(async (request) => {
   const token = assertActiveAuth(request);
   const uid = request.auth.uid;
@@ -717,6 +722,16 @@ exports.cloudFn_selfProvision = onCall(async (request) => {
   const userSnap = await userRef.get();
   if (userSnap.exists && userSnap.data().organizationId) {
     return { ok: true, alreadyProvisioned: true, organizationId: userSnap.data().organizationId };
+  }
+
+  // P1 (2026-06-07) — self-serve org creation is CLOSED pre-customer. A brand-
+  // new email must be onboarded by an admin (requestAccess → approveUser)
+  // instead of auto-creating its own org — this closes the self-signup /
+  // "แตก email" vector. Already-provisioned users are unaffected (they return
+  // above). Reversible: flip SELF_PROVISION_ENABLED to true to open Layer C
+  // self-serve. The client treats this as a wait-for-admin (pending) state.
+  if (!SELF_PROVISION_ENABLED) {
+    return { ok: false, reason: "self-signup-closed", needsAdminApproval: true };
   }
 
   // ─── Tier resolution ───

@@ -40,5 +40,17 @@ ok('C: the expiry GATE is still enforced (no blind bypass)',
   /const exp = Number\(claims\.expiresAt \|\| 0\);[\s\S]{0,120}if \(exp > 0 && Date\.now\(\) > exp\)/.test(auth),
   'the gate must remain — developers are recovered via refresh, NOT by skipping the check');
 
+// ── P1 (2026-06-07): self-serve org signup CLOSED (anti "แตก email") ──
+ok('P1: self-serve org signup is gated off',
+  /const SELF_PROVISION_ENABLED = false/.test(fns)
+    && /if \(!SELF_PROVISION_ENABLED\)\s*\{[\s\S]{0,140}reason: "self-signup-closed"/.test(fns),
+  'selfProvision must early-return self-signup-closed when the flag is off');
+ok('P1: existing users unaffected (gate sits AFTER idempotency guards)',
+  /alreadyProvisioned: true[\s\S]{0,900}if \(!SELF_PROVISION_ENABLED\)/.test(fns),
+  'the closed-gate must come after the alreadyProvisioned returns so provisioned users still get their org');
+ok('P1: client shows wait-for-admin (pending) banner when signup closed',
+  /reason === 'self-signup-closed'\) \? 'pending' : 'provisionError'/.test(auth),
+  'a closed self-signup must render the pending banner, not the misleading retry-error one');
+
 console.log('\n=== developer-access: ' + pass + ' passed, ' + fail + ' failed ===');
 process.exit(fail ? 1 : 0);
