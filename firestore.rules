@@ -307,9 +307,18 @@ service cloud.firestore {
 
       // Tenant-scoped white-label settings. This keeps customer logos,
       // colors, and report headers from leaking across tenants.
+      // 2026-06-07 — promptPayId is a PLATFORM-only field (subscription billing),
+      // NOT a tenant setting. A tenant admin may write branding (logo/colors) but
+      // must NOT introduce or change promptPayId on their tenant doc — only a
+      // developer can (and the platform value lives in the global /config/branding).
+      // Allowed when the resulting doc has no promptPayId, or it is unchanged.
       match /config/{docId} {
         allow read:  if isDeveloper() || (isAuthed() && callerOrg() == canonicalOrg(orgId));
-        allow write: if isDeveloper() || (isAdmin() && callerOrg() == canonicalOrg(orgId));
+        allow write: if isDeveloper()
+          || (isAdmin() && callerOrg() == canonicalOrg(orgId)
+              && (!('promptPayId' in request.resource.data)
+                  || (resource != null
+                      && request.resource.data.promptPayId == resource.data.get('promptPayId', ''))));
       }
     }
 

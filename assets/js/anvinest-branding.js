@@ -435,6 +435,7 @@
       }
       applyBranding(readBranding({ allowSignedOutCache: true }));
       _setupFirestoreSync();
+      _loadPlatformPromptPay();   // refresh platform billing PromptPay cache
     }
 
     try {
@@ -507,6 +508,37 @@
     });
   }
 
+  // ── Platform billing PromptPay (2026-06-07) ─────────────────
+  // The SUBSCRIPTION-billing PromptPay (customers pay BuildFlow) is a single
+  // PLATFORM account, NOT a tenant field. It lives in the legacy GLOBAL
+  // /config/branding doc — readable by any authed user (so the renewal QR can
+  // render) but writable ONLY by a developer (firestore.rules:/config write =
+  // isDeveloper). anvinest-billing.js reads it via platformPromptPayId().
+  const PLATFORM_PP_KEY = 'anv_platform_promptpay';
+  function _platformPromptPayId() {
+    try { return localStorage.getItem(PLATFORM_PP_KEY) || ''; } catch (_) { return ''; }
+  }
+  function _loadPlatformPromptPay() {
+    const db = _getDb();
+    if (!db) return;
+    db.collection(COLLECTION).doc(DOC_ID).get()      // GLOBAL /config/branding
+      .then(function (snap) {
+        const v = (snap.exists ? (snap.data() || {}).promptPayId : '') || '';
+        try { localStorage.setItem(PLATFORM_PP_KEY, String(v)); } catch (_) {}
+      })
+      .catch(function () {});
+  }
+  // Developer-only (rule-enforced). Writes the platform billing PromptPay to the
+  // global doc + refreshes the local cache. Digits only, <=15 chars.
+  function setPlatformPromptPay(id) {
+    const db = _getDb();
+    if (!db) return Promise.reject(new Error('no-db'));
+    const clean = String(id || '').replace(/[^0-9]/g, '').slice(0, 15);
+    return db.collection(COLLECTION).doc(DOC_ID)
+      .set({ promptPayId: clean }, { merge: true })
+      .then(function () { try { localStorage.setItem(PLATFORM_PP_KEY, clean); } catch (_) {} return clean; });
+  }
+
   window.AnvBranding = {
     DEFAULTS: DEFAULTS,
     DEFAULT_LOGO_SVG: DEFAULT_LOGO_SVG,
@@ -518,6 +550,8 @@
     isCloudReady: function () { return _getDb() !== null && _hasSignedInUser() && !!_currentOrgId(); },
     currentOrgId: _currentOrgId,
     brandingOrgId: _brandingOrgId,
+    platformPromptPayId: _platformPromptPayId,
+    setPlatformPromptPay: setPlatformPromptPay,
     templateContext: templateContext,
     renderTemplate: renderTemplate
   };

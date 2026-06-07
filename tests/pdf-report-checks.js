@@ -209,6 +209,12 @@ check('inspect-calls-share', inspectRuntime.includes('PdfShare.sharePdfBlob'), '
 // Legacy fallback retained so a pdfmake outage doesn't break print entirely
 check('inspect-legacy-fallback', inspectRuntime.includes('_legacyBrowserPrint'), 'printOrShare keeps a legacy fallback path');
 
+// 2026-06-07 — customer logo must CONTAIN (preserve aspect ratio), not stretch.
+// pdfmake distorts when both width AND height are set; `fit:[w,h]` preserves ratio.
+check('logo-fit-no-distort',
+  /_logoNode[\s\S]{0,600}fit: \[w, h\]/.test(docDef) && !/width: w, height: h, fit/.test(docDef),
+  '_logoNode uses fit:[w,h] only (no width+height) so square & rectangular logos are not stretched');
+
 let failed = 0;
 for (const r of results) {
   if (!r.ok) failed += 1;

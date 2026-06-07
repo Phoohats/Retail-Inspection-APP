@@ -115,20 +115,24 @@
 
   // Render a logo node for pdfmake. Uses `svg:` for SVG data URLs
   // (works native), `image:` for raster data URLs.
+  // 2026-06-07 — use `fit: [w, h]` ONLY (no width+height). pdfmake distorts when
+  // BOTH width AND height are set; `fit` scales the logo to CONTAIN within the
+  // w×h box preserving aspect ratio, so square AND rectangular customer logos
+  // render without stretching.
   function _logoNode(logoDataUrl, width, height, opacityOverride) {
     const w = width || 56, h = height || 56;
     if (!logoDataUrl) {
-      const node = { svg: DEFAULT_LOGO_SVG_RAW, width: w, height: h, fit: [w, h] };
+      const node = { svg: DEFAULT_LOGO_SVG_RAW, fit: [w, h] };
       if (opacityOverride != null) node.opacity = opacityOverride;
       return node;
     }
     if (logoDataUrl.indexOf('data:image/svg+xml') === 0) {
       const raw = decodeURIComponent(logoDataUrl.split(',')[1] || '');
-      const node = { svg: raw || DEFAULT_LOGO_SVG_RAW, width: w, height: h, fit: [w, h] };
+      const node = { svg: raw || DEFAULT_LOGO_SVG_RAW, fit: [w, h] };
       if (opacityOverride != null) node.opacity = opacityOverride;
       return node;
     }
-    const node = { image: logoDataUrl, width: w, height: h, fit: [w, h] };
+    const node = { image: logoDataUrl, fit: [w, h] };
     if (opacityOverride != null) node.opacity = opacityOverride;
     return node;
   }

@@ -49,15 +49,21 @@
   // The Omise auto-confirm path stays shelved behind window.ANV_OMISE_ENABLED
   // (off until KYC + OMISE_SECRET_KEY are set up).
   const SOLO_PRICE_THB = 590;
+  // 2026-06-07 — Subscription billing PromptPay is the PLATFORM (BuildFlow)
+  // account, NOT the tenant's. It is developer-controlled (legacy global
+  // /config/branding.promptPayId, rule: write if isDeveloper) and surfaced via
+  // AnvBranding.platformPromptPayId() / window.__ANV_PROMPTPAY_ID. We deliberately
+  // do NOT fall back to AnvBranding.read().promptPayId — that is the tenant brand
+  // doc an org admin can write, so the renewal QR must never source from it (else a
+  // customer's "pay BuildFlow" QR would point to their own account).
   function _promptPayId() {
     try {
       if (root.__ANV_PROMPTPAY_ID) return String(root.__ANV_PROMPTPAY_ID);
-      if (root.AnvBranding && typeof root.AnvBranding.read === 'function') {
-        const b = root.AnvBranding.read() || {};
-        if (b.promptPayId) return String(b.promptPayId);
+      if (root.AnvBranding && typeof root.AnvBranding.platformPromptPayId === 'function') {
+        return String(root.AnvBranding.platformPromptPayId() || '');
       }
     } catch (_) {}
-    return '';
+    return '';   // unset → renewal modal degrades to LINE OA (safe)
   }
 
   const state = {

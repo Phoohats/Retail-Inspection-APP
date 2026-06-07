@@ -153,3 +153,38 @@ test('developer can read and write any tenant branding', async () => {
   }));
   await assertSucceeds(getDoc(doc(db, 'tenants/orgB/config/branding')));
 });
+
+// ── promptPayId is PLATFORM-only (2026-06-07) — admins cannot set/change it ──
+// Subscription-billing PromptPay must never be tenant-controlled (else a customer
+// could point the "pay BuildFlow" renewal QR at their own account). Rule allows an
+// admin to write branding ONLY when the doc has no promptPayId or it is unchanged.
+
+test('admin CANNOT introduce promptPayId on own tenant branding', async () => {
+  const db = await asUser('admin1', claims.adminA);
+  await assertFails(setDoc(doc(db, 'tenants/orgA/config/branding'), {
+    companyNameEn: 'Org A', primary: '#2C7D7B', promptPayId: '0945562695',
+  }));
+});
+
+test('admin CAN still edit branding when promptPayId is unchanged (legit edit)', async () => {
+  // developer seeds a platform-set promptPayId on the tenant doc
+  const devDb = await asUser('devUser', claims.developerA);
+  await assertSucceeds(setDoc(doc(devDb, 'tenants/orgA/config/branding'),
+    { promptPayId: '0800000000' }, { merge: true }));
+  // admin edits a colour via merge — promptPayId untouched → allowed
+  const db = await asUser('admin1', claims.adminA);
+  await assertSucceeds(setDoc(doc(db, 'tenants/orgA/config/branding'),
+    { primary: '#123456' }, { merge: true }));
+});
+
+test('admin CANNOT change an existing promptPayId', async () => {
+  const db = await asUser('admin1', claims.adminA);
+  await assertFails(setDoc(doc(db, 'tenants/orgA/config/branding'),
+    { promptPayId: '0999999999' }, { merge: true }));
+});
+
+test('developer CAN set/change promptPayId on tenant branding', async () => {
+  const db = await asUser('devUser', claims.developerA);
+  await assertSucceeds(setDoc(doc(db, 'tenants/orgA/config/branding'),
+    { promptPayId: '0123456789' }, { merge: true }));
+});

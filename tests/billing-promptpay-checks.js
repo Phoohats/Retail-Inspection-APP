@@ -78,18 +78,25 @@ check('C3 webhook is idempotent via tenants payments/{chargeId}',
 check('C4 webhook extends subscription from PLAN_CATALOG cycle (server-defined)',
   webhook.length > 0 && /CYCLE_MS/.test(webhook) && /subscriptionExpiresAt/.test(webhook));
 
-// ── admin can set the merchant PromptPay ID via manager.html Brand Settings ──
+// ── PromptPay billing is PLATFORM-only (2026-06-07) — NOT a tenant field ──
+// Contract CHANGED (user decision): org admins must NOT set the subscription
+// billing PromptPay. It is one developer-controlled platform account (global
+// /config/branding, rule: write if isDeveloper). The tenant Brand-Settings
+// PromptPay field + the any-amount QR tool were removed so a customer can never
+// point the "pay BuildFlow" renewal QR at their own account.
 const mgrSrc   = fs.readFileSync(path.join(root, 'manager.html'), 'utf8');
 const brandSrc = fs.readFileSync(path.join(root, 'assets/js/anvinest-branding.js'), 'utf8');
-check('D1 manager.html has a PromptPay ID input field',
-  /id="anvFieldPromptPay"/.test(mgrSrc));
-check('D2 manager.html binds the field to draft.promptPayId (saved via AnvBranding.write)',
-  /bindLiveInput\(\s*inputs\.promptPay\s*,\s*['"]promptPayId['"]/.test(mgrSrc) &&
-  /promptPay\s*:\s*\$\(\s*['"]anvFieldPromptPay['"]/.test(mgrSrc));
-check('D3 branding DEFAULTS declares promptPayId',
-  /promptPayId\s*:\s*['"]['"]/.test(brandSrc));
-check('D4 billing reads the merchant id from branding (promptPayId)',
-  /promptPayId/.test(billSrc));
+check('D1 manager.html has a developer-only platform PromptPay field (hidden by default)',
+  /id="platformPpInput"/.test(mgrSrc) && /id="platformPpCard"[^>]*display:none/.test(mgrSrc));
+check('D2 tenant PromptPay field + binding + any-amount tool are REMOVED',
+  !/id="anvFieldPromptPay"/.test(mgrSrc) &&
+  !/bindLiveInput\(\s*inputs\.promptPay/.test(mgrSrc) &&
+  !/id="ppqrGen"/.test(mgrSrc));
+check('D3 branding exposes platform PromptPay get/set (developer-controlled global)',
+  /platformPromptPayId\s*:\s*_platformPromptPayId/.test(brandSrc) &&
+  /setPlatformPromptPay\s*:\s*setPlatformPromptPay/.test(brandSrc));
+check('D4 billing sources the merchant id from the PLATFORM, not the tenant brand',
+  /platformPromptPayId\(\)/.test(billSrc) && !/b\.promptPayId/.test(billSrc));
 
 // ── self-serve signup metadata must be visible in manager UI ──
 check('E1 selfProvision writes signupTier to tenant docs',
