@@ -50,6 +50,23 @@ check('inspect-calls-upload', /uploadPlanImage\(file,\s*\{\s*orgId/.test(inspect
 check('inspect-toggle',
   /function togglePlanPin\(/.test(inspect) && /id="planPinToggle"/.test(inspect) && /inspection\.planPinEnabled = !!on/.test(inspect),
   'per-inspection toggle (planPinEnabled) gates the plan/pin UI');
+// 2026-06-07 — the toggle is a switch (input+slider), not a bare checkbox.
+check('inspect-toggle-is-switch',
+  /class="anv-switch"/.test(inspect) && /class="anv-switch-slider"/.test(inspect) && /\.anv-switch input:checked \+ \.anv-switch-slider/.test(inspect),
+  'plan/pin enable control renders as an accessible toggle switch (.anv-switch)');
+// 2026-06-07 — DATA-SAFETY: turning the toggle OFF must NOT delete attached plan
+// floors/pins (user can re-enable + get them back). togglePlanPin only flips the
+// flag + hides the UI; floors/pins are removed ONLY by an explicit ลบ action.
+const _togIdx = inspect.indexOf('async function togglePlanPin(on)');
+const togBody = _togIdx >= 0 ? inspect.slice(_togIdx, _togIdx + 700) : '';
+check('toggle-off-keeps-plan-data',
+  togBody.length > 0
+    && /inspection\.planPinEnabled = !!on/.test(togBody)
+    && !/currentUnit\.planFloors\s*=/.test(togBody)
+    && !/setUnitPlanFloors/.test(togBody)
+    && !/deletePlanPin/.test(togBody)
+    && !/_planPins\s*=\s*\[\]/.test(togBody),
+  'togglePlanPin must NOT delete planFloors/pins when turned off — only flip the flag + hide the UI');
 check('inspect-section-render',
   /async function renderPlanPinSection\(/.test(inspect) && /await renderPlanPinSection\(\)/.test(inspect),
   'renderPlanPinSection exists + is AWAITED after inspection loads (Fix 1: load-order race — not a premature fire-and-forget call in renderUnitInfo)');

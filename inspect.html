@@ -259,6 +259,17 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
 #printDoc .pd-sign-line { border-top: 1px solid #555; margin: 28px 0 4px; }
 #printDoc .pd-sign-name { font-size: 8.5pt; color: #555; }
 #printDoc .pd-footer { margin-top: 10px; font-size: 8pt; color: #999; text-align: center; border-top: 1px solid #eee; padding-top: 6px; }
+/* 2026-06-07 — toggle switch (used by the plan/pin enable control). Accessible:
+   it's a real <input type=checkbox> visually styled as a slider; the input keeps
+   its id + onchange so the JS is unchanged. */
+.anv-switch { position: relative; display: inline-block; width: 42px; height: 24px; flex: 0 0 auto; }
+.anv-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+.anv-switch-slider { position: absolute; inset: 0; background: #cbd5e1; border-radius: 999px; transition: background .2s; cursor: pointer; }
+.anv-switch-slider::before { content: ""; position: absolute; height: 18px; width: 18px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: transform .2s; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.anv-switch input:checked + .anv-switch-slider { background: var(--anv-brand, #176A61); }
+.anv-switch input:checked + .anv-switch-slider::before { transform: translateX(18px); }
+.anv-switch input:disabled + .anv-switch-slider { opacity: .5; cursor: not-allowed; }
+.anv-switch input:focus-visible + .anv-switch-slider { outline: 2px solid var(--anv-brand, #176A61); outline-offset: 2px; }
 </style>
 </head>
 <body>
@@ -319,9 +330,12 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
 <!-- Phase 3d — plan + pin (toggle-gated). Attach floor plans ONCE (multi-floor),
      then pin each Fail item via a popup that picks the floor. -->
 <div id="planPinSection" style="display:none;padding:10px 16px;border-top:1px solid #eef2f4">
-  <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;color:var(--text-muted)">
-    <input type="checkbox" id="planPinToggle" onchange="togglePlanPin(this.checked)" style="width:18px;height:18px;flex:0 0 auto">
-    <span>ใช้แปลน + ปักตำแหน่ง defect<small style="display:block;font-size:11px;color:#94a3b8">เปิดเมื่องานนี้ใช้แปลนผัง (ปิดไว้ถ้าไม่ใช้)</small></span>
+  <label style="display:flex;align-items:center;gap:12px;cursor:pointer;font-size:13px;color:var(--text-muted)">
+    <span class="anv-switch">
+      <input type="checkbox" id="planPinToggle" onchange="togglePlanPin(this.checked)">
+      <span class="anv-switch-slider"></span>
+    </span>
+    <span>ใช้แปลน + ปักตำแหน่ง defect<small style="display:block;font-size:11px;color:#94a3b8">เปิดเมื่อใช้แปลนผัง · ปิดแล้วแปลน/หมุดที่แนบไว้ยังถูกเก็บ เปิดใหม่ได้</small></span>
   </label>
   <div id="planFloorsMgr" style="display:none;margin-top:10px">
     <div class="unit-meta" style="margin-bottom:6px">แปลนผัง — แนบครั้งเดียวใช้ได้ทุกหัวข้อ · ตั้งชื่อชั้นเองได้ (เช่น "ชั้น 35")</div>
