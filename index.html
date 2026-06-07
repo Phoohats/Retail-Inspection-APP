@@ -215,17 +215,25 @@ body.boot-ready #bootSkeleton { display: none; }
           <input class="form-input" id="fUnit" placeholder="เช่น A-101, 12/302">
         </div>
         <div class="form-group">
-          <label class="form-label">ประเภทห้อง</label>
-          <select class="form-select" id="fType">
-            <option value="">— เลือก —</option>
+          <label class="form-label">ประเภทอาคาร</label>
+          <!-- 2026-06-07 — typeable combobox (input+datalist, same pattern as fProject
+               below): pick a preset OR type a custom type (e.g. Town home / บ้านเดี่ยว)
+               since units are no longer only condo rooms. Stored free-text in r.type;
+               room-modal.js reads/sets fType.value identically to the old <select>. -->
+          <input class="form-input" id="fType" list="fTypeOptions" autocomplete="off"
+                 placeholder="พิมพ์หรือเลือก เช่น Town home, บ้านเดี่ยว">
+          <datalist id="fTypeOptions">
             <option value="Studio">Studio</option>
             <option value="1BR">1 Bedroom</option>
             <option value="2BR">2 Bedroom</option>
             <option value="3BR">3 Bedroom</option>
             <option value="Duplex">Duplex</option>
             <option value="Penthouse">Penthouse</option>
+            <option value="Town home">Town home</option>
+            <option value="บ้านเดี่ยว">บ้านเดี่ยว</option>
+            <option value="อาคารพาณิชย์">อาคารพาณิชย์</option>
             <option value="Shop">ห้องร้านค้า</option>
-          </select>
+          </datalist>
         </div>
         <div class="form-group full">
           <label class="form-label">โครงการ *</label>
