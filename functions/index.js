@@ -1773,11 +1773,37 @@ exports.cloudFn_exportInspectionExcel = onCall(
       planKey: _pkey(p.itemId, p.instId),
     }));
 
+    // Brand logo (2026-06-07) — embed the tenant's custom logo at the sheet top,
+    // rendered to a CONTAINED png via sharp (fit:'inside' preserves aspect ratio →
+    // square AND rectangular logos, no stretch; also rasterises SVG). Only fires
+    // when the tenant uploaded a real data-URL logo (org built-in defaults are a
+    // relative path / absent → no logo). Non-fatal: export proceeds without it.
+    let logo = null;
+    try {
+      const brandSnap = await db.collection("tenants").doc(orgId)
+        .collection("config").doc("branding").get();
+      const logoDataUrl = brandSnap.exists ? (brandSnap.data() || {}).logoDataUrl : "";
+      const m = typeof logoDataUrl === "string" ? logoDataUrl.match(/^data:[^,]*,(.*)$/) : null;
+      if (m) {
+        const isB64 = /;base64/i.test(logoDataUrl.split(",")[0]);
+        const buf = isB64 ? Buffer.from(m[1], "base64")
+                          : Buffer.from(decodeURIComponent(m[1]), "utf8");
+        const out = await sharp(buf)
+          .resize(150, 44, { fit: "inside", withoutEnlargement: true })
+          .png()
+          .toBuffer({ resolveWithObject: true });
+        logo = { buffer: out.data, extension: "png", width: out.info.width, height: out.info.height };
+      }
+    } catch (e) {
+      console.warn("export: logo skipped", e && e.message);
+    }
+
     const xlsxBuffer = await buildInspectionWorkbook({
       sheetName: "Inspection",
       points: builderPoints,
       images,
       planImages,
+      logo,
       // The "ตำแหน่งบนแบบ" column is shown only when the inspection uses plans.
       planEnabled: !!inspection.planPinEnabled,
     });

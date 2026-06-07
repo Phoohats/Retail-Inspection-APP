@@ -91,6 +91,25 @@ function ok(name, cond, detail) {
        'plan OFF → 9 columns (no ตำแหน่งบนแบบ), col 10 empty');
   }
 
+  // ── Optional brand logo (2026-06-07) → top band; header shifts to row 2 ──
+  {
+    const withLogo = await buildInspectionWorkbook({
+      sheetName: 'Logo',
+      points: [{ no: 1, category: 'structure', name: 'คาน', pointNo: '1', result: 'pass', severity: '', note: '', forcePass: '', photoIds: [] }],
+      images: {},
+      planEnabled: false,
+      logo: { buffer: JPEG, extension: 'png', width: 140, height: 40 },
+    });
+    const wbL = new ExcelJS.Workbook();
+    await wbL.xlsx.load(withLogo);
+    const wsL = wbL.worksheets[0];
+    ok('logo-header-shifts-to-row2', wsL.getRow(2).getCell(1).value === '#', 'with a logo the header moves to row 2');
+    ok('logo-data-at-row3', wsL.getRow(3).getCell(3).value === 'คาน', 'first data point lands on row 3 under the logo band');
+    const limgs = typeof wsL.getImages === 'function' ? wsL.getImages() : [];
+    ok('logo-image-embedded', limgs.length >= 1, limgs.length + ' image(s) — brand logo anchored');
+    ok('logo-anchored-top', limgs.some(function (im) { return im.range && im.range.tl && im.range.tl.nativeRow === 0; }), 'logo anchored in the top band (nativeRow 0)');
+  }
+
   console.log('\n=== functions-xlsx: ' + pass + ' passed, ' + fail + ' failed ===');
   process.exit(fail ? 1 : 0);
 })().catch(function (e) {

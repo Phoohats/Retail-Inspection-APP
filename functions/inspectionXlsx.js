@@ -55,10 +55,32 @@ async function buildInspectionWorkbook(data) {
 
   const headers = planEnabled ? BASE_HEADERS.concat([PLAN_HEADER]) : BASE_HEADERS;
   const widths = planEnabled ? BASE_WIDTHS.concat([PLAN_WIDTH]) : BASE_WIDTHS;
-  ws.columns = headers.map(function (h, i) {
-    return { header: h, width: widths[i] || 12 };
-  });
-  ws.getRow(1).font = { bold: true };
+  // 2026-06-07 — widths only; the header row is placed manually so an OPTIONAL
+  // brand logo can sit in a top band above it. No logo → header at row 1 (legacy
+  // behaviour, existing tests unchanged). Logo present → row 1 = logo band, header
+  // at row 2. The data loop anchors photos/plans by row.number so it stays correct
+  // either way. data.logo = { buffer, width, height, extension } already fitted
+  // (aspect-preserved) by the caller — we never set both a fixed width AND height
+  // that would distort it; the caller computed contained dims.
+  ws.columns = widths.map(function (w) { return { width: w || 12 }; });
+
+  const logo = (data.logo && data.logo.buffer) ? data.logo : null;
+  let headerRowNum = 1;
+  if (logo) {
+    ws.getRow(1).height = 40;
+    try {
+      const logoImgId = wb.addImage({ buffer: logo.buffer, extension: logo.extension || 'png' });
+      ws.addImage(logoImgId, {
+        tl: { col: 0.1, row: 0.1 },
+        ext: { width: logo.width || 140, height: logo.height || 40 },
+        editAs: 'oneCell',
+      });
+    } catch (e) { /* non-fatal — export proceeds without the logo */ }
+    headerRowNum = 2;
+  }
+  const headerRow = ws.getRow(headerRowNum);
+  headers.forEach(function (h, i) { headerRow.getCell(i + 1).value = h; });
+  headerRow.font = { bold: true };
 
   const images = data.images || {};
   const planImages = data.planImages || {};
