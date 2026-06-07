@@ -815,6 +815,126 @@ exports.cloudFn_selfProvision = onCall(async (request) => {
   return { ok: true, organizationId: orgId, role: "admin", tier, subscription, expiresAt: claimExpiresAt };
 });
 
+// ────────────────────────────────────────────────────────────────────
+// P2 — Device limit (2026-06-07). Cap each user account at MAX_DEVICES
+// concurrently-registered devices; DENY the 4th (do not evict). The
+// registry lives as a map on users/{uid}.devices keyed by a stable
+// client-generated deviceId. Enforced in a single-doc TRANSACTION so two
+// simultaneous first-logins can't both slip past the cap to 4.
+//
+// Scope / honest limits:
+//   • Developers / platform admins are EXEMPT (multi-device admin tooling).
+//   • Pending users (no org+role claim) have no app access yet → no-op.
+//   • This is an anti-account-sharing policy, NOT a hard security boundary:
+//     Firebase still issues a valid ID token on the 4th device (a callable
+//     cannot block token minting — that needs an Identity-Platform blocking
+//     function). The client refuses to open the app and the count here is
+//     the source of truth. Adequate for casual >3-device sharing.
+// ────────────────────────────────────────────────────────────────────
+const MAX_DEVICES = 3;
+const DEVICE_ID_REGEX = /^[A-Za-z0-9_-]{8,64}$/;
+
+function _sanitizeDevices(devices) {
+  return Object.keys(devices || {}).map((id) => {
+    const d = devices[id] || {};
+    return {
+      deviceId: id,
+      label: d.label || "อุปกรณ์",
+      ua: d.ua || "",
+      firstSeenAt: Number(d.firstSeenAt || 0),
+      lastSeenAt: Number(d.lastSeenAt || 0)
+    };
+  }).sort((a, b) => b.lastSeenAt - a.lastSeenAt);
+}
+
+// Called by the client right after a user with a real org claim signs in.
+// Returns { allowed: true } to proceed, or { allowed: false, reason:
+// "device-limit", devices: [...] } so the client can show the block screen
+// with a self-service "remove a device" affordance.
+exports.cloudFn_registerDevice = onCall(async (request) => {
+  const token = assertActiveAuth(request);
+  const uid = request.auth.uid;
+
+  // Developers / platform admins bypass the cap entirely.
+  if (isPlatformAdminToken(token)) {
+    return { ok: true, allowed: true, exempt: true };
+  }
+  // No org+role yet (pending / onboarding) → nothing to gate.
+  if (!token.organizationId || !token.role) {
+    return { ok: true, allowed: true, pending: true };
+  }
+
+  const deviceId = String((request.data && request.data.deviceId) || "").trim();
+  if (!DEVICE_ID_REGEX.test(deviceId)) {
+    throw new HttpsError("invalid-argument", "Bad deviceId.");
+  }
+  const label = String((request.data && request.data.label) || "").slice(0, 80);
+  const ua = String((request.data && request.data.ua) || "").slice(0, 200);
+
+  const userRef = db.collection("users").doc(uid);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(userRef);
+    const data = snap.exists ? snap.data() : {};
+    const devices = (data && data.devices && typeof data.devices === "object")
+      ? Object.assign({}, data.devices) : {};
+    const now = Date.now();
+
+    // Known device → refresh lastSeen, always allowed (idempotent re-login).
+    if (devices[deviceId]) {
+      devices[deviceId] = Object.assign({}, devices[deviceId], {
+        lastSeenAt: now,
+        label: devices[deviceId].label || label || "อุปกรณ์",
+        ua: ua || devices[deviceId].ua || ""
+      });
+      tx.set(userRef, { devices }, { merge: true });
+      return { ok: true, allowed: true, known: true,
+        deviceCount: Object.keys(devices).length, max: MAX_DEVICES };
+    }
+
+    // New device + already at cap → DENY (do not add). Return the registered
+    // devices so the block screen can offer a self-service removal.
+    const count = Object.keys(devices).length;
+    if (count >= MAX_DEVICES) {
+      return { ok: true, allowed: false, reason: "device-limit",
+        deviceCount: count, max: MAX_DEVICES, devices: _sanitizeDevices(devices) };
+    }
+
+    // New device with a free slot → register + allow.
+    devices[deviceId] = { label: label || "อุปกรณ์", ua, firstSeenAt: now, lastSeenAt: now };
+    tx.set(userRef, { devices }, { merge: true });
+    return { ok: true, allowed: true, added: true,
+      deviceCount: Object.keys(devices).length, max: MAX_DEVICES };
+  });
+});
+
+// List the CALLER'S OWN registered devices (for the block screen + a future
+// account-settings panel). Self-scope only — no cross-user read here.
+exports.cloudFn_listDevices = onCall(async (request) => {
+  assertActiveAuth(request);
+  const uid = request.auth.uid;
+  const snap = await db.collection("users").doc(uid).get();
+  const data = snap.exists ? snap.data() : {};
+  return { ok: true, devices: _sanitizeDevices(data.devices || {}), max: MAX_DEVICES };
+});
+
+// Remove one of the CALLER'S OWN devices to free a slot. Self-scope only.
+exports.cloudFn_removeDevice = onCall(async (request) => {
+  assertActiveAuth(request);
+  const uid = request.auth.uid;
+  const deviceId = String((request.data && request.data.deviceId) || "").trim();
+  if (!DEVICE_ID_REGEX.test(deviceId)) {
+    throw new HttpsError("invalid-argument", "Bad deviceId.");
+  }
+  const userRef = db.collection("users").doc(uid);
+  await userRef.set(
+    { devices: { [deviceId]: FieldValue.delete() } },
+    { merge: true }
+  );
+  const snap = await userRef.get();
+  const data = snap.exists ? snap.data() : {};
+  return { ok: true, removed: true, deviceCount: Object.keys(data.devices || {}).length };
+});
+
 // Helper — validate + normalise expiresAt input.
 //   0 / null / undefined → 0 (lifetime)
 //   number > 0 (millis since epoch) → must be in the future

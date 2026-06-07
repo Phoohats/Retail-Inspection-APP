@@ -1015,3 +1015,147 @@ test('export: missing inspectionId denied', async () => {
   await expectError(
     wrappedExport({ data: {}, auth: callerInspectorA }), 'invalid-argument');
 });
+
+// ═══════════════════════════════════════════════════════════════════════
+// P2 — Device limit (2026-06-07). registerDevice / listDevices / removeDevice.
+// Drives the real ≤3 cap against the Firestore emulator (the transaction is
+// the source of truth). beforeEach only clears inspections/auditLogs/defects,
+// so each test cleans its own users/{uid} row.
+// ═══════════════════════════════════════════════════════════════════════
+const wrappedRegisterDevice = ftest.wrap(functions.cloudFn_registerDevice);
+const wrappedListDevices    = ftest.wrap(functions.cloudFn_listDevices);
+const wrappedRemoveDevice   = ftest.wrap(functions.cloudFn_removeDevice);
+
+function deviceCaller(uid) {
+  return { uid, token: { role: 'inspector', organizationId: 'orgA' } };
+}
+
+test('device: first 3 devices allowed, 4th denied (not evicted)', async () => {
+  const uid = 'dev_limit_user';
+  try {
+    for (let i = 1; i <= 3; i++) {
+      const r = await wrappedRegisterDevice({
+        data: { deviceId: 'device-000' + i + '-aaaa' }, auth: deviceCaller(uid) });
+      assert.equal(r.allowed, true, 'device ' + i + ' should be allowed');
+      assert.equal(r.deviceCount, i);
+    }
+    const r4 = await wrappedRegisterDevice({
+      data: { deviceId: 'device-0004-aaaa' }, auth: deviceCaller(uid) });
+    assert.equal(r4.allowed, false);
+    assert.equal(r4.reason, 'device-limit');
+    assert.equal(r4.deviceCount, 3);
+    assert.equal(r4.devices.length, 3, 'block screen gets the 3 registered devices');
+    // The 4th was NOT written — the doc still holds exactly the first 3.
+    const doc = (await db.collection('users').doc(uid).get()).data();
+    assert.equal(Object.keys(doc.devices).length, 3);
+    assert.ok(!doc.devices['device-0004-aaaa'], '4th device must not be stored');
+  } finally { await cleanupUsers([uid]); }
+});
+
+test('device: re-registering a KNOWN device is always allowed (idempotent)', async () => {
+  const uid = 'dev_known_user';
+  try {
+    await wrappedRegisterDevice({ data: { deviceId: 'device-known-1' }, auth: deviceCaller(uid) });
+    await wrappedRegisterDevice({ data: { deviceId: 'device-known-2' }, auth: deviceCaller(uid) });
+    await wrappedRegisterDevice({ data: { deviceId: 'device-known-3' }, auth: deviceCaller(uid) });
+    // Same device again — even at the cap, a known device passes (re-login).
+    const again = await wrappedRegisterDevice({
+      data: { deviceId: 'device-known-1' }, auth: deviceCaller(uid) });
+    assert.equal(again.allowed, true);
+    assert.equal(again.known, true);
+    assert.equal(again.deviceCount, 3, 'count unchanged on re-login');
+  } finally { await cleanupUsers([uid]); }
+});
+
+test('device: removeDevice frees a slot so a new device is allowed', async () => {
+  const uid = 'dev_remove_user';
+  try {
+    for (let i = 1; i <= 3; i++)
+      await wrappedRegisterDevice({ data: { deviceId: 'device-rm-00' + i }, auth: deviceCaller(uid) });
+    const blocked = await wrappedRegisterDevice({
+      data: { deviceId: 'device-rm-004' }, auth: deviceCaller(uid) });
+    assert.equal(blocked.allowed, false);
+    const rm = await wrappedRemoveDevice({ data: { deviceId: 'device-rm-001' }, auth: deviceCaller(uid) });
+    assert.equal(rm.removed, true);
+    assert.equal(rm.deviceCount, 2);
+    const nowOk = await wrappedRegisterDevice({
+      data: { deviceId: 'device-rm-004' }, auth: deviceCaller(uid) });
+    assert.equal(nowOk.allowed, true);
+    assert.equal(nowOk.deviceCount, 3);
+  } finally { await cleanupUsers([uid]); }
+});
+
+test('device: developer is exempt from the cap', async () => {
+  try {
+    for (let i = 1; i <= 5; i++) {
+      const r = await wrappedRegisterDevice({
+        data: { deviceId: 'device-exempt-' + i }, auth: callerDeveloperA });
+      assert.equal(r.allowed, true);
+      assert.equal(r.exempt, true);
+    }
+  } finally { await cleanupUsers(['devA']); }
+});
+
+test('device: pending user (no org/role) is a no-op pass', async () => {
+  const r = await wrappedRegisterDevice({
+    data: { deviceId: 'device-pending-1' }, auth: { uid: 'pending_dev_user', token: {} } });
+  assert.equal(r.allowed, true);
+  assert.equal(r.pending, true);
+});
+
+test('device: rejects malformed deviceId', async () => {
+  await expectError(
+    wrappedRegisterDevice({ data: { deviceId: 'short' }, auth: deviceCaller('dev_bad_user') }),
+    'invalid-argument'
+  );
+});
+
+test('device: listDevices returns the caller own devices', async () => {
+  const uid = 'dev_list_user';
+  try {
+    await wrappedRegisterDevice({
+      data: { deviceId: 'device-list-1', label: 'Windows · Chrome' }, auth: deviceCaller(uid) });
+    const r = await wrappedListDevices({ data: {}, auth: deviceCaller(uid) });
+    assert.equal(r.ok, true);
+    assert.equal(r.devices.length, 1);
+    assert.equal(r.devices[0].deviceId, 'device-list-1');
+    assert.equal(r.max, 3);
+  } finally { await cleanupUsers([uid]); }
+});
+
+test('device: pending user does NOT write a devices entry', async () => {
+  const uid = 'pending_no_write_user';
+  try {
+    const r = await wrappedRegisterDevice({
+      data: { deviceId: 'device-pending-2' }, auth: { uid, token: {} } });
+    assert.equal(r.pending, true);
+    const snap = await db.collection('users').doc(uid).get();
+    assert.ok(!snap.exists || !snap.data().devices, 'no devices map should be written for a pending user');
+  } finally { await cleanupUsers([uid]); }
+});
+
+test('device: removeDevice of a non-existent id is a safe no-op', async () => {
+  const uid = 'dev_rm_ghost_user';
+  try {
+    await wrappedRegisterDevice({ data: { deviceId: 'device-real-1' }, auth: deviceCaller(uid) });
+    await wrappedRegisterDevice({ data: { deviceId: 'device-real-2' }, auth: deviceCaller(uid) });
+    const rm = await wrappedRemoveDevice({ data: { deviceId: 'device-ghost-999' }, auth: deviceCaller(uid) });
+    assert.equal(rm.removed, true);
+    assert.equal(rm.deviceCount, 2, 'count unchanged — deleting a missing key is a no-op');
+  } finally { await cleanupUsers([uid]); }
+});
+
+test('device: self-scope — caller only sees/removes their OWN devices', async () => {
+  const alice = 'dev_scope_alice';
+  const bob = 'dev_scope_bob';
+  try {
+    await wrappedRegisterDevice({ data: { deviceId: 'device-alice-1' }, auth: deviceCaller(alice) });
+    // Bob lists → sees none of Alice's (uid comes from the token, not data).
+    const bobList = await wrappedListDevices({ data: {}, auth: deviceCaller(bob) });
+    assert.equal(bobList.devices.length, 0, 'Bob must not see Alice devices');
+    // Bob tries to remove Alice's device id → only touches Bob's own (empty) doc.
+    await wrappedRemoveDevice({ data: { deviceId: 'device-alice-1' }, auth: deviceCaller(bob) });
+    const aliceDoc = (await db.collection('users').doc(alice).get()).data();
+    assert.ok(aliceDoc.devices['device-alice-1'], 'Alice device must survive Bob removeDevice');
+  } finally { await cleanupUsers([alice, bob]); }
+});

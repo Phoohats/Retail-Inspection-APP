@@ -556,7 +556,10 @@
         if (exp > 0 && Date.now() > exp) {
           showWaitingBanner(user, 'expired', claims);
         } else {
-          hideWaitingBanner();
+          // P2 (2026-06-07) — enforce the ≤3-device cap before granting the
+          // app. Fails open on error so a transient registry blip never
+          // locks out an active user.
+          await _enforceDeviceLimit(user, claims);
         }
       }
       try {
@@ -615,6 +618,71 @@
     } catch (e) {
       console.warn('selfProvision:', e && e.message);
       return null;
+    }
+  }
+
+  // ── P2 — Device limit gate (2026-06-07) ─────────────────────
+  // A stable per-device id persisted in localStorage. Clearing storage =
+  // a "new" device (acceptable: the 3-cap + self-service removal handles it).
+  // Returns a stable per-device id, or '' if storage can't persist one. An
+  // empty id makes _enforceDeviceLimit SKIP the gate (fail-open) — never
+  // register an unstable id, which would otherwise accumulate a fresh device
+  // every reload and trap a localStorage-blocked user in a block/remove loop.
+  function _deviceId() {
+    var k = 'inspect_device_id';
+    try {
+      var v = localStorage.getItem(k);
+      if (v && /^[A-Za-z0-9_-]{8,64}$/.test(v)) return v;
+      v = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+        : ('dev-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12));
+      v = v.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
+      if (v.length < 8) v = (v + 'xxxxxxxx').slice(0, 12);
+      localStorage.setItem(k, v);
+      // Confirm it actually persisted (private mode / quota can silently drop).
+      return localStorage.getItem(k) === v ? v : '';
+    } catch (_) {
+      return '';   // storage unavailable → no stable id → skip the cap
+    }
+  }
+  function _deviceLabel() {
+    try {
+      var ua = navigator.userAgent || '';
+      var os = /Windows/.test(ua) ? 'Windows'
+        : /Android/.test(ua) ? 'Android'
+        : /iPhone|iPad|iPod/.test(ua) ? 'iOS'
+        : /Mac OS X|Macintosh/.test(ua) ? 'Mac'
+        : /Linux/.test(ua) ? 'Linux' : 'อุปกรณ์';
+      var br = /Line\//i.test(ua) ? 'LINE'
+        : /Edg\//.test(ua) ? 'Edge'
+        : /Chrome\//.test(ua) ? 'Chrome'
+        : /Firefox\//.test(ua) ? 'Firefox'
+        : /Safari\//.test(ua) ? 'Safari' : '';
+      return (os + (br ? ' · ' + br : '')).slice(0, 80);
+    } catch (_) { return 'อุปกรณ์'; }
+  }
+  // Returns nothing; either hides the banner (allowed) or shows the
+  // device-limit block screen. FAILS OPEN — a transient registry error
+  // must never lock out a paying user (this is anti-abuse, not security).
+  async function _enforceDeviceLimit(user, claims) {
+    var isDev = !!(claims && (claims.developer === true || claims.role === 'developer'
+      || _canonicalOrgId(claims.organizationId || '') === 'org_builtflow'));
+    if (isDev) { hideWaitingBanner(); return; }
+    var did = _deviceId();
+    // No stable device id (storage blocked) → fail open, skip the cap.
+    if (!did) { hideWaitingBanner(); return; }
+    try {
+      if (typeof firebase.functions !== 'function') { hideWaitingBanner(); return; }
+      var fn = firebase.functions().httpsCallable('cloudFn_registerDevice');
+      var res = await fn({ deviceId: did, label: _deviceLabel(), ua: navigator.userAgent || '' });
+      var data = (res && res.data) || {};
+      if (data.allowed === false) {
+        showWaitingBanner(user, 'device-limit', claims, data);
+      } else {
+        hideWaitingBanner();
+      }
+    } catch (e) {
+      console.warn('registerDevice:', e && e.message);
+      hideWaitingBanner();
     }
   }
 
@@ -703,7 +771,7 @@
   // claims (optional) lets us tailor the renewal CTA: an org owner /
   // admin renews via LINE OA; a plain tenant member is told to contact
   // their company admin.
-  function showWaitingBanner(user, mode, claims) {
+  function showWaitingBanner(user, mode, claims, extra) {
     if (mode === true) mode = 'expired';   // backward-compat with old call
     if (!mode) mode = 'pending';
     let banner = document.getElementById('anvWaitingBanner');
@@ -780,6 +848,29 @@
         window.location.reload();
       }, '#fff', '#0F4E49'));
       actions.appendChild(_actionLink('💬 LINE OA', _lineRenewUrl(user, claims), '#06C755'));
+    } else if (mode === 'device-limit') {
+      // P2 — too many devices. Show the registered devices + let the user
+      // self-remove one to free a slot (DENY 4th, not evict-oldest).
+      iconEl.textContent = '📵';
+      var _max = (extra && extra.max) || 3;
+      var _list = (extra && extra.devices) || [];
+      titleEl.textContent = 'อุปกรณ์เกินกำหนด (สูงสุด ' + _max + ' เครื่อง)';
+      bodyEl.innerHTML = 'บัญชีนี้ลงทะเบียนครบ ' + _list.length + ' เครื่องแล้ว — '
+        + 'หากต้องการใช้เครื่องนี้ โปรดลบเครื่องที่ไม่ใช้ออก 1 เครื่องก่อน';
+      _list.forEach(function (d) {
+        var when = d.lastSeenAt ? new Date(d.lastSeenAt).toLocaleDateString('th-TH') : '';
+        var btn = _actionButton('🗑 ' + (d.label || 'อุปกรณ์') + (when ? ' · ใช้ล่าสุด ' + when : ''),
+          function () {
+            btn.disabled = true; btn.textContent = 'กำลังลบ...';
+            firebase.functions().httpsCallable('cloudFn_removeDevice')({ deviceId: d.deviceId })
+              .then(function () { window.location.reload(); })
+              .catch(function (e) {
+                btn.disabled = false; btn.textContent = 'ลบไม่สำเร็จ — ลองใหม่';
+                console.warn('removeDevice:', e && e.message);
+              });
+          }, '#fff', '#0F4E49');
+        actions.appendChild(btn);
+      });
     } else {
       iconEl.textContent = '✋';
       titleEl.textContent = 'รออนุมัติจาก admin';
