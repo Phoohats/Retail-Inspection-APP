@@ -999,9 +999,55 @@ function resolveManagedAccess({ requestedRole, requestedExpiresAt, requestedOrga
       "Lifetime access (expiresAt=0) is restricted to Builtflow platform admins.");
   }
 
+  // 2026-06-07 (SECURITY) — only a developer-role account may belong to the
+  // PLATFORM org. org_builtflow membership grants platform-admin everywhere
+  // (isDeveloper() in firestore.rules + isPlatformAdminToken in functions), so a
+  // customer placed there would get cross-tenant god-mode + their data would mix
+  // with the platform. Reject any non-developer assignment to org_builtflow.
+  // Guards every claim-setting path: approveUser, updateUserRole, adminSetUserClaims.
+  if (!developerRole && organizationId === BUILTFLOW_ORG_ID) {
+    throw new HttpsError("permission-denied",
+      "Only developer accounts may belong to the platform org (org_builtflow).");
+  }
+
   const claims = { organizationId, role, expiresAt };
   if (developerRole) claims.developer = true;
   return { organizationId, role, expiresAt, claims, developerRole };
+}
+
+// 2026-06-07 — allocate a fresh org_<random8> + create its tenant doc. Used when
+// a developer approves a brand-new self-serve signup that isn't joining an
+// existing tenant: the customer gets THEIR OWN org, never the platform
+// org_builtflow. NOTE: mirrors the inline allocator in cloudFn_selfProvision's
+// free path (kept separate so the live free flow stays untouched) — keep the
+// org_<random8> + tenant-shape in sync if either changes.
+async function _allocateNewTenant({ name, contactEmail, signupTier, createdBy }) {
+  const crypto = require("crypto");
+  let orgId = "";
+  for (let i = 0; i < 6; i++) {
+    const candidate = "org_" + crypto.randomBytes(6).toString("hex").slice(0, 8);
+    if (!ORG_ID_REGEX.test(candidate)) continue;
+    // eslint-disable-next-line no-await-in-loop
+    const exists = await db.collection("tenants").doc(candidate).get();
+    if (!exists.exists) { orgId = candidate; break; }
+  }
+  if (!orgId) throw new HttpsError("internal", "Could not allocate a tenant id — please retry.");
+  await db.collection("tenants").doc(orgId).set({
+    name: String(name || "องค์กรของฉัน").slice(0, 60),
+    package: "starter",
+    defaultRole: "inspector",
+    maxUsers: { inspector: 5, manager: 1, admin: 1 },
+    contactEmail: contactEmail || "",
+    subscription: "free",
+    subscriptionExpiresAt: 0,
+    signupTier: signupTier || "trial",
+    selfProvisioned: true,
+    trialStartedAt: signupTier === "trial" ? FieldValue.serverTimestamp() : null,
+    createdBy: createdBy || "",
+    createdAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp()
+  });
+  return orgId;
 }
 
 // Approve a pending request OR change role of an existing user. Sets
@@ -1040,11 +1086,14 @@ exports.cloudFn_approveUser = onCall(async (request) => {
   // (and can't) supply organizationId — it MUST equal adminOrg
   // anyway (cross-tenant blocked above), so we lift it from the
   // user doc when available.
-  let pendingOrgId = "";
+  let pendingOrgId = "", _pendingEmail = "", _pendingName = "";
   try {
     const userSnap = await db.collection("users").doc(uid).get();
     if (userSnap.exists) {
-      pendingOrgId = canonicalOrgId(userSnap.data().pendingOrgId || "");
+      const ud = userSnap.data() || {};
+      pendingOrgId = canonicalOrgId(ud.pendingOrgId || "");
+      _pendingEmail = ud.email || "";
+      _pendingName = ud.displayName || "";
     }
   } catch (_) { /* non-fatal — fall back to adminOrg */ }
 
@@ -1066,6 +1115,22 @@ exports.cloudFn_approveUser = onCall(async (request) => {
     : (pendingOrgId || adminOrg);
   if (!organizationId || !ORG_ID_REGEX.test(organizationId)) {
     throw new HttpsError("invalid-argument", "Bad organizationId.");
+  }
+  // 2026-06-07 (SECURITY/B) — a developer approving a brand-NEW self-serve signup
+  // with NO explicit tenant and NO magic-link org must give the customer their
+  // OWN fresh org — NOT fall through to the approver's org (= org_builtflow = the
+  // PLATFORM org). Dropping a customer in org_builtflow would grant them
+  // platform-admin god-mode (isDeveloper/isPlatformAdminToken) + mix their data.
+  // Mirrors the free self-serve path (cloudFn_selfProvision allocates org_<rand>).
+  const wantsDeveloper = request.data.role === "developer";
+  if (isDev && !wantsDeveloper && organizationId === BUILTFLOW_ORG_ID
+      && !requestedOrganizationId && !pendingOrgId) {
+    organizationId = await _allocateNewTenant({
+      name: _pendingName || (_pendingEmail ? _pendingEmail.split("@")[0] : ""),
+      contactEmail: _pendingEmail,
+      signupTier: "trial",
+      createdBy: uid
+    });
   }
   // Belt-and-braces: even for devs, if the user requested a specific
   // org via magic URL and an admin (not dev) is approving, the org

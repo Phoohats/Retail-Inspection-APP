@@ -895,6 +895,79 @@ test('platform admin assigning Developer role forces Builtflow + lifetime + deve
 });
 
 // ═══════════════════════════════════════════════════════════════════════
+// 2026-06-07 — A non-developer must NEVER land in the PLATFORM org. A self-serve
+// signup approved by a developer with no explicit tenant must get its OWN fresh
+// org (B); resolveManagedAccess rejects any non-dev → org_builtflow (C).
+// ═══════════════════════════════════════════════════════════════════════
+
+test('B: dev approving a no-org self-serve signup mints a FRESH org (not org_builtflow)', async () => {
+  const originalAuth = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(functionsAdmin), 'auth');
+  const uid = 'selfserve_pending_user';
+  let writtenClaims = null;
+  Object.defineProperty(functionsAdmin, 'auth', {
+    configurable: true,
+    value: () => ({
+      getUser: async () => ({ uid, customClaims: {} }),
+      setCustomUserClaims: async (_uid, claims) => { writtenClaims = { uid: _uid, claims }; },
+      revokeRefreshTokens: async () => {},
+    }),
+  });
+  try {
+    await db.collection('tenants').doc('org_builtflow').set({ name: 'Builtflow Co.,Ltd.' });
+    await db.collection('users').doc(uid).set({
+      email: 'newcust@example.test', displayName: 'New Cust', pendingApproval: true,
+    });
+    const res = await wrappedApproveUser({
+      // no organizationId → pre-fix this fell through to the approver org = org_builtflow
+      data: { uid, role: 'inspector' },
+      auth: { uid: 'bfDev', token: { role: 'developer', organizationId: 'org_builtflow', expiresAt: 0, developer: true } },
+    });
+    assert.equal(res.ok, true);
+    assert.ok(writtenClaims, 'claims written');
+    assert.notEqual(writtenClaims.claims.organizationId, 'org_builtflow', 'must NOT land in the platform org');
+    assert.match(writtenClaims.claims.organizationId, /^org_[a-f0-9]{8}$/, 'gets a freshly-allocated org');
+    assert.equal(writtenClaims.claims.role, 'inspector');
+    const fresh = await db.collection('tenants').doc(writtenClaims.claims.organizationId).get();
+    assert.ok(fresh.exists, 'fresh tenant doc created for the customer');
+    await db.collection('tenants').doc(writtenClaims.claims.organizationId).delete();
+  } finally {
+    Object.defineProperty(functionsAdmin, 'auth', originalAuth);
+    await cleanupUsers([uid]);
+    await cleanupTenants(['org_builtflow']);
+  }
+});
+
+test('C: a non-developer cannot be assigned to org_builtflow (resolveManagedAccess guard)', async () => {
+  const originalAuth = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(functionsAdmin), 'auth');
+  const uid = 'target_builtflow_block';
+  let claimsWritten = false;
+  Object.defineProperty(functionsAdmin, 'auth', {
+    configurable: true,
+    value: () => ({
+      getUser: async () => ({ uid, customClaims: { organizationId: 'orgA', role: 'inspector', expiresAt: Date.now() + 86400000 } }),
+      setCustomUserClaims: async () => { claimsWritten = true; },
+      revokeRefreshTokens: async () => {},
+    }),
+  });
+  try {
+    await db.collection('tenants').doc('org_builtflow').set({ name: 'Builtflow Co.,Ltd.' });
+    await db.collection('users').doc(uid).set({ email: 'x@y.test', organizationId: 'orgA', role: 'inspector', pendingApproval: false });
+    await expectError(
+      wrappedUpdateUserRole({
+        data: { uid, organizationId: 'org_builtflow', role: 'manager', expiresAt: Date.now() + 86400000 },
+        auth: callerDeveloperA,
+      }),
+      'permission-denied'
+    );
+    assert.equal(claimsWritten, false, 'must reject BEFORE writing claims');
+  } finally {
+    Object.defineProperty(functionsAdmin, 'auth', originalAuth);
+    await cleanupUsers([uid]);
+    await cleanupTenants(['org_builtflow']);
+  }
+});
+
+// ═══════════════════════════════════════════════════════════════════════
 // Phase A.3 — Expired-user self-escalation regression (2026-05-24)
 //
 // Two layered fixes:
