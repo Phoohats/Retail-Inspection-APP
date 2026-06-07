@@ -688,10 +688,11 @@ exports.cloudFn_requestAccess = onCall(async (request) => {
 // Abuse posture (growth stage): one org per verified email; email
 // verification required; trial is TTL-bound (30d); free is watermarked.
 // ────────────────────────────────────────────────────────────────────
-// P1 toggle — self-serve org signup. false = closed (admin onboards new users);
-// flip to true when opening Layer C self-serve (then add seat/identity/device
-// abuse controls from the auth-hardening design first).
-const SELF_PROVISION_ENABLED = false;
+// P1.1 toggle — self-serve TRIAL (30-day no-watermark). false = trial requires
+// admin grant (anti-farm); free tier always self-serves. Flip to true only after
+// self-serve trial abuse controls ship (phone OTP / device-overlap / disposable-
+// email block) per the auth-hardening design.
+const SELF_SERVE_TRIAL_ENABLED = false;
 
 exports.cloudFn_selfProvision = onCall(async (request) => {
   const token = assertActiveAuth(request);
@@ -724,18 +725,21 @@ exports.cloudFn_selfProvision = onCall(async (request) => {
     return { ok: true, alreadyProvisioned: true, organizationId: userSnap.data().organizationId };
   }
 
-  // P1 (2026-06-07) — self-serve org creation is CLOSED pre-customer. A brand-
-  // new email must be onboarded by an admin (requestAccess → approveUser)
-  // instead of auto-creating its own org — this closes the self-signup /
-  // "แตก email" vector. Already-provisioned users are unaffected (they return
-  // above). Reversible: flip SELF_PROVISION_ENABLED to true to open Layer C
-  // self-serve. The client treats this as a wait-for-admin (pending) state.
-  if (!SELF_PROVISION_ENABLED) {
-    return { ok: false, reason: "self-signup-closed", needsAdminApproval: true };
-  }
-
   // ─── Tier resolution ───
   const tier = (request.data && request.data.tier === "trial") ? "trial" : "free";
+
+  // P1.1 (2026-06-07) — Free self-serve is OPEN (watermarked, lifetime = low
+  // abuse value; preserves the instant-signup funnel). The 30-day no-watermark
+  // TRIAL is the farmable tier (serial "แตก email" abuse to keep getting 30d
+  // premium) → it requires an admin grant, NOT self-serve. Flip
+  // SELF_SERVE_TRIAL_ENABLED to true only after self-serve trial abuse controls
+  // ship (phone OTP / device-overlap / disposable-email block). Already-
+  // provisioned users return above (unaffected). The client treats a gated
+  // trial as a wait-for-admin (pending) state.
+  if (tier === "trial" && !SELF_SERVE_TRIAL_ENABLED) {
+    return { ok: false, reason: "trial-needs-approval", needsAdminApproval: true };
+  }
+
   const now = Date.now();
   const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
   let subscription, subscriptionExpiresAt, claimExpiresAt;

@@ -40,17 +40,22 @@ ok('C: the expiry GATE is still enforced (no blind bypass)',
   /const exp = Number\(claims\.expiresAt \|\| 0\);[\s\S]{0,120}if \(exp > 0 && Date\.now\(\) > exp\)/.test(auth),
   'the gate must remain — developers are recovered via refresh, NOT by skipping the check');
 
-// ── P1 (2026-06-07): self-serve org signup CLOSED (anti "แตก email") ──
-ok('P1: self-serve org signup is gated off',
-  /const SELF_PROVISION_ENABLED = false/.test(fns)
-    && /if \(!SELF_PROVISION_ENABLED\)\s*\{[\s\S]{0,140}reason: "self-signup-closed"/.test(fns),
-  'selfProvision must early-return self-signup-closed when the flag is off');
-ok('P1: existing users unaffected (gate sits AFTER idempotency guards)',
-  /alreadyProvisioned: true[\s\S]{0,900}if \(!SELF_PROVISION_ENABLED\)/.test(fns),
-  'the closed-gate must come after the alreadyProvisioned returns so provisioned users still get their org');
-ok('P1: client shows wait-for-admin (pending) banner when signup closed',
-  /reason === 'self-signup-closed'\) \? 'pending' : 'provisionError'/.test(auth),
-  'a closed self-signup must render the pending banner, not the misleading retry-error one');
+// ── P1.1 (2026-06-07): Free self-serve OPEN, Trial gated (anti "แตก email" farm) ──
+ok('P1.1: self-serve TRIAL is gated (free stays open)',
+  /const SELF_SERVE_TRIAL_ENABLED = false/.test(fns)
+    && /if \(tier === "trial" && !SELF_SERVE_TRIAL_ENABLED\)\s*\{[\s\S]{0,140}reason: "trial-needs-approval"/.test(fns),
+  'selfProvision must gate ONLY tier=trial (free still self-provisions)');
+ok('P1.1: free tier is NOT blocked (no unconditional self-provision gate)',
+  !/if \(!SELF_PROVISION_ENABLED\)/.test(fns)
+    && /tier === "trial" && !SELF_SERVE_TRIAL_ENABLED/.test(fns),
+  'there must be no blanket self-provision close — the gate is tier=trial only');
+ok('P1.1: trial gate sits AFTER idempotency guards (existing users unaffected)',
+  /alreadyProvisioned: true[\s\S]{0,900}if \(tier === "trial" && !SELF_SERVE_TRIAL_ENABLED\)/.test(fns),
+  'the trial gate must come after the alreadyProvisioned returns');
+ok('P1.1: client shows wait-for-admin (pending) banner for a gated trial',
+  /prov\.reason === 'trial-needs-approval'/.test(auth)
+    && /_gated \? 'pending' : 'provisionError'/.test(auth),
+  'a gated trial (trial-needs-approval) must render the pending banner, not the retry-error one');
 
 console.log('\n=== developer-access: ' + pass + ' passed, ' + fail + ' failed ===');
 process.exit(fail ? 1 : 0);

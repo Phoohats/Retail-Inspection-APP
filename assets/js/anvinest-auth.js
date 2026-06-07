@@ -538,13 +538,15 @@
           // situation for a self-serve customer. Fire requestAccess as a
           // founder-visible safety net, but tell the user honestly + offer
           // retry rather than the misleading "รออนุมัติจาก admin".
-          // P1 (2026-06-07): when self-serve is CLOSED server-side
-          // (reason 'self-signup-closed'), it IS a wait-for-admin situation →
-          // show the clear 'pending' banner, not the retry-error one.
+          // P1.1 (2026-06-07): free self-serve succeeds above (ok+orgId). A
+          // server-gated TRIAL returns reason 'trial-needs-approval' — that IS a
+          // wait-for-admin situation → show the clear 'pending' banner. A genuine
+          // failure (null/network) stays 'provisionError' (retry). ('self-signup-
+          // closed' kept for back-compat if free is ever fully closed.)
           _hideProvisioningOverlay();
           await triggerRequestAccess(user);
-          var _provMode = (prov && prov.reason === 'self-signup-closed') ? 'pending' : 'provisionError';
-          showWaitingBanner(user, _provMode, claims);
+          var _gated = prov && (prov.reason === 'trial-needs-approval' || prov.reason === 'self-signup-closed');
+          showWaitingBanner(user, _gated ? 'pending' : 'provisionError', claims);
         }
       } else {
         // Has a real org claim — clear the one-shot reload guard so a
