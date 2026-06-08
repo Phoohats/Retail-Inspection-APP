@@ -80,20 +80,64 @@ async function linePush(to, messages) {
   }
 }
 
+// Best-effort: fetch a LINE user's display name for the help-desk alert. "" on any failure.
+async function _getProfileName(userId) {
+  if (!userId) return "";
+  try {
+    const res = await fetch("https://api.line.me/v2/bot/profile/" + encodeURIComponent(userId), {
+      headers: { "Authorization": "Bearer " + LINE_CHANNEL_ACCESS_TOKEN.value().trim() },
+    });
+    if (!res.ok) return "";
+    const j = await res.json().catch(function () { return {}; });
+    return (j && j.displayName) || "";
+  } catch (_) { return ""; }
+}
+
+// Help desk (2026-06-07) — when a customer asks for a human, PING the platform
+// owner(s) so they actually reply (the faqReply "ทีมงานจะตอบ" message alone is a
+// dead-end). Targets = platform/notifications.ownerLineUserIds (same as the
+// signup notifier). Best-effort: never throws, never blocks the customer reply.
+async function _escalateHelpToOwners(ev, text) {
+  try {
+    const admin = require("firebase-admin");
+    const snap = await admin.firestore().collection("platform").doc("notifications").get();
+    const targets = (snap.exists && Array.isArray(snap.data().ownerLineUserIds))
+      ? snap.data().ownerLineUserIds.filter(Boolean) : [];
+    if (!targets.length) { console.warn("[line] help request but ownerLineUserIds is unset"); return; }
+    const userId = (ev.source && ev.source.userId) || "(unknown)";
+    const name = await _getProfileName(userId);
+    const alert = [{ type: "text", text:
+      "🆘 ลูกค้าขอความช่วยเหลือ (Help desk)\n" +
+      (name ? "👤 " + name + "\n" : "") +
+      "💬 " + String(text || "").slice(0, 300) + "\n" +
+      "🆔 " + userId + "\n\n" +
+      "ตอบลูกค้าได้ในแชต LINE OA นี้เลยครับ" }];
+    await Promise.all(targets.map(function (to) { return linePush(to, alert); }));
+  } catch (e) {
+    console.error("[line] escalate help error", e && e.message);
+  }
+}
+
 async function handleEvent(ev) {
   try {
     if (ev.type === "follow") {
       return await lineReply(ev.replyToken, faq.welcomeMessages());
     }
     if (ev.type === "message" && ev.message && ev.message.type === "text") {
+      const text = ev.message.text;
       // Hidden helper: send "myid" to get your OWN LINE userId — needed to
       // register the platform owner as a signup-notification target. Safe:
       // it only ever reveals the sender's own id back to the sender.
-      if (String(ev.message.text || "").trim().toLowerCase() === "myid") {
+      if (String(text || "").trim().toLowerCase() === "myid") {
         const uid = (ev.source && ev.source.userId) || "(ไม่พบ — ต้องทักจากแอป LINE ในฐานะผู้ใช้)";
         return await lineReply(ev.replyToken, [{ type: "text", text: "LINE userId ของคุณ:\n" + uid }]);
       }
-      const matched = faq.faqReply(ev.message.text);
+      // Help desk escalation — fire-and-forget; the customer still gets the
+      // faqReply "ทีมงานจะตอบ" message below, but now the owner is actually pinged.
+      if (faq.isHelpRequest(text)) {
+        _escalateHelpToOwners(ev, text).catch(function (e) { console.error("[line] escalate", e && e.message); });
+      }
+      const matched = faq.faqReply(text);
       if (matched) return await lineReply(ev.replyToken, matched);
       // no keyword match → Gemini AI fallback; if AI unavailable/errors → default menu
       const ai = await aiReply(ev.message.text);

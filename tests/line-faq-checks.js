@@ -50,5 +50,13 @@ check("L17 trial reply links carry the ?utm_campaign=trial flag (grants 30-day t
 check("L18 SYSTEM_PROMPT hands AI the trial-flagged link, not a bare URL",
   /utm_campaign=trial/.test(faq.SYSTEM_PROMPT));
 
+// 2026-06-07 (Help desk) — isHelpRequest gates the webhook's escalation push.
+check("L19 isHelpRequest true for human/contact keywords",
+  ["คุยกับทีม", "ติดต่อแอดมิน", "ขอความช่วยเหลือ", "help desk", "talk to admin", "support"].every(function (q) { return faq.isHelpRequest(q) === true; }));
+check("L20 isHelpRequest false for ordinary FAQ / greetings",
+  ["ราคาเท่าไหร่", "สวัสดีครับ", "วิธีใช้งาน", "ทดลองฟรี"].every(function (q) { return faq.isHelpRequest(q) === false; }));
+check("L21 isHelpRequest robust to empty/null/undefined",
+  faq.isHelpRequest("") === false && faq.isHelpRequest(null) === false && faq.isHelpRequest(undefined) === false);
+
 console.log("\nLINE FAQ bot: " + pass + " passed, " + fail + " failed.");
 process.exit(fail > 0 ? 1 : 0);

@@ -101,6 +101,16 @@ function faqReply(input) {
   return null;
 }
 
+// 2026-06-07 (Help desk) — pure predicate: does this message ask to reach a
+// human? The webhook (line.js) uses it to ESCALATE — ping the platform owner(s)
+// so they actually reply — IN ADDITION to the customer-facing "ทีมงานจะตอบ"
+// message above (which alone is a dead-end). Mirrors the keyword in faqReply,
+// plus explicit help-desk words.
+var HELP_RE = /คุยกับทีม|แอดมิน|admin|ติดต่อ|เจ้าหน้าที่|human|คน\b|พนักงาน|help\s*desk|helpdesk|ช่วยเหลือ|support|ขอความช่วยเหลือ/;
+function isHelpRequest(input) {
+  return HELP_RE.test(String(input == null ? "" : input).toLowerCase().trim());
+}
+
 function defaultMessages() {
   return [text(
     "ขอบคุณที่ทักมาครับ 🙏 เลือกเมนูด้านล่าง หรือพิมพ์: ราคา / ทดลองใช้ / วิธีใช้ / คุยกับทีม"
@@ -121,4 +131,4 @@ const SYSTEM_PROMPT = [
   "กฎเด็ดขาด (สำคัญกว่าบุคลิกเสมอ): ห้ามต่อรอง/สัญญา/ลดราคา ห้ามยืนยันสิทธิ์หรือรับชำระเงินเอง. เรื่องจ่ายเงิน/สมัคร/ปัญหาเฉพาะราย ให้ชวนพิมพ์ \"คุยกับทีม\" เพื่อให้แอดมินช่วย. ถ้าไม่รู้หรือไม่แน่ใจ ให้บอกตรง ๆ อย่างเป็นมิตร แล้วชวน \"คุยกับทีม\".",
 ].join("\n");
 
-module.exports = { faqReply, defaultMessages, welcomeMessages, pricingText, PRICING, APP_URL, TRIAL_URL, LINE_OA, menuQuickReply, SYSTEM_PROMPT };
+module.exports = { faqReply, isHelpRequest, defaultMessages, welcomeMessages, pricingText, PRICING, APP_URL, TRIAL_URL, LINE_OA, menuQuickReply, SYSTEM_PROMPT };
