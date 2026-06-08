@@ -1667,6 +1667,58 @@ exports.cloudFn_onTenantCreated = onDocumentCreated(
   }
 );
 
+// 2026-06-07 — Notify the platform owner when a NEW self-serve signup is WAITING
+// for approval (the gated 30-day trial). Flow: cloudFn_selfProvision returns
+// trial-needs-approval → the client calls cloudFn_requestAccess which CREATES the
+// pending users/{uid} doc. onTenantCreated never fires for a gated trial (no
+// tenant is created), so without this the customer sits in pending limbo and the
+// owner is unaware. onDocumentCreated fires ONLY on the first create →
+// re-sign-ins (merge-updates) don't re-alert (auto-dedup).
+exports.cloudFn_onPendingSignup = onDocumentCreated(
+  { document: "users/{uid}", secrets: [line.LINE_CHANNEL_ACCESS_TOKEN] },
+  async (event) => {
+    try {
+      const snap = event.data;
+      const d = (snap && snap.data()) || {};
+      // Only a brand-new SELF-SERVE pending signup:
+      //   • pendingApproval === true (waiting for a human)
+      //   • no organizationId        (not already provisioned — e.g. free signup)
+      //   • no pendingOrgId          (magic-link joins are approved by the tenant's
+      //                               OWN admin, not the platform owner — skip)
+      if (d.pendingApproval !== true) return;
+      if (d.organizationId) return;
+      if (d.pendingOrgId) return;
+
+      let targets = [];
+      try {
+        const cfg = await db.doc("platform/notifications").get();
+        const arr = cfg.exists && cfg.data() && cfg.data().ownerLineUserIds;
+        if (Array.isArray(arr)) targets = arr.filter(function (x) { return typeof x === "string" && x; });
+      } catch (e) {
+        console.error("[pending-notify] read config failed", e && e.message);
+      }
+      if (!targets.length) {
+        console.warn("[pending-notify] no ownerLineUserIds configured — skipping trial-pending push");
+        return;
+      }
+
+      const who = d.displayName || (d.email ? String(d.email).split("@")[0] : "ลูกค้าใหม่");
+      const text =
+        "🆕 มีลูกค้าขอทดลองใช้ 30 วัน — รออนุมัติ\n\n" +
+        "ชื่อ: " + who + "\n" +
+        "อีเมล: " + (d.email || "—") + "\n\n" +
+        "เปิด Manager → จัดการ User → อนุมัติได้เลยครับ";
+
+      await Promise.all(targets.map(function (uid) {
+        return line.linePush(uid, [{ type: "text", text: text }]);
+      }));
+      console.log("[pending-notify] pushed trial-pending alert to", targets.length, "target(s)");
+    } catch (e) {
+      console.error("[pending-notify] error", e && e.message);
+    }
+  }
+);
+
 // 2026-05-31 (Layer C Phase 2 · Wave C) — developer-only management of the LINE
 // signup-notification targets (platform/notifications.ownerLineUserIds). Replaces
 // the set-owner-line-id.js script for day-to-day add/remove + a test push. Targets
