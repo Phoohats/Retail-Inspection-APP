@@ -24,6 +24,14 @@ const anvinestTheme = read('assets/css/anvinest-theme.css');
 const index = read('index.html');
 const inspect = read('inspect.html');
 const dashboard = read('dashboard.html');
+const manager = read('manager.html');
+
+// 2026-06-07 — the 9-column Developer-Console tenant table must scroll
+// horizontally on mobile (wrapped in overflow-x:auto), not overflow the card and
+// fall off the screen edge.
+assert('dev tenant table is horizontally scrollable on mobile',
+  /overflow-x:auto[\s\S]{0,200}<table style="width:100%;min-width:720px/.test(manager),
+  'tenant table must be wrapped in overflow-x:auto with a min-width so it does not fall off the screen');
 
 assert('base has smartphone breakpoint', base.includes('@media (max-width: 480px)'), 'missing 480px breakpoint');
 assert('base prevents horizontal body overflow', base.includes('overflow-x: hidden'), 'body overflow guard missing');

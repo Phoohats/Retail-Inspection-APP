@@ -824,7 +824,10 @@ function renderDevTenantList(tenants) {
       '</tr>';
   }).join('');
   root.innerHTML = summary +
-    '<table style="width:100%;border-collapse:collapse;font-size:12px">' +
+    // 2026-06-07 — wrap the 9-column tenant table so it scrolls horizontally on
+    // mobile instead of overflowing the card + falling off the screen edge.
+    '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch">' +
+    '<table style="width:100%;min-width:720px;border-collapse:collapse;font-size:12px">' +
     '  <thead>' +
     '    <tr style="text-align:left;background:var(--anv-page,#F6F8F7);border-bottom:1px solid var(--anv-line,#DBE4E2)">' +
     '      <th style="padding:8px;font-family:monospace;font-size:10px;letter-spacing:0.08em;color:var(--text-muted);font-weight:600">ORG ID</th>' +
@@ -840,6 +843,7 @@ function renderDevTenantList(tenants) {
     '  </thead>' +
     '  <tbody>' + rows + '</tbody>' +
     '</table>' +
+    '</div>' +
     '<div style="margin-top:10px;padding:10px 14px;background:var(--anv-page,#F6F8F7);border:1px dashed var(--anv-line,#DBE4E2);border-radius:4px;font-size:11px;color:var(--text-muted);line-height:1.5">' +
     '  <b>Active tenant:</b> ' + esc(activeOrg || (window.__anvAuth && window.__anvAuth.organizationId) || 'home org') +
     (brandOrg ? ' · <b>Shadow brand:</b> ' + esc(brandOrg) : '') +
