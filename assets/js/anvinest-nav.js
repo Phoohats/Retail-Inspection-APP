@@ -37,7 +37,18 @@
     { href: 'index.html',     icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><path d="M3 9.5 12 3l9 6.5"/><path d="M5 9V21h14V9"/><path d="M9.5 21v-6h5v6"/></svg>', label: 'ห้องทั้งหมด',  sub: 'Rooms',         active: /index\.html|inspect\.html|^\/$/i },
     { href: 'dashboard.html', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><path d="M3 3v18h18"/><path d="M7 16v-5M12 16V8M17 16v-3"/></svg>', label: 'Dashboard',  sub: 'ภาพรวม',         active: /dashboard\.html/i },
     { href: 'defects.html',   icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><path d="M10.3 3.8 1.8 18a2 2 0 0 0 1.7 3h16.9a2 2 0 0 0 1.7-3L13.7 3.8a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>', label: 'Defects',    sub: 'ปัญหาที่พบ',     active: /defects\.html/i },
-    { href: 'manager.html',   icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>', label: 'Manager',    sub: 'เครื่องมือ',     active: /manager\.html/i }
+    { href: 'manager.html',   icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>', label: 'Manager',    sub: 'เครื่องมือ',     active: /manager\.html/i },
+    // 2026-06-12 — Help/Support below Manager: opens the LINE OA with a
+    // pre-filled "คุยกับทีม — แจ้งปัญหา" message. line-faq's HELP_RE matches
+    // "คุยกับทีม" so the bot both acknowledges the customer AND escalates
+    // (pings the platform owner with the message + userId). Page path is
+    // appended at build time so bug reports arrive with context.
+    { href: 'https://line.me/R/ti/p/@037phvik?text='
+        + encodeURIComponent('คุยกับทีม — แจ้งปัญหา/สอบถามการใช้งาน (หน้า: '
+            + (location.pathname.split('/').pop() || 'index.html') + ')\n'),
+      external: true,
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><path d="M21 11.5a8.38 8.38 0 0 1-8.5 8.3 9 9 0 0 1-3.8-.8L3 21l2-4.6a8.1 8.1 0 0 1-1.5-4.9A8.38 8.38 0 0 1 12 3.2a8.38 8.38 0 0 1 9 8.3z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01"/></svg>',
+      label: 'แจ้งปัญหา / Support', sub: 'LINE @037phvik ↗', active: /a^/ }
   ];
 
   // Bottom secondary items (appears at the foot of the drawer)
@@ -53,8 +64,9 @@
 
     const navHTML = NAV.map(function (item) {
       const cls = 'anv-nav-item' + (isActive(item.active) ? ' active' : '');
+      const ext = item.external ? ' target="_blank" rel="noopener"' : '';
       return ''
-        + '<a class="' + cls + '" href="' + item.href + '">'
+        + '<a class="' + cls + '" href="' + item.href + '"' + ext + '>'
         +   '<span class="anv-nav-icon" aria-hidden="true">' + item.icon + '</span>'
         +   '<span class="anv-nav-text">'
         +     '<span class="anv-nav-label">' + item.label + '</span>'

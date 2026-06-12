@@ -55,6 +55,17 @@ assert('inspect.html tour includes the add-round button',
   /window\.TOUR_inspect\s*=/.test(inspect) && /#btnStartNextRound/.test(inspect),
   'TOUR_inspect must include a step for #btnStartNextRound (เพิ่มรอบตรวจ)');
 
+// 2026-06-12 — Help/Support nav item below Manager: LINE OA deep-link whose
+// pre-filled text starts with "คุยกับทีม" so line-faq's HELP_RE both answers
+// the customer AND pings the platform owner (bug reports reach a human).
+const navjs = read('assets/js/anvinest-nav.js');
+assert('drawer has Help/Support below Manager → LINE OA with escalating prefill',
+  /manager\.html[\s\S]{0,1200}line\.me\/R\/ti\/p\/@037phvik\?text=/.test(navjs)
+    && /encodeURIComponent\('คุยกับทีม/.test(navjs)
+    && /แจ้งปัญหา \/ Support/.test(navjs)
+    && /item\.external \? ' target="_blank" rel="noopener"'/.test(navjs),
+  'anvinest-nav.js must add a Support item after Manager linking to the LINE OA with a คุยกับทีม prefill and _blank/noopener');
+
 // 2026-06-07 — the 9-column Developer-Console tenant table must scroll
 // horizontally on mobile (wrapped in overflow-x:auto), not overflow the card and
 // fall off the screen edge.
