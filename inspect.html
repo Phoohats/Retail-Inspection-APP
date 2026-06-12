@@ -291,6 +291,7 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
     <button class="btn btn-white btn-sm" id="saveDraftBtn" onclick="saveDraft()" title="Save Draft" aria-label="Save">💾<span class="btn-lbl-always"> Save</span></button>
     <button class="btn btn-success btn-sm" id="submitBtn" onclick="openSignOff()" title="Review &amp; Sign" aria-label="Review and Sign" disabled>✓<span class="btn-lbl-always"> Review &amp; Sign</span></button>
     <button class="btn btn-primary btn-sm" id="signOffBtn" onclick="openSignOff()" title="Sign submitted inspection" aria-label="Sign" style="display:none">🤝<span class="btn-lbl-always"> Sign</span></button>
+    <button class="btn btn-white btn-sm" id="btnHelp" type="button" onclick="window.AnvTour&amp;&amp;AnvTour.start(window.TOUR_inspect||[])" title="วิธีใช้ / แนะนำการใช้งาน" aria-label="ช่วยเหลือ">❓</button>
 
     <!-- Overflow menu: secondary actions (Print/Excel) + destructive
          (Force Pass / Back-to-Edit). Always 44 px wide. -->
@@ -4017,6 +4018,21 @@ function escapeHtml(value) {
 <script src="assets/js/anvinest-billing.js?v=20260607-ppplatform"></script>
 <script src="assets/js/anvinest-tenant-switcher.js?v=20260607-ppplatform"></script>
 <script src="assets/js/anvinest-nav.js?v=20260607-ppplatform"></script>
+<script src="assets/js/anv-tour.js?v=20260607-ppplatform"></script>
+<script>
+  // Coach-mark guide (2026-06-09) — explains each main button. First-run auto-play;
+  // the ❓ Help button replays it. Missing/hidden selectors are skipped by the engine.
+  window.TOUR_inspect = [
+    { sel:'#planPinToggle', title:'ใช้แปลน', text:'เปิดสวิตช์นี้เพื่อแนบแปลนผัง แล้วปักตำแหน่ง defect บนแบบได้' },
+    { sel:'#submitBtn', title:'Review & Sign', text:'ตรวจครบทุกหัวข้อแล้ว กดที่นี่เพื่อเซ็นรับมอบ + ออกรายงาน' },
+    { sel:'#saveDraftBtn', title:'Save', text:'เซฟร่างระหว่างตรวจได้ตลอด ข้อมูลไม่หาย' },
+    { sel:'#headerMoreBtn', title:'เมนูเพิ่มเติม', text:'Print / PDF และ Export Excel อยู่ในเมนู ⋯ นี้' },
+    { sel:'#btnHelp', title:'ช่วยเหลือ', text:'กดปุ่ม ❓ นี้เพื่อดูแนะนำการใช้งานซ้ำได้ทุกเมื่อ' }
+  ];
+  window.addEventListener('load', function () {
+    if (window.AnvTour) AnvTour.startOnce('anv_tour_inspect_v1', window.TOUR_inspect, { delay: 1600 });
+  });
+</script>
 
 <!-- ─── PiChang platform attribution (Phase 1 design refresh) ─── -->
 <footer class="pi-powered-by">

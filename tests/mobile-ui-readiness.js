@@ -25,6 +25,24 @@ const index = read('index.html');
 const inspect = read('inspect.html');
 const dashboard = read('dashboard.html');
 const manager = read('manager.html');
+const tour = read('assets/js/anv-tour.js');
+
+// 2026-06-09 — coach-mark guide tour + ❓ Help button (onboarding).
+assert('coach-mark engine exports start/startOnce + spotlight + smart tooltip placement',
+  /window\.AnvTour\s*=\s*\{[\s\S]{0,80}start[\s\S]{0,40}startOnce/.test(tour)
+    && /box-shadow:0 0 0 9999px/.test(tour) && /function positionTip/.test(tour),
+  'AnvTour must expose start/startOnce + a box-shadow spotlight + positionTip');
+assert('tooltip placement avoids covering the highlighted button (feedback)',
+  /function overlaps\(c\)/.test(tour) && /cands = \[/.test(tour),
+  'positionTip must try sides and reject placements that overlap the target');
+assert('inspect.html wires ❓ Help + TOUR_inspect + first-run',
+  /id="btnHelp"/.test(inspect) && /window\.TOUR_inspect\s*=/.test(inspect)
+    && /anv-tour\.js\?v=/.test(inspect) && /startOnce\('anv_tour_inspect_v1'/.test(inspect),
+  'inspect.html must load anv-tour.js, define TOUR_inspect, wire #btnHelp, and start-once');
+assert('index.html wires ❓ Help + TOUR_index + first-run',
+  /id="btnHelp"/.test(index) && /window\.TOUR_index\s*=/.test(index)
+    && /anv-tour\.js\?v=/.test(index) && /startOnce\('anv_tour_index_v1'/.test(index),
+  'index.html must load anv-tour.js, define TOUR_index, wire #btnHelp, and start-once');
 
 // 2026-06-07 — the 9-column Developer-Console tenant table must scroll
 // horizontally on mobile (wrapped in overflow-x:auto), not overflow the card and

@@ -108,7 +108,8 @@ body.boot-ready #bootSkeleton { display: none; }
   </div>
   <div class="header-right">
     <button class="btn btn-white btn-sm" onclick="location.href='dashboard.html'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><path d="M3 3v18h18"/><path d="M7 16v-5M12 16V8M17 16v-3"/></svg>Dashboard</button>
-    <button class="btn btn-white btn-sm" onclick="openAddRoomModal()">＋ เพิ่มห้อง</button>
+    <button class="btn btn-white btn-sm" id="addRoomBtn" onclick="openAddRoomModal()">＋ เพิ่มห้อง</button>
+    <button class="btn btn-white btn-sm" id="btnHelp" type="button" onclick="window.AnvTour&amp;&amp;AnvTour.start(window.TOUR_index||[])" title="วิธีใช้ / แนะนำการใช้งาน" aria-label="ช่วยเหลือ">❓</button>
   </div>
 </header>
 
@@ -785,6 +786,19 @@ function showToast(msg, type = 'default') {
 <script src="assets/js/anvinest-billing.js?v=20260607-ppplatform"></script>
 <script src="assets/js/anvinest-tenant-switcher.js?v=20260607-ppplatform"></script>
 <script src="assets/js/anvinest-nav.js?v=20260607-ppplatform"></script>
+<script src="assets/js/anv-tour.js?v=20260607-ppplatform"></script>
+<script>
+  // Coach-mark guide (2026-06-09) for the rooms screen. First-run auto-play; ❓ replays.
+  window.TOUR_index = [
+    { sel:'#addRoomBtn', title:'เพิ่มห้อง', text:'เริ่มที่นี่ — สร้างห้อง/ยูนิตใหม่เพื่อเตรียมตรวจ' },
+    { sel:'#searchInput', title:'ค้นหา / กรอง', text:'ค้นหาห้องตามเลข/โครงการ หรือกรองตามสถานะ/ปี' },
+    { sel:'button[onclick^="openInspection"]', title:'เริ่มตรวจ', text:'กดปุ่ม "ตรวจ" ที่การ์ดห้องเพื่อเข้าหน้าตรวจ' },
+    { sel:'#btnHelp', title:'ช่วยเหลือ', text:'กดปุ่ม ❓ นี้เพื่อดูแนะนำการใช้งานซ้ำได้ทุกเมื่อ' }
+  ];
+  window.addEventListener('load', function () {
+    if (window.AnvTour) AnvTour.startOnce('anv_tour_index_v1', window.TOUR_index, { delay: 1600 });
+  });
+</script>
 
 <!-- ─── PiChang platform attribution (Phase 1 design refresh) ─── -->
 <footer class="pi-powered-by">
