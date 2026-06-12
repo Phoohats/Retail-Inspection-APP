@@ -321,6 +321,37 @@
     <span id="platformPpMsg" style="font-size:12px;margin-left:8px"></span>
   </div>
 
+  <!-- ──────── ตั้งค่า Chatbot · LINE OA (Developer เท่านั้น) — 2026-06-09 ──────── -->
+  <div class="card" id="botCfgCard" style="margin-bottom:20px;display:none">
+    <h3>🤖 ตั้งค่า Chatbot · LINE OA <span style="font-size:11px;color:var(--text-muted)">(Developer · มีผลทันที ไม่ต้อง redeploy)</span></h3>
+    <div class="anv-field" style="margin-top:8px">
+      <label for="botPersona">บุคลิก / คำสั่ง (System Prompt) — เว้นว่าง = ใช้ค่า default "พี่ช่าง"</label>
+      <textarea id="botPersona" class="input" rows="6" style="font-size:12px;line-height:1.5" placeholder="ปล่อยว่างเพื่อใช้ persona เริ่มต้น หรือเขียนทับทั้งหมด..."></textarea>
+      <small style="color:var(--text-muted);font-size:11px">ใส่ตัวตน+น้ำเสียง+ข้อเท็จจริง · <b>ห้ามลบกฎ "ห้ามต่อรอง/รับเงินเอง"</b> (กันบอทมั่ว)</small>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
+      <div class="anv-field" style="flex:1;min-width:140px;margin:0">
+        <label for="botTemp">ความสร้างสรรค์ (temperature 0–2)</label>
+        <input type="number" id="botTemp" class="input" min="0" max="2" step="0.1" placeholder="0.8">
+        <small style="color:var(--text-muted);font-size:11px">สูง=หลากหลาย/เสี่ยงมั่ว · ต่ำ=ตายตัว (แนะ 0.7–0.9)</small>
+      </div>
+      <div class="anv-field" style="flex:1;min-width:140px;margin:0">
+        <label for="botMem">จำบทสนทนา (กี่ข้อความ 0–20)</label>
+        <input type="number" id="botMem" class="input" min="0" max="20" step="1" placeholder="6">
+        <small style="color:var(--text-muted);font-size:11px">0=ไม่จำ · 6=จำ ~3 รอบถาม-ตอบ</small>
+      </div>
+    </div>
+    <div class="anv-field" style="margin-top:8px">
+      <label for="botModel">Model</label>
+      <input type="text" id="botModel" class="input" placeholder="gemini-2.5-flash">
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer;font-size:13px">
+      <input type="checkbox" id="botEnabled" checked style="width:16px;height:16px"> เปิดใช้ AI ตอบ (ปิด = ใช้เมนู/keyword อย่างเดียว)
+    </label>
+    <button type="button" class="btn btn-primary" id="botCfgSave" style="margin-top:10px">บันทึกตั้งค่า Chatbot</button>
+    <span id="botCfgMsg" style="font-size:12px;margin-left:8px"></span>
+  </div>
+
   <!-- ──────── Brand Settings (Round 3, 2026-05-19) ──────── -->
   <div class="card anv-brand-settings" id="brand-settings" style="margin-bottom:20px">
     <div class="card-head">
@@ -1907,6 +1938,49 @@ function showToast(msg, type = 'default') {
           saveBtn.disabled = false;
           if (msg) { msg.style.color = '#b3261e'; msg.textContent = 'บันทึกไม่สำเร็จ: ' + (e && e.message); }
         });
+    });
+  })();
+
+  // ── Chatbot live config — Developer-only (2026-06-09) ──
+  // Reads/writes platform/botConfig via cloudFn_setBotConfig. functions/line.js
+  // applies it immediately on the next message (no redeploy).
+  (function () {
+    var card = document.getElementById('botCfgCard');
+    if (!card) return;
+    function isDev() {
+      var a = window.__anvAuth || {};
+      return a.developer === true || a.role === 'developer' || a.organizationId === 'org_builtflow';
+    }
+    function fn() { return firebase.functions().httpsCallable('cloudFn_setBotConfig'); }
+    function load() {
+      if (!isDev()) { card.style.display = 'none'; return; }
+      card.style.display = '';
+      fn()({ action: 'get' }).then(function (res) {
+        var c = (res && res.data && res.data.config) || {};
+        var p = document.getElementById('botPersona'); if (p) p.value = c.systemPrompt || '';
+        var t = document.getElementById('botTemp'); if (t) t.value = (c.temperature != null ? c.temperature : '');
+        var m = document.getElementById('botMem'); if (m) m.value = (c.memoryTurns != null ? c.memoryTurns : '');
+        var md = document.getElementById('botModel'); if (md) md.value = c.model || '';
+        var en = document.getElementById('botEnabled'); if (en) en.checked = c.enabled !== false;
+      }).catch(function () {});
+    }
+    load();
+    window.addEventListener('anv:auth-changed', load);
+    var saveBtn = document.getElementById('botCfgSave');
+    if (saveBtn) saveBtn.addEventListener('click', function () {
+      var msg = document.getElementById('botCfgMsg');
+      var payload = { action: 'set' };
+      var p = document.getElementById('botPersona'); if (p) payload.systemPrompt = p.value || '';
+      var t = document.getElementById('botTemp'); if (t && t.value !== '') payload.temperature = parseFloat(t.value);
+      var m = document.getElementById('botMem'); if (m && m.value !== '') payload.memoryTurns = parseInt(m.value, 10);
+      var md = document.getElementById('botModel'); if (md && md.value.trim()) payload.model = md.value.trim();
+      var en = document.getElementById('botEnabled'); if (en) payload.enabled = en.checked;
+      saveBtn.disabled = true; if (msg) { msg.style.color = 'var(--text-muted)'; msg.textContent = 'กำลังบันทึก…'; }
+      fn()(payload).then(function () {
+        saveBtn.disabled = false; if (msg) { msg.style.color = '#1a7f5a'; msg.textContent = '✓ บันทึกแล้ว (มีผลกับข้อความถัดไปทันที)'; }
+      }).catch(function (e) {
+        saveBtn.disabled = false; if (msg) { msg.style.color = '#b3261e'; msg.textContent = 'บันทึกไม่สำเร็จ: ' + (e && e.message); }
+      });
     });
   })();
 </script>

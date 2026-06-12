@@ -1610,6 +1610,50 @@ exports.adminSetUserClaims = onCall(async (request) => {
 
 // LINE Messaging API webhook (v1: FAQ/pricing auto-reply) — implemented in ./line.js
 const line = require("./line");
+// 2026-06-09 — developer-only LIVE config for the LINE chatbot (persona /
+// temperature / model / memory). functions/line.js reads platform/botConfig and
+// merges over code defaults — so the owner tunes tone + creativity in Manager
+// WITHOUT a redeploy. action: get | set.
+exports.cloudFn_setBotConfig = onCall(async (request) => {
+  const token = assertActiveAuth(request);
+  if (!isPlatformAdminToken(token)) {
+    throw new HttpsError("permission-denied", "Developer only.");
+  }
+  const ref = db.doc("platform/botConfig");
+  const action = (request.data && request.data.action) || "get";
+  if (action === "get") {
+    const snap = await ref.get();
+    return { ok: true, config: snap.exists ? snap.data() : {} };
+  }
+  if (action === "set") {
+    const d = request.data || {};
+    const patch = {};
+    if (typeof d.systemPrompt === "string") patch.systemPrompt = d.systemPrompt.slice(0, 4000);
+    if (d.temperature != null) {
+      const t = Number(d.temperature);
+      if (!Number.isFinite(t) || t < 0 || t > 2) throw new HttpsError("invalid-argument", "temperature must be 0–2.");
+      patch.temperature = t;
+    }
+    if (typeof d.model === "string" && d.model.trim()) patch.model = d.model.trim().slice(0, 60);
+    if (d.maxOutputTokens != null) {
+      const m = Number(d.maxOutputTokens);
+      if (!Number.isFinite(m) || m <= 0 || m > 2048) throw new HttpsError("invalid-argument", "maxOutputTokens must be 1–2048.");
+      patch.maxOutputTokens = Math.floor(m);
+    }
+    if (d.memoryTurns != null) {
+      const n = Number(d.memoryTurns);
+      if (!Number.isFinite(n) || n < 0 || n > 20) throw new HttpsError("invalid-argument", "memoryTurns must be 0–20.");
+      patch.memoryTurns = Math.floor(n);
+    }
+    if (typeof d.enabled === "boolean") patch.enabled = d.enabled;
+    patch.updatedAt = FieldValue.serverTimestamp();
+    patch.updatedBy = request.auth.uid;
+    await ref.set(patch, { merge: true });
+    return { ok: true, config: patch };
+  }
+  throw new HttpsError("invalid-argument", "Bad action (get|set).");
+});
+
 exports.cloudFn_lineWebhook = line.cloudFn_lineWebhook;
 
 // 2026-05-31 (Layer C Phase 2) — Notify the platform owner via LINE push when a

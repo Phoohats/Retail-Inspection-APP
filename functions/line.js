@@ -11,24 +11,81 @@ const LINE_CHANNEL_ACCESS_TOKEN = defineSecret("LINE_CHANNEL_ACCESS_TOKEN");
 const LINE_CHANNEL_SECRET = defineSecret("LINE_CHANNEL_SECRET");
 const GEMINI_API_KEY = defineSecret("GEMINI_API_KEY"); // AI fallback (Gemini Flash)
 
-// AI fallback — answer free-form questions with Gemini Flash, grounded in
-// faq.SYSTEM_PROMPT. Returns a string, or null on ANY failure (→ caller shows
-// the default menu). Never throws. Only called when no keyword matched.
-async function aiReply(userText) {
+const admin = require("firebase-admin");
+
+// 2026-06-09 — bot behaviour is tunable LIVE via Firestore platform/botConfig
+// (persona / temperature / model / memory) with NO redeploy. Code values are the
+// safe defaults if the doc is unset. A developer edits it in Manager. Default
+// temperature bumped 0.3 → 0.8 so wording is more varied / human.
+const BOT_DEFAULTS = Object.freeze({
+  systemPrompt: faq.SYSTEM_PROMPT,
+  temperature: 0.8,
+  model: "gemini-2.5-flash",
+  maxOutputTokens: 512,
+  memoryTurns: 6,          // past messages (user+model) fed back as context
+  enabled: true,
+});
+async function _loadBotConfig() {
+  try {
+    const snap = await admin.firestore().collection("platform").doc("botConfig").get();
+    const d = (snap.exists && snap.data()) || {};
+    return {
+      systemPrompt: (typeof d.systemPrompt === "string" && d.systemPrompt.trim()) ? d.systemPrompt : BOT_DEFAULTS.systemPrompt,
+      temperature: (typeof d.temperature === "number" && d.temperature >= 0 && d.temperature <= 2) ? d.temperature : BOT_DEFAULTS.temperature,
+      model: (typeof d.model === "string" && d.model.trim()) ? d.model.trim() : BOT_DEFAULTS.model,
+      maxOutputTokens: (typeof d.maxOutputTokens === "number" && d.maxOutputTokens > 0) ? d.maxOutputTokens : BOT_DEFAULTS.maxOutputTokens,
+      memoryTurns: (typeof d.memoryTurns === "number" && d.memoryTurns >= 0 && d.memoryTurns <= 20) ? Math.floor(d.memoryTurns) : BOT_DEFAULTS.memoryTurns,
+      enabled: d.enabled !== false,
+    };
+  } catch (_) { return BOT_DEFAULTS; }
+}
+
+// Short per-user conversation memory (the "feels human / remembers" part). Stored
+// at lineChats/{userId}.messages as a capped rolling array. Best-effort: any
+// failure → stateless (the bot still replies).
+async function _loadHistory(userId, turns) {
+  if (!userId || !turns) return [];
+  try {
+    const snap = await admin.firestore().collection("lineChats").doc(userId).get();
+    const msgs = (snap.exists && Array.isArray(snap.data().messages)) ? snap.data().messages : [];
+    return msgs.slice(-turns).map(function (m) {
+      return { role: m && m.role === "model" ? "model" : "user", parts: [{ text: String((m && m.text) || "").slice(0, 500) }] };
+    });
+  } catch (_) { return []; }
+}
+async function _saveHistory(userId, userText, aiText, turns) {
+  if (!userId) return;
+  try {
+    const ref = admin.firestore().collection("lineChats").doc(userId);
+    const snap = await ref.get();
+    const msgs = (snap.exists && Array.isArray(snap.data().messages)) ? snap.data().messages : [];
+    msgs.push({ role: "user", text: String(userText || "").slice(0, 500), at: Date.now() });
+    msgs.push({ role: "model", text: String(aiText || "").slice(0, 500), at: Date.now() });
+    await ref.set({ messages: msgs.slice(-Math.max(2, (turns || 6) * 2)), updatedAt: Date.now() }, { merge: true });
+  } catch (_) {}
+}
+
+// AI fallback — answer free-form questions with Gemini, grounded in cfg.systemPrompt
+// and threaded with the user's recent history. Returns a string, or null on ANY
+// failure (→ caller shows the default menu). Never throws. Only called on no keyword match.
+async function aiReply(userText, history, cfg) {
   try {
     const key = (GEMINI_API_KEY.value() || "").trim(); // trim guards against stray newline in the stored secret
     if (!key) return null;
+    cfg = cfg || BOT_DEFAULTS;
+    const contents = (history || []).concat([
+      { role: "user", parts: [{ text: String(userText || "").slice(0, 500) }] },
+    ]);
     const res = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(key),
+      "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(cfg.model) + ":generateContent?key=" + encodeURIComponent(key),
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: faq.SYSTEM_PROMPT }] },
-          contents: [{ role: "user", parts: [{ text: String(userText || "").slice(0, 500) }] }],
-          // thinkingBudget:0 disables gemini-2.5-flash's default "thinking" tokens
-          // (they otherwise eat the maxOutputTokens budget and truncate the Thai answer).
-          generationConfig: { temperature: 0.3, maxOutputTokens: 512, thinkingConfig: { thinkingBudget: 0 } },
+          systemInstruction: { parts: [{ text: cfg.systemPrompt }] },
+          contents: contents,
+          // thinkingBudget:0 keeps the whole maxOutputTokens budget for the Thai answer.
+          generationConfig: { temperature: cfg.temperature, maxOutputTokens: cfg.maxOutputTokens, thinkingConfig: { thinkingBudget: 0 } },
         }),
       }
     );
@@ -139,9 +196,17 @@ async function handleEvent(ev) {
       }
       const matched = faq.faqReply(text);
       if (matched) return await lineReply(ev.replyToken, matched);
-      // no keyword match → Gemini AI fallback; if AI unavailable/errors → default menu
-      const ai = await aiReply(ev.message.text);
-      if (ai) return await lineReply(ev.replyToken, [{ type: "text", text: ai, quickReply: faq.menuQuickReply() }]);
+      // no keyword match → Gemini AI fallback (live-configurable + conversation
+      // memory); if AI disabled/unavailable/errors → default menu.
+      const cfg = await _loadBotConfig();
+      if (cfg.enabled === false) return await lineReply(ev.replyToken, faq.defaultMessages());
+      const userId = (ev.source && ev.source.userId) || "";
+      const history = await _loadHistory(userId, cfg.memoryTurns);
+      const ai = await aiReply(ev.message.text, history, cfg);
+      if (ai) {
+        _saveHistory(userId, ev.message.text, ai, cfg.memoryTurns).catch(function () {});
+        return await lineReply(ev.replyToken, [{ type: "text", text: ai, quickReply: faq.menuQuickReply() }]);
+      }
       return await lineReply(ev.replyToken, faq.defaultMessages());
     }
     if (ev.type === "message" && ev.replyToken) {
