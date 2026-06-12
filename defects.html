@@ -11,11 +11,7 @@
 <link rel="stylesheet" href="assets/css/components.css?v=20260607-ppplatform">
 <link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260607-ppplatform">
 <link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260607-ppplatform">
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
+<!-- Firebase SDKs moved to the body script block (2026-06-12, perf) -->
 <style>
 .filter-bar{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:12px 16px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px}
 .filter-bar .filter-group{min-width:130px}
@@ -148,6 +144,11 @@
 
 <div id="toast"></div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 <script src="src/config/firebase.js?v=20260607-ppplatform"></script>
 <script src="src/data/firestore.js?v=20260607-ppplatform"></script>
 <script src="src/data/firestore-units.js?v=20260607-ppplatform"></script>

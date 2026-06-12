@@ -11,12 +11,8 @@
 <link rel="stylesheet" href="assets/css/components.css?v=20260607-ppplatform">
 <link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260607-ppplatform">
 <link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260607-ppplatform">
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
+<!-- qrcode + Firebase SDKs moved to the body script block (2026-06-12, perf):
+     same synchronous order, but the parser paints the UI before blocking. -->
 <style>
 .unit-strip{background:var(--surface);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .unit-title{font-size:20px;font-weight:800;color:var(--text-primary)}
@@ -728,6 +724,12 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
 <div id="toast"></div>
 <div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
 
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 <script src="src/config/firebase.js?v=20260607-ppplatform"></script>
 <script src="src/data/firestore.js?v=20260607-ppplatform"></script>
 <script src="src/data/firestore-units.js?v=20260607-ppplatform"></script>

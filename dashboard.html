@@ -12,12 +12,7 @@
 <link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260607-ppplatform">
 <link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260607-ppplatform">
 
-<!-- Firebase SDKs -->
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+<!-- Firebase SDKs moved to the body script block (2026-06-12, perf) -->
 <!-- Chart.js -->
 <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"
   onerror="window._chartBlocked=true"></script>
@@ -269,6 +264,11 @@
 </nav>
 
 <!-- SCRIPTS -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script src="src/config/firebase.js?v=20260607-ppplatform"></script>
 <script src="src/data/firestore.js?v=20260607-ppplatform"></script>
 <script src="src/data/firestore-units.js?v=20260607-ppplatform"></script>
