@@ -38,17 +38,17 @@
     { href: 'dashboard.html', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><path d="M3 3v18h18"/><path d="M7 16v-5M12 16V8M17 16v-3"/></svg>', label: 'Dashboard',  sub: 'ภาพรวม',         active: /dashboard\.html/i },
     { href: 'defects.html',   icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><path d="M10.3 3.8 1.8 18a2 2 0 0 0 1.7 3h16.9a2 2 0 0 0 1.7-3L13.7 3.8a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>', label: 'Defects',    sub: 'ปัญหาที่พบ',     active: /defects\.html/i },
     { href: 'manager.html',   icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>', label: 'Manager',    sub: 'เครื่องมือ',     active: /manager\.html/i },
-    // 2026-06-12 — Help/Support below Manager: opens the LINE OA with a
-    // pre-filled "คุยกับทีม — แจ้งปัญหา" message. line-faq's HELP_RE matches
-    // "คุยกับทีม" so the bot both acknowledges the customer AND escalates
-    // (pings the platform owner with the message + userId). Page path is
-    // appended at build time so bug reports arrive with context.
+    // 2026-06-12 — Help/Support below Manager. Signed-in: opens an IN-APP modal
+    // (type the issue → cloudFn_reportIssue → pings the owner's LINE with org/
+    // email/page context). Not signed in / firebase missing: the href falls
+    // back to the LINE OA deep link whose "คุยกับทีม" prefill still escalates
+    // via line-faq's HELP_RE.
     { href: 'https://line.me/R/ti/p/@037phvik?text='
         + encodeURIComponent('คุยกับทีม — แจ้งปัญหา/สอบถามการใช้งาน (หน้า: '
             + (location.pathname.split('/').pop() || 'index.html') + ')\n'),
-      external: true,
+      external: true, cls: 'anv-support-link',
       icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><path d="M21 11.5a8.38 8.38 0 0 1-8.5 8.3 9 9 0 0 1-3.8-.8L3 21l2-4.6a8.1 8.1 0 0 1-1.5-4.9A8.38 8.38 0 0 1 12 3.2a8.38 8.38 0 0 1 9 8.3z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01"/></svg>',
-      label: 'แจ้งปัญหา / Support', sub: 'LINE @037phvik ↗', active: /a^/ }
+      label: 'แจ้งปัญหา / Support', sub: 'ทีมงานได้รับทาง LINE ทันที', active: /a^/ }
   ];
 
   // Bottom secondary items (appears at the foot of the drawer)
@@ -63,7 +63,8 @@
     const isActive = (rx) => rx.test(path);
 
     const navHTML = NAV.map(function (item) {
-      const cls = 'anv-nav-item' + (isActive(item.active) ? ' active' : '');
+      const cls = 'anv-nav-item' + (isActive(item.active) ? ' active' : '')
+        + (item.cls ? ' ' + item.cls : '');
       const ext = item.external ? ' target="_blank" rel="noopener"' : '';
       return ''
         + '<a class="' + cls + '" href="' + item.href + '"' + ext + '>'
@@ -174,6 +175,101 @@
     });
   }
 
+  // ── In-app support modal (2026-06-12) ─────────────────────────────
+  // Lazily injected on first open. Sends via cloudFn_reportIssue so the
+  // owner gets a LINE push with org/email/page context; the LINE OA deep
+  // link stays available inside the modal as a secondary channel.
+  var SUPPORT_LINE_URL = 'https://line.me/R/ti/p/@037phvik?text='
+    + encodeURIComponent('คุยกับทีม — แจ้งปัญหา/สอบถามการใช้งาน\n');
+
+  function buildSupportModal() {
+    if (document.getElementById('anvSupportOverlay')) return;
+    var st = document.createElement('style');
+    st.id = 'anvSupportStyle';
+    st.textContent =
+      '#anvSupportOverlay{position:fixed;inset:0;background:rgba(8,12,16,.55);z-index:99990;display:none;align-items:center;justify-content:center;padding:20px}' +
+      '#anvSupportOverlay.active{display:flex}' +
+      '#anvSupportBox{background:#fff;color:#13201e;border-radius:14px;width:100%;max-width:420px;padding:18px;box-shadow:0 18px 60px rgba(0,0,0,.4);font:14px/1.5 inherit}' +
+      '#anvSupportBox h3{margin:0 0 4px;font-size:16px}' +
+      '#anvSupportBox .anv-sup-sub{font-size:12px;color:#6b7a77;margin-bottom:10px}' +
+      '#anvSupMsg{width:100%;min-height:110px;resize:vertical;border:1px solid #d4dcda;border-radius:9px;padding:10px;font:inherit;box-sizing:border-box}' +
+      '#anvSupStatus{font-size:12.5px;min-height:18px;margin-top:8px}' +
+      '#anvSupportBox .anv-sup-row{display:flex;gap:8px;margin-top:10px}' +
+      '#anvSupSend{flex:1;border:0;border-radius:9px;padding:11px;background:var(--anv-brand,#176A61);color:#fff;font:inherit;font-weight:700;cursor:pointer}' +
+      '#anvSupSend:disabled{opacity:.55;cursor:default}' +
+      '#anvSupCancel{border:1px solid #d4dcda;border-radius:9px;padding:11px 14px;background:#fff;color:#3a4a47;font:inherit;cursor:pointer}' +
+      '#anvSupportBox .anv-sup-line{display:block;margin-top:10px;font-size:12.5px;color:#06C755;text-decoration:none;font-weight:600}';
+    document.head.appendChild(st);
+
+    var ov = document.createElement('div');
+    ov.id = 'anvSupportOverlay';
+    ov.innerHTML =
+      '<div id="anvSupportBox" role="dialog" aria-modal="true" aria-label="แจ้งปัญหา">' +
+      '<h3>แจ้งปัญหา / ติดต่อทีมงาน</h3>' +
+      '<div class="anv-sup-sub">พิมพ์ปัญหาที่เจอหรือคำถาม — ทีมงานได้รับแจ้งทาง LINE ทันที</div>' +
+      '<textarea id="anvSupMsg" maxlength="1000" placeholder="เช่น กดบันทึกแล้วรูปไม่ขึ้น ที่หน้าตรวจห้อง A-101..."></textarea>' +
+      '<div id="anvSupStatus"></div>' +
+      '<div class="anv-sup-row">' +
+      '<button type="button" id="anvSupSend">ส่งให้ทีมงาน</button>' +
+      '<button type="button" id="anvSupCancel">ยกเลิก</button>' +
+      '</div>' +
+      '<a class="anv-sup-line" href="' + SUPPORT_LINE_URL + '" target="_blank" rel="noopener">หรือทักผ่าน LINE @037phvik ↗</a>' +
+      '</div>';
+    document.body.appendChild(ov);
+
+    function close() { ov.classList.remove('active'); }
+    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+    document.getElementById('anvSupCancel').addEventListener('click', close);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && ov.classList.contains('active')) close();
+    });
+
+    document.getElementById('anvSupSend').addEventListener('click', function () {
+      var btn = this;
+      var msgEl = document.getElementById('anvSupMsg');
+      var status = document.getElementById('anvSupStatus');
+      var msg = (msgEl.value || '').trim();
+      if (msg.length < 5) { status.style.color = '#b54708'; status.textContent = 'พิมพ์รายละเอียดอย่างน้อย 5 ตัวอักษรนะครับ'; return; }
+      btn.disabled = true; btn.textContent = 'กำลังส่ง...';
+      status.style.color = '#6b7a77'; status.textContent = '';
+      var page = (location.pathname.split('/').pop() || 'index.html');
+      firebase.functions().httpsCallable('cloudFn_reportIssue')({ message: msg, page: page })
+        .then(function () {
+          status.style.color = '#15803d';
+          status.textContent = '✅ ส่งแล้ว — ทีมงานได้รับแจ้งทาง LINE เรียบร้อย';
+          msgEl.value = '';
+          setTimeout(close, 1600);
+        })
+        .catch(function (e) {
+          status.style.color = '#b42318';
+          status.textContent = (e && e.message ? e.message : 'ส่งไม่สำเร็จ')
+            + ' — ลองใหม่ หรือทักผ่านลิงก์ LINE ด้านล่าง';
+        })
+        .then(function () { btn.disabled = false; btn.textContent = 'ส่งให้ทีมงาน'; });
+    });
+  }
+
+  function openSupportModal() {
+    buildSupportModal();
+    var ov = document.getElementById('anvSupportOverlay');
+    ov.classList.add('active');
+    var t = document.getElementById('anvSupMsg');
+    if (t) setTimeout(function () { t.focus(); }, 60);
+  }
+
+  function wireSupport() {
+    var a = document.querySelector('.anv-support-link');
+    if (!a) return;
+    a.addEventListener('click', function (e) {
+      // Signed-in → in-app modal. Otherwise let the LINE deep link work.
+      var user = null;
+      try { user = window.firebase && firebase.auth && firebase.auth().currentUser; } catch (_) {}
+      if (!user || !firebase.functions) return;
+      e.preventDefault();
+      openSupportModal();
+    });
+  }
+
   // ── Bootstrap ──
   function init() {
     // Don't run twice on the same page.
@@ -181,6 +277,7 @@
     buildDrawer();
     injectHamburger();
     wire();
+    wireSupport();
   }
 
   if (document.readyState === 'loading') {

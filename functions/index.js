@@ -1799,6 +1799,71 @@ exports.cloudFn_setSignupNotifyTargets = onCall(
   }
 );
 
+// 2026-06-12 — In-app Help/Support: a signed-in customer types the issue inside
+// the app and it lands in the platform owner's LINE (same ownerLineUserIds
+// pipeline as the signup alerts). Deliberately NOT assertActiveAuth — an
+// EXPIRED customer is exactly who needs to reach support. The report is
+// persisted to supportReports FIRST (admin-SDK only; no client rules exist for
+// it) so nothing is lost if the LINE push fails. Throttle: 1 report / 60 s per
+// uid via supportThrottle/{uid} to keep a stuck retry-loop from spamming LINE.
+exports.cloudFn_reportIssue = onCall(
+  { secrets: [line.LINE_CHANNEL_ACCESS_TOKEN] },
+  async (request) => {
+    if (!request.auth) throw new HttpsError("unauthenticated", "Sign in required.");
+    const token = request.auth.token || {};
+    const uid = request.auth.uid;
+
+    const message = String((request.data && request.data.message) || "").trim();
+    const page = String((request.data && request.data.page) || "").slice(0, 80);
+    if (message.length < 5) throw new HttpsError("invalid-argument", "กรุณาพิมพ์รายละเอียดอย่างน้อย 5 ตัวอักษร");
+    if (message.length > 1000) throw new HttpsError("invalid-argument", "ข้อความยาวเกิน 1,000 ตัวอักษร");
+
+    const thRef = db.doc("supportThrottle/" + uid);
+    const th = await thRef.get();
+    const last = (th.exists && th.data().lastAt && typeof th.data().lastAt.toMillis === "function")
+      ? th.data().lastAt.toMillis() : 0;
+    if (Date.now() - last < 60 * 1000) {
+      throw new HttpsError("resource-exhausted", "ส่งถี่เกินไป — รอสักครู่แล้วลองอีกครั้ง");
+    }
+    await thRef.set({ lastAt: FieldValue.serverTimestamp() }, { merge: true });
+
+    const report = {
+      uid,
+      email: token.email || null,
+      organizationId: token.organizationId || null,
+      role: token.role || null,
+      page,
+      message,
+      createdAt: FieldValue.serverTimestamp(),
+    };
+    const doc = await db.collection("supportReports").add(report);
+
+    let delivered = 0;
+    try {
+      const cfg = await db.doc("platform/notifications").get();
+      const targets = ((cfg.exists && cfg.data() && cfg.data().ownerLineUserIds) || [])
+        .filter(function (x) { return typeof x === "string" && x; });
+      if (targets.length) {
+        const text =
+          "🐞 แจ้งปัญหาจากในแอป\n\n" +
+          "องค์กร: " + (report.organizationId || "—") + "\n" +
+          "ผู้ใช้: " + (report.email || uid) + "\n" +
+          "หน้า: " + (page || "—") + "\n\n" +
+          message;
+        await Promise.all(targets.map(function (to) {
+          return line.linePush(to, [{ type: "text", text: text }]);
+        }));
+        delivered = targets.length;
+      } else {
+        console.warn("[report-issue] no ownerLineUserIds configured — report saved only");
+      }
+    } catch (e) {
+      console.error("[report-issue] LINE push failed (report is saved)", e && e.message);
+    }
+    return { ok: true, id: doc.id, delivered };
+  }
+);
+
 // Phase 3d (R4) — resolve a unit's plan floors + pins for the Excel bake.
 // Mirrors getUnitById's docId→unitNumber fallback so the planPins subcollection
 // (stored under the RESOLVED unit DOC id) is read from the right place, and the

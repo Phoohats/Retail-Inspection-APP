@@ -55,16 +55,31 @@ assert('inspect.html tour includes the add-round button',
   /window\.TOUR_inspect\s*=/.test(inspect) && /#btnStartNextRound/.test(inspect),
   'TOUR_inspect must include a step for #btnStartNextRound (เพิ่มรอบตรวจ)');
 
-// 2026-06-12 — Help/Support nav item below Manager: LINE OA deep-link whose
-// pre-filled text starts with "คุยกับทีม" so line-faq's HELP_RE both answers
-// the customer AND pings the platform owner (bug reports reach a human).
+// 2026-06-12 — Help/Support nav item below Manager. Signed-in → in-app modal
+// (cloudFn_reportIssue pushes the owner's LINE with org/email/page context);
+// not signed in → href falls back to the LINE OA deep link whose "คุยกับทีม"
+// prefill still escalates via line-faq's HELP_RE.
 const navjs = read('assets/js/anvinest-nav.js');
-assert('drawer has Help/Support below Manager → LINE OA with escalating prefill',
+assert('drawer has Help/Support below Manager → LINE OA fallback with escalating prefill',
   /manager\.html[\s\S]{0,1200}line\.me\/R\/ti\/p\/@037phvik\?text=/.test(navjs)
     && /encodeURIComponent\('คุยกับทีม/.test(navjs)
     && /แจ้งปัญหา \/ Support/.test(navjs)
     && /item\.external \? ' target="_blank" rel="noopener"'/.test(navjs),
-  'anvinest-nav.js must add a Support item after Manager linking to the LINE OA with a คุยกับทีม prefill and _blank/noopener');
+  'anvinest-nav.js must add a Support item after Manager with a คุยกับทีม LINE fallback and _blank/noopener');
+assert('support modal sends in-app reports through cloudFn_reportIssue',
+  /function openSupportModal/.test(navjs)
+    && /httpsCallable\('cloudFn_reportIssue'\)/.test(navjs)
+    && /firebase\.auth\(\)\.currentUser/.test(navjs)
+    && /maxlength="1000"/.test(navjs),
+  'nav must open an in-app modal for signed-in users and call cloudFn_reportIssue (with the LINE link as fallback)');
+const fnsIndex = read('functions/index.js');
+assert('cloudFn_reportIssue: signed-in only (NOT active-gated), throttled, persisted',
+  /exports\.cloudFn_reportIssue\s*=\s*onCall/.test(fnsIndex)
+    && /cloudFn_reportIssue[\s\S]{0,900}if \(!request\.auth\) throw new HttpsError\("unauthenticated"/.test(fnsIndex)
+    && !/cloudFn_reportIssue[\s\S]{0,900}assertActiveAuth/.test(fnsIndex)
+    && /supportThrottle\//.test(fnsIndex)
+    && /collection\("supportReports"\)\.add/.test(fnsIndex),
+  'reportIssue must allow expired users, throttle per uid, and persist the report before the LINE push');
 
 // 2026-06-07 — the 9-column Developer-Console tenant table must scroll
 // horizontally on mobile (wrapped in overflow-x:auto), not overflow the card and

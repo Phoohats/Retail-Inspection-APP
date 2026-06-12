@@ -1232,3 +1232,59 @@ test('device: self-scope — caller only sees/removes their OWN devices', async 
     assert.ok(aliceDoc.devices['device-alice-1'], 'Alice device must survive Bob removeDevice');
   } finally { await cleanupUsers([alice, bob]); }
 });
+
+// ═══════════════════════════════════════════════════════════════════════
+// cloudFn_reportIssue — in-app Help/Support → owner LINE (2026-06-12)
+// No ownerLineUserIds doc exists in the emulator → the function takes the
+// 'report saved only' path, so no real LINE HTTP call is ever attempted.
+// ═══════════════════════════════════════════════════════════════════════
+
+const wrappedReportIssue = ftest.wrap(functions.cloudFn_reportIssue);
+
+async function cleanupSupport(uid) {
+  await db.doc('supportThrottle/' + uid).delete().catch(() => {});
+  const snap = await db.collection('supportReports').where('uid', '==', uid).get();
+  await Promise.all(snap.docs.map((d) => d.ref.delete()));
+}
+
+test('reportIssue: anonymous caller is rejected', async () => {
+  await expectError(
+    wrappedReportIssue({ data: { message: 'ปุ่มบันทึกกดไม่ได้ครับ' }, auth: callerAnonymous }),
+    'unauthenticated');
+});
+
+test('reportIssue: EXPIRED user can still report (support must not be gated)', async () => {
+  const uid = 'sup_expired';
+  const caller = { uid, token: { role: 'admin', organizationId: 'orgA', email: 'x@y.z', expiresAt: 1 } };
+  try {
+    const res = await wrappedReportIssue({ data: { message: 'ต่ออายุยังไงครับ ระบบล็อก', page: 'index.html' }, auth: caller });
+    assert.equal(res.ok, true);
+    assert.equal(res.delivered, 0, 'no ownerLineUserIds in emulator → saved only');
+    const doc = await db.collection('supportReports').doc(res.id).get();
+    assert.equal(doc.data().organizationId, 'orgA');
+    assert.equal(doc.data().page, 'index.html');
+  } finally { await cleanupSupport(uid); }
+});
+
+test('reportIssue: message shorter than 5 chars is rejected', async () => {
+  const uid = 'sup_short';
+  try {
+    await expectError(
+      wrappedReportIssue({ data: { message: 'bug' }, auth: { uid, token: { role: 'inspector', organizationId: 'orgA' } } }),
+      'invalid-argument');
+  } finally { await cleanupSupport(uid); }
+});
+
+test('reportIssue: throttled — second report within 60s is rejected, report persists', async () => {
+  const uid = 'sup_throttle';
+  const caller = { uid, token: { role: 'inspector', organizationId: 'orgA', email: 'a@b.c' } };
+  try {
+    const first = await wrappedReportIssue({ data: { message: 'รูปไม่อัปโหลดที่ห้อง A-101', page: 'inspect.html' }, auth: caller });
+    assert.equal(first.ok, true);
+    await expectError(
+      wrappedReportIssue({ data: { message: 'ส่งซ้ำทันที ต้องโดนกัน', page: 'inspect.html' }, auth: caller }),
+      'resource-exhausted');
+    const saved = await db.collection('supportReports').where('uid', '==', uid).get();
+    assert.equal(saved.size, 1, 'only the first report is stored');
+  } finally { await cleanupSupport(uid); }
+});
