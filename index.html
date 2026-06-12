@@ -207,7 +207,10 @@ body.boot-ready #bootSkeleton { display: none; }
   <div class="modal-box">
     <div class="modal-head">
       <h3 id="modalTitle">＋ เพิ่มห้องใหม่</h3>
-      <button class="modal-close" onclick="closeRoomModal()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      <div style="display:flex;gap:6px;align-items:center">
+        <button class="modal-close" id="btnHelpRoom" type="button" onclick="window.AnvTour&amp;&amp;AnvTour.start(window.TOUR_roomForm||[])" title="วิธีกรอกข้อมูล" aria-label="ช่วยเหลือ" style="font-size:18px">❓</button>
+        <button class="modal-close" onclick="closeRoomModal()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
     </div>
     <div class="modal-body">
       <div class="form-grid">
@@ -795,6 +798,24 @@ function showToast(msg, type = 'default') {
     { sel:'button[onclick^="openInspection"]', title:'เริ่มตรวจ', text:'กดปุ่ม "ตรวจ" ที่การ์ดห้องเพื่อเข้าหน้าตรวจ' },
     { sel:'#btnHelp', title:'ช่วยเหลือ', text:'กดปุ่ม ❓ นี้เพื่อดูแนะนำการใช้งานซ้ำได้ทุกเมื่อ' }
   ];
+  // Form-fill guide for the "เพิ่มห้อง" modal (หน้ากรอกข้อมูล). Plays once the
+  // first time the modal opens; the ❓ in the modal header replays it on demand.
+  window.TOUR_roomForm = [
+    { sel:'#fUnit', title:'หมายเลขห้อง *', text:'จำเป็น — เช่น A-101 หรือ 12/302 เป็นชื่อยูนิตที่จะตรวจ' },
+    { sel:'#fType', title:'ประเภทอาคาร', text:'พิมพ์เองหรือเลือกจากรายการ เช่น Town home, บ้านเดี่ยว, คอนโด' },
+    { sel:'#fProject', title:'โครงการ *', text:'จำเป็น — ชื่อโครงการ พิมพ์ใหม่หรือเลือกที่เคยกรอกไว้ได้' },
+    { sel:'#roomModal .btn-primary', title:'บันทึก', text:'กดบันทึกแล้วระบบจะพาเข้าหน้าตรวจของห้องนี้ให้อัตโนมัติ' }
+  ];
+  // Wrap the global modal opener so first-run guide fires after the form is shown.
+  (function () {
+    var _open = window.openAddRoomModal;
+    if (typeof _open === 'function') {
+      window.openAddRoomModal = function () {
+        _open.apply(this, arguments);
+        if (window.AnvTour) AnvTour.startOnce('anv_tour_roomform_v1', window.TOUR_roomForm, { delay: 700 });
+      };
+    }
+  })();
   window.addEventListener('load', function () {
     if (window.AnvTour) AnvTour.startOnce('anv_tour_index_v1', window.TOUR_index, { delay: 1600 });
   });

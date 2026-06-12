@@ -44,6 +44,17 @@ assert('index.html wires ❓ Help + TOUR_index + first-run',
     && /anv-tour\.js\?v=/.test(index) && /startOnce\('anv_tour_index_v1'/.test(index),
   'index.html must load anv-tour.js, define TOUR_index, wire #btnHelp, and start-once');
 
+// 2026-06-12 — guide the add-room data-entry modal (หน้ากรอกข้อมูล) + the add-round button.
+assert('index.html guides the add-room form (TOUR_roomForm + ❓ in modal + first-run on open)',
+  /id="btnHelpRoom"/.test(index) && /window\.TOUR_roomForm\s*=/.test(index)
+    && /#roomModal \.btn-primary/.test(index)
+    && /startOnce\('anv_tour_roomform_v1'/.test(index)
+    && /window\.openAddRoomModal\s*=\s*function/.test(index),
+  'index.html must define TOUR_roomForm, wire #btnHelpRoom, and play it once when the room modal opens');
+assert('inspect.html tour includes the add-round button',
+  /window\.TOUR_inspect\s*=/.test(inspect) && /#btnStartNextRound/.test(inspect),
+  'TOUR_inspect must include a step for #btnStartNextRound (เพิ่มรอบตรวจ)');
+
 // 2026-06-07 — the 9-column Developer-Console tenant table must scroll
 // horizontally on mobile (wrapped in overflow-x:auto), not overflow the card and
 // fall off the screen edge.
