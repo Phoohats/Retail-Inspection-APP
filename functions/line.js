@@ -213,7 +213,7 @@ async function handleEvent(ev) {
       // non-text (image/sticker/slip etc.) — acknowledge; admin sees it in the OA.
       return await lineReply(ev.replyToken, [{
         type: "text",
-        text: "รับข้อความแล้วครับ 🙏 ทีมงานจะตอบเร็ว ๆ นี้ — พิมพ์ \"ราคา\" หรือ \"คุยกับทีม\" ได้เลย",
+        text: "รับข้อความแล้วค่ะ 🙏 ทีมงานจะตอบเร็ว ๆ นี้ — พิมพ์ \"ราคา\" หรือ \"คุยกับทีม\" ได้เลย",
         quickReply: faq.menuQuickReply(),
       }]);
     }
