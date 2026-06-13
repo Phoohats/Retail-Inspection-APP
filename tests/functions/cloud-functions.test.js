@@ -53,7 +53,12 @@ const callerAdminA       = { uid: 'admin',   token: { role: 'admin',     organiz
 // Phase A — system-level developer flag. Additive; preserves home org.
 const callerDeveloperA   = { uid: 'devA',    token: { role: 'admin',     organizationId: 'orgA', developer: true } };
 const callerDeveloperBare = { uid: 'devBare', token: { developer: true } };
-const callerBuiltflowAdmin = { uid: 'builtflowAdmin', token: { role: 'admin', organizationId: 'org_builtflow' } };
+// 2026-06-13 — platform admin is now the developer CLAIM, not org membership.
+// Every legit org_builtflow account carries developer:true (provisioning
+// invariant), so this fixture reflects that. A bare {admin, org_builtflow}
+// WITHOUT the claim is exercised by the decouple regression test below.
+const callerBuiltflowAdmin = { uid: 'builtflowAdmin', token: { role: 'admin', organizationId: 'org_builtflow', developer: true } };
+const callerBuiltflowNoDevClaim = { uid: 'bfNoDev', token: { role: 'admin', organizationId: 'org_builtflow' } };
 const callerDeveloperRole = { uid: 'developerRole', token: { role: 'developer', organizationId: 'org_builtflow', expiresAt: 0 } };
 const callerManagerB     = { uid: 'bob',     token: { role: 'manager',   organizationId: 'orgB' } };
 const callerNoOrg        = { uid: 'ghost',   token: { role: 'manager' } };           // pre-fix: passed
@@ -1287,4 +1292,27 @@ test('reportIssue: throttled — second report within 60s is rejected, report pe
     const saved = await db.collection('supportReports').where('uid', '==', uid).get();
     assert.equal(saved.size, 1, 'only the first report is stored');
   } finally { await cleanupSupport(uid); }
+});
+
+// ═══════════════════════════════════════════════════════════════════════
+// Platform-admin decouple (2026-06-13) — org_builtflow membership ALONE
+// must NOT grant platform admin; only the developer claim / role does.
+// ═══════════════════════════════════════════════════════════════════════
+
+test('decouple: org_builtflow membership WITHOUT developer claim is NOT platform admin', async () => {
+  // listTenants is platform-admin-only. A bare {admin, org_builtflow} token
+  // (no developer:true, no role:developer) must be rejected now.
+  await expectError(
+    wrappedListTenants({ data: {}, auth: callerBuiltflowNoDevClaim }),
+    'permission-denied');
+});
+
+test('decouple: developer:true claim still grants platform admin', async () => {
+  const res = await wrappedListTenants({ data: {}, auth: callerDeveloperBare });
+  assert.ok(res && Array.isArray(res.tenants), 'developer:true must still list tenants');
+});
+
+test('decouple: role:developer still grants platform admin', async () => {
+  const res = await wrappedListTenants({ data: {}, auth: callerDeveloperRole });
+  assert.ok(res && Array.isArray(res.tenants), 'role:developer must still list tenants');
 });
