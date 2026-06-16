@@ -29,6 +29,24 @@ function closeRoomModal() {
   editingRoomId = null;
 }
 
+// 2026-06-16 — "Missing or insufficient permissions" on a unit create is
+// almost always a STALE/expired Firebase ID token: the Firestore rules gate
+// on the token (isAuthed()/expiresAt + createdBy == auth.uid), not on client
+// state. A token cached from before a claims change (or just gone stale) fails
+// the rule even though the account is fine server-side. Detect that case and
+// force-refresh the token, then retry once — self-heals without the user
+// having to sign out/in. Same failure family as firebase.js _currentUid
+// (commit 9546a99). If the refreshed token is STILL rejected (claims genuinely
+// expired), show an actionable message instead of the raw Firestore string.
+function _isPermissionDenied(e) {
+  if (!e) return false;
+  const code = String(e.code || '').toLowerCase();
+  const msg  = String(e.message || '').toLowerCase();
+  return code.indexOf('permission-denied') !== -1
+    || msg.indexOf('insufficient permissions') !== -1
+    || msg.indexOf('missing or insufficient') !== -1;
+}
+
 async function saveRoomForm() {
   const unit    = document.getElementById('fUnit').value.trim();
   const project = document.getElementById('fProject').value.trim();
@@ -37,17 +55,18 @@ async function saveRoomForm() {
   const btn = document.querySelector('#roomModal .btn-primary');
   btn.disabled = true; btn.textContent = 'กำลังบันทึก...';
 
-  try {
-    const room = {
-      id:          editingRoomId,
-      unitNumber:  unit,
-      project,
-      building:    document.getElementById('fBuilding').value.trim(),
-      floor:       document.getElementById('fFloor').value,
-      type:        document.getElementById('fType').value,
-      status:      editingRoomId ? (allRooms.find(r => r.id === editingRoomId)?.status || 'pending') : 'pending'
-    };
-    const wasNewRoom = !editingRoomId;
+  const room = {
+    id:          editingRoomId,
+    unitNumber:  unit,
+    project,
+    building:    document.getElementById('fBuilding').value.trim(),
+    floor:       document.getElementById('fFloor').value,
+    type:        document.getElementById('fType').value,
+    status:      editingRoomId ? (allRooms.find(r => r.id === editingRoomId)?.status || 'pending') : 'pending'
+  };
+  const wasNewRoom = !editingRoomId;
+
+  async function persist() {
     const saved = await window.RetailData.saveRoom(room);
     if (wasNewRoom) {
       allRooms.unshift(saved);
@@ -71,8 +90,25 @@ async function saveRoomForm() {
     } else {
       showToast('✅ แก้ไขข้อมูลห้องแล้ว');
     }
+  }
+
+  try {
+    await persist();
   } catch (e) {
-    showToast('❌ บันทึกไม่สำเร็จ: ' + e.message, 'error');
+    if (_isPermissionDenied(e)) {
+      try {
+        const u = (window.firebase && firebase.auth) ? firebase.auth().currentUser : null;
+        if (u && u.getIdToken) {
+          await u.getIdToken(true);   // refresh custom claims, then retry once
+          await persist();
+          return;
+        }
+      } catch (e2) { e = e2; }
+    }
+    const friendly = _isPermissionDenied(e)
+      ? 'สิทธิ์/เซสชันมีปัญหา — กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่ (Sign out → Sign in) แล้วลองอีกครั้ง'
+      : e.message;
+    showToast('❌ บันทึกไม่สำเร็จ: ' + friendly, 'error');
   } finally {
     btn.disabled = false; btn.textContent = '💾 บันทึก';
   }

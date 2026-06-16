@@ -34,6 +34,17 @@ assert('Room modal save button calls UI form handler', indexHtml.includes('oncli
 assert('UI does not shadow data-layer saveRoom', !ui.includes('async function saveRoom()'), 'index.html / room-modal.js must not define async function saveRoom');
 assert('UI form handler exists', ui.includes('async function saveRoomForm()'), 'saveRoomForm missing');
 assert('UI form handler calls data-layer namespace', ui.includes('window.RetailData.saveRoom(room)'), 'saveRoomForm should call window.RetailData.saveRoom');
+// 2026-06-16 — permission-denied on a unit create is almost always a stale/
+// expired ID token. saveRoomForm must force getIdToken(true) + retry once, then
+// fall back to an actionable Sign-out/in message instead of the raw Firestore
+// "Missing or insufficient permissions" string.
+assert('saveRoomForm self-heals a stale token on permission-denied (refresh + retry once)',
+  /function _isPermissionDenied/.test(roomModal)
+    && /_isPermissionDenied\(e\)[\s\S]{0,260}getIdToken\(true\)[\s\S]{0,80}persist\(\)/.test(roomModal),
+  'saveRoomForm must detect permission-denied, getIdToken(true), and retry persist() once');
+assert('saveRoomForm shows an actionable session message (not the raw Firestore error)',
+  /_isPermissionDenied\(e\)[\s\S]{0,160}Sign out/.test(roomModal),
+  'on a still-denied save, surface a Sign out -> Sign in guidance message');
 assert('index.html loads the room-modal script', /<script src="src\/ui\/room-modal\.js/.test(indexHtml), 'index.html must include <script src="src/ui/room-modal.js"> to wire the extracted handlers');
 assert('Data layer exposes stable RetailData namespace', dataLayer.includes('window.RetailData = Object.freeze'), 'RetailData namespace missing');
 assert('RetailData includes saveRoom alias', dataLayer.includes('saveRoom,') && dataLayer.includes('deleteRoom,'), 'RetailData should expose compatibility aliases');
@@ -52,7 +63,9 @@ assert('saveUnit rethrows rejected writes (no silent local fallback)',
 // The caller already turns a thrown write into a visible error + button reset
 // and does NOT navigate to a non-existent unit.
 assert('saveRoomForm surfaces save errors to the user',
-  /catch \(e\)\s*\{\s*showToast\(['"]❌ บันทึกไม่สำเร็จ/.test(ui),
+  // The catch may first try a token-refresh retry (2026-06-16), so allow the
+  // permission-denied self-heal block between `catch (e) {` and the toast.
+  /catch \(e\)\s*\{[\s\S]{0,600}showToast\(['"]❌ บันทึกไม่สำเร็จ/.test(ui),
   'saveRoomForm must show an error toast when saveRoom throws');
 
 // 2026-05-31 — public-link-user identity leftover fix.
