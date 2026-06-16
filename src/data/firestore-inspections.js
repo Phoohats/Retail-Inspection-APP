@@ -66,13 +66,21 @@ async function getInspectionHistory(unitId) {
         8000,
         'inspection history read'
       );
-      return snap.docs.map(d => _normalizeInspection({ id: d.id, ...d.data() }));
+      // Exclude duplicate drafts that were consolidated into a canonical one
+      // (supersededBy set). The create-failure window left some units with
+      // several round-1 drafts; a one-time merge tagged the extras supersededBy
+      // so getInspection() loads the complete canonical (with its planPin +
+      // photos) instead of a fragmented dupe, and the round pills don't repeat.
+      // 2026-06-16.
+      return snap.docs
+        .filter(d => !(d.data() && d.data().supersededBy))
+        .map(d => _normalizeInspection({ id: d.id, ...d.data() }));
     } catch (e) { console.warn('getInspectionHistory:', e.message); }
   }
 
   const all = _localGet(LOCAL_KEYS.INSPECTIONS) || {};
   const legacy = _localGet(LOCAL_KEYS.LEGACY_INSPECTIONS) || {};
-  const rows = Object.values(all).filter(i => i.unitId === unitId || i.roomId === unitId);
+  const rows = Object.values(all).filter(i => (i.unitId === unitId || i.roomId === unitId) && !i.supersededBy);
   if (!rows.length && legacy[unitId]) rows.push(_migrateLegacyInspection(legacy[unitId], unitId));
   return rows.map(_normalizeInspection).sort((a, b) => (b.round || 0) - (a.round || 0));
 }

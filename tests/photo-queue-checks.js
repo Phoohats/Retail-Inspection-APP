@@ -62,6 +62,16 @@ check('round-tabs-dedup-by-round',
   /const byRound = new Map\(\);/.test(inspect)
     && /Array\.from\(byRound\.values\(\)\)\.sort\(\(a, b\) => \(a\.round \|\| 0\) - \(b\.round \|\| 0\)\)/.test(inspect),
   'renderRoundTabs dedups round pills by round number (one pill per round, prefers the open inspection)');
+// 2026-06-16 — duplicate drafts (create-failure window) fragmented planPin+photos
+// across 6 docs. Prevention + cleanup: deterministic draft id (idempotent create)
+// + getInspectionHistory excludes consolidated (supersededBy) dupes.
+check('draft-id-deterministic',
+  /id: 'insp_' \+ UNIT_ID \+ '_r' \+ \(\(currentUnit\.currentRound \|\| 0\) \+ 1\)/.test(inspect),
+  'makeDraftInspection uses a deterministic per-(unit,round) id so reopen/retry reuses the draft instead of creating a duplicate');
+check('history-excludes-superseded',
+  /\.filter\(d => !\(d\.data\(\) && d\.data\(\)\.supersededBy\)\)/.test(firestore)
+    && /i\.roomId === unitId\) && !i\.supersededBy/.test(firestore),
+  'getInspectionHistory excludes consolidated duplicate drafts (supersededBy) in both cloud and local paths');
 // 2026-06-16 — P1: a storage/unauthorized upload failure is usually a stale ID
 // token; refresh the token and retry the upload once (mirrors add-room self-heal).
 check('photo-upload-token-self-heal',
