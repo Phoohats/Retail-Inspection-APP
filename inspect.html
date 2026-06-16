@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260616-queueheal">
-<link rel="stylesheet" href="assets/css/components.css?v=20260616-queueheal">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260616-queueheal">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260616-queueheal">
+<link rel="stylesheet" href="assets/css/base.css?v=20260616-toastquiet">
+<link rel="stylesheet" href="assets/css/components.css?v=20260616-toastquiet">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260616-toastquiet">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260616-toastquiet">
 <!-- qrcode + Firebase SDKs moved to the body script block (2026-06-12, perf):
      same synchronous order, but the parser paints the UI before blocking. -->
 <style>
@@ -730,25 +730,25 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
-<script src="src/config/firebase.js?v=20260616-queueheal"></script>
-<script src="src/data/firestore.js?v=20260616-queueheal"></script>
-<script src="src/data/firestore-units.js?v=20260616-queueheal"></script>
-<script src="src/data/firestore-defects.js?v=20260616-queueheal"></script>
-<script src="src/data/firestore-inspections.js?v=20260616-queueheal"></script>
-<script src="src/data/firestore-finals.js?v=20260616-queueheal"></script>
-<script src="src/data/round-lifecycle.js?v=20260616-queueheal"></script>
-<script src="src/data/defect-lifecycle.js?v=20260616-queueheal"></script>
-<script src="src/data/defect-instances.js?v=20260616-queueheal"></script>
-<script src="src/data/storage.js?v=20260616-queueheal"></script>
-<script src="src/data/checklist-template.js?v=20260616-queueheal"></script>
-<script src="src/print/pdfFonts.js?v=20260616-queueheal"></script>
-<script src="src/print/pdfImages.js?v=20260616-queueheal"></script>
-<script src="src/print/signatureAdapter.js?v=20260616-queueheal"></script>
-<script src="src/print/pdfDocDef.js?v=20260616-queueheal"></script>
-<script src="src/print/pdfReport.js?v=20260616-queueheal"></script>
-<script src="src/print/pdfShare.js?v=20260616-queueheal"></script>
-<script src="src/print/legacyBrowserPrint.js?v=20260616-queueheal"></script>
-<script src="src/export/inspectionExcel.js?v=20260616-queueheal"></script>
+<script src="src/config/firebase.js?v=20260616-toastquiet"></script>
+<script src="src/data/firestore.js?v=20260616-toastquiet"></script>
+<script src="src/data/firestore-units.js?v=20260616-toastquiet"></script>
+<script src="src/data/firestore-defects.js?v=20260616-toastquiet"></script>
+<script src="src/data/firestore-inspections.js?v=20260616-toastquiet"></script>
+<script src="src/data/firestore-finals.js?v=20260616-toastquiet"></script>
+<script src="src/data/round-lifecycle.js?v=20260616-toastquiet"></script>
+<script src="src/data/defect-lifecycle.js?v=20260616-toastquiet"></script>
+<script src="src/data/defect-instances.js?v=20260616-toastquiet"></script>
+<script src="src/data/storage.js?v=20260616-toastquiet"></script>
+<script src="src/data/checklist-template.js?v=20260616-toastquiet"></script>
+<script src="src/print/pdfFonts.js?v=20260616-toastquiet"></script>
+<script src="src/print/pdfImages.js?v=20260616-toastquiet"></script>
+<script src="src/print/signatureAdapter.js?v=20260616-toastquiet"></script>
+<script src="src/print/pdfDocDef.js?v=20260616-toastquiet"></script>
+<script src="src/print/pdfReport.js?v=20260616-toastquiet"></script>
+<script src="src/print/pdfShare.js?v=20260616-toastquiet"></script>
+<script src="src/print/legacyBrowserPrint.js?v=20260616-toastquiet"></script>
+<script src="src/export/inspectionExcel.js?v=20260616-toastquiet"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -2090,7 +2090,7 @@ async function handlePhoto(itemId, input) {
     // saveDraft cannot overwrite the freshly-added photos.
     _editRevision++;
     document.getElementById(`photos-${itemId}`).innerHTML = renderPhotoGrid(item);
-    await saveDraft();
+    await saveDraft({ silent: true });   // photo handler shows its own "Photo added"/"pending" toast below — no save toast
     if (pending > 0) {
       // Append the real Firebase Storage error code (if any) so a user with
       // DevTools — or a tech support reader of the toast — can self-diagnose
@@ -3123,7 +3123,7 @@ async function handleInstancePhoto(itemId, instId, input) {
   if (added) {
     _editRevision++;
     rerender();
-    await saveDraft();
+    await saveDraft({ silent: true });   // per-point photo handler toasts "Photo added"/"pending" below — no save toast
     if (pending > 0) { showToast(pending + ' photo(s) saved on this device - cloud upload pending', 'error'); syncPendingQueueAndRefresh(); }
     else { showToast(added > 1 ? (added + ' photos added') : 'Photo added', 'success'); }
     // Doc-size guard: photos are metadata-only, but warn if the inspection doc
@@ -3243,7 +3243,7 @@ async function removeItemPhoto(itemId, photoIndex) {
   // Bump edit revision + save so the deletion persists even if user
   // doesn't undo. The undo callback bumps again and re-saves.
   _editRevision++;
-  await saveDraft();
+  await saveDraft({ silent: true });   // showUndoToast('ลบรูปแล้ว') above is the feedback — no save toast
 }
 
 async function addCustomItem() {
@@ -3273,7 +3273,7 @@ async function addCustomItem() {
   buildCategoryTabs();
   updateProgress();
   _editRevision++;  // Fix 2 (revised): direct mutation path — guard bg cloud overwrite.
-  await saveDraft();
+  await saveDraft({ silent: true });   // success toast below is the feedback — no save toast
   showToast(`เพิ่มหัวข้อ Custom แล้ว (รวม ${inspection.items.filter(i => i.isCustom).length} รายการ)`, 'success');
 }
 
@@ -3287,7 +3287,7 @@ async function removeCustomItem(itemId) {
   buildCategoryTabs();
   updateProgress();
   _editRevision++;  // Fix 2 (revised): direct mutation path — guard bg cloud overwrite.
-  await saveDraft();
+  await saveDraft({ silent: true });   // success toast below is the feedback — no save toast
   showToast(`ลบหัวข้อ Custom แล้ว (เหลือ ${inspection.items.filter(i => i.isCustom).length} รายการ)`, 'success');
 }
 
@@ -4123,13 +4123,13 @@ function escapeHtml(value) {
   }[ch]));
 }
 </script>
-<script src="assets/js/anvinest-branding.js?v=20260616-queueheal"></script>
-<script src="assets/js/anvinest-auth.js?v=20260616-queueheal"></script>
-<script src="src/payments/promptpay.js?v=20260616-queueheal"></script>
-<script src="assets/js/anvinest-billing.js?v=20260616-queueheal"></script>
-<script src="assets/js/anvinest-tenant-switcher.js?v=20260616-queueheal"></script>
-<script src="assets/js/anvinest-nav.js?v=20260616-queueheal"></script>
-<script src="assets/js/anv-tour.js?v=20260616-queueheal"></script>
+<script src="assets/js/anvinest-branding.js?v=20260616-toastquiet"></script>
+<script src="assets/js/anvinest-auth.js?v=20260616-toastquiet"></script>
+<script src="src/payments/promptpay.js?v=20260616-toastquiet"></script>
+<script src="assets/js/anvinest-billing.js?v=20260616-toastquiet"></script>
+<script src="assets/js/anvinest-tenant-switcher.js?v=20260616-toastquiet"></script>
+<script src="assets/js/anvinest-nav.js?v=20260616-toastquiet"></script>
+<script src="assets/js/anv-tour.js?v=20260616-toastquiet"></script>
 <script>
   // Coach-mark guide (2026-06-09) — explains each main button. First-run auto-play;
   // the ❓ Help button replays it. Missing/hidden selectors are skipped by the engine.

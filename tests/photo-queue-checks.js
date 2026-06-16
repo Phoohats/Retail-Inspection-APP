@@ -51,6 +51,11 @@ check('autosave-is-silent',
     && /async function saveDraft\(opts = \{\}\)/.test(inspect)
     && /if \(!opts\.silent\) showToast\('💾 บันทึก/.test(inspect),
   'autoSaveDraft calls saveDraft({silent:true}) and saveDraft suppresses the per-tick save toast on autosave');
+check('photo-save-is-silent',
+  /await saveDraft\(\{ silent: true \}\);   \/\/ photo handler shows its own/.test(inspect)
+    && /await saveDraft\(\{ silent: true \}\);   \/\/ per-point photo handler/.test(inspect)
+    && /return saveDraft\(\);/.test(inspect),
+  'photo-add / custom-item mutations call saveDraft({silent:true}) — their own toast is the feedback — while the explicit Save button (return saveDraft()) stays loud');
 check('auth-blocked-graceful-state',
   /function _isAuthBlockedError/.test(inspect)
     && /function _markAuthBlocked/.test(inspect)
@@ -162,7 +167,7 @@ check('commit-no-native-confirm', !/openSignOff[\s\S]{0,500}confirm\(/.test(insp
 
 // Concurrency lock — autosave + manual save must not stack writes.
 check('operation-lock', inspect.includes('let operationLock') && inspect.includes('setOperationLock') && inspect.includes('clearOperationLock'), 'operationLock global + helpers exist');
-check('autosave-respects-lock', /setTimeout\(\(\)\s*=>\s*\{[\s\S]*?if\s*\(isLocked\(\)\)\s*return;[\s\S]*?saveDraft\(\)/.test(inspect), 'autoSaveDraft skips its tick while a manual op is in flight');
+check('autosave-respects-lock', /setTimeout\(\(\)\s*=>\s*\{[\s\S]{0,300}?if\s*\(isLocked\(\)\)\s*return;[\s\S]{0,200}?saveDraft\(\{ silent: true \}\)/.test(inspect), 'autoSaveDraft skips its tick while a manual op is in flight, then calls the silent autosave');
 check('savedraft-takes-lock', /async function saveDraft\(opts = \{\}\)[\s\S]{0,400}setOperationLock\('save'\)/.test(inspect), 'saveDraft acquires the operation lock');
 check('submit-takes-lock', inspect.includes("setOperationLock('submit')") && inspect.includes("setOperationLock('commit')"), 'submit + commit acquire distinct lock reasons');
 

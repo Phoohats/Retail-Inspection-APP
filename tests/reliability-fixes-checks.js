@@ -72,7 +72,7 @@ ok(
 
 ok(
   'handlePhoto bumps _editRevision before saveDraft',
-  /if\s*\(\s*added\s*\)\s*\{[\s\S]{0,600}?_editRevision\+\+[\s\S]{0,200}?await\s+saveDraft\s*\(\s*\)/.test(inspect),
+  /if\s*\(\s*added\s*\)\s*\{[\s\S]{0,600}?_editRevision\+\+[\s\S]{0,200}?await\s+saveDraft\s*\(/.test(inspect),
   'expected _editRevision++ in handlePhoto added-branch'
 );
 
