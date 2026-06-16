@@ -43,6 +43,24 @@ check('hydrate-rebuilds-dead-blob-preview',
   /_livePreviewIds\.has\(photo\.photoId\) && \(photo\.localUrl \|\| photo\.previewUrl\)\) return/.test(inspect)
     && /_livePreviewIds\.add\(photo\.photoId\)/.test(inspect),
   'hydratePendingPhotoPreviews only skips re-hydration for live in-session previews, not stale persisted blob URLs');
+// 2026-06-16 — P1 (nipatacompany): a NON-developer org admin could not create
+// inspections (permission-denied loop + photo 403 cascade) because the draft was
+// born org-less and _currentOrgId() returned '' on a cold open → creatingInOwnOrg()
+// denied ('' != callerOrg(); devs were masked by the isDeveloper() bypass).
+// Fix 1: stamp org from the already-loaded unit. Fix 2: force-refresh the priming
+// token. Fix 3: heal an empty org on queue replay so a poisoned draft drains.
+check('draft-stamps-unit-org',
+  /organizationId:\s*\(currentUnit && currentUnit\.organizationId\)\s*\|\|\s*''/.test(inspect),
+  'makeDraftInspection() stamps organizationId from the loaded currentUnit, removing the cold-open token-claim race');
+check('org-refresh-forces-token',
+  /getIdTokenResult\(true\)/.test(firestore) && /async function _refreshCurrentOrgId/.test(firestore),
+  '_refreshCurrentOrgId() force-refreshes the token (getIdTokenResult(true)) so the org claim is current on cold open');
+check('queue-heals-empty-org',
+  /if \(!out\.organizationId\)\s*\{[\s\S]{0,120}_currentOrgId\(\)/.test(firestore),
+  '_healQueuedCreatedBy re-stamps an EMPTY organizationId from the signed-in caller claim (never overwrites a real org)');
+check('draft-replay-routes-through-heal',
+  /const writeNow = Object\.assign\(\{\}, _healQueuedCreatedBy\(op\.data\)/.test(firestore),
+  'inspection_draft queue replay passes op.data through _healQueuedCreatedBy so a poisoned empty-org op gets re-stamped instead of looping');
 // 2026-06-16 — UX: a persistent auth/permission failure must NOT spam red
 // toasts + retry forever (felt like the app was broken). One calm, actionable
 // "session expired → re-login" state instead.

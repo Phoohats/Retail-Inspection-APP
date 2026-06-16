@@ -218,23 +218,33 @@ function _compactPendingQueue(queue) {
   return result;
 }
 
-// 2026-06-16 — Heal a legacy public-link-user createdBy on a QUEUED write before
-// replaying it. A queue op captured before the auth-first currentUid() fix
-// carries createdBy="public-link-user"; the replay path does a raw set(op.data)
-// (no _normalizeInspection), so without this the op would fail the create rule
-// (createdBy == auth.uid) and stay stuck forever — blocking every later op
-// (incl. the photo_retry that needs the inspection to exist). Only the sentinel
-// is rewritten; a real uid is left untouched.
+// 2026-06-16 — Heal a stale createdBy / organizationId on a QUEUED write before
+// replaying it. Two failure modes a queue op can carry:
+//   (1) createdBy="public-link-user" — captured before the auth-first
+//       currentUid() fix; fails the create rule (createdBy == auth.uid).
+//   (2) organizationId="" — captured on a cold open before the org claim
+//       hydrated; fails creatingInOwnOrg() for a NON-developer
+//       ('' != callerOrg()) → permission-denied loop, _markAuthBlocked, and
+//       the photo_retry that needs the inspection to exist never unblocks.
+// The replay path writes raw op.data (no _normalizeInspection), so without this
+// heal the op stays stuck forever. We ONLY rewrite the sentinel uid and ONLY
+// fill an EMPTY org from the signed-in caller's own claim — a real uid / real
+// org is left untouched, so this can never move a doc into another tenant.
 function _healQueuedCreatedBy(data) {
   if (!data || typeof data !== 'object') return data;
   var sentinel = (typeof PUBLIC_USER_ID !== 'undefined' && PUBLIC_USER_ID) || 'public-link-user';
-  if (data.createdBy === sentinel || data.createdBy === 'public-link-user') {
+  var out = data;
+  if (out.createdBy === sentinel || out.createdBy === 'public-link-user') {
     var uid = _currentUid();
     if (uid && uid !== sentinel && uid !== 'public-link-user') {
-      return Object.assign({}, data, { createdBy: uid });
+      out = Object.assign({}, out, { createdBy: uid });
     }
   }
-  return data;
+  if (!out.organizationId) {
+    var org = _currentOrgId();
+    if (org) out = Object.assign({}, out, { organizationId: org });
+  }
+  return out;
 }
 
 async function processPendingQueue() {
@@ -378,7 +388,10 @@ async function processPendingQueue() {
           }
         }
         if (shouldApply) {
-          const writeNow = Object.assign({}, op.data, {
+          // Heal a poisoned createdBy/empty-org before replay — the
+          // inspection_draft path writes raw op.data (no _normalizeInspection),
+          // so a queued empty-org create would otherwise loop forever. 2026-06-16.
+          const writeNow = Object.assign({}, _healQueuedCreatedBy(op.data), {
             // Fresh server-side timestamp at replay (not the stringified ISO
             // we had to serialise to localStorage).
             updatedAt: _serverOrIso(),
@@ -894,7 +907,12 @@ async function _refreshCurrentOrgId() {
       return devOverride;
     }
     if (auth && auth.currentUser && typeof auth.currentUser.getIdTokenResult === 'function') {
-      const res = await auth.currentUser.getIdTokenResult();
+      // force-refresh (true): on a cold WebView restore the cached token can
+      // briefly lack the organizationId custom claim; a non-forced read then
+      // returns no org → _currentOrgId() = '' → empty-org write denied. Forcing
+      // a fresh decode closes that cold-restore race for every writer that
+      // relies on the primed org (inspection + defect creates). 2026-06-16.
+      const res = await auth.currentUser.getIdTokenResult(true);
       const orgId = _canonicalOrgId(res && res.claims && res.claims.organizationId);
       if (orgId) {
         _cachedOrgId = orgId;
