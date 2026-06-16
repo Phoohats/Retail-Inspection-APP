@@ -15,7 +15,7 @@ function check(id, cond, passMsg, failMsg) {
 }
 
 // ─── B1/B2: saveDraft blob URL preservation ───────────────────────────────
-const sdIdx = src.indexOf('async function saveDraft()');
+const sdIdx = src.indexOf('async function saveDraft(opts = {})');
 const sdEnd  = src.indexOf('\nasync function submitCurrentInspection()', sdIdx);
 const sdBlock = src.slice(sdIdx, sdEnd);
 

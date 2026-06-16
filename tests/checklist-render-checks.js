@@ -40,7 +40,7 @@ check('unit-not-found shows recovery UI',
 
 // 4 — null guards so a failed load degrades gracefully (no uncaught throw)
 check('saveDraft null-guards inspection',
-  /async function saveDraft\(\)[\s\S]{0,220}if \(!inspection\)/.test(html),
+  /async function saveDraft\(opts = \{\}\)[\s\S]{0,260}if \(!inspection\)/.test(html),
   'saveDraft must early-return when inspection is null');
 check('renderChecklist null-guards inspection',
   /function renderChecklist\([\s\S]{0,220}!inspection \|\| !Array\.isArray\(inspection\.items\)/.test(html),

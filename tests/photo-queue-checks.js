@@ -43,6 +43,22 @@ check('hydrate-rebuilds-dead-blob-preview',
   /_livePreviewIds\.has\(photo\.photoId\) && \(photo\.localUrl \|\| photo\.previewUrl\)\) return/.test(inspect)
     && /_livePreviewIds\.add\(photo\.photoId\)/.test(inspect),
   'hydratePendingPhotoPreviews only skips re-hydration for live in-session previews, not stale persisted blob URLs');
+// 2026-06-16 — UX: a persistent auth/permission failure must NOT spam red
+// toasts + retry forever (felt like the app was broken). One calm, actionable
+// "session expired → re-login" state instead.
+check('autosave-is-silent',
+  /saveDraft\(\{ silent: true \}\)/.test(inspect)
+    && /async function saveDraft\(opts = \{\}\)/.test(inspect)
+    && /if \(!opts\.silent\) showToast\('💾 บันทึก/.test(inspect),
+  'autoSaveDraft calls saveDraft({silent:true}) and saveDraft suppresses the per-tick save toast on autosave');
+check('auth-blocked-graceful-state',
+  /function _isAuthBlockedError/.test(inspect)
+    && /function _markAuthBlocked/.test(inspect)
+    && /if \(_authBlocked \|\| _authBlockedNow\(\)\) \{ _markAuthBlocked\(\); updateQueueBadge\(\); return; \}/.test(inspect),
+  'updateStatusBar short-circuits to a single auth-blocked state (no sync-retry spam) on permission-denied');
+check('auth-blocked-actionable-relogin',
+  /function _reLogin/.test(inspect) && /เซสชันหมดอายุ/.test(inspect) && /signOut\(\)/.test(inspect),
+  'the auth-blocked banner is tappable and re-logs in (signOut → index)');
 
 check('queue-photo-retry-branch', firestore.includes("op.type === 'photo_retry'"), 'processPendingQueue handles photo_retry');
 check('queue-upload-photo', /const uploaded = await _queueWithTimeout\([\s\S]{0,200}uploadPhoto\(file, op\.inspectionId, op\.itemId/.test(firestore), 'photo_retry uploads the cached file to Storage (timeout-wrapped)');
@@ -65,7 +81,7 @@ check('localstorage-quota-cleanup-retry',
 // "save draft timed out".
 // 2026-05-17 Codex review: saveDraft is now LOCAL-FIRST (no waiting for
 // cloud) — checks reflect the new shape. Cloud sync runs in background.
-check('save-draft-local-first-helper', /async function saveDraft\(\)[\s\S]{0,2000}saveInspection\(inspection,\s*\{\s*localOnly:\s*true\s*\}\)/.test(inspect), 'saveDraft saves to localStorage first (no cloud wait)');
+check('save-draft-local-first-helper', /async function saveDraft\(opts = \{\}\)[\s\S]{0,2000}saveInspection\(inspection,\s*\{\s*localOnly:\s*true\s*\}\)/.test(inspect), 'saveDraft saves to localStorage first (no cloud wait)');
 check('save-draft-bg-sync-feedback', /บันทึกในเครื่อง — จะ sync เมื่อระบบพร้อม/.test(inspect), 'saveDraft shows clear background-sync status text');
 // 2026-05-18: submit/commit now pass {inspectionOverride: inspection} so
 // submitInspection performs the single authoritative cloud write — no more
@@ -127,7 +143,7 @@ check('commit-no-native-confirm', !/openSignOff[\s\S]{0,500}confirm\(/.test(insp
 // Concurrency lock — autosave + manual save must not stack writes.
 check('operation-lock', inspect.includes('let operationLock') && inspect.includes('setOperationLock') && inspect.includes('clearOperationLock'), 'operationLock global + helpers exist');
 check('autosave-respects-lock', /setTimeout\(\(\)\s*=>\s*\{[\s\S]*?if\s*\(isLocked\(\)\)\s*return;[\s\S]*?saveDraft\(\)/.test(inspect), 'autoSaveDraft skips its tick while a manual op is in flight');
-check('savedraft-takes-lock', /async function saveDraft\(\)[\s\S]{0,400}setOperationLock\('save'\)/.test(inspect), 'saveDraft acquires the operation lock');
+check('savedraft-takes-lock', /async function saveDraft\(opts = \{\}\)[\s\S]{0,400}setOperationLock\('save'\)/.test(inspect), 'saveDraft acquires the operation lock');
 check('submit-takes-lock', inspect.includes("setOperationLock('submit')") && inspect.includes("setOperationLock('commit')"), 'submit + commit acquire distinct lock reasons');
 
 // Sync re-entry guard — duplicate online-event sync removed.

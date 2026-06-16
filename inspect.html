@@ -1258,8 +1258,63 @@ function _disableActionsForInitFailure() {
   });
 }
 
+// 2026-06-16 (UX architecture) — distinguish a PERSISTENT auth/permission
+// failure (expired session / wrong claims) from a transient/offline one. A
+// permission-denied does NOT get better by retrying, so retrying + flashing red
+// toasts on every tick makes a fine-but-logged-out app feel broken. When we see
+// it, switch to ONE calm, actionable "session expired → re-login" state and stop
+// the retry/​toast spam. getFirebaseStatus().connected stays true (network is
+// fine), so this is a separate signal.
+let _authBlocked = false;
+function _isAuthBlockedError(e) {
+  if (!e) return false;
+  var code = String(e.code || '').toLowerCase();
+  var msg  = String(e.message || '').toLowerCase();
+  return code.indexOf('permission-denied') !== -1
+    || code.indexOf('unauthorized') !== -1
+    || msg.indexOf('insufficient permissions') !== -1
+    || msg.indexOf('missing or insufficient') !== -1
+    || msg.indexOf('does not have permission') !== -1;
+}
+// True when the most recent cloud write/upload failed for an auth reason.
+function _authBlockedNow() {
+  var s = (typeof window !== 'undefined' && window.__lastStorageError) || null;
+  var f = (typeof window !== 'undefined' && window.__lastFirestoreError) || null;
+  return _isAuthBlockedError(s) || _isAuthBlockedError(f);
+}
+function _renderAuthBlockedBar() {
+  var dot = document.getElementById('statusDot');
+  var txt = document.getElementById('statusText');
+  if (dot) dot.className = 'status-dot offline';
+  if (txt) {
+    txt.textContent = '⚠️ เซสชันหมดอายุ — แตะเพื่อเข้าสู่ระบบใหม่ (งานถูกบันทึกในเครื่องไว้แล้ว)';
+    txt.style.cursor = 'pointer';
+    txt.onclick = _reLogin;
+  }
+}
+function _reLogin() {
+  if (!confirm('ออกจากระบบแล้วเข้าใหม่เพื่อให้บันทึกขึ้นคลาวด์ได้?\nงานที่กรอกไว้ถูกเก็บในเครื่องแล้ว')) return;
+  try {
+    if (window.firebase && firebase.auth && firebase.auth().currentUser) {
+      firebase.auth().signOut().finally(function () { location.href = 'index.html'; });
+      return;
+    }
+  } catch (_) {}
+  location.href = 'index.html';
+}
+// Idempotent: show the calm session-expired state once (no per-tick re-spam).
+function _markAuthBlocked() {
+  if (_authBlocked) { _renderAuthBlockedBar(); return; }
+  _authBlocked = true;
+  _renderAuthBlockedBar();
+  showToast('เซสชัน/สิทธิ์หมดอายุ — บันทึกในเครื่องไว้แล้ว กรุณาเข้าสู่ระบบใหม่เพื่อ sync ขึ้นคลาวด์', 'error');
+}
+
 function updateStatusBar() {
   const { connected } = getFirebaseStatus();
+  // A persistent auth failure overrides the normal connected/offline display —
+  // retrying the queue here would just re-fail and re-spam, so stop and guide.
+  if (_authBlocked || _authBlockedNow()) { _markAuthBlocked(); updateQueueBadge(); return; }
   document.getElementById('statusDot').className = connected ? 'status-dot' : 'status-dot offline';
   document.getElementById('statusText').textContent = connected ? 'Firebase connected' : 'Local fallback mode';
   updateQueueBadge();
@@ -2042,8 +2097,14 @@ async function handlePhoto(itemId, input) {
       // the difference between rules / bucket / network failures.
       const lastErr = (typeof window !== 'undefined' && window.__lastStorageError) || null;
       const codeSuffix = lastErr && lastErr.code ? ` (${lastErr.code})` : '';
-      showToast(`${pending} photo(s) saved on this device - cloud upload pending${codeSuffix}`, 'error');
-      syncPendingQueueAndRefresh();
+      // An unauthorized upload is a session/permission problem, not a transient
+      // one — guide the user to re-login once instead of a red toast per photo.
+      if (_isAuthBlockedError(lastErr) || _authBlockedNow()) {
+        _markAuthBlocked();
+      } else {
+        showToast(`${pending} photo(s) saved on this device - cloud upload pending${codeSuffix}`, 'error');
+        syncPendingQueueAndRefresh();
+      }
     } else {
       showToast(added > 1 ? `${added} photos added` : 'Photo added', 'success');
     }
@@ -2234,7 +2295,7 @@ function autoSaveDraft() {
     // Skip the autosave tick if a manual op is mid-flight; saveDraft itself
     // also re-checks the lock so a stacked timer cannot win.
     if (isLocked()) return;
-    saveDraft();
+    saveDraft({ silent: true });   // autosave: update the inline label only, no toast spam
   }, 3000);
 }
 
@@ -2256,7 +2317,7 @@ function _reapplyLivePhotoMap(insp, liveMap) {
   });
 }
 
-async function saveDraft() {
+async function saveDraft(opts = {}) {
   // Cancel any pending autosave so two writes don't race.
   clearTimeout(saveTimer);
   if (!inspection) return null; // Unit not found — nothing to save (avoid null deref)
@@ -2285,7 +2346,7 @@ async function saveDraft() {
     _reapplyLivePhotoMap(inspection, _liveMap);
     await hydratePendingPhotoPreviews();
     document.getElementById('saveState').textContent = 'Saved locally — syncing…';
-    showToast('💾 บันทึกในเครื่องแล้ว — กำลัง sync', 'success');
+    if (!opts.silent) showToast('💾 บันทึกในเครื่องแล้ว — กำลัง sync', 'success');
     btn.innerHTML = '💾<span class="btn-lbl"> Draft</span>';
     clearOperationLock();
     updateStickyPrimary();
@@ -2317,6 +2378,9 @@ async function saveDraft() {
       }
     }).catch(function(e) {
       console.warn('saveDraft background cloud sync deferred:', e && e.message);
+      // Persistent auth failure → calm, one-time "session expired" state instead
+      // of leaving the user to wonder why "syncing…" never resolves.
+      if (_isAuthBlockedError(e) || _authBlockedNow()) { _markAuthBlocked(); return; }
       document.getElementById('saveState').textContent = 'บันทึกในเครื่อง — จะ sync เมื่อระบบพร้อม';
     });
   } catch (e) {
