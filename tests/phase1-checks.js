@@ -120,7 +120,7 @@ assert('data layer exposes compatibility aliases', dataLayer.includes('const get
 
 const storageLayer = read('src/data/storage.js');
 assert('storage helper treats storagePath as source of truth', storageLayer.includes('Source of truth: storagePath'), 'storagePath source comment missing');
-assert('storage helper includes projectId/unitId path', storageLayer.includes('inspections/${projectId}/${unitId}/${inspectionId}'), 'project/unit upload path missing');
+assert('storage helper includes org/project/unit path', storageLayer.includes('inspections/${orgId}/${projectId}/${unitId}/${inspectionId}'), 'orgId-in-path upload path missing (2026-06-16: orgId prefix added so the storage rule gates on the path segment, not a non-dev-failing firestore.get)');
 assert('storage helper supports signature upload', storageLayer.includes('uploadSignature'), 'uploadSignature missing');
 
 if (failures.length) {

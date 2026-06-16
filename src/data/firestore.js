@@ -297,6 +297,9 @@ async function processPendingQueue() {
         const uploaded = await _queueWithTimeout(
           uploadPhoto(file, op.inspectionId, op.itemId, {
             photoId: op.photoId,
+            // orgId-in-path replay (2026-06-16): use the org stamped on the op at
+            // enqueue; uploadPhoto falls back to _currentOrgId() if absent.
+            orgId: op.orgId || (typeof _currentOrgId === 'function' ? (_currentOrgId() || '') : ''),
             projectId: op.projectId,
             unitId: op.unitId,
             photoType: op.photoType

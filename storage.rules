@@ -122,7 +122,33 @@ service firebase.storage {
       );
     }
 
-    // ─────────────────── inspection evidence photos ───────────────────
+    // ─────────────────── inspection evidence photos (orgId-in-path) ───────
+    // 2026-06-16 — NEW 6-segment path: inspections/{orgId}/{projectId}/{unitId}/
+    // {inspectionId}/{itemId}/{fileName}. The legacy 5-segment block below gated
+    // org via inspectionInCallerOrg() → firestore.get(inspection), which DENIES
+    // for EVERY non-developer caller in this project (developers were masked by
+    // the isDeveloper() short-circuit, so the firestore.get never ran on a
+    // non-bypass path until the first genuine non-dev tenant). That blocked all
+    // non-dev photo uploads. This block mirrors plans/reports/exports: tenant
+    // isolation = orgId path segment == caller's org claim, NO firestore.get.
+    // SEGMENT-COUNT CONTRACT: this block is 6 path segments, the legacy block
+    // below is 5 — they are disjoint and never both match one object. Do NOT
+    // change either block's segment count.
+    match /inspections/{orgId}/{projectId}/{unitId}/{inspectionId}/{itemId}/{fileName} {
+      allow read:   if isDeveloper() || (isAuthed() && canonicalOrg(orgId) == callerOrg());
+      allow write:  if canWriteEvidence()
+                     && (isDeveloper() || canonicalOrg(orgId) == callerOrg())
+                     && validImage(5 * 1024 * 1024);
+      allow delete: if false;
+    }
+
+    // ─────────────────── inspection evidence photos (LEGACY 5-seg) ─────────
+    // Back-compat for the ~92 photos uploaded before 2026-06-16 (all by
+    // developers / public-link era). Reads of those go through the stored
+    // tokenized downloadUrl (bypasses rules), so this block is rarely hit; kept
+    // so nothing regresses. Still uses firestore.get (denies non-devs) — fine,
+    // because no non-dev ever has a legacy-path object. Remove only after a
+    // backfill migration of old objects to the orgId path. SEGMENT-COUNT: 5.
     match /inspections/{projectId}/{unitId}/{inspectionId}/{itemId}/{fileName} {
       allow read:   if inspectionInCallerOrg(inspectionId);
       allow write:  if canWriteEvidence()

@@ -14,6 +14,7 @@ const _fs = ['firestore.js','firestore-units.js','firestore-defects.js','firesto
   .join('\n\n/* === module boundary === */\n\n');
 const firestore = _fs;
 const storage = fs.readFileSync(path.join(__dirname, '..', 'src', 'data', 'storage.js'), 'utf8');
+const storageRules = fs.readFileSync(path.join(__dirname, '..', 'storage.rules'), 'utf8');
 
 const results = [];
 function check(id, condition, message) {
@@ -29,6 +30,32 @@ check('handle-stable-photo-id', inspect.includes('photoId: localPhoto.photoId'),
 check('queue-has-photo-id', inspect.includes('photoId: photo.photoId') && inspect.includes("type: 'photo_retry'"), 'photo_retry queue entries include the photoId');
 check('hydrate-pending-previews', inspect.includes('async function hydratePendingPhotoPreviews()') && inspect.includes('getPendingPhotoObjectUrl(photo.photoId)'), 'inspect.html hydrates pending previews from IndexedDB');
 check('render-pending-no-broken-img', inspect.includes('Upload pending<br>Retake if needed'), 'renderPhotoGrid shows a pending placeholder instead of an empty broken image');
+// 2026-06-16 — P1 (nipatacompany, bug #2): non-dev photo upload was denied because
+// the storage photo rule gated org via inspectionInCallerOrg() → firestore.get(),
+// which DENIES for non-developers in this project (devs masked by isDeveloper()
+// short-circuit). Fix = orgId-in-path (mirror plans/reports/exports, no firestore.get).
+check('storage-photo-orgid-path',
+  storage.includes('inspections/${orgId}/${projectId}/${unitId}/${inspectionId}/${safeItemId}/${photoId}'),
+  'uploadPhoto builds an orgId-prefixed storage path (no firestore.get needed in the rule)');
+check('storage-photo-no-org-guard',
+  /errorCode: 'storage\/no-org'/.test(storage) && /const orgId = context\.orgId/.test(storage),
+  'uploadPhoto resolves orgId and fails fast (storage/no-org) before resize when org is missing');
+check('handle-photo-passes-org',
+  /orgId: inspection\.organizationId \|\|/.test(inspect),
+  'handlePhoto / per-instance upload pass the inspection org into uploadPhoto context');
+check('queue-photo-retry-has-org',
+  /type: 'photo_retry'[\s\S]{0,300}orgId: inspection\.organizationId/.test(inspect),
+  'queuePhotoRetry stamps orgId on the op so the deferred replay lands on the org path');
+check('retry-replay-passes-org',
+  /orgId: op\.orgId \|\|/.test(firestore),
+  'processPendingQueue photo_retry replay passes orgId (op.orgId) to uploadPhoto');
+check('storage-rules-orgid-photo-block',
+  /match \/inspections\/\{orgId\}\/\{projectId\}\/\{unitId\}\/\{inspectionId\}\/\{itemId\}\/\{fileName\}/.test(storageRules)
+    && /match \/inspections\/\{projectId\}\/\{unitId\}\/\{inspectionId\}\/\{itemId\}\/\{fileName\}/.test(storageRules),
+  'storage.rules has the NEW orgId-in-path inspection photo block AND keeps the legacy 5-segment block for back-compat');
+check('storage-rules-orgid-photo-no-firestore-get',
+  !/match \/inspections\/\{orgId\}[\s\S]{0,400}firestore\.get/.test(storageRules),
+  'the new orgId-in-path inspection photo block does NOT use firestore.get (the non-dev denial cause)');
 // 2026-06-16 — P1: a storage/unauthorized upload failure is usually a stale ID
 // token; refresh the token and retry the upload once (mirrors add-room self-heal).
 check('photo-upload-token-self-heal',

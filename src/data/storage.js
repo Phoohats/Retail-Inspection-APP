@@ -23,14 +23,36 @@ const PHOTO_BLOB_DB = 'retail_inspection_photo_blobs_v1';
 const PHOTO_BLOB_STORE = 'photoBlobs';
 
 async function uploadPhoto(file, inspectionId, itemId, context = {}) {
-  const resized = await _resizeImage(file, MAX_PHOTO_WIDTH, JPEG_QUALITY);
   const photoId = context.photoId || _uid('photo');
   const projectId = context.projectId || 'default-project';
   const unitId = context.unitId || context.roomId || 'unknown-unit';
   const safeItemId = itemId || 'general';
   const photoType = context.photoType || (safeItemId === 'general' ? 'general' : 'inspection');
+  // 2026-06-16 — orgId-in-path (mirror plans/reports/exports). The legacy
+  // inspections/{projectId}/... rule gated org via firestore.get(inspection),
+  // which DENIES for every NON-developer caller in this project (developers were
+  // masked by the isDeveloper() short-circuit, so it had never run on a non-bypass
+  // path) → genuine non-dev tenants could never upload an evidence photo. Moving
+  // orgId into the path lets the rule gate on canonicalOrg(orgId)==callerOrg()
+  // with NO firestore.get. orgId source: the caller passes the inspection's
+  // stamped org; fall back to the synchronous claim.
+  const orgId = context.orgId || (typeof _currentOrgId === 'function' ? (_currentOrgId() || '') : '');
+  // Fail fast on a missing org (mirror uploadPlanImage's plan/no-org guard) so a
+  // cold-open empty org degrades to a queued retry with a clear code, not an
+  // opaque unauthorized after a wasted resize.
+  if (!orgId) {
+    if (typeof window !== 'undefined') {
+      window.__lastStorageError = { code: 'storage/no-org', message: 'organizationId missing at photo upload', at: new Date().toISOString() };
+    }
+    return _photoPayload({
+      photoId, photoType, storagePath: '', downloadUrl: '',
+      name: file.name, sizeBytes: (file && file.size) || 0,
+      local: true, uploadFailed: true, errorCode: 'storage/no-org'
+    });
+  }
+  const resized = await _resizeImage(file, MAX_PHOTO_WIDTH, JPEG_QUALITY);
   const ext = _extensionFromType(resized.blob.type) || 'jpg';
-  const storagePath = `inspections/${projectId}/${unitId}/${inspectionId}/${safeItemId}/${photoId}.${ext}`;
+  const storagePath = `inspections/${orgId}/${projectId}/${unitId}/${inspectionId}/${safeItemId}/${photoId}.${ext}`;
 
   if (USE_FIREBASE && storage) {
     try {
@@ -40,6 +62,7 @@ async function uploadPhoto(file, inspectionId, itemId, context = {}) {
         customMetadata: {
           photoId,
           photoType,
+          orgId,
           projectId,
           unitId,
           inspectionId,

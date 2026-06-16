@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260616-orgdiag">
-<link rel="stylesheet" href="assets/css/components.css?v=20260616-orgdiag">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260616-orgdiag">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260616-orgdiag">
+<link rel="stylesheet" href="assets/css/base.css?v=20260616-orgpath">
+<link rel="stylesheet" href="assets/css/components.css?v=20260616-orgpath">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260616-orgpath">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260616-orgpath">
 <!-- qrcode + Firebase SDKs moved to the body script block (2026-06-12, perf):
      same synchronous order, but the parser paints the UI before blocking. -->
 <style>
@@ -730,25 +730,25 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
-<script src="src/config/firebase.js?v=20260616-orgdiag"></script>
-<script src="src/data/firestore.js?v=20260616-orgdiag"></script>
-<script src="src/data/firestore-units.js?v=20260616-orgdiag"></script>
-<script src="src/data/firestore-defects.js?v=20260616-orgdiag"></script>
-<script src="src/data/firestore-inspections.js?v=20260616-orgdiag"></script>
-<script src="src/data/firestore-finals.js?v=20260616-orgdiag"></script>
-<script src="src/data/round-lifecycle.js?v=20260616-orgdiag"></script>
-<script src="src/data/defect-lifecycle.js?v=20260616-orgdiag"></script>
-<script src="src/data/defect-instances.js?v=20260616-orgdiag"></script>
-<script src="src/data/storage.js?v=20260616-orgdiag"></script>
-<script src="src/data/checklist-template.js?v=20260616-orgdiag"></script>
-<script src="src/print/pdfFonts.js?v=20260616-orgdiag"></script>
-<script src="src/print/pdfImages.js?v=20260616-orgdiag"></script>
-<script src="src/print/signatureAdapter.js?v=20260616-orgdiag"></script>
-<script src="src/print/pdfDocDef.js?v=20260616-orgdiag"></script>
-<script src="src/print/pdfReport.js?v=20260616-orgdiag"></script>
-<script src="src/print/pdfShare.js?v=20260616-orgdiag"></script>
-<script src="src/print/legacyBrowserPrint.js?v=20260616-orgdiag"></script>
-<script src="src/export/inspectionExcel.js?v=20260616-orgdiag"></script>
+<script src="src/config/firebase.js?v=20260616-orgpath"></script>
+<script src="src/data/firestore.js?v=20260616-orgpath"></script>
+<script src="src/data/firestore-units.js?v=20260616-orgpath"></script>
+<script src="src/data/firestore-defects.js?v=20260616-orgpath"></script>
+<script src="src/data/firestore-inspections.js?v=20260616-orgpath"></script>
+<script src="src/data/firestore-finals.js?v=20260616-orgpath"></script>
+<script src="src/data/round-lifecycle.js?v=20260616-orgpath"></script>
+<script src="src/data/defect-lifecycle.js?v=20260616-orgpath"></script>
+<script src="src/data/defect-instances.js?v=20260616-orgpath"></script>
+<script src="src/data/storage.js?v=20260616-orgpath"></script>
+<script src="src/data/checklist-template.js?v=20260616-orgpath"></script>
+<script src="src/print/pdfFonts.js?v=20260616-orgpath"></script>
+<script src="src/print/pdfImages.js?v=20260616-orgpath"></script>
+<script src="src/print/signatureAdapter.js?v=20260616-orgpath"></script>
+<script src="src/print/pdfDocDef.js?v=20260616-orgpath"></script>
+<script src="src/print/pdfReport.js?v=20260616-orgpath"></script>
+<script src="src/print/pdfShare.js?v=20260616-orgpath"></script>
+<script src="src/print/legacyBrowserPrint.js?v=20260616-orgpath"></script>
+<script src="src/export/inspectionExcel.js?v=20260616-orgpath"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -1985,6 +1985,9 @@ function queuePhotoRetry(photo, itemId, file, photoType, instId) {
   enqueuePendingWrite({
     type: 'photo_retry',
     inspectionId: inspection.id,
+    // Stamp org at enqueue so the deferred replay writes to the orgId path
+    // deterministically, even if the live claim is empty at replay time. 2026-06-16.
+    orgId: inspection.organizationId || (typeof _currentOrgId === 'function' ? (_currentOrgId() || '') : ''),
     unitId: UNIT_ID,
     projectId: inspection.projectId,
     itemId,
@@ -2037,6 +2040,10 @@ async function handlePhoto(itemId, input) {
       // routinely times out before the SDK returns getDownloadURL().
       const photo = await _uploadPhotoWithTokenRetry(file, inspection.id, itemId, {
         photoId: localPhoto.photoId,
+        // orgId-in-path (2026-06-16): the storage photo rule now gates on the
+        // orgId path segment (no firestore.get, which denied non-devs). Pass the
+        // inspection's stamped org; _currentOrgId() fallback for safety.
+        orgId: inspection.organizationId || (typeof _currentOrgId === 'function' ? (_currentOrgId() || '') : ''),
         projectId: inspection.projectId,
         unitId: UNIT_ID,
         photoType
@@ -3107,7 +3114,7 @@ async function handleInstancePhoto(itemId, instId, input) {
       if (typeof cachePendingPhotoBlob === 'function') {
         await cachePendingPhotoBlob(localPhoto.photoId, file, { inspectionId: inspection.id, unitId: UNIT_ID, projectId: inspection.projectId, itemId: itemId, photoType: photoType });
       }
-      const photo = await _uploadPhotoWithTokenRetry(file, inspection.id, itemId, { photoId: localPhoto.photoId, projectId: inspection.projectId, unitId: UNIT_ID, photoType: photoType });
+      const photo = await _uploadPhotoWithTokenRetry(file, inspection.id, itemId, { photoId: localPhoto.photoId, orgId: inspection.organizationId || (typeof _currentOrgId === 'function' ? (_currentOrgId() || '') : ''), projectId: inspection.projectId, unitId: UNIT_ID, photoType: photoType });
       if (photo.uploadFailed) {
         Object.assign(localPhoto, photo, { downloadUrl: localPhoto.localUrl || localPhoto.downloadUrl || '', url: localPhoto.localUrl || localPhoto.downloadUrl || '', dataUrl: '', localUrl: localPhoto.localUrl || localPhoto.downloadUrl || '', previewOnly: true, uploadFailed: true, pendingUpload: true });
         queuePhotoRetry(localPhoto, itemId, file, photoType, instId);
@@ -4131,13 +4138,13 @@ function escapeHtml(value) {
   }[ch]));
 }
 </script>
-<script src="assets/js/anvinest-branding.js?v=20260616-orgdiag"></script>
-<script src="assets/js/anvinest-auth.js?v=20260616-orgdiag"></script>
-<script src="src/payments/promptpay.js?v=20260616-orgdiag"></script>
-<script src="assets/js/anvinest-billing.js?v=20260616-orgdiag"></script>
-<script src="assets/js/anvinest-tenant-switcher.js?v=20260616-orgdiag"></script>
-<script src="assets/js/anvinest-nav.js?v=20260616-orgdiag"></script>
-<script src="assets/js/anv-tour.js?v=20260616-orgdiag"></script>
+<script src="assets/js/anvinest-branding.js?v=20260616-orgpath"></script>
+<script src="assets/js/anvinest-auth.js?v=20260616-orgpath"></script>
+<script src="src/payments/promptpay.js?v=20260616-orgpath"></script>
+<script src="assets/js/anvinest-billing.js?v=20260616-orgpath"></script>
+<script src="assets/js/anvinest-tenant-switcher.js?v=20260616-orgpath"></script>
+<script src="assets/js/anvinest-nav.js?v=20260616-orgpath"></script>
+<script src="assets/js/anv-tour.js?v=20260616-orgpath"></script>
 <script>
   // Coach-mark guide (2026-06-09) — explains each main button. First-run auto-play;
   // the ❓ Help button replays it. Missing/hidden selectors are skipped by the engine.
