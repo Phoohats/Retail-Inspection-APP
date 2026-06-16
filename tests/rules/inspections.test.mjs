@@ -3,7 +3,7 @@
 
 import { test, before, after, beforeEach } from 'node:test';
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, runTransaction } from 'firebase/firestore';
 import { asUser, asGuest, seed, clearAll, cleanupEnv, claims } from './_harness.mjs';
 
 // A valid draft inspection payload — every test that does `create` starts
@@ -52,6 +52,35 @@ test('member can read inspection in own org', async () => {
 test('member cannot read inspection in OTHER org', async () => {
   const db = await asUser('alice', claims.inspectorA);
   await assertFails(getDoc(doc(db, 'inspections/insp_orgB')));
+});
+
+// ─── regression: non-existent-doc read + draft-create via transaction ─────
+// 2026-06-16 (nipatacompany): the `get` rule was not null-safe. For a
+// NON-developer token, reading a missing doc evaluated sameOrg(null) → CEL
+// error → permission-denied (a developer was masked because sameOrg short-
+// circuits on isDeveloper() before touching resource.data). This denied
+// (a) reads of not-yet-synced inspections and (b) the draft-save
+// runTransaction's txn.get() of a brand-new doc → the whole create
+// transaction failed → a non-dev org admin could never create an inspection.
+test('non-dev can READ a non-existent inspection (returns null, not permission-denied)', async () => {
+  const db = await asUser('alice', claims.inspectorA);
+  await assertSucceeds(getDoc(doc(db, 'inspections/does_not_exist_nipata')));
+});
+
+test('non-dev can create a draft via a get-then-set transaction on a NEW doc', async () => {
+  const db = await asUser('alice', claims.inspectorA);
+  await assertSucceeds(runTransaction(db, async (txn) => {
+    const ref = doc(db, 'inspections/txn_new_nipata');
+    await txn.get(ref);                                 // pre-read of a non-existent doc (the bug)
+    txn.set(ref, draft('alice', 'orgA'), { merge: true });
+  }));
+});
+
+// Isolation guard — the null-safe fix must NOT let a non-dev read another
+// org's EXISTING inspection (resource is non-null there → sameOrg still gates).
+test('non-dev still cannot read an EXISTING other-org inspection (fix kept isolation)', async () => {
+  const db = await asUser('mallory', claims.inspectorB);
+  await assertFails(getDoc(doc(db, 'inspections/insp_orgA')));
 });
 
 // ─── create ─────────────────────────────────────────────────────────────

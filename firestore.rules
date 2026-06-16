@@ -180,7 +180,18 @@ service cloud.firestore {
 
     // ──────────────────────────── inspections ────────────────────────
     match /inspections/{inspectionId} {
-      allow get:    if (isAuthed() && sameOrg(resource.data)) || canPublicReadInspection(resource.data);
+      // `resource == null` (non-existent doc) MUST be allowed: the draft-save
+      // path wraps its write in a runTransaction that does txn.get(docRef)
+      // FIRST, and getInspectionById reads a not-yet-synced doc. Without this
+      // guard, a NON-developer's read of a missing doc evaluates
+      // sameOrg(null.organizationId) → CEL error → permission-denied. A
+      // developer was masked because sameOrg short-circuits on isDeveloper()
+      // before touching resource.data — so the draft-create txn.get was denied
+      // and non-dev org users (nipatacompany, 2026-06-16) could never create an
+      // inspection. Reading a missing doc returns null (no data to protect), so
+      // allowing it is safe; existing docs still require same-org, and the write
+      // stays gated by create/update below.
+      allow get:    if resource == null || (isAuthed() && sameOrg(resource.data)) || canPublicReadInspection(resource.data);
       allow list:   if isAuthed() && sameOrg(resource.data);
       allow create: if isInspector() && creatingInOwnOrg()
                                      && request.resource.data.keys().hasAll([
