@@ -46,5 +46,31 @@ check('renderChecklist null-guards inspection',
   /function renderChecklist\([\s\S]{0,220}!inspection \|\| !Array\.isArray\(inspection\.items\)/.test(html),
   'renderChecklist must guard a null/itemless inspection');
 
+// 5 — checklist template (2026-06-17): enriched from the Anvinest After-Handover
+// form (exterior §A, balcony, stairs) + retail storefront. Validate the template
+// LOADS, has the new categories, and has NO duplicate item ids (a dupe id would
+// corrupt per-item results/photos/pins which are keyed by id).
+(function () {
+  const vm = require('vm');
+  const tplSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'data', 'checklist-template.js'), 'utf8');
+  const ctx = {};
+  vm.createContext(ctx);
+  vm.runInContext(tplSrc + '\n;this.__T = CHECKLIST_TEMPLATE; this.__init = initItemsFromTemplate;', ctx);
+  const T = ctx.__T, items = ctx.__init();
+  const ids = items.map(i => i.id);
+  const dupes = ids.filter((id, i) => ids.indexOf(id) !== i);
+  const catIds = T.map(c => c.id);
+  check('checklist template loads + no duplicate item ids', dupes.length === 0,
+    'duplicate item ids would corrupt id-keyed results/photos/pins: ' + dupes.join(','));
+  check('checklist template has new categories (exterior/storefront/balcony/stairs)',
+    ['exterior', 'storefront', 'balcony', 'stairs'].every(c => catIds.includes(c)),
+    'expected the Anvinest-form + retail categories');
+  check('checklist template keeps existing item ids (s01-s04,e07,x06)',
+    ['s01', 's02', 's03', 's04', 'e07', 'x06'].every(id => ids.includes(id)),
+    'existing ids must not change — pins/defects/round-carry key on them');
+  check('checklist template every item has id+name+category',
+    items.every(i => i.id && i.name && i.category), 'malformed item');
+})();
+
 console.log('\n' + (fails ? ('checklist-render: ' + fails + ' FAILED') : 'checklist-render: all checks passed'));
 process.exit(fails ? 1 : 0);
