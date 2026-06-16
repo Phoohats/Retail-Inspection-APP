@@ -168,6 +168,26 @@ function _queueWithTimeout(promise, ms, label) {
   ]);
 }
 
+// Classify a Firestore rejection as a permission-denied / insufficient-
+// permissions failure. On this app a permission-denied during a cloud write
+// is almost always a STALE Firebase ID token: the rules gate on the token's
+// uid/organizationId claim (createdBy == request.auth.uid, creatingInOwnOrg()),
+// not on client state, so a token cached from before a claims change (or just
+// gone stale on a cold WebView restore) fails the rule even though the account
+// is fine server-side. Callers use this to decide whether to force-refresh the
+// token and retry once. Mirrors _isPermissionDenied in src/ui/room-modal.js —
+// kept as a separate definition here because room-modal.js only loads on
+// index.html, while saveInspection/createDefectFromItem run on inspect.html.
+// 2026-06-16.
+function _isPermissionDeniedError(e) {
+  if (!e) return false;
+  const code = String(e.code || '').toLowerCase();
+  const msg  = String(e.message || '').toLowerCase();
+  return code.indexOf('permission-denied') !== -1
+    || msg.indexOf('insufficient permissions') !== -1
+    || msg.indexOf('missing or insufficient') !== -1;
+}
+
 function enqueuePendingWrite(operation) {
   let queue = _localGet(QUEUE_KEY) || [];
   queue.push({ ...operation, enqueuedAt: _now(), retries: 0 });

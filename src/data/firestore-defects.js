@@ -94,6 +94,22 @@ async function createDefectFromItem(inspection, item, opts = {}) {
         'defect write'
       );
     } catch (e) {
+      // Self-heal: a permission-denied on a defect create is almost always a
+      // STALE ID token (the Phase 2.5 creatingInOwnOrg() rule gates on the
+      // organizationId claim). Force a fresh claim and retry the write ONCE
+      // before throwing — mirrors saveRoomForm() / saveInspection() self-heal.
+      // 2026-06-16.
+      if (_isPermissionDeniedError(e) && auth && auth.currentUser && auth.currentUser.getIdToken) {
+        try {
+          await auth.currentUser.getIdToken(true);
+          await _queueWithTimeout(
+            db.collection(COLLECTIONS.DEFECTS).doc(id).set(writeData, { merge: true }),
+            timeoutMs,
+            'defect write retry'
+          );
+          return data;
+        } catch (e2) { e = e2; }
+      }
       if (typeof window !== 'undefined') {
         window.__lastFirestoreError = {
           code: e && e.code ? String(e.code) : 'firestore/unknown',

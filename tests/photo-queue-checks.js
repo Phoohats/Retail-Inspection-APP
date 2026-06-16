@@ -61,6 +61,15 @@ check('queue-heals-empty-org',
 check('draft-replay-routes-through-heal',
   /const writeNow = Object\.assign\(\{\}, _healQueuedCreatedBy\(op\.data\)/.test(firestore),
   'inspection_draft queue replay passes op.data through _healQueuedCreatedBy so a poisoned empty-org op gets re-stamped instead of looping');
+// 2026-06-16 — TEMP diagnostic (nipatacompany still-blocked investigation): on a
+// permission-denied that survives the force-refresh retry, saveInspection logs the
+// outgoing payload identity vs the live token claims so the failing field is
+// unambiguous. Asserted so it is tracked and intentionally REMOVED after diagnosis.
+check('create-denied-diagnostic-present',
+  /window\.__lastCreateDiag/.test(firestore)
+    && /\[PiChang\]\[saveInspection\]\[DENIED-DIAG\]/.test(firestore)
+    && /getIdTokenResult\(true\)\)\.claims/.test(firestore),
+  'TEMP: saveInspection captures outgoing payload + live token claims on permission-denied (remove after diagnosing)');
 // 2026-06-16 — UX: a persistent auth/permission failure must NOT spam red
 // toasts + retry forever (felt like the app was broken). One calm, actionable
 // "session expired → re-login" state instead.
@@ -102,6 +111,23 @@ check('queue-replay-heals-public-sentinel-createdBy',
   /function _healQueuedCreatedBy/.test(firestore)
     && /_healQueuedCreatedBy\(op\.data\)/.test(firestore),
   'processPendingQueue heals a legacy public-link-user createdBy before replaying a queued set/update');
+// 2026-06-16 — Symmetric one-shot self-heal: a permission-denied during a cloud
+// CREATE is almost always a stale ID token (rules gate on uid/org claims, not
+// client state). saveInspection() + createDefectFromItem() must mirror
+// saveRoomForm()'s pattern — force-refresh the token and retry the write ONCE
+// before any offline fallback. Asymmetry here was a key reason a cold-open
+// create looped forever for a non-dev org user (PT Brain: developer-bypass
+// masked an empty-org payload; fixed commit b065a47).
+check('permission-denied-helper',
+  /function _isPermissionDeniedError\(e\)/.test(firestore)
+    && /indexOf\('permission-denied'\)/.test(firestore),
+  '_isPermissionDeniedError() classifies a Firestore permission-denied / insufficient-permissions rejection so writers can refresh the token and retry');
+check('saveInspection-permission-denied-self-heal',
+  /try \{\s*return await attemptCloudWrite\(\);\s*\} catch \(e\) \{[\s\S]{0,800}_isPermissionDeniedError\(e\)[\s\S]{0,260}getIdToken\(true\)[\s\S]{0,120}return await attemptCloudWrite\(\)/.test(firestore),
+  'saveInspection force-refreshes the ID token and retries the cloud write ONCE on permission-denied before falling back to the offline queue (mirrors saveRoomForm self-heal)');
+check('createDefect-permission-denied-self-heal',
+  /_isPermissionDeniedError\(e\) && auth && auth\.currentUser[\s\S]{0,120}getIdToken\(true\)[\s\S]{0,300}'defect write retry'/.test(firestore),
+  'createDefectFromItem force-refreshes the ID token and retries the defect write ONCE on permission-denied before throwing');
 
 check('queue-photo-retry-branch', firestore.includes("op.type === 'photo_retry'"), 'processPendingQueue handles photo_retry');
 check('queue-upload-photo', /const uploaded = await _queueWithTimeout\([\s\S]{0,200}uploadPhoto\(file, op\.inspectionId, op\.itemId/.test(firestore), 'photo_retry uploads the cached file to Storage (timeout-wrapped)');
@@ -431,8 +457,12 @@ check('updateUnitStatus-strict-default-30s',
 check('createDefectFromItem-opts-timeoutMs',
   /createDefectFromItem\([\s\S]{0,200}opts\s*=\s*\{\}\)[\s\S]{0,2000}timeoutMs\s*=\s*Number\(opts\.timeoutMs\)\s*>\s*0\s*\?\s*Number\(opts\.timeoutMs\)\s*:\s*15000/.test(firestore),
   'createDefectFromItem accepts opts.timeoutMs (default 15000)');
+// 2026-06-16: window widened 3600 → 4600 — the permission-denied self-heal
+// (refresh token + retry once) adds ~730 chars between the function anchor and
+// the __lastFirestoreError tag. Invariant unchanged: createDefectFromItem must
+// still tag where='createDefectFromItem' on failure.
 check('createDefectFromItem-where-tag',
-  /createDefectFromItem[\s\S]{0,3600}window\.__lastFirestoreError\s*=\s*\{[\s\S]{0,300}where:\s*['"]createDefectFromItem['"]/.test(firestore),
+  /createDefectFromItem[\s\S]{0,4600}window\.__lastFirestoreError\s*=\s*\{[\s\S]{0,300}where:\s*['"]createDefectFromItem['"]/.test(firestore),
   'createDefectFromItem tags __lastFirestoreError.where');
 
 // 5) submitInspection must thread the long strict budgets through every

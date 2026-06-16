@@ -123,7 +123,12 @@ async function saveInspection(inspection, opts = {}) {
   const _clientUpdatedAt = _now();
 
   if (!localOnly && USE_FIREBASE && db) {
-    try {
+    // The cloud write is factored into a closure so a permission-denied — almost
+    // always a STALE Firebase ID token whose uid/org claim the create+update
+    // rules reject — can force-refresh the token and retry the write ONCE before
+    // any offline fallback. Mirrors the add-room self-heal in
+    // src/ui/room-modal.js saveRoomForm(). 2026-06-16.
+    async function attemptCloudWrite() {
       const { id: _id, ...writeData } = normalized;
       writeData.clientUpdatedAt = _clientUpdatedAt;
       // Intent-aware inner timeout. The user-reported bug 2026-05-18 was
@@ -229,7 +234,67 @@ async function saveInspection(inspection, opts = {}) {
       // Pruning here keeps the queue from replaying obsolete data later.
       _pruneStaleDraftQueue(id, normalized.draftRevision);
       return normalized;
+    }
+
+    // 2026-06-16 TEMP DIAGNOSTIC (nipatacompany create-denied investigation):
+    // snapshot the exact outgoing identity fields the create rule gates on, vs
+    // the live client auth state, so a permission-denied's failing field is
+    // unambiguous. Silent on success (stashed in window.__lastCreateDiag);
+    // logged loudly with the live token claims on the denial path below.
+    // REMOVE once the root cause is captured.
+    var _createDiag = {
+      where: 'saveInspection',
+      id: id,
+      workflowStatus: normalized.workflowStatus,
+      outOrg: normalized.organizationId,
+      outCreatedBy: normalized.createdBy,
+      resolvedOrg: (typeof _currentOrgId === 'function') ? _currentOrgId() : null,
+      resolvedUid: (typeof _currentUid === 'function') ? _currentUid() : null,
+      authPresent: !!(typeof auth !== 'undefined' && auth && auth.currentUser),
+      authUid: (typeof auth !== 'undefined' && auth && auth.currentUser) ? auth.currentUser.uid : null,
+      localOrg: (typeof window !== 'undefined' && window.localStorage) ? window.localStorage.getItem('inspect_current_org_id') : null
+    };
+    if (typeof window !== 'undefined') window.__lastCreateDiag = _createDiag;
+
+    try {
+      return await attemptCloudWrite();
     } catch (e) {
+      // Self-heal: a permission-denied here is almost always a STALE ID token
+      // (the uid/org claim the create+update rules gate on has expired or
+      // changed on a cold WebView restore). Force a fresh claim and retry the
+      // write ONCE before falling back to the offline queue — mirrors
+      // saveRoomForm()'s add-room self-heal. The primary org-stamp fix
+      // (commit b065a47) makes this mostly unnecessary, but it keeps one-shot
+      // cloud creates symmetric and resilient to any future stale-token race.
+      if (_isPermissionDeniedError(e)) {
+        try {
+          if (auth && auth.currentUser && auth.currentUser.getIdToken) {
+            await auth.currentUser.getIdToken(true);
+            return await attemptCloudWrite();
+          }
+        } catch (e2) { e = e2; }
+      }
+      // 2026-06-16 TEMP DIAGNOSTIC: a permission-denied that SURVIVED the
+      // force-refresh retry is the real one. Log the outgoing payload identity
+      // vs the LIVE token claims side-by-side so the failing field (empty org,
+      // wrong createdBy, missing claim, or absent auth) is unambiguous in the
+      // user's console. Only on the denial path → no spam on normal saves.
+      // REMOVE once nipatacompany's root cause is captured.
+      if (_isPermissionDeniedError(e)) {
+        try {
+          var _tokenClaims = null;
+          if (typeof auth !== 'undefined' && auth && auth.currentUser && auth.currentUser.getIdTokenResult) {
+            _tokenClaims = (await auth.currentUser.getIdTokenResult(true)).claims || null;
+          }
+          console.error('[PiChang][saveInspection][DENIED-DIAG]', JSON.stringify(Object.assign({}, _createDiag, {
+            tokenClaims: _tokenClaims,
+            errCode: e && e.code ? String(e.code) : null,
+            errMsg: e && e.message ? String(e.message) : null
+          })));
+        } catch (_dx) {
+          console.error('[PiChang][saveInspection][DENIED-DIAG] capture failed:', _dx && _dx.message);
+        }
+      }
       console.warn('saveInspection:', e.message);
       if (typeof window !== 'undefined') {
         window.__lastFirestoreError = {
