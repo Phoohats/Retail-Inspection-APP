@@ -159,6 +159,13 @@ check('fonts-validates-magic-on-fetch', /_isValidFontMagic\(buf\)[\s\S]{0,300}th
 
 // pdfDocDef.js — pure builder
 check('docDef-public', /function buildDocDefinition\(/.test(docDef), 'pdfDocDef exposes buildDocDefinition');
+// 2026-06-16 — a DRAFT has no public QR (report uploaded only on Submit/Sign).
+// Render a clear placeholder instead of a silent empty slot (which read as
+// "the QR disappeared / app broken").
+check('docDef-qr-draft-placeholder',
+  /_qrBlock\(publicUrl, brand, insp\.workflowStatus\)/.test(docDef)
+    && /QR สำหรับลูกค้า\/ผู้รับเหมาจะปรากฏหลังกด Submit/.test(docDef),
+  'pdfDocDef shows an explicit "QR appears after Submit/Sign" placeholder on drafts instead of an empty slot');
 check('docDef-no-window', !/window\./.test(docDef), 'pdfDocDef has no window.* access (pure)');
 check('docDef-pending-placeholder', docDef.includes('upload\\npending') || docDef.includes('upload\npending'), 'pdfDocDef renders pending-photo placeholder');
 // Distinct placeholder for cloud-fetch-failed (e.g. CORS missing) so users

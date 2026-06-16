@@ -56,6 +56,12 @@ check('storage-rules-orgid-photo-block',
 check('storage-rules-orgid-photo-no-firestore-get',
   !/match \/inspections\/\{orgId\}[\s\S]{0,400}firestore\.get/.test(storageRules),
   'the new orgId-in-path inspection photo block does NOT use firestore.get (the non-dev denial cause)');
+// 2026-06-16 — duplicate round-1 drafts (from the create-failure window) all
+// synced → renderRoundTabs showed 5 identical "Round 1" pills. Dedup by round.
+check('round-tabs-dedup-by-round',
+  /const byRound = new Map\(\);/.test(inspect)
+    && /Array\.from\(byRound\.values\(\)\)\.sort\(\(a, b\) => \(a\.round \|\| 0\) - \(b\.round \|\| 0\)\)/.test(inspect),
+  'renderRoundTabs dedups round pills by round number (one pill per round, prefers the open inspection)');
 // 2026-06-16 — P1: a storage/unauthorized upload failure is usually a stale ID
 // token; refresh the token and retry the upload once (mirrors add-room self-heal).
 check('photo-upload-token-self-heal',

@@ -401,19 +401,35 @@
   }
 
 
-  function _qrBlock(url, brand) {
-    if (!url) return null;
-    return {
-      alignment: 'center',
-      margin: [0, 12, 0, 8],
-      stack: [
-        { text: 'สแกน QR เพื่อดูรายงานฉบับนี้ออนไลน์', alignment: 'center', fontSize: 9, bold: true, color: brand.primary },
-        { qr: String(url), fit: 88, alignment: 'center', margin: [0, 6, 0, 0] }
-        // 2026-05-29 — Removed the raw URL text node below the QR. It was
-        // a long, ugly firebasestorage.googleapis.com link that broke the
-        // clean look of the sign-off section. The QR itself carries the URL.
-      ]
-    };
+  function _qrBlock(url, brand, status) {
+    if (url) {
+      return {
+        alignment: 'center',
+        margin: [0, 12, 0, 8],
+        stack: [
+          { text: 'สแกน QR เพื่อดูรายงานฉบับนี้ออนไลน์', alignment: 'center', fontSize: 9, bold: true, color: brand.primary },
+          { qr: String(url), fit: 88, alignment: 'center', margin: [0, 6, 0, 0] }
+          // 2026-05-29 — Removed the raw URL text node below the QR. It was
+          // a long, ugly firebasestorage.googleapis.com link that broke the
+          // clean look of the sign-off section. The QR itself carries the URL.
+        ]
+      };
+    }
+    // 2026-06-16 — Draft has no public QR (the customer-facing report is only
+    // uploaded on Submit/Sign, so a draft QR would 404). Previously we returned
+    // null → the QR slot was SILENTLY empty, which read as "the QR disappeared /
+    // app is broken". Render a clear placeholder so the absence is intentional.
+    if (status !== 'submitted' && status !== 'signed') {
+      return {
+        alignment: 'center',
+        margin: [0, 12, 0, 8],
+        stack: [
+          { text: '🔒 QR สำหรับลูกค้า/ผู้รับเหมาจะปรากฏหลังกด Submit / Sign-off', alignment: 'center', fontSize: 9, italics: true, color: '#94a3b8' },
+          { text: '(รายงานฉบับร่างยังแชร์สาธารณะไม่ได้)', alignment: 'center', fontSize: 8, color: '#cbd5e1', margin: [0, 2, 0, 0] }
+        ]
+      };
+    }
+    return null;
   }
   function _signatureBlock(label, name, organization, sigRef, imageMap, brand) {
     const cached = sigRef && imageMap && imageMap.get(sigRef);
@@ -767,7 +783,7 @@
         },
         // ── Notes ──
         insp.notes ? { text: 'หมายเหตุ: ' + _esc(insp.notes), fontSize: 10, margin: [0, 10, 0, 0], color: '#333' } : null,
-        _qrBlock(publicUrl, brand),
+        _qrBlock(publicUrl, brand, insp.workflowStatus),
         // ── Signatures ──
         _signatureSection(insp, imageMap, brand)
       ].filter(Boolean),
