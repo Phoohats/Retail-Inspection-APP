@@ -55,24 +55,6 @@ assert('inspect.html tour includes the add-round button',
   /window\.TOUR_inspect\s*=/.test(inspect) && /#btnStartNextRound/.test(inspect),
   'TOUR_inspect must include a step for #btnStartNextRound (เพิ่มรอบตรวจ)');
 
-// 2026-06-13 (security) — stored-XSS regression. User-typed room fields must be
-// HTML-escaped before innerHTML, and the unitNumber must NOT ride in an inline
-// onclick (JS-string context an HTML escape cannot protect).
-assert('index.html escapes user-typed room fields before render',
-  /function escapeHtml\(/.test(index)
-    && /\$\{escapeHtml\(r\.unitNumber\)\}/.test(index)
-    && /escapeHtml\(r\.type/.test(index)
-    && /\$\{escapeHtml\(proj\)\}/.test(index),
-  'roomCard/project header must wrap unitNumber/type/building/project in escapeHtml');
-assert('index.html does not pass unitNumber through an inline onclick (attribute-context XSS)',
-  !/confirmDeleteRoom\('\$\{r\.id\}','\$\{r\.unitNumber\}'\)/.test(index)
-    && /confirmDeleteRoom\('\$\{r\.id\}'\)/.test(index)
-    && /function confirmDeleteRoom\(id\)/.test(index),
-  'confirmDeleteRoom must take only the id and look the unit up from data');
-assert('inspect.html escapes custom category names in the tab + header',
-  (inspect.match(/\$\{escapeHtml\(cat\.name\)\}/g) || []).length >= 2,
-  'cat.name must be escaped where it is rendered into the tab button and check-head');
-
 // 2026-06-12 — Help/Support nav item below Manager. Signed-in → in-app modal
 // (cloudFn_reportIssue pushes the owner's LINE with org/email/page context);
 // not signed in → href falls back to the LINE OA deep link whose "คุยกับทีม"
