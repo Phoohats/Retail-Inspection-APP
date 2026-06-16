@@ -630,7 +630,7 @@ function renderRooms(rooms) {
     return `
       <div class="project-section">
         <div class="project-header">
-          <span class="project-name"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><rect x="4" y="2" width="16" height="20" rx="1"/><path d="M9 22v-4h6v4M9 6h.01M15 6h.01M9 10h.01M15 10h.01M9 14h.01M15 14h.01"/></svg>${escapeHtml(proj)}</span>
+          <span class="project-name"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><rect x="4" y="2" width="16" height="20" rx="1"/><path d="M9 22v-4h6v4M9 6h.01M15 6h.01M9 10h.01M15 10h.01M9 14h.01M15 14h.01"/></svg>${proj}</span>
           <span class="project-stats">
             ${pass} ผ่าน / ${fail} ไม่ผ่าน / ${pRooms.length - pass - fail} รอ &nbsp;|&nbsp;
             <strong>${pct}%</strong>
@@ -648,16 +648,6 @@ function renderRooms(rooms) {
   }).join('');
 }
 
-// 2026-06-13 (security) — escape user-typed fields before innerHTML.
-// unitNumber/project/building/type come from the add-room modal (free text);
-// without this a value like <img src=x onerror=...> stored in Firestore would
-// execute when the room list renders (stored XSS, same-org scope).
-function escapeHtml(value) {
-  return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  }[ch]));
-}
-
 function roomCard(r) {
   const statusMap = {
     pass:    { label: 'ผ่าน ✓',     cls: 'badge-pass' },
@@ -669,16 +659,16 @@ function roomCard(r) {
     <div class="room-card status-${r.status}" onclick="openInspection('${r.id}')">
       <div class="room-card-top">
         <div>
-          <div class="room-unit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><path d="M3 9.5 12 3l9 6.5"/><path d="M5 9V21h14V9"/><path d="M9.5 21v-6h5v6"/></svg>${escapeHtml(r.unitNumber)}</div>
-          <div class="room-project">${r.building ? escapeHtml(r.building) + ' · ' : ''}${escapeHtml(r.type || '')}</div>
+          <div class="room-unit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><path d="M3 9.5 12 3l9 6.5"/><path d="M5 9V21h14V9"/><path d="M9.5 21v-6h5v6"/></svg>${r.unitNumber}</div>
+          <div class="room-project">${r.building ? r.building + ' · ' : ''}${r.type || ''}</div>
         </div>
         <span class="badge ${s.cls}">${s.label}</span>
       </div>
-      ${r.floor ? `<div style="font-size:11px;color:var(--text-muted)">ชั้น ${escapeHtml(r.floor)}</div>` : ''}
+      ${r.floor ? `<div style="font-size:11px;color:var(--text-muted)">ชั้น ${r.floor}</div>` : ''}
       <div class="action-col" onclick="event.stopPropagation()">
         <button class="btn btn-outline btn-sm" onclick="openInspection('${r.id}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>ตรวจ</button>
         <button class="btn btn-ghost btn-sm" onclick="editRoom('${r.id}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>แก้ไข</button>
-        <button class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="confirmDeleteRoom('${r.id}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/></svg></button>
+        <button class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="confirmDeleteRoom('${r.id}','${r.unitNumber}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/></svg></button>
       </div>
     </div>`;
 }
@@ -714,13 +704,8 @@ function openInspection(roomId) {
 
 // ── DELETE ─────────────────────────────────────────────────
 let _pendingDeleteId = null;
-function confirmDeleteRoom(id) {
+function confirmDeleteRoom(id, unit) {
   _pendingDeleteId = id;
-  // 2026-06-13 (security) — look the unit number up from data instead of
-  // passing it through the inline onclick. A unitNumber containing a quote
-  // would break out of the JS-string context (HTML-escaping can't stop that
-  // since the entity is decoded before the JS runs). textContent is a safe sink.
-  const unit = (allRooms.find(r => r.id === id) || {}).unitNumber || '';
   document.getElementById('confirmMsg').textContent = `ต้องการลบห้อง "${unit}" หรือไม่? ข้อมูลการตรวจจะถูกลบทั้งหมด`;
   document.getElementById('confirmOkBtn').onclick = async () => {
     await deleteRoom(_pendingDeleteId);

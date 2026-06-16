@@ -2690,7 +2690,7 @@ function buildCategoryTabs() {
     const completionClass = items.length === 0 ? '' : done === items.length ? 'tab-done' : done > 0 ? 'tab-partial' : '';
     const customCount = items.filter(i => i.isCustom).length;
     const customMark = customCount ? ` +${customCount} custom` : '';
-    return `<button class="tab ${active} ${completionClass}" onclick="switchCat('${cat.id}')">${cat.icon || ''} ${escapeHtml(cat.name)} ${done}/${items.length}${customMark}</button>`;
+    return `<button class="tab ${active} ${completionClass}" onclick="switchCat('${cat.id}')">${cat.icon || ''} ${cat.name} ${done}/${items.length}${customMark}</button>`;
   });
   const customItems = inspection.items.filter(i => i.isCustom);
   const customActive = activeCatId === '__custom__' ? 'active' : '';
@@ -2806,7 +2806,7 @@ function renderChecklist(catId) {
     : items.map(renderItem).join('');
   document.getElementById('checklistArea').innerHTML = `
     <section class="check-section">
-      <div class="check-head"><span>${cat.icon || ''} ${escapeHtml(cat.name)}</span><span>${items.length} items${customCount ? ` (${customCount} custom)` : ''}</span></div>
+      <div class="check-head"><span>${cat.icon || ''} ${cat.name}</span><span>${items.length} items${customCount ? ` (${customCount} custom)` : ''}</span></div>
       ${filterNote}
       ${emptyMsg}
     </section>`;
