@@ -1972,12 +1972,12 @@ async function handlePhoto(itemId, input) {
 
       // 25 s tolerates cellular uploads of a 960-px JPEG. Below 20 s, weak 3G
       // routinely times out before the SDK returns getDownloadURL().
-      const photo = await withTimeout(uploadPhoto(file, inspection.id, itemId, {
+      const photo = await _uploadPhotoWithTokenRetry(file, inspection.id, itemId, {
         photoId: localPhoto.photoId,
         projectId: inspection.projectId,
         unitId: UNIT_ID,
         photoType
-      }), 25000, 'photo upload');
+      });
       if (photo.uploadFailed) {
         // storage.js internal fallback fired (Firebase unavailable at upload time).
         // Keep the blob-URL preview alive — do NOT revoke it.
@@ -2494,6 +2494,34 @@ function isCloudPhotoUrl(value) {
   return typeof value === 'string' && value.startsWith('https://');
 }
 
+// 2026-06-16 — photo pipeline robustness.
+// P1: a Storage "unauthorized" upload failure is almost always a stale ID
+// token (storage.rules gate on isAuthed()/org just like the unit-create rule),
+// so refresh the token and retry the upload once before giving up. Mirrors the
+// add-room self-heal.
+function _isStorageAuthError(code) {
+  var c = String(code || '').toLowerCase();
+  return c.indexOf('unauthorized') !== -1 || c.indexOf('permission-denied') !== -1;
+}
+async function _uploadPhotoWithTokenRetry(file, inspectionId, itemId, ctx) {
+  let photo = await withTimeout(uploadPhoto(file, inspectionId, itemId, ctx), 25000, 'photo upload');
+  if (photo && photo.uploadFailed && _isStorageAuthError(photo.errorCode)) {
+    try {
+      var u = (window.firebase && firebase.auth) ? firebase.auth().currentUser : null;
+      if (u && u.getIdToken) {
+        await u.getIdToken(true);                       // refresh custom claims
+        photo = await withTimeout(uploadPhoto(file, inspectionId, itemId, ctx), 25000, 'photo upload retry');
+      }
+    } catch (_) { /* keep the failed result; the IndexedDB retry queue re-attempts */ }
+  }
+  return photo;
+}
+// P2: photoIds whose object URL was created live in THIS session. A blob: URL
+// persisted from a prior session is DEAD after reload, so hydration must rebuild
+// it from the IndexedDB bytes — but a live in-session blob must NOT be rebuilt
+// (would leak object URLs). This set distinguishes the two.
+const _livePreviewIds = new Set();
+
 async function hydratePendingPhotoPreviews() {
   if (!inspection || typeof getPendingPhotoObjectUrl !== 'function') return 0;
   let restored = 0;
@@ -2501,10 +2529,15 @@ async function hydratePendingPhotoPreviews() {
   const _restore = async function (photo) {
     const hasCloud = isCloudPhotoUrl(photo.downloadUrl) || isCloudPhotoUrl(photo.url);
     if (hasCloud || !(photo.pendingUpload || photo.uploadFailed || photo.previewOnly) || !photo.photoId) return;
-    if (photo.localUrl || photo.previewUrl) return;
+    // Skip ONLY if we already created a live object URL for this photo in THIS
+    // session. A persisted blob:/preview URL loaded from Firestore is dead after
+    // reload — rebuild it from the IndexedDB bytes (the old `if (localUrl ||
+    // previewUrl) return` trusted that stale string and left the photo blank →
+    // "ภาพหายหมด" after reload).
+    if (_livePreviewIds.has(photo.photoId) && (photo.localUrl || photo.previewUrl)) return;
     const url = await getPendingPhotoObjectUrl(photo.photoId);
-    if (url) { photo.localUrl = url; photo.previewUrl = url; restored += 1; }
-    else { photo.missingLocalFile = true; }
+    if (url) { photo.localUrl = url; photo.previewUrl = url; _livePreviewIds.add(photo.photoId); restored += 1; }
+    else { photo.missingLocalFile = true; photo.localUrl = ''; photo.previewUrl = ''; }
   };
   for (const item of inspection.items || []) {
     for (const photo of item.photos || []) await _restore(photo);
@@ -2613,6 +2646,8 @@ function localPhotoFromFile(file, itemId, photoType = 'inspection') {
   const url = URL.createObjectURL(file);
   const now = new Date().toISOString();
   const photoId = `preview_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  // This object URL is live for THIS session — let hydration skip rebuilding it.
+  if (typeof _livePreviewIds !== 'undefined') _livePreviewIds.add(photoId);
   return {
     photoId,
     photoType,
@@ -3000,7 +3035,7 @@ async function handleInstancePhoto(itemId, instId, input) {
       if (typeof cachePendingPhotoBlob === 'function') {
         await cachePendingPhotoBlob(localPhoto.photoId, file, { inspectionId: inspection.id, unitId: UNIT_ID, projectId: inspection.projectId, itemId: itemId, photoType: photoType });
       }
-      const photo = await withTimeout(uploadPhoto(file, inspection.id, itemId, { photoId: localPhoto.photoId, projectId: inspection.projectId, unitId: UNIT_ID, photoType: photoType }), 25000, 'photo upload');
+      const photo = await _uploadPhotoWithTokenRetry(file, inspection.id, itemId, { photoId: localPhoto.photoId, projectId: inspection.projectId, unitId: UNIT_ID, photoType: photoType });
       if (photo.uploadFailed) {
         Object.assign(localPhoto, photo, { downloadUrl: localPhoto.localUrl || localPhoto.downloadUrl || '', url: localPhoto.localUrl || localPhoto.downloadUrl || '', dataUrl: '', localUrl: localPhoto.localUrl || localPhoto.downloadUrl || '', previewOnly: true, uploadFailed: true, pendingUpload: true });
         queuePhotoRetry(localPhoto, itemId, file, photoType, instId);

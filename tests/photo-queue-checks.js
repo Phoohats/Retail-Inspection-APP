@@ -29,6 +29,20 @@ check('handle-stable-photo-id', inspect.includes('photoId: localPhoto.photoId'),
 check('queue-has-photo-id', inspect.includes('photoId: photo.photoId') && inspect.includes("type: 'photo_retry'"), 'photo_retry queue entries include the photoId');
 check('hydrate-pending-previews', inspect.includes('async function hydratePendingPhotoPreviews()') && inspect.includes('getPendingPhotoObjectUrl(photo.photoId)'), 'inspect.html hydrates pending previews from IndexedDB');
 check('render-pending-no-broken-img', inspect.includes('Upload pending<br>Retake if needed'), 'renderPhotoGrid shows a pending placeholder instead of an empty broken image');
+// 2026-06-16 — P1: a storage/unauthorized upload failure is usually a stale ID
+// token; refresh the token and retry the upload once (mirrors add-room self-heal).
+check('photo-upload-token-self-heal',
+  /async function _uploadPhotoWithTokenRetry/.test(inspect)
+    && /_isStorageAuthError\(photo\.errorCode\)[\s\S]{0,200}getIdToken\(true\)[\s\S]{0,120}uploadPhoto/.test(inspect)
+    && /const photo = await _uploadPhotoWithTokenRetry\(file, inspection\.id, itemId/.test(inspect),
+  'handlePhoto + handleInstancePhoto upload through _uploadPhotoWithTokenRetry (refresh token + retry on unauthorized)');
+// 2026-06-16 — P2: a blob: preview URL persisted from a prior session is dead
+// after reload; hydration must rebuild it from IndexedDB instead of trusting the
+// stale string (the bug that made photos vanish after reload).
+check('hydrate-rebuilds-dead-blob-preview',
+  /_livePreviewIds\.has\(photo\.photoId\) && \(photo\.localUrl \|\| photo\.previewUrl\)\) return/.test(inspect)
+    && /_livePreviewIds\.add\(photo\.photoId\)/.test(inspect),
+  'hydratePendingPhotoPreviews only skips re-hydration for live in-session previews, not stale persisted blob URLs');
 
 check('queue-photo-retry-branch', firestore.includes("op.type === 'photo_retry'"), 'processPendingQueue handles photo_retry');
 check('queue-upload-photo', /const uploaded = await _queueWithTimeout\([\s\S]{0,200}uploadPhoto\(file, op\.inspectionId, op\.itemId/.test(firestore), 'photo_retry uploads the cached file to Storage (timeout-wrapped)');
