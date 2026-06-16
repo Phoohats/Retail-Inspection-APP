@@ -58,14 +58,8 @@ check('2.5.2 rules check role for unlock/manager pathway',
   /isManager\(\)/.test(rules));
 check('2.5.2 rules check role for admin',
   /isAdmin\(\)/.test(rules));
-// 2026-06-13 (security) — platform admin is the developer CLAIM, decoupled
-// from org membership. isDeveloper() must recognize developer:true + role
-// 'developer', and must NOT treat org_builtflow membership as platform admin
-// (the amplifier that gave a misplaced account cross-tenant god-mode).
-check('2.5.2 platform admin = developer claim/role in rules (not org membership)',
-  /request\.auth\.token\.get\('developer', false\)\s*==\s*true/.test(rules)
-    && /callerRole\(\)\s*==\s*"developer"/.test(rules)
-    && !/callerOrg\(\)\s*==\s*"org_builtflow"/.test(rules));
+check('2.5.2 Builtflow org is platform admin in rules',
+  /callerOrg\(\)\s*==\s*"org_builtflow"/.test(rules) && /callerRole\(\)\s*==\s*"developer"/.test(rules));
 check('2.5.2 auditLogs create blocked client-side (only Cloud Fn)',
   /match\s+\/auditLogs\/\{[\s\S]{0,300}?allow\s+create\s*:\s*if\s+false/.test(rules));
 check('2.5.2 auditLogs update/delete blocked',

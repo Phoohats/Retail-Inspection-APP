@@ -130,12 +130,7 @@ export const claims = {
   // (bare developer — exercises the cross-tenant code path harder).
   developerA: { organizationId: 'orgA', role: 'admin', developer: true },
   developerBare: { developer: true },
-  // 2026-06-13 — platform admin is the developer CLAIM, not org membership.
-  // Every legit org_builtflow account carries developer:true (provisioning
-  // invariant), so the fixture reflects that. builtflowNoDevClaim is the
-  // illegitimate shape used to prove the decouple denies cross-tenant access.
-  builtflowAdmin: { organizationId: 'org_builtflow', role: 'admin', developer: true },
-  builtflowNoDevClaim: { organizationId: 'org_builtflow', role: 'admin' },
+  builtflowAdmin: { organizationId: 'org_builtflow', role: 'admin' },
   developerRole: { organizationId: 'org_builtflow', role: 'developer', expiresAt: 0 },
   // 2026-06-03 (follow-up #2) — expiresAt tolerance, mirroring firestore.
   // expiredInspectorA: expiry in 1970 → must be DENIED on storage write.

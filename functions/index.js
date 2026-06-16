@@ -70,17 +70,10 @@ function assertActiveAuth(request) {
   return token;
 }
 
-// 2026-06-13 (security, defense-in-depth) — platform admin = the developer
-// CLAIM, decoupled from org membership. Previously `org === org_builtflow`
-// also granted platform admin, which made a misplaced account = cross-tenant
-// god-mode (the amplifier). The provisioning invariant guarantees every
-// org_builtflow account also carries developer:true (resolveManagedAccess
-// rejects any non-developer assignment to the platform org + always sets
-// developer:true for role 'developer'), so dropping the org clause locks
-// out nobody legitimate and closes the amplifier for good.
 function isPlatformAdminToken(token = {}) {
   return token.developer === true
-    || token.role === "developer";
+    || token.role === "developer"
+    || token.organizationId === BUILTFLOW_ORG_ID;
 }
 
 // 2026-05-24 (Phase A.3) — best-effort refresh-token revocation.

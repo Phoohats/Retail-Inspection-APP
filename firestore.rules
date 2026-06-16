@@ -70,16 +70,11 @@ service cloud.firestore {
     // with .get('developer', false) so a missing claim is treated as
     // false (CEL trap protection — see Failure - Firestore CEL
     // missing custom claim).
-    // 2026-06-13 (security, defense-in-depth) — platform admin = the developer
-    // CLAIM, decoupled from org membership. The old `callerOrg() == org_builtflow`
-    // clause made a misplaced account = cross-tenant god-mode. The provisioning
-    // invariant (resolveManagedAccess) guarantees every org_builtflow account also
-    // carries developer:true, so dropping the org clause locks out nobody and
-    // removes the amplifier. Mirrors isPlatformAdminToken() in functions/index.js.
     function isDeveloper() {
       return isAuthed() && (
         request.auth.token.get('developer', false) == true
         || callerRole() == "developer"
+        || callerOrg() == "org_builtflow"
       );
     }
     // NOTE — isContractor() was removed 2026-05-22 (Phase 11.1 follow-up).

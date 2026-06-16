@@ -63,20 +63,9 @@ test('developer can read inspection in a foreign org', async () => {
   await assertSucceeds(getDoc(doc(db, 'inspections/insp_orgB_dev')));
 });
 
-test('Builtflow account (with developer claim) can read inspection in a foreign org', async () => {
-  // org_builtflow accounts always carry developer:true (provisioning invariant);
-  // it's the CLAIM that grants the cross-tenant read, not the org membership.
+test('Builtflow org member can read inspection in a foreign org', async () => {
   const db = await asUser('builtflowAdmin', claims.builtflowAdmin);
   await assertSucceeds(getDoc(doc(db, 'inspections/insp_orgB_dev')));
-});
-
-test('DECOUPLE: org_builtflow membership WITHOUT developer claim CANNOT cross tenants', async () => {
-  // The amplifier fix (2026-06-13): isDeveloper() no longer treats
-  // org == org_builtflow as platform admin. A token that is merely
-  // {role:'admin', org:'org_builtflow'} (no developer:true / role:developer)
-  // must be denied a foreign-org read, same as any other tenant admin.
-  const db = await asUser('bfNoDev', claims.builtflowNoDevClaim);
-  await assertFails(getDoc(doc(db, 'inspections/insp_orgB_dev')));
 });
 
 test('role=developer can read inspection in a foreign org', async () => {
