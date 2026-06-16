@@ -71,6 +71,14 @@ check('currentUid-is-auth-first',
 check('normalizeInspection-heals-public-sentinel-createdBy',
   /createdBy: \(insp\.createdBy && insp\.createdBy !== 'public-link-user'\) \? insp\.createdBy : _currentUid\(\)/.test(firestore),
   '_normalizeInspection replaces a stale public-link-user createdBy with the real uid so the create rule passes');
+// 2026-06-16 — the pending-QUEUE replay does a raw set(op.data) with no
+// _normalizeInspection, so a write queued before the fix would replay
+// createdBy=public-link-user forever (create rule denies) and block every later
+// queued op incl. photo_retry. Heal the sentinel on replay too.
+check('queue-replay-heals-public-sentinel-createdBy',
+  /function _healQueuedCreatedBy/.test(firestore)
+    && /_healQueuedCreatedBy\(op\.data\)/.test(firestore),
+  'processPendingQueue heals a legacy public-link-user createdBy before replaying a queued set/update');
 
 check('queue-photo-retry-branch', firestore.includes("op.type === 'photo_retry'"), 'processPendingQueue handles photo_retry');
 check('queue-upload-photo', /const uploaded = await _queueWithTimeout\([\s\S]{0,200}uploadPhoto\(file, op\.inspectionId, op\.itemId/.test(firestore), 'photo_retry uploads the cached file to Storage (timeout-wrapped)');

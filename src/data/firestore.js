@@ -218,6 +218,25 @@ function _compactPendingQueue(queue) {
   return result;
 }
 
+// 2026-06-16 — Heal a legacy public-link-user createdBy on a QUEUED write before
+// replaying it. A queue op captured before the auth-first currentUid() fix
+// carries createdBy="public-link-user"; the replay path does a raw set(op.data)
+// (no _normalizeInspection), so without this the op would fail the create rule
+// (createdBy == auth.uid) and stay stuck forever — blocking every later op
+// (incl. the photo_retry that needs the inspection to exist). Only the sentinel
+// is rewritten; a real uid is left untouched.
+function _healQueuedCreatedBy(data) {
+  if (!data || typeof data !== 'object') return data;
+  var sentinel = (typeof PUBLIC_USER_ID !== 'undefined' && PUBLIC_USER_ID) || 'public-link-user';
+  if (data.createdBy === sentinel || data.createdBy === 'public-link-user') {
+    var uid = _currentUid();
+    if (uid && uid !== sentinel && uid !== 'public-link-user') {
+      return Object.assign({}, data, { createdBy: uid });
+    }
+  }
+  return data;
+}
+
 async function processPendingQueue() {
   if (!USE_FIREBASE || !db) return { processed: 0, failed: 0 };
   const queue = _localGet(QUEUE_KEY) || [];
@@ -228,12 +247,10 @@ async function processPendingQueue() {
 
   for (const op of queue) {
     try {
-      if (op.type === 'set') {
-        await db.collection(op.collection).doc(op.docId).set(op.data, { merge: true });
-      } else if (op.type === 'update') {
-        await db.collection(op.collection).doc(op.docId).set(op.data, { merge: true });
+      if (op.type === 'set' || op.type === 'update') {
+        await db.collection(op.collection).doc(op.docId).set(_healQueuedCreatedBy(op.data), { merge: true });
       } else if (op.type === 'defect_status') {
-        await db.collection(COLLECTIONS.DEFECTS).doc(op.defectId).set(op.data, { merge: true });
+        await db.collection(COLLECTIONS.DEFECTS).doc(op.defectId).set(_healQueuedCreatedBy(op.data), { merge: true });
       } else if (op.type === 'photo_retry') {
         if (typeof getPendingPhotoFile !== 'function' || typeof uploadPhoto !== 'function') {
           throw new Error('Photo retry helpers are not loaded');
