@@ -535,7 +535,7 @@ function _normalizeInspection(insp) {
     lockedAt: insp.lockedAt || null,
     lockedBy: insp.lockedBy || '',
     inspectedBy: insp.inspectedBy || '',
-    inspectedByUid: insp.inspectedByUid || _currentUid(),
+    inspectedByUid: (insp.inspectedByUid && insp.inspectedByUid !== 'public-link-user') ? insp.inspectedByUid : _currentUid(),
     appointmentAt: insp.appointmentAt || '',
     inspectedAt: insp.inspectedAt || _today(),
     overallResult: insp.overallResult || insp.overallStatus || 'pending',
@@ -575,8 +575,12 @@ function _normalizeInspection(insp) {
     forcePassReason: insp.forcePassReason || null,
     forcePassBy:     insp.forcePassBy     || null,
     forcePassAt:     insp.forcePassAt     || null,
-    createdBy: insp.createdBy || _currentUid(),
-    updatedBy: insp.updatedBy || _currentUid(),
+    // Heal drafts stamped with the public-link sentinel before currentUid() was
+    // fixed (2026-06-16): the create rule needs createdBy == auth.uid, so a
+    // leftover "public-link-user" must be replaced with the real signed-in uid,
+    // not preserved — otherwise an already-created local draft stays un-saveable.
+    createdBy: (insp.createdBy && insp.createdBy !== 'public-link-user') ? insp.createdBy : _currentUid(),
+    updatedBy: (insp.updatedBy && insp.updatedBy !== 'public-link-user') ? insp.updatedBy : _currentUid(),
     createdAt,
     updatedAt: insp.updatedAt || createdAt
   };

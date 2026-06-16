@@ -59,6 +59,18 @@ check('auth-blocked-graceful-state',
 check('auth-blocked-actionable-relogin',
   /function _reLogin/.test(inspect) && /เซสชันหมดอายุ/.test(inspect) && /signOut\(\)/.test(inspect),
   'the auth-blocked banner is tappable and re-logs in (signOut → index)');
+// 2026-06-16 — ROOT CAUSE of photo-pending: currentUid() returned PUBLIC_USER_ID
+// first (06b3d02 leftover), so makeDraftInspection stamped createdBy=
+// "public-link-user" != auth.uid → the inspection create rule denied the save →
+// inspection never reached Firestore → photos could never upload. currentUid()
+// must be AUTH-FIRST (mirror firestore.js _currentUid / commit 9546a99).
+check('currentUid-is-auth-first',
+  /function currentUid\(\)\s*\{[\s\S]{0,1200}auth\.currentUser\.uid[\s\S]{0,200}PUBLIC_USER_ID/.test(inspect)
+    && !/function currentUid\(\)\s*\{\s*if \(typeof PUBLIC_USER_ID/.test(inspect),
+  'currentUid() returns the real auth uid before the PUBLIC_USER_ID fallback');
+check('normalizeInspection-heals-public-sentinel-createdBy',
+  /createdBy: \(insp\.createdBy && insp\.createdBy !== 'public-link-user'\) \? insp\.createdBy : _currentUid\(\)/.test(firestore),
+  '_normalizeInspection replaces a stale public-link-user createdBy with the real uid so the create rule passes');
 
 check('queue-photo-retry-branch', firestore.includes("op.type === 'photo_retry'"), 'processPendingQueue handles photo_retry');
 check('queue-upload-photo', /const uploaded = await _queueWithTimeout\([\s\S]{0,200}uploadPhoto\(file, op\.inspectionId, op\.itemId/.test(firestore), 'photo_retry uploads the cached file to Storage (timeout-wrapped)');
