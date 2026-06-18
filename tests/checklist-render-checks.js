@@ -96,5 +96,28 @@ check('renderChecklist null-guards inspection',
   }
 })();
 
+// 6 — category tab FAIL state (2026-06-17): a category with any failing item
+// must surface RED (tab-fail), never green (tab-done). Previously
+// done===items.length counted all-fail as "done" → green/clean-looking.
+check('buildCategoryTabs has fail-priority + .tab-fail css',
+  /const hasFail = items\.some\(i => \(i\.result \|\| i\.status\) === 'fail'\)/.test(html)
+    && /hasFail \? 'tab-fail' : done === items\.length \? 'tab-done'/.test(html)
+    && /\.tab\.tab-fail\{color:#b91c1c/.test(html),
+  'any failing item → tab-fail (red), not tab-done (green)');
+(function () {
+  // faithful replication of the exact in-code priority expression
+  function cls(items) {
+    var done = items.filter(i => i.result !== 'pending').length;
+    var hasFail = items.some(i => (i.result || i.status) === 'fail');
+    return items.length === 0 ? '' : hasFail ? 'tab-fail' : done === items.length ? 'tab-done' : done > 0 ? 'tab-partial' : '';
+  }
+  check('fail-priority: all-fail category → tab-fail (was tab-done bug)',
+    cls([{ result: 'fail' }, { result: 'fail' }]) === 'tab-fail', 'all-fail must be red');
+  check('fail-priority: mixed fail+pending → tab-fail', cls([{ result: 'fail' }, { result: 'pending' }]) === 'tab-fail');
+  check('fail-priority: all-pass → tab-done (unchanged)', cls([{ result: 'pass' }, { result: 'pass' }]) === 'tab-done');
+  check('fail-priority: some-pass+pending → tab-partial (unchanged)', cls([{ result: 'pass' }, { result: 'pending' }]) === 'tab-partial');
+  check('fail-priority: empty category → no class (unchanged)', cls([]) === '');
+})();
+
 console.log('\n' + (fails ? ('checklist-render: ' + fails + ' FAILED') : 'checklist-render: all checks passed'));
 process.exit(fails ? 1 : 0);

@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260617-checklist2">
-<link rel="stylesheet" href="assets/css/components.css?v=20260617-checklist2">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260617-checklist2">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260617-checklist2">
+<link rel="stylesheet" href="assets/css/base.css?v=20260617-failtab">
+<link rel="stylesheet" href="assets/css/components.css?v=20260617-failtab">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260617-failtab">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260617-failtab">
 <!-- qrcode + Firebase SDKs moved to the body script block (2026-06-12, perf):
      same synchronous order, but the parser paints the UI before blocking. -->
 <style>
@@ -38,6 +38,8 @@
 .tab.tab-done.active{border-bottom-color:#16a34a;color:#15803d}
 .tab.tab-partial{color:#92400e;background:#fffbeb}
 .tab.tab-partial.active{border-bottom-color:#f59e0b;color:#92400e}
+.tab.tab-fail{color:#b91c1c;background:#fef2f2}
+.tab.tab-fail.active{border-bottom-color:#ef4444;color:#b91c1c}
 .inspection-shell{padding-bottom:96px}
 .check-section{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;margin-bottom:16px}
 .check-head{background:var(--gray-lt);padding:12px 14px;font-weight:800;display:flex;justify-content:space-between}
@@ -730,25 +732,25 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
-<script src="src/config/firebase.js?v=20260617-checklist2"></script>
-<script src="src/data/firestore.js?v=20260617-checklist2"></script>
-<script src="src/data/firestore-units.js?v=20260617-checklist2"></script>
-<script src="src/data/firestore-defects.js?v=20260617-checklist2"></script>
-<script src="src/data/firestore-inspections.js?v=20260617-checklist2"></script>
-<script src="src/data/firestore-finals.js?v=20260617-checklist2"></script>
-<script src="src/data/round-lifecycle.js?v=20260617-checklist2"></script>
-<script src="src/data/defect-lifecycle.js?v=20260617-checklist2"></script>
-<script src="src/data/defect-instances.js?v=20260617-checklist2"></script>
-<script src="src/data/storage.js?v=20260617-checklist2"></script>
-<script src="src/data/checklist-template.js?v=20260617-checklist2"></script>
-<script src="src/print/pdfFonts.js?v=20260617-checklist2"></script>
-<script src="src/print/pdfImages.js?v=20260617-checklist2"></script>
-<script src="src/print/signatureAdapter.js?v=20260617-checklist2"></script>
-<script src="src/print/pdfDocDef.js?v=20260617-checklist2"></script>
-<script src="src/print/pdfReport.js?v=20260617-checklist2"></script>
-<script src="src/print/pdfShare.js?v=20260617-checklist2"></script>
-<script src="src/print/legacyBrowserPrint.js?v=20260617-checklist2"></script>
-<script src="src/export/inspectionExcel.js?v=20260617-checklist2"></script>
+<script src="src/config/firebase.js?v=20260617-failtab"></script>
+<script src="src/data/firestore.js?v=20260617-failtab"></script>
+<script src="src/data/firestore-units.js?v=20260617-failtab"></script>
+<script src="src/data/firestore-defects.js?v=20260617-failtab"></script>
+<script src="src/data/firestore-inspections.js?v=20260617-failtab"></script>
+<script src="src/data/firestore-finals.js?v=20260617-failtab"></script>
+<script src="src/data/round-lifecycle.js?v=20260617-failtab"></script>
+<script src="src/data/defect-lifecycle.js?v=20260617-failtab"></script>
+<script src="src/data/defect-instances.js?v=20260617-failtab"></script>
+<script src="src/data/storage.js?v=20260617-failtab"></script>
+<script src="src/data/checklist-template.js?v=20260617-failtab"></script>
+<script src="src/print/pdfFonts.js?v=20260617-failtab"></script>
+<script src="src/print/pdfImages.js?v=20260617-failtab"></script>
+<script src="src/print/signatureAdapter.js?v=20260617-failtab"></script>
+<script src="src/print/pdfDocDef.js?v=20260617-failtab"></script>
+<script src="src/print/pdfReport.js?v=20260617-failtab"></script>
+<script src="src/print/pdfShare.js?v=20260617-failtab"></script>
+<script src="src/print/legacyBrowserPrint.js?v=20260617-failtab"></script>
+<script src="src/export/inspectionExcel.js?v=20260617-failtab"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -2835,7 +2837,11 @@ function buildCategoryTabs() {
     const items = inspection.items.filter(i => i.category === cat.id);
     const done = items.filter(i => i.result !== 'pending').length;
     const active = cat.id === activeCatId ? 'active' : '';
-    const completionClass = items.length === 0 ? '' : done === items.length ? 'tab-done' : done > 0 ? 'tab-partial' : '';
+    // 2026-06-17 — fail takes priority: a category whose items are all 'fail'
+    // (or any fail) previously counted as done===items.length → 'tab-done'
+    // (green) and looked complete/clean. Any failing item must surface RED.
+    const hasFail = items.some(i => (i.result || i.status) === 'fail');
+    const completionClass = items.length === 0 ? '' : hasFail ? 'tab-fail' : done === items.length ? 'tab-done' : done > 0 ? 'tab-partial' : '';
     const customCount = items.filter(i => i.isCustom).length;
     const customMark = customCount ? ` +${customCount} custom` : '';
     return `<button class="tab ${active} ${completionClass}" onclick="switchCat('${cat.id}')">${cat.icon || ''} ${cat.name} ${done}/${items.length}${customMark}</button>`;
@@ -2843,7 +2849,8 @@ function buildCategoryTabs() {
   const customItems = inspection.items.filter(i => i.isCustom);
   const customActive = activeCatId === '__custom__' ? 'active' : '';
   const customDone = customItems.filter(i => i.result !== 'pending').length;
-  const customCompletion = customItems.length === 0 ? '' : customDone === customItems.length ? 'tab-done' : customDone > 0 ? 'tab-partial' : '';
+  const customHasFail = customItems.some(i => (i.result || i.status) === 'fail');
+  const customCompletion = customItems.length === 0 ? '' : customHasFail ? 'tab-fail' : customDone === customItems.length ? 'tab-done' : customDone > 0 ? 'tab-partial' : '';
   const customTab = `<button class="tab ${customActive} ${customCompletion}" onclick="switchCat('__custom__')">➕ Custom ${customDone}/${customItems.length}</button>`;
   document.getElementById('catTabs').innerHTML = [...standardTabs, customTab].join('');
 }
@@ -4172,13 +4179,13 @@ function escapeHtml(value) {
   }[ch]));
 }
 </script>
-<script src="assets/js/anvinest-branding.js?v=20260617-checklist2"></script>
-<script src="assets/js/anvinest-auth.js?v=20260617-checklist2"></script>
-<script src="src/payments/promptpay.js?v=20260617-checklist2"></script>
-<script src="assets/js/anvinest-billing.js?v=20260617-checklist2"></script>
-<script src="assets/js/anvinest-tenant-switcher.js?v=20260617-checklist2"></script>
-<script src="assets/js/anvinest-nav.js?v=20260617-checklist2"></script>
-<script src="assets/js/anv-tour.js?v=20260617-checklist2"></script>
+<script src="assets/js/anvinest-branding.js?v=20260617-failtab"></script>
+<script src="assets/js/anvinest-auth.js?v=20260617-failtab"></script>
+<script src="src/payments/promptpay.js?v=20260617-failtab"></script>
+<script src="assets/js/anvinest-billing.js?v=20260617-failtab"></script>
+<script src="assets/js/anvinest-tenant-switcher.js?v=20260617-failtab"></script>
+<script src="assets/js/anvinest-nav.js?v=20260617-failtab"></script>
+<script src="assets/js/anv-tour.js?v=20260617-failtab"></script>
 <script>
   // Coach-mark guide (2026-06-09) — explains each main button. First-run auto-play;
   // the ❓ Help button replays it. Missing/hidden selectors are skipped by the engine.
