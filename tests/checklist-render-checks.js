@@ -55,7 +55,9 @@ check('renderChecklist null-guards inspection',
   const tplSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'data', 'checklist-template.js'), 'utf8');
   const ctx = {};
   vm.createContext(ctx);
-  vm.runInContext(tplSrc + '\n;this.__T = CHECKLIST_TEMPLATE; this.__init = initItemsFromTemplate;', ctx);
+  // Also eval ensureChecklistItems (from inspect.html) to exercise merge-on-load.
+  const ensureSrc = (html.match(/function ensureChecklistItems\(insp\)\s*\{[\s\S]*?\n\}/) || [''])[0];
+  vm.runInContext(tplSrc + '\n' + ensureSrc + '\n;this.__T = CHECKLIST_TEMPLATE; this.__init = initItemsFromTemplate; this.__ensure = ensureChecklistItems;', ctx);
   const T = ctx.__T, items = ctx.__init();
   const ids = items.map(i => i.id);
   const dupes = ids.filter((id, i) => ids.indexOf(id) !== i);
@@ -70,6 +72,28 @@ check('renderChecklist null-guards inspection',
     'existing ids must not change — pins/defects/round-carry key on them');
   check('checklist template every item has id+name+category',
     items.every(i => i.id && i.name && i.category), 'malformed item');
+  // merge-on-load: an OLD draft missing the new items gets them appended,
+  // existing results are PRESERVED, it is idempotent, and final inspections are
+  // never mutated. (The "empty exterior headers" fix.)
+  if (typeof ctx.__ensure === 'function') {
+    const oldDraft = { workflowStatus: 'draft', items: [
+      { id: 's01', category: 'structure', name: 'x', result: 'fail', severity: 'major', photos: [{ photoId: 'p1' }] }
+    ] };
+    ctx.__ensure(oldDraft);
+    const s01 = oldDraft.items.find(i => i.id === 's01');
+    check('ensureChecklistItems merge-on-load appends missing items + preserves results',
+      oldDraft.items.length === items.length && s01 && s01.result === 'fail' && s01.photos.length === 1
+        && oldDraft.items.some(i => i.id === 'ext11'),
+      'old draft must gain the new items without losing its existing result/photos');
+    const len1 = oldDraft.items.length; ctx.__ensure(oldDraft);
+    check('ensureChecklistItems merge is idempotent', oldDraft.items.length === len1, 'must not re-append');
+    const signed = { workflowStatus: 'signed', items: [{ id: 's01', result: 'pass' }] };
+    ctx.__ensure(signed);
+    check('ensureChecklistItems does NOT mutate signed/submitted inspections', signed.items.length === 1,
+      'final inspections must stay frozen');
+  } else {
+    check('ensureChecklistItems extracted for merge test', false, 'could not find ensureChecklistItems source');
+  }
 })();
 
 console.log('\n' + (fails ? ('checklist-render: ' + fails + ' FAILED') : 'checklist-render: all checks passed'));
