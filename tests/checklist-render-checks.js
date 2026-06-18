@@ -119,5 +119,36 @@ check('buildCategoryTabs has fail-priority + .tab-fail css',
   check('fail-priority: empty category → no class (unchanged)', cls([]) === '');
 })();
 
+// 7 — brand SVG category icons (2026-06-17): replace emoji with a per-category
+// tinted-tile inline-SVG (style 3). categoryIconTile() renders in the tab strip
+// + section headers (HTML); the <select><option> dropdown stays TEXT (SVG can't
+// render in an option).
+(function () {
+  const vm = require('vm');
+  const tplSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'data', 'checklist-template.js'), 'utf8');
+  const ctx = {};
+  vm.createContext(ctx);
+  vm.runInContext(tplSrc + '\n;this.__T = CHECKLIST_TEMPLATE; this.__tile = categoryIconTile; this.__ICONS = CATEGORY_ICONS;', ctx);
+  const cats = ctx.__T.map(c => c.id).concat('__custom__');
+  const tileRe = /^<span class="cat-tile" style="background:#[0-9A-Fa-f]{6}"><svg[\s\S]*<\/svg><\/span>$/;
+  check('CATEGORY_ICONS + categoryIconTile defined for every category + custom',
+    typeof ctx.__tile === 'function' && cats.every(id => tileRe.test(ctx.__tile(id))),
+    'each category (and __custom__) must produce a tinted-tile SVG');
+  check('categoryIconTile unknown id → empty (graceful)', ctx.__tile('nope') === '');
+  check('no hardcoded #hex inside the svg paths (white stroke only on tile)',
+    cats.every(id => !/stroke="#(?!fff)/.test(ctx.__ICONS[id].svg)), 'icons should be white-stroke on the colored tile');
+})();
+check('buildCategoryTabs renders the SVG tile (not emoji)',
+  /onclick="switchCat\('\$\{cat\.id\}'\)">\$\{categoryIconTile\(cat\.id\)\}/.test(html),
+  'tab strip must use categoryIconTile(cat.id)');
+check('section header renders the SVG tile',
+  /check-head"><span>\$\{categoryIconTile\(cat\.id\)\}/.test(html),
+  'category section header must use categoryIconTile');
+check('custom-item <option> dropdown stays text (no icon HTML injected)',
+  /<option value="\$\{c\.id\}">\$\{c\.name\}<\/option>/.test(html) && !/<option[^>]*>\$\{c\.icon/.test(html),
+  'SVG/HTML cannot render inside <option> — keep it text-only');
+check('.cat-tile css present', /\.cat-tile\{[^}]*background/.test(html) || /\.cat-tile\{/.test(html),
+  'tinted-tile styling for the icon');
+
 console.log('\n' + (fails ? ('checklist-render: ' + fails + ' FAILED') : 'checklist-render: all checks passed'));
 process.exit(fails ? 1 : 0);

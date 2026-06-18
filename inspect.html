@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260617-failtab">
-<link rel="stylesheet" href="assets/css/components.css?v=20260617-failtab">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260617-failtab">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260617-failtab">
+<link rel="stylesheet" href="assets/css/base.css?v=20260617-icontile">
+<link rel="stylesheet" href="assets/css/components.css?v=20260617-icontile">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260617-icontile">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260617-icontile">
 <!-- qrcode + Firebase SDKs moved to the body script block (2026-06-12, perf):
      same synchronous order, but the parser paints the UI before blocking. -->
 <style>
@@ -40,6 +40,11 @@
 .tab.tab-partial.active{border-bottom-color:#f59e0b;color:#92400e}
 .tab.tab-fail{color:#b91c1c;background:#fef2f2}
 .tab.tab-fail.active{border-bottom-color:#ef4444;color:#b91c1c}
+/* 2026-06-17 — brand SVG category icon on a per-category tinted tile (style 3, replaces emoji) */
+.cat-tile{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:5px;vertical-align:-5px;flex:none}
+.cat-tile svg{width:14px;height:14px;display:block}
+.check-head .cat-tile{width:24px;height:24px;border-radius:6px;vertical-align:-7px;margin-right:2px}
+.check-head .cat-tile svg{width:16px;height:16px}
 .inspection-shell{padding-bottom:96px}
 .check-section{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;margin-bottom:16px}
 .check-head{background:var(--gray-lt);padding:12px 14px;font-weight:800;display:flex;justify-content:space-between}
@@ -732,25 +737,25 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
-<script src="src/config/firebase.js?v=20260617-failtab"></script>
-<script src="src/data/firestore.js?v=20260617-failtab"></script>
-<script src="src/data/firestore-units.js?v=20260617-failtab"></script>
-<script src="src/data/firestore-defects.js?v=20260617-failtab"></script>
-<script src="src/data/firestore-inspections.js?v=20260617-failtab"></script>
-<script src="src/data/firestore-finals.js?v=20260617-failtab"></script>
-<script src="src/data/round-lifecycle.js?v=20260617-failtab"></script>
-<script src="src/data/defect-lifecycle.js?v=20260617-failtab"></script>
-<script src="src/data/defect-instances.js?v=20260617-failtab"></script>
-<script src="src/data/storage.js?v=20260617-failtab"></script>
-<script src="src/data/checklist-template.js?v=20260617-failtab"></script>
-<script src="src/print/pdfFonts.js?v=20260617-failtab"></script>
-<script src="src/print/pdfImages.js?v=20260617-failtab"></script>
-<script src="src/print/signatureAdapter.js?v=20260617-failtab"></script>
-<script src="src/print/pdfDocDef.js?v=20260617-failtab"></script>
-<script src="src/print/pdfReport.js?v=20260617-failtab"></script>
-<script src="src/print/pdfShare.js?v=20260617-failtab"></script>
-<script src="src/print/legacyBrowserPrint.js?v=20260617-failtab"></script>
-<script src="src/export/inspectionExcel.js?v=20260617-failtab"></script>
+<script src="src/config/firebase.js?v=20260617-icontile"></script>
+<script src="src/data/firestore.js?v=20260617-icontile"></script>
+<script src="src/data/firestore-units.js?v=20260617-icontile"></script>
+<script src="src/data/firestore-defects.js?v=20260617-icontile"></script>
+<script src="src/data/firestore-inspections.js?v=20260617-icontile"></script>
+<script src="src/data/firestore-finals.js?v=20260617-icontile"></script>
+<script src="src/data/round-lifecycle.js?v=20260617-icontile"></script>
+<script src="src/data/defect-lifecycle.js?v=20260617-icontile"></script>
+<script src="src/data/defect-instances.js?v=20260617-icontile"></script>
+<script src="src/data/storage.js?v=20260617-icontile"></script>
+<script src="src/data/checklist-template.js?v=20260617-icontile"></script>
+<script src="src/print/pdfFonts.js?v=20260617-icontile"></script>
+<script src="src/print/pdfImages.js?v=20260617-icontile"></script>
+<script src="src/print/signatureAdapter.js?v=20260617-icontile"></script>
+<script src="src/print/pdfDocDef.js?v=20260617-icontile"></script>
+<script src="src/print/pdfReport.js?v=20260617-icontile"></script>
+<script src="src/print/pdfShare.js?v=20260617-icontile"></script>
+<script src="src/print/legacyBrowserPrint.js?v=20260617-icontile"></script>
+<script src="src/export/inspectionExcel.js?v=20260617-icontile"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -2844,14 +2849,14 @@ function buildCategoryTabs() {
     const completionClass = items.length === 0 ? '' : hasFail ? 'tab-fail' : done === items.length ? 'tab-done' : done > 0 ? 'tab-partial' : '';
     const customCount = items.filter(i => i.isCustom).length;
     const customMark = customCount ? ` +${customCount} custom` : '';
-    return `<button class="tab ${active} ${completionClass}" onclick="switchCat('${cat.id}')">${cat.icon || ''} ${cat.name} ${done}/${items.length}${customMark}</button>`;
+    return `<button class="tab ${active} ${completionClass}" onclick="switchCat('${cat.id}')">${categoryIconTile(cat.id)} ${cat.name} ${done}/${items.length}${customMark}</button>`;
   });
   const customItems = inspection.items.filter(i => i.isCustom);
   const customActive = activeCatId === '__custom__' ? 'active' : '';
   const customDone = customItems.filter(i => i.result !== 'pending').length;
   const customHasFail = customItems.some(i => (i.result || i.status) === 'fail');
   const customCompletion = customItems.length === 0 ? '' : customHasFail ? 'tab-fail' : customDone === customItems.length ? 'tab-done' : customDone > 0 ? 'tab-partial' : '';
-  const customTab = `<button class="tab ${customActive} ${customCompletion}" onclick="switchCat('__custom__')">➕ Custom ${customDone}/${customItems.length}</button>`;
+  const customTab = `<button class="tab ${customActive} ${customCompletion}" onclick="switchCat('__custom__')">${categoryIconTile('__custom__')} Custom ${customDone}/${customItems.length}</button>`;
   document.getElementById('catTabs').innerHTML = [...standardTabs, customTab].join('');
 }
 
@@ -2939,7 +2944,7 @@ function renderChecklist(catId) {
           <input class="form-input" id="customItemName" placeholder="ชื่อหัวข้อ / ข้อตกลง..." style="max-width:320px">
           <select class="form-select" id="customItemCategory" style="max-width:180px">
             <option value="__custom__" selected>เฉพาะแท็บ Custom</option>
-            ${CHECKLIST_TEMPLATE.map(c => `<option value="${c.id}">${c.icon || ''} ${c.name}</option>`).join('')}
+            ${CHECKLIST_TEMPLATE.map(c => `<option value="${c.id}">${c.name}</option>`).join('')}
           </select>
           <button class="btn btn-primary btn-sm" onclick="addCustomItem()">+ เพิ่มหัวข้อ</button>
         </div>
@@ -2961,7 +2966,7 @@ function renderChecklist(catId) {
     : items.map(renderItem).join('');
   document.getElementById('checklistArea').innerHTML = `
     <section class="check-section">
-      <div class="check-head"><span>${cat.icon || ''} ${cat.name}</span><span>${items.length} items${customCount ? ` (${customCount} custom)` : ''}</span></div>
+      <div class="check-head"><span>${categoryIconTile(cat.id)} ${cat.name}</span><span>${items.length} items${customCount ? ` (${customCount} custom)` : ''}</span></div>
       ${filterNote}
       ${emptyMsg}
     </section>`;
@@ -2979,7 +2984,7 @@ function _renderChecklistFilteredAll() {
     if (items.length === 0) return;
     sections.push(
       '<section class="check-section">'
-      + '<div class="check-head"><span>' + (cat.icon || '') + ' ' + escapeHtml(cat.name) + '</span>'
+      + '<div class="check-head"><span>' + categoryIconTile(cat.id) + ' ' + escapeHtml(cat.name) + '</span>'
       + '<span>' + items.length + ' items</span></div>'
       + items.map(renderItem).join('')
       + '</section>'
@@ -4179,13 +4184,13 @@ function escapeHtml(value) {
   }[ch]));
 }
 </script>
-<script src="assets/js/anvinest-branding.js?v=20260617-failtab"></script>
-<script src="assets/js/anvinest-auth.js?v=20260617-failtab"></script>
-<script src="src/payments/promptpay.js?v=20260617-failtab"></script>
-<script src="assets/js/anvinest-billing.js?v=20260617-failtab"></script>
-<script src="assets/js/anvinest-tenant-switcher.js?v=20260617-failtab"></script>
-<script src="assets/js/anvinest-nav.js?v=20260617-failtab"></script>
-<script src="assets/js/anv-tour.js?v=20260617-failtab"></script>
+<script src="assets/js/anvinest-branding.js?v=20260617-icontile"></script>
+<script src="assets/js/anvinest-auth.js?v=20260617-icontile"></script>
+<script src="src/payments/promptpay.js?v=20260617-icontile"></script>
+<script src="assets/js/anvinest-billing.js?v=20260617-icontile"></script>
+<script src="assets/js/anvinest-tenant-switcher.js?v=20260617-icontile"></script>
+<script src="assets/js/anvinest-nav.js?v=20260617-icontile"></script>
+<script src="assets/js/anv-tour.js?v=20260617-icontile"></script>
 <script>
   // Coach-mark guide (2026-06-09) — explains each main button. First-run auto-play;
   // the ❓ Help button replays it. Missing/hidden selectors are skipped by the engine.
