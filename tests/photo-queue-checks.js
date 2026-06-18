@@ -104,15 +104,13 @@ check('queue-heals-empty-org',
 check('draft-replay-routes-through-heal',
   /const writeNow = Object\.assign\(\{\}, _healQueuedCreatedBy\(op\.data\)/.test(firestore),
   'inspection_draft queue replay passes op.data through _healQueuedCreatedBy so a poisoned empty-org op gets re-stamped instead of looping');
-// 2026-06-16 — TEMP diagnostic (nipatacompany still-blocked investigation): on a
-// permission-denied that survives the force-refresh retry, saveInspection logs the
-// outgoing payload identity vs the live token claims so the failing field is
-// unambiguous. Asserted so it is tracked and intentionally REMOVED after diagnosis.
-check('create-denied-diagnostic-present',
-  /window\.__lastCreateDiag/.test(firestore)
-    && /\[PiChang\]\[saveInspection\]\[DENIED-DIAG\]/.test(firestore)
-    && /getIdTokenResult\(true\)\)\.claims/.test(firestore),
-  'TEMP: saveInspection captures outgoing payload + live token claims on permission-denied (remove after diagnosing)');
+// 2026-06-17 — the TEMP create-denied diagnostic was REMOVED after the
+// nipatacompany root cause was fixed + covered by tests. Assert it is GONE so
+// it cannot silently creep back (it logged the user's token claims/email to the
+// console). The permanent window.__lastFirestoreError + the self-heal retry stay.
+check('temp-create-diagnostic-removed',
+  !/__lastCreateDiag/.test(firestore) && !/DENIED-DIAG/.test(firestore),
+  'the TEMP DENIED-DIAG payload/claims console logging must be removed from production');
 // 2026-06-16 — UX: a persistent auth/permission failure must NOT spam red
 // toasts + retry forever (felt like the app was broken). One calm, actionable
 // "session expired → re-login" state instead.

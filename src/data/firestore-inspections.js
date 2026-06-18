@@ -244,26 +244,6 @@ async function saveInspection(inspection, opts = {}) {
       return normalized;
     }
 
-    // 2026-06-16 TEMP DIAGNOSTIC (nipatacompany create-denied investigation):
-    // snapshot the exact outgoing identity fields the create rule gates on, vs
-    // the live client auth state, so a permission-denied's failing field is
-    // unambiguous. Silent on success (stashed in window.__lastCreateDiag);
-    // logged loudly with the live token claims on the denial path below.
-    // REMOVE once the root cause is captured.
-    var _createDiag = {
-      where: 'saveInspection',
-      id: id,
-      workflowStatus: normalized.workflowStatus,
-      outOrg: normalized.organizationId,
-      outCreatedBy: normalized.createdBy,
-      resolvedOrg: (typeof _currentOrgId === 'function') ? _currentOrgId() : null,
-      resolvedUid: (typeof _currentUid === 'function') ? _currentUid() : null,
-      authPresent: !!(typeof auth !== 'undefined' && auth && auth.currentUser),
-      authUid: (typeof auth !== 'undefined' && auth && auth.currentUser) ? auth.currentUser.uid : null,
-      localOrg: (typeof window !== 'undefined' && window.localStorage) ? window.localStorage.getItem('inspect_current_org_id') : null
-    };
-    if (typeof window !== 'undefined') window.__lastCreateDiag = _createDiag;
-
     try {
       return await attemptCloudWrite();
     } catch (e) {
@@ -281,27 +261,6 @@ async function saveInspection(inspection, opts = {}) {
             return await attemptCloudWrite();
           }
         } catch (e2) { e = e2; }
-      }
-      // 2026-06-16 TEMP DIAGNOSTIC: a permission-denied that SURVIVED the
-      // force-refresh retry is the real one. Log the outgoing payload identity
-      // vs the LIVE token claims side-by-side so the failing field (empty org,
-      // wrong createdBy, missing claim, or absent auth) is unambiguous in the
-      // user's console. Only on the denial path → no spam on normal saves.
-      // REMOVE once nipatacompany's root cause is captured.
-      if (_isPermissionDeniedError(e)) {
-        try {
-          var _tokenClaims = null;
-          if (typeof auth !== 'undefined' && auth && auth.currentUser && auth.currentUser.getIdTokenResult) {
-            _tokenClaims = (await auth.currentUser.getIdTokenResult(true)).claims || null;
-          }
-          console.error('[PiChang][saveInspection][DENIED-DIAG]', JSON.stringify(Object.assign({}, _createDiag, {
-            tokenClaims: _tokenClaims,
-            errCode: e && e.code ? String(e.code) : null,
-            errMsg: e && e.message ? String(e.message) : null
-          })));
-        } catch (_dx) {
-          console.error('[PiChang][saveInspection][DENIED-DIAG] capture failed:', _dx && _dx.message);
-        }
       }
       console.warn('saveInspection:', e.message);
       if (typeof window !== 'undefined') {
