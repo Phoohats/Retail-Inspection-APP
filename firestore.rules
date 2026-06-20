@@ -206,9 +206,19 @@ service cloud.firestore {
       // Guard: when transitioning to isFinal=true, lockedAt + lockedBy
       // must be set (legal-grade audit anchor; preserved from Phase 1).
       allow update: if isInspector() && sameOrg(resource.data) && notChangingOrg()
+        && request.resource.data.workflowStatus in ["draft", "submitted", "signed"]
         && (request.resource.data.isFinal == false
             || (request.resource.data.lockedAt != null
-                && request.resource.data.lockedBy != null));
+                && request.resource.data.lockedBy != null))
+        // P2 #1 partial (2026-06-20) — a clean PASSED signed report must travel
+        // draft -> submitted -> signed (submit computes the real result + defects).
+        // The ONLY legitimate one-step draft -> signed is Force-Not-Pass, which
+        // stamps sign.mode == 'not_pass_force'. This blocks an inspector forging a
+        // passed signed report straight from draft (skipping submit). Full fix =
+        // route sign-off through a Cloud Function (tracked separately).
+        && (resource.data.workflowStatus != "draft"
+            || request.resource.data.workflowStatus != "signed"
+            || request.resource.data.get("sign", {}).get("mode", "") == "not_pass_force");
       allow delete: if false;
     }
 

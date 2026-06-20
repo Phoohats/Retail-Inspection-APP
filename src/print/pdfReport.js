@@ -207,7 +207,10 @@
     const orgId = insp.organizationId || '';
     const round = Number(insp.round) || 1;
     if (!orgId || !/^org_[a-z0-9_-]{2,32}$/.test(orgId)) return '';
-    return 'reports/' + orgId + '/' + insp.id + '/report-r' + round + '.pdf';
+    // P2 #2 (2026-06-20) — use the unguessable capability token as the path
+    // segment when present; fall back to insp.id for pre-token (legacy) reports so
+    // their already-issued QR codes keep resolving.
+    return 'reports/' + orgId + '/' + (insp.reportToken || insp.id) + '/report-r' + round + '.pdf';
   }
 
   function _publicPdfUrl(insp) {

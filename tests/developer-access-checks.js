@@ -40,22 +40,33 @@ ok('C: the expiry GATE is still enforced (no blind bypass)',
   /const exp = Number\(claims\.expiresAt \|\| 0\);[\s\S]{0,120}if \(exp > 0 && Date\.now\(\) > exp\)/.test(auth),
   'the gate must remain — developers are recovered via refresh, NOT by skipping the check');
 
-// ── P1.1 (2026-06-07): Free self-serve OPEN, Trial gated (anti "แตก email" farm) ──
-ok('P1.1: self-serve TRIAL is gated (free stays open)',
-  /const SELF_SERVE_TRIAL_ENABLED = false/.test(fns)
-    && /if \(tier === "trial" && !SELF_SERVE_TRIAL_ENABLED\)\s*\{[\s\S]{0,140}reason: "trial-needs-approval"/.test(fns),
-  'selfProvision must gate ONLY tier=trial (free still self-provisions)');
-ok('P1.1: free tier is NOT blocked (no unconditional self-provision gate)',
+// ── Phase 1 (2026-06-20): self-serve TRIAL is OPEN (instant 30-day) with cheap
+//    abuse brakes. Free stays open. The admin-gate block is KEPT so the trial can
+//    be reinstated by flipping the flag back to false. ──
+ok('P1: self-serve TRIAL is OPEN (flag flipped on)',
+  /const SELF_SERVE_TRIAL_ENABLED = true/.test(fns),
+  'SELF_SERVE_TRIAL_ENABLED must be true so a trial self-provisions instantly');
+ok('P1: the admin-gate block is KEPT (reinstatable by flipping the flag back)',
+  /if \(tier === "trial" && !SELF_SERVE_TRIAL_ENABLED\)\s*\{[\s\S]{0,140}reason: "trial-needs-approval"/.test(fns),
+  'keep the gate block so flipping the flag back to false re-gates the trial');
+ok('P1: free tier is NOT blocked (no unconditional self-provision gate)',
   !/if \(!SELF_PROVISION_ENABLED\)/.test(fns)
     && /tier === "trial" && !SELF_SERVE_TRIAL_ENABLED/.test(fns),
   'there must be no blanket self-provision close — the gate is tier=trial only');
-ok('P1.1: trial gate sits AFTER idempotency guards (existing users unaffected)',
-  /alreadyProvisioned: true[\s\S]{0,900}if \(tier === "trial" && !SELF_SERVE_TRIAL_ENABLED\)/.test(fns),
+ok('P1: trial gate sits AFTER idempotency guards (existing users unaffected)',
+  /alreadyProvisioned: true[\s\S]{0,1200}if \(tier === "trial" && !SELF_SERVE_TRIAL_ENABLED\)/.test(fns),
   'the trial gate must come after the alreadyProvisioned returns');
-ok('P1.1: client shows wait-for-admin (pending) banner for a gated trial',
+ok('P1: disposable-email TRIAL downgrades to free (abuse brake, never hard-deny)',
+  /DISPOSABLE_EMAIL_DOMAINS/.test(fns)
+    && /DISPOSABLE_EMAIL_DOMAINS\.has\(_emailDomain\)[\s\S]{0,40}tier = "free"/.test(fns),
+  'a disposable-email trial must be downgraded to free, not denied');
+ok('P1: forensic provenance stamped on the tenant (signupIp + emailDomain)',
+  /signupIp:\s*_signupIp/.test(fns) && /emailDomain:\s*_emailDomain/.test(fns),
+  'tenant doc must record signupIp + emailDomain for farm-wave forensics');
+ok('P1: client still handles a re-gated trial banner (flag-flip-back safety)',
   /prov\.reason === 'trial-needs-approval'/.test(auth)
     && /_gated \? 'pending' : 'provisionError'/.test(auth),
-  'a gated trial (trial-needs-approval) must render the pending banner, not the retry-error one');
+  'client must still render the pending banner if the trial is ever re-gated');
 
 console.log('\n=== developer-access: ' + pass + ' passed, ' + fail + ' failed ===');
 process.exit(fail ? 1 : 0);

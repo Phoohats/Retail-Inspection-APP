@@ -33,6 +33,12 @@ before(async () => {
     await setDoc(doc(db, 'inspections/insp_orgA_lock1'), draft('inspectorUid', 'orgA'));
     await setDoc(doc(db, 'inspections/insp_orgA_lock2'), draft('inspectorUid', 'orgA'));
     await setDoc(doc(db, 'inspections/insp_orgB'),       draft('otherInspector', 'orgB'));
+    // P2 #1 (2026-06-20) workflowStatus-transition tests — one doc each.
+    await setDoc(doc(db, 'inspections/insp_orgA_upd'),    draft('inspectorUid', 'orgA'));
+    await setDoc(doc(db, 'inspections/insp_orgA_submit'), draft('inspectorUid', 'orgA'));
+    await setDoc(doc(db, 'inspections/insp_orgA_badst'),  draft('inspectorUid', 'orgA'));
+    await setDoc(doc(db, 'inspections/insp_orgA_forge'),  draft('inspectorUid', 'orgA'));
+    await setDoc(doc(db, 'inspections/insp_orgA_fnp'),    draft('inspectorUid', 'orgA'));
   });
 });
 
@@ -126,9 +132,39 @@ test('inspector cannot create in another org', async () => {
 });
 
 // ─── update ─────────────────────────────────────────────────────────────
-test('inspector can update non-final draft in own org', async () => {
+test('inspector can update a draft (status stays draft — autosave)', async () => {
   const db = await asUser('alice', claims.inspectorA);
-  await assertSucceeds(updateDoc(doc(db, 'inspections/insp_orgA'), { workflowStatus: 'in_progress' }));
+  await assertSucceeds(updateDoc(doc(db, 'inspections/insp_orgA_upd'), { workflowStatus: 'draft', inspectedBy: 'alice' }));
+});
+
+test('inspector can submit a draft (draft -> submitted)', async () => {
+  const db = await asUser('alice', claims.inspectorA);
+  await assertSucceeds(updateDoc(doc(db, 'inspections/insp_orgA_submit'), { workflowStatus: 'submitted' }));
+});
+
+// P2 #1 (2026-06-20) — workflowStatus must be a known enum value. (This test used
+// to assert an arbitrary 'in_progress' status UPDATE *succeeds* — that was the bug.)
+test('inspector CANNOT set an unknown workflowStatus', async () => {
+  const db = await asUser('alice', claims.inspectorA);
+  await assertFails(updateDoc(doc(db, 'inspections/insp_orgA_badst'), { workflowStatus: 'in_progress' }));
+});
+
+// P2 #1 — a clean PASSED signed report cannot be forged straight from draft; it
+// must travel draft -> submitted -> signed (submit computes the real result). The
+// only legitimate one-step draft -> signed is Force-Not-Pass (sign.mode set).
+test('inspector CANNOT forge draft -> signed (skipping submit)', async () => {
+  const db = await asUser('alice', claims.inspectorA);
+  await assertFails(updateDoc(doc(db, 'inspections/insp_orgA_forge'), {
+    workflowStatus: 'signed', isFinal: true, lockedAt: Date.now(), lockedBy: 'alice',
+  }));
+});
+
+test('inspector CAN close draft -> signed via Force-Not-Pass (sign.mode set)', async () => {
+  const db = await asUser('alice', claims.inspectorA);
+  await assertSucceeds(updateDoc(doc(db, 'inspections/insp_orgA_fnp'), {
+    workflowStatus: 'signed', isFinal: true, lockedAt: Date.now(), lockedBy: 'alice',
+    sign: { mode: 'not_pass_force' },
+  }));
 });
 
 test('inspector cannot change organizationId during update (tenant-jump)', async () => {

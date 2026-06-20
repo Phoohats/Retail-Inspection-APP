@@ -689,10 +689,25 @@ exports.cloudFn_requestAccess = onCall(async (request) => {
 // verification required; trial is TTL-bound (30d); free is watermarked.
 // ────────────────────────────────────────────────────────────────────
 // P1.1 toggle — self-serve TRIAL (30-day no-watermark). false = trial requires
-// admin grant (anti-farm); free tier always self-serves. Flip to true only after
-// self-serve trial abuse controls ship (phone OTP / device-overlap / disposable-
-// email block) per the auth-hardening design.
-const SELF_SERVE_TRIAL_ENABLED = false;
+// admin grant (anti-farm); free tier always self-serves.
+// 2026-06-20 (Phase 1): flipped to true — the 30-day trial now self-provisions
+// instantly (no admin approval). Cheap abuse brakes shipped alongside: a
+// disposable-email blocklist that DOWNGRADES to free (never hard-denies) + forensic
+// fields (signupIp/emailDomain) stamped on the tenant so a farm wave is detectable
+// + revocable retroactively. Velocity caps + App Check = Phase 2. Reinstate the
+// admin-gate by flipping this back to false (the gate block below is kept).
+const SELF_SERVE_TRIAL_ENABLED = true;
+
+// Throwaway / disposable email domains. A self-serve TRIAL from one of these is
+// silently downgraded to the watermarked free tier (kills the cheapest "แตก email"
+// farm vector without locking anyone out). Lowercase, exact-domain match.
+const DISPOSABLE_EMAIL_DOMAINS = new Set([
+  "mailinator.com", "guerrillamail.com", "guerrillamail.info", "10minutemail.com",
+  "temp-mail.org", "tempmail.com", "tempmailo.com", "yopmail.com", "getnada.com",
+  "throwawaymail.com", "trashmail.com", "sharklasers.com", "dispostable.com",
+  "mailnesia.com", "maildrop.cc", "fakeinbox.com", "mohmal.com", "moakt.com",
+  "mintemail.com", "emailondeck.com"
+]);
 
 exports.cloudFn_selfProvision = onCall(async (request) => {
   const token = assertActiveAuth(request);
@@ -726,7 +741,7 @@ exports.cloudFn_selfProvision = onCall(async (request) => {
   }
 
   // ─── Tier resolution ───
-  const tier = (request.data && request.data.tier === "trial") ? "trial" : "free";
+  let tier = (request.data && request.data.tier === "trial") ? "trial" : "free";
 
   // P1.1 (2026-06-07) — Free self-serve is OPEN (watermarked, lifetime = low
   // abuse value; preserves the instant-signup funnel). The 30-day no-watermark
@@ -738,6 +753,15 @@ exports.cloudFn_selfProvision = onCall(async (request) => {
   // trial as a wait-for-admin (pending) state.
   if (tier === "trial" && !SELF_SERVE_TRIAL_ENABLED) {
     return { ok: false, reason: "trial-needs-approval", needsAdminApproval: true };
+  }
+
+  // 2026-06-20 (Phase 1 abuse brake) — a disposable-email TRIAL is downgraded to
+  // the watermarked free tier (never hard-deny: a legit user always gets in). The
+  // farm incentive dies because a throwaway email now buys only watermarked-free.
+  const _emailDomain = ((token.email || "").split("@")[1] || "").toLowerCase();
+  const _signupIp = (request.rawRequest && request.rawRequest.ip) || "";
+  if (tier === "trial" && DISPOSABLE_EMAIL_DOMAINS.has(_emailDomain)) {
+    tier = "free";
   }
 
   const now = Date.now();
@@ -783,6 +807,10 @@ exports.cloudFn_selfProvision = onCall(async (request) => {
     signupTier: tier,
     selfProvisioned: true,
     trialStartedAt: tier === "trial" ? FieldValue.serverTimestamp() : null,
+    // Forensic provenance (2026-06-20) — write-only; lets a farm wave be detected +
+    // revoked retroactively. NOT used for any access decision.
+    signupIp: _signupIp,
+    emailDomain: _emailDomain,
     createdBy: uid,
     createdAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp()

@@ -519,7 +519,11 @@ check('submitInspection-passes-save-timeout',
   /submitInspection[\s\S]{0,5000}saveInspection\(inspection,\s*\{\s*strict:\s*true,\s*timeoutMs:\s*30000\s*\}\)/.test(firestore),
   'submitInspection passes strict:true + timeoutMs:30000 to saveInspection (single authoritative write with mobile cap)');
 check('submitInspection-passes-unit-timeout',
-  /submitInspection[\s\S]{0,5000}updateUnitStatus\([\s\S]{0,300}\{\s*strict:\s*true,\s*timeoutMs:\s*8000\s*\}\)/.test(firestore),
+  // Distance bound widened 5000 -> 6000 (2026-06-20): the reportToken capability
+  // field added inside submitInspection pushed the updateUnitStatus call past the old
+  // bound. Keep the bare anchor — the match relies on regex backtracking to the
+  // nearest submitInspection mention before the call, which the function decl removes.
+  /submitInspection[\s\S]{0,6000}updateUnitStatus\([\s\S]{0,300}\{\s*strict:\s*true,\s*timeoutMs:\s*8000\s*\}\)/.test(firestore),
   'submitInspection passes strict:true + timeoutMs:8000 to updateUnitStatus as best-effort follow-up');
 
 check('firebase-webview-long-polling',

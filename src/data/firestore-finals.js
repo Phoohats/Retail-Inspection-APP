@@ -9,6 +9,22 @@
 // ============================================================
 
 
+// _genReportToken — high-entropy capability token used as the {inspectionId}
+// segment of the PUBLIC report path (reports/{org}/{token}/report-rN.pdf), so a
+// public report URL cannot be guessed/enumerated from the deterministic inspection
+// id (insp_<unit>_r<N>). Generated once at submit and reused thereafter so an
+// already-printed QR stays valid. Falls back where WebCrypto is unavailable.
+function _genReportToken() {
+  try {
+    if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+      var a = crypto.getRandomValues(new Uint8Array(16));
+      return Array.from(a).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+    }
+  } catch (_) {}
+  return 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+}
+
+
 // submitInspection(inspectionId, opts?)
 //
 // opts.inspectionOverride — pass the *current in-memory inspection* (already
@@ -111,6 +127,9 @@ async function submitInspection(inspectionId, opts) {
     workflowStatus: 'submitted',
     publicViewer: true,
     publicViewerEnabledAt: inspection.publicViewerEnabledAt || _serverOrIso(),
+    // Capability token for the PUBLIC report path (P2 #2, 2026-06-20). Set once at
+    // submit; reused on sign-off + every report round so an existing QR stays valid.
+    reportToken: inspection.reportToken || _genReportToken(),
     submittedBy: _currentUid(),
     submittedAt: _serverOrIso()
   });
