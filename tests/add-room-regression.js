@@ -114,6 +114,19 @@ assert('card body and ตรวจ button both call openInspection (single path)
   assert('null unit degrades safely', fn(null) === 'inspect.html' && fn({}) === 'inspect.html');
 })();
 
+// 2026-06-21 — _ensureProject organizationId fix.
+// Brand-new trial tenants have no project docs in Firestore. _ensureProject()
+// does ref.get() to check existence → Firestore rule `sameOrg(resource.data)`
+// where resource==null → CEL null-pointer → DENIED before the write runs.
+// Fix A (rules): `resource == null ||` guard on the project read rule.
+// Fix B (client): the project set() payload must include organizationId so
+//   `creatingInOwnOrg()` passes (request.resource.data.organizationId == callerOrg()).
+// Without B, even with A fixed, the create would still fail.
+const firestoreCoreSrc = fs.readFileSync(path.join(root, 'src/data/firestore.js'), 'utf8');
+assert('_ensureProject includes organizationId in the set() payload (trial org fix)',
+  /_ensureProject[\s\S]{0,600}organizationId:\s*_currentOrgId\(\)/.test(firestoreCoreSrc),
+  '_ensureProject must stamp organizationId so Firestore creatingInOwnOrg() passes for brand-new tenants');
+
 if (failures.length) {
   console.error(`\nAdd room regression checks failed: ${failures.length}`);
   failures.forEach((item, index) => console.error(`${index + 1}. ${item}`));

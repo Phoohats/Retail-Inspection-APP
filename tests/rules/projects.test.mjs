@@ -94,3 +94,30 @@ test('admin cannot delete project (allow delete: if false)', async () => {
   const db = await asUser('admin1', claims.adminA);
   await assertFails(deleteDoc(doc(db, 'projects/proj_orgA')));
 });
+
+// ─── 2026-06-21 regression: brand-new trial org — _ensureProject path ────────
+// _ensureProject() does ref.get() before writing. For a brand-new tenant the
+// project doc does NOT exist yet → resource==null → old rule:
+//   sameOrg(resource.data) → sameOrg(null.data) → CEL null-pointer → DENIED
+// before the write even runs.
+// Fix A (rules): `resource == null || (isAuthed() && sameOrg(resource.data))`
+// Fix B (client): _ensureProject payload now includes organizationId.
+// These two tests pin both fixes so the regression can't re-land silently.
+
+const trialAdminClaims = { organizationId: 'orgTrial', role: 'admin', expiresAt: 4102444800000 };
+
+test('trial admin CAN get a non-existent project doc (null-safe rule fix)', async () => {
+  const db = await asUser('trialUid', trialAdminClaims);
+  // No seed — this doc genuinely does not exist. Old rule → CEL error → denied.
+  // New rule → resource==null branch → allowed.
+  await assertSucceeds(getDoc(doc(db, 'projects/proj_trial_nonexistent')));
+});
+
+test('trial admin CAN create a project in their own org (_ensureProject fix)', async () => {
+  const db = await asUser('trialUid', trialAdminClaims);
+  await assertSucceeds(setDoc(doc(db, 'projects/proj_trial_new'), {
+    name: 'Trial Project',
+    organizationId: 'orgTrial',
+    createdBy: 'trialUid',
+  }));
+});

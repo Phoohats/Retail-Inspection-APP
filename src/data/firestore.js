@@ -758,6 +758,7 @@ async function _ensureProject(projectId, projectName) {
         defaultTemplateId: DEFAULT_TEMPLATE_ID,
         address: '',
         isActive: true,
+        organizationId: _currentOrgId(),
         createdBy: _currentUid(),
         updatedBy: _currentUid(),
         createdAt: _serverOrIso(),

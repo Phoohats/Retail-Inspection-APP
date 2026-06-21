@@ -118,7 +118,13 @@ service cloud.firestore {
 
     // ──────────────────────────── projects ────────────────────────────
     match /projects/{projectId} {
-      allow read:   if isAuthed() && sameOrg(resource.data);
+      // resource == null guard (same pattern as inspections line 194):
+      // _ensureProject() does ref.get() before the write to check existence.
+      // For a brand-new tenant (trial) no project docs exist yet, so resource
+      // is null → sameOrg(null.data) → CEL null-pointer → denied before the
+      // write even runs. Allow the get of a non-existent doc so the existence
+      // check can complete; sameOrg still gates existing docs.
+      allow read:   if resource == null || (isAuthed() && sameOrg(resource.data));
       allow create: if isManager() && creatingInOwnOrg()
                                    && request.resource.data.createdBy == callerUid();
       allow update: if isManager() && sameOrg(resource.data) && notChangingOrg();
