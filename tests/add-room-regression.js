@@ -127,6 +127,21 @@ assert('_ensureProject includes organizationId in the set() payload (trial org f
   /_ensureProject[\s\S]{0,600}organizationId:\s*_currentOrgId\(\)/.test(firestoreCoreSrc),
   '_ensureProject must stamp organizationId so Firestore creatingInOwnOrg() passes for brand-new tenants');
 
+// 2026-06-23 — saveUnit organizationId cold-cache priming fix.
+// On a cold cache (fresh sign-in / account switch / hard reload before any
+// read primed localStorage) the sync _currentOrgId() returns '' (the compat
+// SDK exposes no sync claims/customAttributes), so _normalizeUnit stamps
+// organizationId:'' → rules creatingInOwnOrg() ('' != callerOrg) rejects the
+// create with permission-denied. saveRoomForm's getIdToken(true) retry can't
+// heal it (refreshes the JWT, not the org cache _currentOrgId reads). saveUnit
+// MUST await _refreshCurrentOrgId() to prime the org BEFORE _normalizeUnit.
+assert('saveUnit primes organizationId before _normalizeUnit (cold-cache create fix)',
+  /async function saveUnit[\s\S]{0,1500}?_refreshCurrentOrgId\(\)[\s\S]{0,400}?_normalizeUnit\(/.test(dataLayer),
+  'saveUnit must await _refreshCurrentOrgId() (when org is empty) before _normalizeUnit stamps the doc');
+assert('saveUnit org-prime gated on a missing org + awaits auth settle',
+  /async function saveUnit[\s\S]{0,1500}?!unit\.organizationId[\s\S]{0,200}?_awaitAuthSettled\(/.test(dataLayer),
+  'saveUnit priming must be gated on !unit.organizationId and await _awaitAuthSettled() first');
+
 if (failures.length) {
   console.error(`\nAdd room regression checks failed: ${failures.length}`);
   failures.forEach((item, index) => console.error(`${index + 1}. ${item}`));

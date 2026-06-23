@@ -119,6 +119,28 @@ async function getUnitById(unitId) {
 }
 
 async function saveUnit(unit) {
+  // 2026-06-23 (org-prime) — Prime the caller's organizationId BEFORE
+  // _normalizeUnit stamps the doc. Every sibling read/write (getUnits,
+  // watchUnits, saveInspection, saveDefect) already awaits this; saveUnit
+  // was the ONE spot that didn't. On a cold cache (fresh sign-in / account
+  // switch / hard reload before any read primed localStorage) the SYNC
+  // _currentOrgId() returns '' — this Firebase compat build exposes neither
+  // stsTokenManager.claims nor reloadUserInfo.customAttributes synchronously,
+  // so the only sync org source is the localStorage cache. An empty org then
+  // stamps organizationId:'' → rules creatingInOwnOrg() ('' != callerOrg)
+  // rejects the create with permission-denied. (saveRoomForm's getIdToken(true)
+  // retry can't fix it: that refreshes the JWT but never re-derives the org
+  // cache that _currentOrgId() reads, so the retry stamps '' again.) Awaiting
+  // _refreshCurrentOrgId() closes the race. Skip when org is already supplied
+  // (e.g. the getUnits local→cloud migration path passes it explicitly).
+  if (USE_FIREBASE && db && !unit.organizationId) {
+    if (typeof _awaitAuthSettled === 'function') await _awaitAuthSettled();
+    let orgId = (typeof _currentOrgId === 'function' ? _currentOrgId() : '') || '';
+    if (!orgId && typeof _refreshCurrentOrgId === 'function') {
+      try { orgId = await _refreshCurrentOrgId() || ''; } catch (_) { /* swallow */ }
+    }
+    if (orgId) unit = { ...unit, organizationId: orgId };
+  }
   const id = unit.id || _uid('unit');
   const data = _normalizeUnit({
     ...unit,
