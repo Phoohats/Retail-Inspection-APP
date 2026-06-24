@@ -222,6 +222,44 @@ check('logo-fit-no-distort',
   /_logoNode[\s\S]{0,600}fit: \[w, h\]/.test(docDef) && !/width: w, height: h, fit/.test(docDef),
   '_logoNode uses fit:[w,h] only (no width+height) so square & rectangular logos are not stretched');
 
+// ── 2026-06-23 — Evidence-photo overflow regression ──────────────────────
+// The right photo spilled into the page's right margin because the photo
+// column is 120pt but _photoRow laid out 2 × 80 + gap = 164pt. Cell sizes are
+// now DERIVED from the column width; parse the real numbers from the source
+// and assert the pair actually fits so the 80px regression can't return.
+(function () {
+  const num = (re) => { const m = docDef.match(re); return m ? Number(m[1]) : NaN; };
+  const COL   = num(/const PHOTO_COL_W\s*=\s*(\d+)/);
+  const GAP   = num(/const PHOTO_GAP\s*=\s*(\d+)/);
+  const PAD   = num(/const PHOTO_PAD\s*=\s*(\d+)/);
+  const SLACK = num(/const PHOTO_SLACK\s*=\s*(\d+)/);
+  const W = Math.floor((COL - PAD - GAP - SLACK) / 2); // mirrors the source formula
+  check('docDef-photo-consts-present',
+    [COL, GAP, PAD, SLACK].every(Number.isFinite),
+    'pdfDocDef defines PHOTO_COL_W / PHOTO_GAP / PHOTO_PAD / PHOTO_SLACK');
+  // Core invariant — two photos + the gap must fit the column's inner width.
+  check('docDef-photo-pair-fits-column',
+    Number.isFinite(W) && (2 * W + GAP) <= (COL - PAD),
+    '2 × PHOTO_W + PHOTO_GAP must be <= PHOTO_COL_W - PHOTO_PAD (right photo must not overflow the page)');
+  // The photo column in the widths arrays must reference the constant so the
+  // cell size and the column width can never drift apart again.
+  check('docDef-widths-use-photo-const',
+    /widths:\s*planEnabled\s*\?\s*\[[^\]]*PHOTO_COL_W\]\s*:\s*\[[^\]]*PHOTO_COL_W\]/.test(docDef),
+    'both widths arrays end with PHOTO_COL_W (column width tied to the photo-size constant)');
+  // The old overflowing 80×60 photo cell must be gone.
+  check('docDef-no-stale-80x60-photo',
+    !/image:\s*cached,\s*width:\s*80,\s*height:\s*60/.test(docDef),
+    'the 80×60 photo cell (the overflow source) is replaced by PHOTO_W/PHOTO_H');
+  // Photo cell must use fit:[w,h] (aspect-preserving), NOT width+height, so a
+  // non-4:3 evidence photo isn't distorted — same rule as logo-fit-no-distort.
+  // (Scoped to the PHOTO_W/PHOTO_H fit form; the no-stale-80x60 check above
+  // guards the old width+height shape. A blanket "no image:cached,width:"
+  // would false-match the signature cell's fit:[120,50] box, line ~465.)
+  check('docDef-photo-cell-uses-fit',
+    /image:\s*cached,\s*fit:\s*\[PHOTO_W,\s*PHOTO_H\]/.test(docDef),
+    'cached photo cell uses fit:[PHOTO_W, PHOTO_H] (aspect-preserving), not width+height');
+})();
+
 let failed = 0;
 for (const r of results) {
   if (!r.ok) failed += 1;

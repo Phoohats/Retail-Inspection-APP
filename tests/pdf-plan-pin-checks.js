@@ -111,7 +111,9 @@ ok('2a-instance-subrows',
   'each visible sub-defect point (instance) renders as its own indented row');
 // 2A — the ตำแหน่ง column is conditional on planEnabled (column added only with plans)
 ok('fixcol-conditional-column',
-  /widths: planEnabled \? \[18, '\*', 30, 34, 85, 100, 120\] : \[18, '\*', 30, 34, 110, 120\]/.test(docDef)
+  // 2026-06-23 — the photo column literal 120 is now the PHOTO_COL_W constant
+  // (cell size is derived from it to stop the 2-up photo overflow). Accept either.
+  /widths: planEnabled \? \[18, '\*', 30, 34, 85, 100, (?:120|PHOTO_COL_W)\] : \[18, '\*', 30, 34, 110, (?:120|PHOTO_COL_W)\]/.test(docDef)
   && /const colCount = planEnabled \? 7 : 6/.test(docDef)
   && /colSpan: c/.test(docDef)
   && /_hCell\('ตำแหน่ง', true\)/.test(docDef),

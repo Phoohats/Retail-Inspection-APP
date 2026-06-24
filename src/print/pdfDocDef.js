@@ -15,13 +15,32 @@
 //    • All photo slots fall through to a "upload pending" stub
 //      when their cloud URL is missing or imageMap entry is null.
 //    • Layout uses Sarabun by default (matches screen UI font).
-//    • Sizes tuned for A4 — 11pt body, 9.5pt table, 16pt header,
-//      photo cells 80×60 (4:3 aspect, ~2 photos per row in cell).
+//    • Sizes tuned for A4 — 11pt body, 9.5pt table, 16pt header.
+//      Evidence-photo cells are fit-boxed from the column width (2 per row,
+//      aspect preserved) so the pair always fits the ภาพหลักฐาน column —
+//      see PHOTO_W.
 // ============================================================
 
 (function (root) {
 
   const DEFAULT_FONT = 'Sarabun';
+
+  // ── Evidence-photo sizing — 2026-06-23 overflow fix ──────────────
+  // The "ภาพหลักฐาน" column is PHOTO_COL_W pt wide. pdfmake adds ~4pt of
+  // cell padding on each side, so the usable inner width is
+  // PHOTO_COL_W − PHOTO_PAD. Two photos sit side-by-side separated by
+  // PHOTO_GAP, so each photo MUST be ≤ (inner − gap)/2 or the RIGHT photo
+  // overflows past the column into the page's right margin (the reported
+  // bug). The old hard-coded 80×60 cells assumed a ~170pt column that no
+  // longer exists (it shrank to 120 when the ตำแหน่ง/plan column was added)
+  // → 2×80 + 4 = 164 > 112 inner → spill. Deriving the cell size from the
+  // column width keeps the two values from drifting apart again.
+  const PHOTO_COL_W = 120;          // ภาพหลักฐาน table column width (pt)
+  const PHOTO_GAP   = 4;            // columnGap between the two photos
+  const PHOTO_PAD   = 8;            // pdfmake default cell padding (4 + 4)
+  const PHOTO_SLACK = 4;            // breathing room so a border never clips
+  const PHOTO_W = Math.floor((PHOTO_COL_W - PHOTO_PAD - PHOTO_GAP - PHOTO_SLACK) / 2); // 52
+  const PHOTO_H = Math.round(PHOTO_W * 3 / 4);                                          // 39 (4:3)
 
   // ── 2026-05-19 v4 — Corporate green palette (per user spec) ──
   // pdfmake does NOT support rgba() in fillColor — it falls back to
@@ -251,45 +270,51 @@
     const isCloudUrl = typeof cloudUrl === 'string' && /^https?:\/\//i.test(cloudUrl);
     const cached = isCloudUrl && imageMap && imageMap.get(cloudUrl);
     if (cached) {
-      return { image: cached, width: 80, height: 60, margin: [0, 0, 4, 4] };
+      // fit:[w,h] (NOT width+height) bounds the photo inside a PHOTO_W×PHOTO_H
+      // box while preserving its true aspect ratio — a portrait crack photo is
+      // never squished. Same anti-distortion rule the logo uses (_logoNode).
+      // The fitted width is always ≤ PHOTO_W, so the 2-up pair still fits the
+      // column (2 × PHOTO_W + PHOTO_GAP ≤ PHOTO_COL_W − PHOTO_PAD).
+      return { image: cached, fit: [PHOTO_W, PHOTO_H], margin: [0, 0, 0, 4] };
     }
     // Distinguish (2) cloud-fetch-failed from (3) genuine pending upload
     const fetchFailed = isCloudUrl && imageMap && imageMap.has(cloudUrl) && imageMap.get(cloudUrl) == null;
     if (fetchFailed) {
       return {
         table: {
-          widths: [76],
+          widths: [PHOTO_W - 4],
           body: [[{ text: 'image\nunavailable', alignment: 'center', fontSize: 8, color: '#9a3412' }]]
         },
         layout: {
           hLineColor: () => '#fb923c',
           vLineColor: () => '#fb923c',
           fillColor: () => '#fff7ed',
-          paddingTop: () => 18, paddingBottom: () => 18
+          paddingTop: () => 8, paddingBottom: () => 8
         },
-        width: 80,
-        margin: [0, 0, 4, 4]
+        width: PHOTO_W,
+        margin: [0, 0, 0, 4]
       };
     }
     // Genuine upload-pending — no cloud URL at all
     return {
       table: {
-        widths: [76],
+        widths: [PHOTO_W - 4],
         body: [[{ text: 'upload\npending', alignment: 'center', fontSize: 8, color: '#b45309' }]]
       },
       layout: {
         hLineColor: () => '#facc15',
         vLineColor: () => '#facc15',
         fillColor: () => '#fffbeb',
-        paddingTop: () => 18, paddingBottom: () => 18
+        paddingTop: () => 8, paddingBottom: () => 8
       },
-      width: 80,
-      margin: [0, 0, 4, 4]
+      width: PHOTO_W,
+      margin: [0, 0, 0, 4]
     };
   }
 
-  // Wrap photos into rows of two so the cell stays under its column
-  // width (170pt). columnGap 4 + 2 × 80 = 164 fits.
+  // Wrap photos into rows of two so the pair stays inside the photo
+  // column. PHOTO_W is derived from PHOTO_COL_W, so 2 × PHOTO_W + PHOTO_GAP
+  // ≤ PHOTO_COL_W − PHOTO_PAD — the right photo can never overflow the page.
   function _photoRow(item, imageMap) {
     const photos = (item.photos || []);
     if (!photos.length) return { text: 'ไม่มีภาพ', italics: true, color: '#999', fontSize: 9 };
@@ -297,7 +322,7 @@
     for (let i = 0; i < photos.length; i += 2) {
       const a = _photoCell(photos[i], imageMap);
       const b = (i + 1 < photos.length) ? _photoCell(photos[i + 1], imageMap) : { text: '' };
-      rows.push({ columns: [a, b], columnGap: 4, margin: [0, 0, 0, 2] });
+      rows.push({ columns: [a, b], columnGap: PHOTO_GAP, margin: [0, 0, 0, 2] });
     }
     return { stack: rows };
   }
@@ -750,7 +775,7 @@
         {
           table: {
             headerRows: 1,
-            widths: planEnabled ? [18, '*', 30, 34, 85, 100, 120] : [18, '*', 30, 34, 110, 120],
+            widths: planEnabled ? [18, '*', 30, 34, 85, 100, PHOTO_COL_W] : [18, '*', 30, 34, 110, PHOTO_COL_W],
             body: tableBody,
             dontBreakRows: true,
             keepWithHeaderRows: 1
