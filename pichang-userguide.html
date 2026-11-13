@@ -32,13 +32,48 @@
   }
   /* phone frame for mobile screenshots */
   .phone {
+    position: relative;
     width: 100%; max-width: 280px; margin: 0 auto; padding: 10px;
     background: linear-gradient(180deg, #1b1b1b 0%, #0c0c0c 100%);
     border-radius: 28px; box-shadow: 0 30px 70px -25px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.06);
+    overflow: hidden;
   }
   .phone img { width: 100%; display: block; border-radius: 18px; background: #fff; }
-  .shot { border-radius: 14px; overflow: hidden; box-shadow: 0 20px 50px -20px rgba(0,0,0,0.7); border: 1px solid rgba(255,255,255,0.08); }
+  .shot { position: relative; border-radius: 14px; overflow: hidden; box-shadow: 0 20px 50px -20px rgba(0,0,0,0.7); border: 1px solid rgba(255,255,255,0.08); }
   .shot img { width: 100%; display: block; }
+
+  /* ── Tap highlight — gold pulse ring ── */
+  .tap-hl {
+    position: absolute;
+    width: 50px; height: 50px;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 20;
+  }
+  .tap-hl::before {
+    content: '';
+    position: absolute; inset: 0;
+    border-radius: 50%;
+    border: 2.5px solid #D4AF37;
+    animation: tap-ring 2s ease-out infinite;
+  }
+  .tap-hl::after {
+    content: '';
+    position: absolute; inset: 12px;
+    border-radius: 50%;
+    background: rgba(212, 175, 55, 0.45);
+    animation: tap-dot 2s ease-out infinite;
+  }
+  @keyframes tap-ring {
+    0%   { transform: scale(0.65); opacity: 1; }
+    70%  { transform: scale(2.0);  opacity: 0; }
+    100% { transform: scale(2.0);  opacity: 0; }
+  }
+  @keyframes tap-dot {
+    0%, 100% { opacity: 0.9; transform: scale(1);    }
+    50%       { opacity: 0.4; transform: scale(1.15); }
+  }
+
   ::-webkit-scrollbar { width: 0; }
 </style>
 </head>
@@ -62,14 +97,44 @@
 <!-- HEADER -->
 <header class="max-w-5xl mx-auto px-6 pt-16 pb-10 text-center">
   <div class="text-white/40 text-xs tracking-[0.3em] uppercase mb-5">User Guide · วิธีใช้งาน</div>
-  <h1 class="font-heading italic text-5xl md:text-7xl leading-[1.05]">ตรวจรับห้อง<br>ครบใน 6 ขั้นตอน</h1>
+  <h1 class="font-heading italic text-5xl md:text-7xl leading-[1.05]">ตรวจรับห้อง<br>ครบใน 7 ขั้นตอน</h1>
   <p class="mt-5 text-white/70 max-w-xl mx-auto text-sm md:text-base font-light">
-    คู่มือใช้งาน PiChang Inspect ตั้งแต่เพิ่มห้อง → ตรวจ → บันทึก defect → ตรวจซ้ำ → เซ็นรับมอบ → ออก PDF report พร้อม QR. ออกแบบให้ทำงานบนมือถือได้มือเดียว.
+    คู่มือใช้งาน PiChang Inspect ตั้งแต่เพิ่มห้อง → เช็กลิสต์ 81 จุด → ถ่ายรูป defect → ปักหมุดผัง → เซ็นรับมอบ → ออก PDF report พร้อม QR. ออกแบบให้ทำงานบนมือถือได้มือเดียว.
   </p>
   <a href="https://line.me/R/ti/p/@037phvik" target="_blank" rel="noopener" class="inline-block mt-7 liquid-glass rounded-full px-7 py-3 text-sm font-medium" style="color:#06C755">
     ติดขัดตรงไหน? แชตถามพี่ช่างที่ LINE OA →
   </a>
 </header>
+
+<!-- VIDEO GUIDE -->
+<section class="max-w-5xl mx-auto px-6 pt-4 pb-16 flex flex-col items-center">
+  <div class="relative rounded-3xl overflow-hidden liquid-glass" style="width:100%;max-width:320px;aspect-ratio:9/16">
+    <video id="guideVid"
+      src="media/PiChang_UserGuide_v2.mp4"
+      poster="media/PiChang_UserGuide_v2_poster.jpg"
+      preload="none" playsinline
+      class="w-full h-full object-cover block"></video>
+    <div id="guidePlay" class="absolute inset-0 flex items-center justify-center cursor-pointer"
+         style="background:rgba(0,0,0,0.35)">
+      <div class="liquid-glass rounded-full p-5">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="white"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      </div>
+    </div>
+  </div>
+  <p class="mt-4 text-white/40 text-xs tracking-wider">57 วินาที · ดูครบก่อนเริ่มตรวจ</p>
+</section>
+
+<script>
+(function(){
+  var v=document.getElementById('guideVid'), btn=document.getElementById('guidePlay');
+  if(!v||!btn) return;
+  btn.addEventListener('click',function(){
+    btn.style.display='none';
+    v.setAttribute('controls','');
+    v.play().catch(function(){});
+  });
+})();
+</script>
 
 <!-- STEPS -->
 <main class="max-w-5xl mx-auto px-6 pb-24 space-y-16 md:space-y-24">
@@ -86,12 +151,20 @@
         <li>• แถบล่าง (bottom nav): <b class="text-white">ห้อง · เพิ่ม · Dashboard · Manager</b> — เข้าถึงมือเดียว</li>
       </ul>
     </div>
-    <div class="order-1 md:order-2"><div class="phone"><img src="marketing/userguide/m1b-mobile-home-rooms.jpg" alt="หน้าแรก รายการห้อง" loading="lazy"></div></div>
+    <div class="order-1 md:order-2"><div class="phone">
+      <img src="marketing/userguide/m1b-mobile-home-rooms.jpg" alt="หน้าแรก รายการห้อง" loading="lazy">
+      <!-- ตรวจ button on first room card -->
+      <div class="tap-hl" style="top:76%;left:37%"></div>
+    </div></div>
   </section>
 
   <!-- STEP 2 -->
   <section class="grid md:grid-cols-2 gap-8 md:gap-12 items-center">
-    <div><div class="phone"><img src="marketing/userguide/m1-mobile-home-top.jpg" alt="เพิ่มห้อง / KPI" loading="lazy"></div></div>
+    <div><div class="phone">
+      <img src="marketing/userguide/m1-mobile-home-top.jpg" alt="เพิ่มห้อง / KPI" loading="lazy">
+      <!-- + เพิ่ม button in bottom nav (2nd of 5 tabs) -->
+      <div class="tap-hl" style="top:93%;left:27%"></div>
+    </div></div>
     <div>
       <div class="font-heading italic text-white/40 text-2xl mb-2">02</div>
       <h2 class="font-heading italic text-3xl md:text-4xl mb-4">เพิ่มห้องที่จะตรวจ</h2>
@@ -116,12 +189,20 @@
         <li>• <b class="text-white">Auto-save</b> ทุกไม่กี่วินาที — งานไม่หายแม้ปิดหน้า</li>
       </ul>
     </div>
-    <div class="order-1 md:order-2"><div class="phone"><img src="marketing/userguide/m2b-mobile-inspect-checklist.jpg" alt="ฟอร์มตรวจ + checklist" loading="lazy"></div></div>
+    <div class="order-1 md:order-2"><div class="phone">
+      <img src="marketing/userguide/m2b-mobile-inspect-checklist.jpg" alt="ฟอร์มตรวจ + checklist" loading="lazy">
+      <!-- ✓ Pass button on checklist item -->
+      <div class="tap-hl" style="top:48%;left:22%"></div>
+    </div></div>
   </section>
 
   <!-- STEP 4 -->
   <section class="grid md:grid-cols-2 gap-8 md:gap-12 items-center">
-    <div><div class="shot"><img src="marketing/userguide/d4-defects.jpg" alt="รายการ defect" loading="lazy"></div></div>
+    <div><div class="shot">
+      <img src="marketing/userguide/d4-defects.jpg" alt="รายการ defect" loading="lazy">
+      <!-- defect status action button -->
+      <div class="tap-hl" style="top:34%;left:72%"></div>
+    </div></div>
     <div>
       <div class="font-heading italic text-white/40 text-2xl mb-2">04</div>
       <h2 class="font-heading italic text-3xl md:text-4xl mb-4">จัดการ defect + ตรวจซ้ำ</h2>
@@ -149,12 +230,20 @@
         📸 หน้าจอ sign-off + ตัวอย่าง PDF — ขอชมสด ๆ ได้ที่ <a href="https://line.me/R/ti/p/@037phvik" target="_blank" rel="noopener" style="color:#06C755" class="underline">LINE OA พี่ช่าง</a>
       </div>
     </div>
-    <div class="order-1 md:order-2"><div class="shot"><img src="marketing/userguide/d3b-dashboard-charts.jpg" alt="Dashboard charts" loading="lazy"></div></div>
+    <div class="order-1 md:order-2"><div class="phone">
+      <img src="marketing/userguide/m5-signoff-form.jpg" alt="Sign-off 2 ฝ่าย + ยืนยันการรับมอบ" loading="lazy">
+      <!-- ยืนยันการรับมอบ teal button -->
+      <div class="tap-hl" style="top:87%;left:50%"></div>
+    </div></div>
   </section>
 
   <!-- STEP 6 -->
   <section class="grid md:grid-cols-2 gap-8 md:gap-12 items-center">
-    <div><div class="shot"><img src="marketing/userguide/d3-dashboard.jpg" alt="Dashboard KPI" loading="lazy"></div></div>
+    <div><div class="shot">
+      <img src="marketing/userguide/d3-dashboard.jpg" alt="Dashboard KPI" loading="lazy">
+      <!-- dashboard KPI overview area -->
+      <div class="tap-hl" style="top:30%;left:30%"></div>
+    </div></div>
     <div>
       <div class="font-heading italic text-white/40 text-2xl mb-2">06</div>
       <h2 class="font-heading italic text-3xl md:text-4xl mb-4">ดูภาพรวมที่ Dashboard / Manager</h2>

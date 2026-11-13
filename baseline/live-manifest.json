@@ -1,0 +1,400 @@
+{
+ "site": "retail-inspection-app-9783d.web.app",
+ "cacheKey": "20260623-photofit",
+ "fetchedAt": "2026-11-14",
+ "method": "HTTPS GET of repo-tracked hostable paths + crawled references; SPA fallback excluded",
+ "hostingVersionId": null,
+ "note": "Hashes are of the exact bytes served (decoded). Compare against these, not git blobs: git autocrlf rewrites line endings. Coverage is not yet verified against the Hosting versions.files list.",
+ "files": [
+  {
+   "path": "C1.png",
+   "bytes": 660413,
+   "sha256": "680e158be0e8df3c91954dd89e241f3d8cfd7f31be0966313793ab0281a7e8e9"
+  },
+  {
+   "path": "C2.jpg",
+   "bytes": 290473,
+   "sha256": "b0c04928a62e6bd9c81fe0af92864c9455df03f69c75755a322bb3d0ce08d57e"
+  },
+  {
+   "path": "C6F7EC6F-64B7-4A64-8CD7-647704FA0CD2.png",
+   "bytes": 860866,
+   "sha256": "09826e1dbab3079036f31b2ee034fe5ad35706051cbd7a0c244ca87f06c66164"
+  },
+  {
+   "path": "S__195796994.jpg",
+   "bytes": 127966,
+   "sha256": "173f91b866664fe8cb1d6535a4072aa9ef75a98219d4cb9a18f44c6becec8a87"
+  },
+  {
+   "path": "assets/css/anvinest-theme.css",
+   "bytes": 37913,
+   "sha256": "75bcb529c9646c6725494099caddcda28fcbaab65a587713e551272105de1e9e"
+  },
+  {
+   "path": "assets/css/base.css",
+   "bytes": 7577,
+   "sha256": "7a82d5d230810645f48fa254758f29868d70597c4d0d754ca741a024daa74feb"
+  },
+  {
+   "path": "assets/css/components.css",
+   "bytes": 15396,
+   "sha256": "9b4d583e1207e04438114385b8e1abb55b5c37e14e469fa0aeb4be88d7c73576"
+  },
+  {
+   "path": "assets/css/pichang-theme.css",
+   "bytes": 28125,
+   "sha256": "570a8043f789e95d69c55ccbc65c5f36b1baefcb6e84603041393bfe357642e5"
+  },
+  {
+   "path": "assets/fonts/Sarabun-Bold.ttf",
+   "bytes": 130836,
+   "sha256": "4c1b05438068d2f39ef11b9aa0c385e05f78eb5278b2e742fb07f263f5200184"
+  },
+  {
+   "path": "assets/fonts/Sarabun-Regular.ttf",
+   "bytes": 130036,
+   "sha256": "c04a8e4add372ded2fedc9ba66c218a4084cd7d0d25776bc88b4650efe67467b"
+  },
+  {
+   "path": "assets/img/anvinest-logo.svg",
+   "bytes": 9495,
+   "sha256": "714b90771e11e373e563af8f74b5a0ee1634ec4b818df628be92c43d85ce8da3"
+  },
+  {
+   "path": "assets/img/marketing/01-hero-pricing.jpg",
+   "bytes": 253415,
+   "sha256": "c2ac9d2ac3b0ca0ad8a36ac09dfc1c15a018fc14bcd94cbe7fb21218d3e4e758"
+  },
+  {
+   "path": "assets/img/marketing/02-pain-points.jpg",
+   "bytes": 251325,
+   "sha256": "bcd769e1c0d208d21c8196702f8a2b9192f4cb8edc0d6f1030fe6dcba408461a"
+  },
+  {
+   "path": "assets/img/marketing/03-mobile-home-welcome.jpg",
+   "bytes": 131072,
+   "sha256": "838eff4fc4b876e0b1e04b07c8a094b9fbe1de9d71964c956c2297e0d60463c4"
+  },
+  {
+   "path": "assets/img/marketing/04-mobile-room-list.jpg",
+   "bytes": 76374,
+   "sha256": "efa52d9418d89e385c6065e7789f59d72e812c7d5fbc03761a9c176000a6d6f5"
+  },
+  {
+   "path": "assets/img/marketing/05-mobile-inspect-form.jpg",
+   "bytes": 111895,
+   "sha256": "b9d9bda35a502eb95bb8d8150f864f4b1d355fcc76d61b38ebe6b16ff3bd537b"
+  },
+  {
+   "path": "assets/img/pichang-inspect-logo.png",
+   "bytes": 5849,
+   "sha256": "891bb2b8ce122731a4dd1230dfeda340eb3c448346fffcccdc0435f937bf6500"
+  },
+  {
+   "path": "assets/img/pichang-inspect-logo.svg",
+   "bytes": 1724,
+   "sha256": "5ce250641e6fad3636a349e74a06ba9bf85234b1b00ad2f361343b1e57b50319"
+  },
+  {
+   "path": "assets/img/pichang-mark.png",
+   "bytes": 2973,
+   "sha256": "23c363ac1e56780742865c70e4b179bf08ba5ecef9825c2c78a4a5c7f230dbf4"
+  },
+  {
+   "path": "assets/img/promptpay-qr.png",
+   "bytes": 120610,
+   "sha256": "5ea58ef31dae9651a5a13cb6ec96229fceb5b0a78bfef092d9c48bffe54ba495"
+  },
+  {
+   "path": "assets/js/anv-tour.js",
+   "bytes": 8494,
+   "sha256": "b804fa7d4df9e1e84805d84d7f5a139f3f13ca710f2769037643d9964e8bb83d"
+  },
+  {
+   "path": "assets/js/anvinest-auth.js",
+   "bytes": 47141,
+   "sha256": "a5767c800a7d6ed66c65ad30fc2ff627984ac48e20af001d18c182ed59f19d80"
+  },
+  {
+   "path": "assets/js/anvinest-billing.js",
+   "bytes": 29681,
+   "sha256": "973f51f33103a0c2c8d5317bf7ea2792327ac4cdb1a63d719b69ecf49eead2b6"
+  },
+  {
+   "path": "assets/js/anvinest-branding.js",
+   "bytes": 30476,
+   "sha256": "9ca8ce0e795213b7c112ce47c984bcb224239c8c6a81a38e489ad9a88a21f415"
+  },
+  {
+   "path": "assets/js/anvinest-nav.js",
+   "bytes": 17159,
+   "sha256": "c8f28e58ad4fc7593ea25081100bc7a5ee42a1b555c72d5dfe4308ed81663316"
+  },
+  {
+   "path": "assets/js/anvinest-tenant-switcher.js",
+   "bytes": 10207,
+   "sha256": "cf5201555e0b7b6c650ddbbb8e1f859705e028ea6fbe2d893e7745e5388d6078"
+  },
+  {
+   "path": "dashboard.html",
+   "bytes": 41250,
+   "sha256": "d6c37865be78b98ef5539cbf48652c489f37a387203b7ff2d4b9ff0844928404"
+  },
+  {
+   "path": "defects.html",
+   "bytes": 27973,
+   "sha256": "18ace6001713d1dfb121bef4b0061aee064101df5a8dbe18606eb4bd9098578e"
+  },
+  {
+   "path": "index.html",
+   "bytes": 47688,
+   "sha256": "bf3614a99a26d234bca7c02c8ab6327aed3ba55003df49d1417eaf2ad2d40b36"
+  },
+  {
+   "path": "inspect.html",
+   "bytes": 233694,
+   "sha256": "c4caac14feb0f57ed5ba67332e148a578d482e82cb37cae8de6bc6cd203c2245"
+  },
+  {
+   "path": "landing.html",
+   "bytes": 25753,
+   "sha256": "626e8e100a3ad1ebc439428ff3b9a9361107211533d8435362191d0d59d2b1e0"
+  },
+  {
+   "path": "manager.html",
+   "bytes": 114593,
+   "sha256": "04a4f09320c7adf9df13e28e8e9f9320969aea4c290f7ecda761d26f585bd4da"
+  },
+  {
+   "path": "marketing/userguide.html",
+   "bytes": 30750,
+   "sha256": "5a1893308bbc4f77a94aa2500f52ff2fcdff28cc7fa113e65325c02bfa15442e"
+  },
+  {
+   "path": "marketing/userguide/d2-inspect-form.jpg",
+   "bytes": 269200,
+   "sha256": "1847692696ca0621399c0b5c5767af3348b3faefce8d54c11d0b60b4be4212af"
+  },
+  {
+   "path": "marketing/userguide/d3-dashboard.jpg",
+   "bytes": 241134,
+   "sha256": "54e305e4ce330c5d0cbbb704f13fb28d2cd6cfb937a7e3d0ee74495f97276d4e"
+  },
+  {
+   "path": "marketing/userguide/d3b-dashboard-charts.jpg",
+   "bytes": 163899,
+   "sha256": "385140afb076385a3b1cfa2596331c330bd07943f110d03ed4f2f4f8b8a9980e"
+  },
+  {
+   "path": "marketing/userguide/d4-defects.jpg",
+   "bytes": 184161,
+   "sha256": "349423ec3ae2d167a265650959dfe74eb6a093f7ebf15a529577c85a91b9a68f"
+  },
+  {
+   "path": "marketing/userguide/m1-mobile-home-top.jpg",
+   "bytes": 144900,
+   "sha256": "b96204684c2865d2e6f39675cd8ed88c94c7b82752bfd3358d20b37c85f0a743"
+  },
+  {
+   "path": "marketing/userguide/m1b-mobile-home-rooms.jpg",
+   "bytes": 96125,
+   "sha256": "c2831859f8a30aeaaa5df138883537045c8796181bdc3deac73777f519113079"
+  },
+  {
+   "path": "marketing/userguide/m2-mobile-inspect-top.jpg",
+   "bytes": 128022,
+   "sha256": "dd61371a5028282903c5db527d05c7910f52888bd0a531a9dd097c5b5a0b4b97"
+  },
+  {
+   "path": "marketing/userguide/m2b-mobile-inspect-checklist.jpg",
+   "bytes": 108299,
+   "sha256": "89e83350e2c232890756d7717dc4ff24b2bc74b98ff53573e0f19c543c60b4ae"
+  },
+  {
+   "path": "marketing/userguide/m5-signoff-form.jpg",
+   "bytes": 142448,
+   "sha256": "3d44022477be0c688c320bebc084c705cd3ba7e4def0b85051a9b5749c2339ec"
+  },
+  {
+   "path": "media/PiChang_UserGuide_v2.mp4",
+   "bytes": 10695641,
+   "sha256": "17a96eac799a33b02b29496ab6cbf8de8b94c081b51f7b89bc0194fb663d6a1d"
+  },
+  {
+   "path": "pichang-about.html",
+   "bytes": 11241,
+   "sha256": "1ad1c615d174caf6ccdfeea8b9282993825e12e973004729882ea3472794e306"
+  },
+  {
+   "path": "pichang-cinematic.html",
+   "bytes": 23450,
+   "sha256": "cdb26c3ffbc7a82db81a325124f4010a26945aea88a9d1193d29986d7c3a5c9d"
+  },
+  {
+   "path": "pichang-compare.html",
+   "bytes": 18932,
+   "sha256": "d081fcb4d1a02c3c2dd4fe6ec593a5bab4e4b38e61b2329da77cd4a7ca9d60e2"
+  },
+  {
+   "path": "pichang-features.html",
+   "bytes": 13560,
+   "sha256": "b360887e461e2469c7e16c3020acf085e9d758d4eab40aa37b5f6a6ca12815df"
+  },
+  {
+   "path": "pichang-home.html",
+   "bytes": 13540,
+   "sha256": "5c9474fc2cc6d209786d88f6ee3647153878fa491da84f16c66d929853c128c3"
+  },
+  {
+   "path": "pichang-howto.html",
+   "bytes": 11588,
+   "sha256": "46f56f49b3be48d49e9cbc939414551c045657cbd7e7410bd42d667fa49b4b31"
+  },
+  {
+   "path": "pichang-landing.html",
+   "bytes": 53373,
+   "sha256": "1b635cfc850f83ffda67f3b2ea2d2510758ed7cc44f89a2b4bed4deb1d1f399f"
+  },
+  {
+   "path": "pichang-promotions.html",
+   "bytes": 21372,
+   "sha256": "b98c6dbde010c1d058ceefc6fbe42accd5ef86ab77e9fc5875a97df66e132c6a"
+  },
+  {
+   "path": "pichang-userguide.html",
+   "bytes": 16898,
+   "sha256": "b87522f2ad7974f2a5a18721210c2758da2d98c9b7c24b65f5a81f3902c45bd1"
+  },
+  {
+   "path": "pricing.html",
+   "bytes": 43262,
+   "sha256": "d9045decd06235165a21f84048388abcc343f155c49f9228f8e73ef5d3052729"
+  },
+  {
+   "path": "src/config/firebase.js",
+   "bytes": 6156,
+   "sha256": "43f0e7a3ddaec91bf83bd739692a6f455c51bc351708a45efb60c46aeba38f30"
+  },
+  {
+   "path": "src/data/checklist-template.js",
+   "bytes": 25813,
+   "sha256": "16d4c44a1a96a41af9ae16aec7efa1a0832537c231ddccad47640be343617f36"
+  },
+  {
+   "path": "src/data/defect-instances.js",
+   "bytes": 7285,
+   "sha256": "9023253365f3cc0f8a194482d9e8f25f0ec1126d4cebcbae5e1dfbe09e2f0189"
+  },
+  {
+   "path": "src/data/defect-lifecycle.js",
+   "bytes": 7603,
+   "sha256": "f25f2cfbbed6742a8c1f14e9fe6e9faf983979175f47086f9e6ed054ddf8cc92"
+  },
+  {
+   "path": "src/data/firestore-defects.js",
+   "bytes": 11089,
+   "sha256": "02c57452f0f39ca689996e0409312cad2a785db0b9196ea786fefb1a06a92b31"
+  },
+  {
+   "path": "src/data/firestore-finals.js",
+   "bytes": 17078,
+   "sha256": "206a5b0ab172c662b9bc769614ca1c0c8886db50b4427452389ea732f6e8bb95"
+  },
+  {
+   "path": "src/data/firestore-inspections.js",
+   "bytes": 22862,
+   "sha256": "66e86de1e04ecf225ffe5dec49972e09ba0b8926a5e897108a74f72acc65f10c"
+  },
+  {
+   "path": "src/data/firestore-units.js",
+   "bytes": 21533,
+   "sha256": "42363e1756f40784d333c0fa9c3b25d3a91f4a7bbe0a07eff30dbab7fbfd283d"
+  },
+  {
+   "path": "src/data/firestore.js",
+   "bytes": 45942,
+   "sha256": "8f7693a0651bf9fc25f9a513352074f91560606a59bd94997784f5cdbdf94b09"
+  },
+  {
+   "path": "src/data/round-lifecycle.js",
+   "bytes": 9636,
+   "sha256": "3df81351e09cf6c4f322e25831953afb416d903b5b6d5a8784b57fee5a95a730"
+  },
+  {
+   "path": "src/data/storage.js",
+   "bytes": 19536,
+   "sha256": "41bc525e39bd8700a6b4e4c722187b71820005d54bc87b67e6a502b102b5c68e"
+  },
+  {
+   "path": "src/domain/README.md",
+   "bytes": 247,
+   "sha256": "056fcd45f90ce444177a366921e3cca3589d4ea4f178d5d89b8cc3311b713681"
+  },
+  {
+   "path": "src/export/inspectionExcel.js",
+   "bytes": 14161,
+   "sha256": "4fddaee0506384cb0f94213a4095484bf7a9fafe7b8aff87e95a53b6abeb9702"
+  },
+  {
+   "path": "src/payments/promptpay.js",
+   "bytes": 11831,
+   "sha256": "b12e5a3617ee5258e206c5f89ee25734c1d6e5c7eb859fbf3f2711e906d55c65"
+  },
+  {
+   "path": "src/print/legacyBrowserPrint.js",
+   "bytes": 23070,
+   "sha256": "af1069120e1e4fb05f04ad71dfb3366b2f9591db1e6147f19a30f1279a5e8d5f"
+  },
+  {
+   "path": "src/print/pdfDocDef.js",
+   "bytes": 43529,
+   "sha256": "0e03121fe64c9d851ea9e1fad21f5ace1c2b87f8b4cacea41abd1bdffbac695b"
+  },
+  {
+   "path": "src/print/pdfFonts.js",
+   "bytes": 9785,
+   "sha256": "0f52725836df696937c9d8dc43e1386603e537a5b5546b7ecb92b0ce5480f7a5"
+  },
+  {
+   "path": "src/print/pdfImages.js",
+   "bytes": 15088,
+   "sha256": "6b6171647211d441dc54e1b2b59ce2980cebcac53a25ef8d67e82a167dfdc057"
+  },
+  {
+   "path": "src/print/pdfReport.js",
+   "bytes": 26743,
+   "sha256": "bf33cbada05d298dd3ca86bc0b901572acfd20532c37db7b6a9f0a0b859994a4"
+  },
+  {
+   "path": "src/print/pdfShare.js",
+   "bytes": 3723,
+   "sha256": "0a0a590aa0eacd869904ec9b5fb641f8140694ca39ffc309cc42176ef63e7718"
+  },
+  {
+   "path": "src/print/signatureAdapter.js",
+   "bytes": 3022,
+   "sha256": "175b7f8cf3df760b0751403cb8f4652af7c215be37902246e8963d30bbaea5a7"
+  },
+  {
+   "path": "src/services/README.md",
+   "bytes": 225,
+   "sha256": "0a7ee8d5e4f51eb7593ac8892b80255ca2c8afb86ed6efa617fd3ea7f24ece1e"
+  },
+  {
+   "path": "src/ui/README.md",
+   "bytes": 290,
+   "sha256": "17bddbe24dbfc341a24ff9eb6662ccb6e50cbf50c2509ccbf78db2d70ca9f1c2"
+  },
+  {
+   "path": "src/ui/room-modal.js",
+   "bytes": 6168,
+   "sha256": "ccad19bd864282bbd87a215ec387863dc3e881ff1503c7f37bbd792828b25618"
+  },
+  {
+   "path": "src/utils/README.md",
+   "bytes": 179,
+   "sha256": "7adad186e02edbffc559b6c5183c6974b3a8482bcb50cbc383b62f4da2ac53ca"
+  }
+ ]
+}
