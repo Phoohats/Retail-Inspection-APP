@@ -6,6 +6,9 @@
       "firebase.json",
       ".firebaserc",
       "**/.*",
+      "**/.*/**",
+      ".git/**",
+      "baseline/**",
       "docs/**",
       "graphify-out/**",
       "functions/**",
@@ -30,7 +33,8 @@
       "firestore.rules",
       "firestore.indexes.json",
       "storage.rules",
-      "storage.cors.json"
+      "storage.cors.json",
+      "src/**/README.md"
     ],
     "rewrites": [
       {
