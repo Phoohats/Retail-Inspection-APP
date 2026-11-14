@@ -173,6 +173,20 @@
   function _sevColor(v) {
     return v === 'critical' ? '#B42318' : v === 'major' ? '#B45309' : PAL.naText;
   }
+  // Defect tag colours by severity: critical = solid red, major = amber,
+  // minor = soft grey, unknown = the fail pink.
+  function _sevPill(v) {
+    return v === 'critical' ? { fill: '#B42318', text: '#FFFFFF' }
+      : v === 'major' ? { fill: '#FDE7C2', text: '#8A4B00' }
+      : v === 'minor' ? { fill: '#EEF1F3', text: '#46535F' }
+      : { fill: PAL.failFill, text: PAL.failText };
+  }
+  const SEV_RANK = { critical: 0, major: 1, minor: 2 };
+  function _sevRank(item) {
+    const r = item && (item.result || item.status);
+    if (r !== 'fail') return 4;
+    return (item.severity in SEV_RANK) ? SEV_RANK[item.severity] : 3;
+  }
 
   function _resultColor(r) {
     return r === 'pass' ? PAL.passText
@@ -527,13 +541,14 @@
     const tag = r === 'fail'
       ? _resultLabel(r) + ' · ' + _sevLabel(item.severity)
       : _resultLabel(r);
+    const pill = r === 'fail' ? _sevPill(item.severity) : { fill: _resultFill(r), text: _resultColor(r) };
     const head = {
       table: {
         widths: ['auto', '*', 'auto'],
         body: [[
           { text: ev.ref, bold: true, color: '#FFFFFF', fillColor: PAL.headerText, alignment: 'center', margin: [4, 2, 4, 2] },
           { text: [{ text: 'ข้อ ' + ev.no + '  ', color: PAL.naText, fontSize: 9 }, { text: _esc(item.name), bold: true }], margin: [4, 2, 4, 2] },
-          { text: tag, bold: true, fontSize: 9, color: _resultColor(r), fillColor: _resultFill(r), margin: [6, 3, 6, 2] }
+          { text: tag, bold: true, fontSize: 9, color: pill.text, fillColor: pill.fill, margin: [6, 3, 6, 2], noWrap: true }
         ]]
       },
       layout: 'noBorders',
@@ -544,7 +559,15 @@
     if (item.note) meta.push({ text: _esc(item.note), fontSize: 10, margin: [0, 0, 0, 4] });
     const rows = _photoTileRows(item.photos, imageMap, 'รูป ');
     if (!rows.length) meta.push({ text: 'ไม่มีรูป', italics: true, color: '#999', fontSize: 9, margin: [0, 0, 0, 4] });
-    const out = [{ stack: [head].concat(meta, rows.slice(0, 1)), unbreakable: true }].concat(rows.slice(1));
+    // Keep the whole defect (heading + every photo row + extra points) on one
+    // page when it can fit (≤ 2 photo rows in total). Bigger defects break
+    // between rows, and each continued row is labelled "D4 (ต่อ)" so a
+    // contractor handed one page still knows what the photos belong to.
+    const insts = _visibleInstances(item);
+    const totalRows = rows.length + insts.reduce((n, x) => n + Math.ceil(((x.photos || []).length) / TILE_COLS), 0);
+    const keepAll = totalRows <= 2;
+    const cont = (row) => keepAll ? row : { stack: [{ text: ev.ref + ' (ต่อ) · ' + _esc(item.name), fontSize: 8, color: PAL.naText, margin: [0, 0, 0, 2] }, row], unbreakable: true };
+    const out = [{ stack: [head].concat(meta, rows.slice(0, 1)), unbreakable: true }].concat(rows.slice(1).map(cont));
     _visibleInstances(item).forEach((inst, idx) => {
       const ir = inst.result || 'fail';
       const sub = {
@@ -557,16 +580,52 @@
       };
       const irows = _photoTileRows(inst.photos, imageMap, 'รูป ');
       out.push({ stack: [sub].concat(irows.slice(0, 1)), unbreakable: true });
-      irows.slice(1).forEach(x => out.push(x));
+      irows.slice(1).forEach(x => out.push(cont(x)));
     });
-    return { stack: out, margin: [0, 0, 0, 14] };
+    return keepAll
+      ? { stack: out, margin: [0, 0, 0, 14], unbreakable: true }
+      : { stack: out, margin: [0, 0, 0, 14] };
+  }
+  // One-glance list of every defect, worst first (persona panel: "page 1 is
+  // half empty; how many are ร้ายแรง?"). Same D-codes as the blocks below.
+  function _evidenceSummary(evList) {
+    const body = [[
+      { text: 'รหัส', bold: true, fillColor: PAL.headerFill, color: PAL.headerText, fontSize: 9, alignment: 'center' },
+      { text: 'รายการ', bold: true, fillColor: PAL.headerFill, color: PAL.headerText, fontSize: 9 },
+      { text: 'หมวด', bold: true, fillColor: PAL.headerFill, color: PAL.headerText, fontSize: 9 },
+      { text: 'ความรุนแรง', bold: true, fillColor: PAL.headerFill, color: PAL.headerText, fontSize: 9, alignment: 'center' },
+      { text: 'รูป', bold: true, fillColor: PAL.headerFill, color: PAL.headerText, fontSize: 9, alignment: 'center' }
+    ]];
+    evList.forEach(ev => {
+      const it = ev.item;
+      const r = it.result || it.status || 'pending';
+      const pill = r === 'fail' ? _sevPill(it.severity) : { fill: _resultFill(r), text: _resultColor(r) };
+      const nPhotos = (it.photos || []).length + _visibleInstances(it).reduce((n, x) => n + (x.photos || []).length, 0);
+      body.push([
+        { text: ev.ref, bold: true, color: PAL.headerText, fontSize: 9, alignment: 'center' },
+        { text: [{ text: 'ข้อ ' + ev.no + '  ', color: PAL.naText }, _esc(it.name)], fontSize: 9 },
+        { text: _esc(ev.catName), fontSize: 9, color: PAL.naText },
+        { text: r === 'fail' ? _sevLabel(it.severity) : _resultLabel(r), fontSize: 9, bold: true, alignment: 'center', color: pill.text, fillColor: pill.fill },
+        { text: nPhotos ? String(nPhotos) : '-', fontSize: 9, alignment: 'center', color: nPhotos ? PAL.bodyText : '#bbb' }
+      ]);
+    });
+    return {
+      table: { headerRows: 1, widths: [34, '*', 110, 62, 30], body: body, dontBreakRows: true },
+      layout: {
+        hLineColor: () => PAL.innerBorder, vLineColor: () => PAL.innerBorder,
+        hLineWidth: () => 0.5, vLineWidth: () => 0.5,
+        paddingLeft: () => 5, paddingRight: () => 5, paddingTop: () => 4, paddingBottom: () => 4
+      },
+      margin: [0, 0, 0, 16]
+    };
   }
   function _evidenceSection(evList, imageMap) {
     if (!evList.length) return null;
     return {
       stack: [
         { text: 'รายการที่ไม่ผ่าน และรูปประกอบ', fontSize: 13, bold: true, color: PAL.headerText, margin: [0, 4, 0, 2] },
-        { text: 'รหัส D ตรงกับคอลัมน์ "รูป" ในตารางตรวจทั้งหมดด้านหลัง', fontSize: 9, color: PAL.naText, margin: [0, 0, 0, 10] }
+        { text: 'เรียงจากร้ายแรงที่สุด · รหัส D ตรงกับคอลัมน์ "รูป" ในตารางตรวจทั้งหมดด้านหลัง', fontSize: 9, color: PAL.naText, margin: [0, 0, 0, 8] },
+        _evidenceSummary(evList)
       ].concat(evList.map(ev => _evidenceBlock(ev, imageMap)))
     };
   }
@@ -582,6 +641,9 @@
     const fail = items.filter(i => (i.result || i.status) === 'fail').length;
     const na = items.filter(i => (i.result || i.status) === 'na').length;
     const pending = items.filter(i => !i.result || (i.result || i.status) === 'pending').length;
+    const sevCount = v => items.filter(i => (i.result || i.status) === 'fail' && i.severity === v).length;
+    const sevSplit = [['critical', 'ร้ายแรง'], ['major', 'ปานกลาง'], ['minor', 'เล็กน้อย']]
+      .map(([v, l]) => [l, sevCount(v)]).filter(x => x[1] > 0).map(x => x[0] + ' ' + x[1]).join(' · ');
 
     // ── Round 5: pull branding tokens ─────────────────────────
     const brand = _brand(opts.branding || opts.brand);
@@ -609,18 +671,29 @@
     headerRow.push(_hCell('รูป', true));
     const tableBody = [headerRow];
     const colCount = planEnabled ? 7 : 6;
-    let no = 1;
     // 2026-11-15 — evidence rows (fail, or any photo) get a D-reference; their
-    // photos print in the section after the table.
+    // photos print in the defects section. Pass 1 collects them in table
+    // order, then sorts worst first (critical → major → minor → no severity →
+    // non-fail rows with photos) so D1 is always the most serious defect.
     const evidence = [];
+    let n0 = 1;
+    Object.keys(byCat).forEach(catName => {
+      byCat[catName].forEach(item => {
+        const r = item.result || item.status || 'pending';
+        const hasPhotos = (item.photos || []).length > 0 || _visibleInstances(item).some(x => (x.photos || []).length > 0);
+        if (r === 'fail' || hasPhotos) evidence.push({ no: n0, item: item, catName: catName });
+        n0++;
+      });
+    });
+    evidence.sort((a, b) => (_sevRank(a.item) - _sevRank(b.item)) || (a.no - b.no));
+    const refOf = new Map();
+    evidence.forEach((ev, i) => { ev.ref = 'D' + (i + 1); refOf.set(ev.item, ev.ref); });
+    let no = 1;
     Object.keys(byCat).forEach(catName => {
       tableBody.push(_categoryHeaderRow(catName, brand, colCount));
       byCat[catName].forEach(item => {
-        const r = item.result || item.status || 'pending';
         const insts = _visibleInstances(item);
-        const hasPhotos = (item.photos || []).length > 0 || insts.some(x => (x.photos || []).length > 0);
-        const ref = (r === 'fail' || hasPhotos) ? 'D' + (evidence.length + 1) : '';
-        if (ref) evidence.push({ ref: ref, no: no, item: item, catName: catName });
+        const ref = refOf.get(item) || '';
         tableBody.push(_itemRow(no++, item, imageMap, planPinMap, planEnabled, ref));
         // 2A — one sub-row per visible sub-defect point (instance).
         insts.forEach((inst, idx) => {
@@ -831,7 +904,7 @@
           columns: [
             { text: 'รวม ' + items.length + ' รายการ', fontSize: 10, color: brand.secondary, bold: true },
             { text: 'ผ่าน ' + pass, fontSize: 10, color: '#15803d', bold: true, alignment: 'center' },
-            { text: 'ไม่ผ่าน ' + fail, fontSize: 10, color: '#dc2626', bold: true, alignment: 'center' },
+            { text: 'ไม่ผ่าน ' + fail + (sevSplit ? ' (' + sevSplit + ')' : ''), fontSize: 10, color: '#dc2626', bold: true, alignment: 'center', width: 'auto' },
             { text: 'ไม่มีจุดนี้ ' + na,    fontSize: 10, color: '#64748b', bold: true, alignment: 'center' },
             { text: 'รอตรวจ ' + pending, fontSize: 10, color: '#d97706', bold: true, alignment: 'right' }
           ],

@@ -242,6 +242,50 @@ function makeCtx(items, opts) {
     /const isFail = \(item\.result \|\| item\.status\) === 'fail';\s*\n\s*const canAdd = !locked && !isFail/.test(inspect));
 }
 
+// 7c. Persona panel round 2.
+{
+  const items = [
+    { id: 'a', category: 'c1', result: 'pass' },
+    { id: 'b', category: 'c1', result: 'fail', severity: null },
+    { id: 'c', category: 'c2', result: 'fail', severity: 'major' }
+  ];
+  const ctx = makeCtx(items);
+  ok('a fail with no severity still counts as work left', vm.runInContext('_pendingItems().map(i => i.id).join()', ctx) === 'b');
+  vm.runInContext('updateStickyPrimary()', ctx);
+  ok('…so the bottom button does not offer sign-off yet', ctx.els.stickyPrimaryBtn.dataset.action === 'next' && /เหลือ 1/.test(ctx.els.stickyPrimaryBtn.textContent), ctx.els.stickyPrimaryBtn.textContent);
+  ok('end-of-category bar says what is left here before offering the next category',
+    /ยังเหลือ \$\{leftInCat\} ข้อในหมวดนี้/.test(inspect) && /leftInCat > 0/.test(inspect));
+  ok('severity ring is amber until a blocked sign-off turns it red',
+    /\.sev-chips\.sev-missing\{outline:2px solid #E0A100/.test(inspect) && /\.sev-chips\.sev-missing\.sev-alert\{outline-color:#C62828\}/.test(inspect)
+      && (inspect.match(/classList\.add\('sev-alert'\)/g) || []).length === 2);
+}
+
+// 7d. PDF: defects worst-first with a summary table (runs the real builder).
+{
+  const src = fs.readFileSync(path.join(root, 'src/print/pdfDocDef.js'), 'utf8');
+  const win = {};
+  const pctx = { window: win, globalThis: win, self: win, console, Map, Set, Date, Math, JSON, Object, Array, String, Number };
+  pctx.root = win;
+  vm.createContext(pctx);
+  vm.runInContext(src.replace(/\}\)\((typeof window !== 'undefined' \? window : [^)]*|this|globalThis|typeof globalThis[^)]*)\);?\s*$/, '})(globalThis);'), pctx);
+  const D = pctx.PdfDocDef || win.PdfDocDef;
+  if (!D) { ok('PDF builder loads in a sandbox', false, 'PdfDocDef not exported'); }
+  else {
+    const insp = { id: 'T', items: [
+      { id: 'm', category: 'ประตู', name: 'ลูกบิด', result: 'fail', severity: 'minor', photos: [] },
+      { id: 'p', category: 'ประตู', name: 'บานพับ', result: 'pass', photos: [] },
+      { id: 'c', category: 'ห้องน้ำ', name: 'ท่อน้ำทิ้ง', result: 'fail', severity: 'critical', photos: [{ downloadUrl: 'https://x/1.jpg' }] }
+    ] };
+    const doc = D.buildDocDefinition(insp, { unitNumber: '1' }, new Map([['https://x/1.jpg', 'data:image/jpeg;base64,AA==']]), {});
+    const str = JSON.stringify(doc);
+    const iCrit = str.indexOf('ท่อน้ำทิ้ง'), iMinor = str.indexOf('ลูกบิด');
+    ok('PDF: the critical defect is D1 and comes before the minor one', iCrit > -1 && iMinor > -1 && iCrit < iMinor && /"text":"D1"/.test(str));
+    ok('PDF: a one-glance defect summary table heads the section', str.indexOf('"text":"ความรุนแรง"') > -1 && str.indexOf('เรียงจากร้ายแรงที่สุด') > -1);
+    ok('PDF: critical tag is solid red with white text', /"text":"ไม่ผ่าน · ร้ายแรง"[^}]*"color":"#FFFFFF","fillColor":"#B42318"/.test(str));
+    ok('PDF: the summary line splits fails by severity', str.indexOf('ไม่ผ่าน 2 (ร้ายแรง 1 · เล็กน้อย 1)') > -1);
+  }
+}
+
 // 8. CSS / markup.
 ok('sticky works: overflow-x clip on html/body (hidden kept as fallback)', /html, body \{ overflow-x: hidden; overflow-x: clip; \}/.test(inspect));
 ok('phone: header not sticky, category tabs stick at the top',

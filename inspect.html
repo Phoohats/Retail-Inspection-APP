@@ -65,12 +65,16 @@
    U1 2026-11-15 — chosen with 3 chips (one tap) instead of a native select. */
 .severity-row .sev-hint{display:none;color:#C62828;font-size:14px;margin-top:6px}
 .sev-chips{display:flex;gap:8px;margin-top:8px}
-.severity-row > .form-label{display:block;margin-bottom:0}
+.severity-row > .form-label{display:block;margin-bottom:0;letter-spacing:0 !important;text-transform:none !important;font-size:14px}
 .sev-chip{flex:1;min-height:44px;border:0;border-radius:999px;background:#eef2f1;color:#3f4b49;font-family:inherit;font-size:15px;font-weight:500;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .sev-chip.on{background:#1c2430;color:#fff;font-weight:600}
 .sev-chip:disabled{cursor:not-allowed;opacity:.7}
-.sev-chips.sev-missing{outline:2px solid #C62828;outline-offset:3px;border-radius:999px}
-.sev-chips.sev-missing + .sev-hint{display:block}
+/* Persona panel: a red ring the instant ไม่ผ่าน is tapped "scolds before I
+   had a chance". Amber = still to pick; red + message only after a blocked
+   sign-off / Force Not Pass (the gates add .sev-alert). */
+.sev-chips.sev-missing{outline:2px solid #E0A100;outline-offset:3px;border-radius:999px}
+.sev-chips.sev-missing.sev-alert{outline-color:#C62828}
+.sev-chips.sev-missing.sev-alert + .sev-hint{display:block}
 .photo-grid{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .photo-thumb{position:relative;width:74px;height:74px;border-radius:8px;overflow:hidden;border:1px solid var(--border);background:#fff}
 .photo-thumb img{width:100%;height:100%;object-fit:cover;display:block}
@@ -323,6 +327,7 @@ html, body { overflow-x: hidden; overflow-x: clip; }
 .link-gallery{border:0;background:none;color:var(--anv-brand,#176A61);font-family:inherit;font-size:14px;min-height:44px;padding:0 6px;cursor:pointer;text-decoration:underline;white-space:nowrap}
 
 /* 5) "Next category" at the end of a category. */
+.next-cat.next-cat-left{background:#fff4d6;color:#7a4f00}
 .next-cat{display:flex;width:100%;justify-content:center;align-items:center;gap:6px;min-height:52px;margin:0 0 16px;border:0;border-radius:12px;background:#e6f0ee;color:#0f4e49;font-family:inherit;font-size:16px;font-weight:600;cursor:pointer}
 
 /* 6) Photo delete lives in the full-size view (no 24 px red x on thumbnails). */
@@ -1308,7 +1313,7 @@ async function confirmForceNotPass() {
     if (first.category && first.category !== activeCatId) switchCat(first.category);
     setTimeout(() => {
       const box = document.querySelector('[data-sev-item="' + first.id + '"]');
-      if (box) { box.scrollIntoView({ block: 'center', behavior: 'smooth' }); try { box.focus(); } catch (_) {} }
+      if (box) { box.classList.add('sev-alert'); box.scrollIntoView({ block: 'center', behavior: 'smooth' }); try { box.focus(); } catch (_) {} }
     }, 50);
     return showToast('ยังปิดรอบไม่ได้: เลือกความรุนแรงให้ข้อที่ไม่ผ่านอีก ' + missingSev.length + ' ข้อ', 'error');
   }
@@ -2028,7 +2033,7 @@ function setSeverity(itemId, severity) {
   try {
     const box = document.querySelector('[data-sev-item="' + itemId + '"]');
     if (box) {
-      box.classList.remove('sev-missing');
+      box.classList.remove('sev-missing', 'sev-alert');
       box.querySelectorAll('.sev-chip').forEach(function (b) {
         const on = b.getAttribute('data-sev') === severity;
         b.classList.toggle('on', on);
@@ -2104,7 +2109,12 @@ function toggleItemDetail(itemId) {
 // starting with the category on screen, then the rest in template order.
 function _pendingItems() {
   const items = (inspection && Array.isArray(inspection.items)) ? inspection.items : [];
-  return items.filter(i => (i.result || i.status || 'pending') === 'pending');
+  // Persona panel: a failed item without a severity was counted as done
+  // ("เหลือ 88") although sign-off will refuse it. It is still work left.
+  return items.filter(i => {
+    const r = i.result || i.status || 'pending';
+    return r === 'pending' || (r === 'fail' && !['minor', 'major', 'critical'].includes(i.severity));
+  });
 }
 function goToNextPending() {
   const pend = _pendingItems();
@@ -2513,8 +2523,8 @@ function updateStickyPrimary() {
   const btn = document.getElementById('stickyPrimaryBtn');
   if (!btn || !inspection) return;
   const total = inspection.items.length;
-  const done = (inspection.items || []).filter(i => i.result !== 'pending').length;
-  const allDone = total > 0 && done === total;
+  const left = _pendingItems().length;
+  const allDone = total > 0 && left === 0;
   const status = inspection.workflowStatus || 'draft';
   const isFinal = _isInspectionFinal(inspection);
   let label = 'บันทึก', handler = 'save';
@@ -2529,7 +2539,7 @@ function updateStickyPrimary() {
   } else {
     // U1 2026-11-15 — say what is left and take the inspector there.
     // (Saving is automatic; the header 💾 บันทึก stays for a manual save.)
-    label = `ข้อถัดไป → (เหลือ ${total - done})`; handler = 'next';
+    label = `ข้อถัดไป → (เหลือ ${left})`; handler = 'next';
   }
   btn.textContent = label;
   btn.dataset.action = handler;
@@ -3251,9 +3261,17 @@ function renderChecklist(catId) {
   // U1 2026-11-15 — "next category" at the end, so nobody scrolls ~2,700 px
   // back up to the tabs. Hidden while searching (the list is partial then).
   const nextCat = _nextCategory(cat.id);
-  const nextBtn = (nextCat && !_checklistQuery)
-    ? `<button type="button" class="next-cat" onclick="switchCat('${nextCat.id}')">หมวดถัดไป: ${escapeHtml(nextCat.name)} →</button>`
-    : '';
+  // Persona panel: the big "next category" bar invited moving on with items
+  // still open here. While this category has work left, the bar says so and
+  // jumps to it; only a finished category offers the next one.
+  const pendSet = new Set(_pendingItems().map(i => i.id));
+  const leftInCat = allItems.filter(i => pendSet.has(i.id)).length;
+  const nextBtn = _checklistQuery ? ''
+    : leftInCat > 0
+      ? `<button type="button" class="next-cat next-cat-left" onclick="goToNextPending()">ยังเหลือ ${leftInCat} ข้อในหมวดนี้ ↑</button>`
+      : nextCat
+        ? `<button type="button" class="next-cat" onclick="switchCat('${nextCat.id}')">หมวดถัดไป: ${escapeHtml(nextCat.name)} →</button>`
+        : '';
   document.getElementById('checklistArea').innerHTML = `
     <section class="check-section">
       <div class="check-head"><span>${categoryIconTile(cat.id)} ${cat.name}</span><span>${doneInCat}/${allItems.length} ข้อ${customCount ? ` (เพิ่มเอง ${customCount})` : ''}</span></div>
@@ -3818,7 +3836,7 @@ async function openSignOff() {
       if (first.category && first.category !== activeCatId) switchCat(first.category);
       setTimeout(() => {
         const sel = document.querySelector('[data-sev-item="' + first.id + '"]');
-        if (sel) { sel.scrollIntoView({ block: 'center', behavior: 'smooth' }); try { sel.focus(); } catch (_) {} }
+        if (sel) { sel.classList.add('sev-alert'); sel.scrollIntoView({ block: 'center', behavior: 'smooth' }); try { sel.focus(); } catch (_) {} }
       }, 50);
       return showToast('ยังเซ็นไม่ได้: เลือกความรุนแรงให้ข้อที่ไม่ผ่านอีก ' + missingSev.length + ' ข้อ', 'error');
     }
