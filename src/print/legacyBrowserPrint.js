@@ -367,7 +367,7 @@ function buildPrintDoc() {
             ${item.forcedPass ? `<span class="pd-force-pass">FORCE PASS: ${escapeHtml(item.forcePassBy || '')}</span>` : ''}
           </td>
           <td style="text-align:center;width:82px" class="${resultPrintClass(result)}">${resultPrintLabel(result)}</td>
-          <td style="text-align:center;width:70px">${result === 'fail' ? escapeHtml(item.severity || 'minor') : '-'}</td>
+          <td style="text-align:center;width:70px">${result === 'fail' ? escapeHtml(item.severity || '-') : '-'}</td>
           <td>${item.note ? escapeHtml(item.note) : '-'}</td>
           <td style="width:230px">${printPhotoStrip(item)}</td>
         </tr>`);

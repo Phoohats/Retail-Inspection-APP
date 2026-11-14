@@ -2,8 +2,20 @@
 // Dependencies are resolved at click time from index.html globals: allRooms, editingRoomId, populateProjectFilter, populateYearFilter, applyFilters, showToast, RetailData.
 
 // ── ADD / EDIT ROOM MODAL ──────────────────────────────────
+// P0 2026-11-14 — one id per "add room" dialog. Kept across repeated Save
+// taps (e.g. after an error shown AFTER the cloud write succeeded), so a
+// second tap overwrites the same unit instead of creating a twin.
+let _pendingNewRoomId = null;
+function _newRoomId() {
+  if (!_pendingNewRoomId) {
+    _pendingNewRoomId = 'unit_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+  }
+  return _pendingNewRoomId;
+}
+
 function openAddRoomModal() {
   editingRoomId = null;
+  _pendingNewRoomId = null;
   document.getElementById('modalTitle').textContent = '＋ เพิ่มห้องใหม่';
   ['fUnit','fProject','fBuilding','fFloor'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('fType').value = '';
@@ -55,8 +67,13 @@ async function saveRoomForm() {
   const btn = document.querySelector('#roomModal .btn-primary');
   btn.disabled = true; btn.textContent = 'กำลังบันทึก...';
 
+  // 2026-11-14 (P0) — Fix the id ONCE, before persist(). The permission-denied
+  // retry below used to call persist() with id:null again, so saveUnit minted a
+  // second id and every failed-looking save left two identical units behind
+  // (6 pairs found in live data, 31 Aug → 14 Nov 2026). With a fixed id the
+  // retry overwrites the same doc instead of creating a twin.
   const room = {
-    id:          editingRoomId,
+    id:          editingRoomId || _newRoomId(),
     unitNumber:  unit,
     project,
     building:    document.getElementById('fBuilding').value.trim(),

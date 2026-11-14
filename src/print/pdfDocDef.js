@@ -347,7 +347,7 @@
       { text: _esc(item.name), color: PAL.bodyText },
       // 2026-05-19 v4: result cell gets a pill-style fill matching status
       { text: _resultLabel(r), color: _resultColor(r), fillColor: _resultFill(r), bold: true, alignment: 'center' },
-      { text: _esc(item.severity || (r === 'fail' ? 'minor' : '-')), alignment: 'center', fontSize: 9, color: PAL.naText },
+      { text: _esc(item.severity || '-'), alignment: 'center', fontSize: 9, color: PAL.naText },
       { text: _esc(item.note), fontSize: 9, color: PAL.bodyText }
     ];
     if (planEnabled) row.push(_planCell(item.id, '', planPinMap));
@@ -364,7 +364,7 @@
       // No special glyph (Sarabun has no ↳); a left indent signals the sub-row.
       { text: 'จุดที่ ' + (idx + 2), margin: [12, 0, 0, 0], italics: true, color: PAL.naText },
       { text: _resultLabel(r), color: _resultColor(r), fillColor: _resultFill(r), bold: true, alignment: 'center', fontSize: 9 },
-      { text: _esc(inst.severity || 'minor'), alignment: 'center', fontSize: 9, color: PAL.naText },
+      { text: _esc(inst.severity || '-'), alignment: 'center', fontSize: 9, color: PAL.naText },
       { text: _esc(inst.note), fontSize: 9, color: PAL.bodyText }
     ];
     if (planEnabled) row.push(_planCell(item.id, inst.id, planPinMap));

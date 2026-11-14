@@ -460,6 +460,9 @@
   auth.onAuthStateChanged(async function (user) {
     if (!user) {
       window.__anvAuth = { user: null, email: '', organizationId: '', role: '', developer: false };
+      // P0 2026-11-14 — drop the shared token read so signing back in (e.g.
+      // after an admin renews an expired account) reads the new claims.
+      try { if (window.__anvTokenInvalidate) window.__anvTokenInvalidate(); else window.__anvTokenP = null; } catch (_) {}
       try { localStorage.removeItem('inspect_current_org_id'); } catch (_) {}
       // 2026-05-28 — Clear developer-impersonation override keys on
       // sign-out so they don't leak across sessions. Previously a
@@ -490,7 +493,13 @@
       return;
     }
     try {
-      const token = await user.getIdTokenResult(true);
+      // P0 2026-11-14 (speed): share the page's single token read with
+      // firestore.js (_anvTokenResult). Forces a refresh only when claims are
+      // missing or the token is >10 min old. Pages without firestore.js
+      // keep the old forced read.
+      const token = (typeof window.__anvTokenResult === 'function')
+        ? await window.__anvTokenResult(user)
+        : await user.getIdTokenResult(true);
       const claims = token.claims || {};
       const organizationId = _canonicalOrgId(claims.organizationId || '');
       window.__anvAuth = {
@@ -531,6 +540,7 @@
             // token, then reload into the new org context.
             _markProvisionReload();
             try { await user.getIdToken(true); } catch (_) {}
+            try { if (window.__anvTokenInvalidate) window.__anvTokenInvalidate(); } catch (_) {}
             window.location.reload();
             return;
           }
@@ -670,14 +680,25 @@
     var did = _deviceId();
     // No stable device id (storage blocked) → fail open, skip the cap.
     if (!did) { hideWaitingBanner(); return; }
+    // P0 2026-11-14 (speed) — this callable ran on EVERY page load and the
+    // page waited for it before loading data. A device that was allowed in
+    // the last 12 hours skips the call. A blocked result is never cached, so
+    // the cap still applies at the next check.
+    var okKey = 'anv_device_ok_' + (user && user.uid ? user.uid : '');
+    try {
+      var lastOk = Number(localStorage.getItem(okKey) || 0);
+      if (lastOk && (Date.now() - lastOk) < 12 * 3600 * 1000) { hideWaitingBanner(); return; }
+    } catch (_) { /* storage blocked: fall through to the live check */ }
     try {
       if (typeof firebase.functions !== 'function') { hideWaitingBanner(); return; }
       var fn = firebase.functions().httpsCallable('cloudFn_registerDevice');
       var res = await fn({ deviceId: did, label: _deviceLabel(), ua: navigator.userAgent || '' });
       var data = (res && res.data) || {};
       if (data.allowed === false) {
+        try { localStorage.removeItem(okKey); } catch (_) {}
         showWaitingBanner(user, 'device-limit', claims, data);
       } else {
+        try { localStorage.setItem(okKey, String(Date.now())); } catch (_) {}
         hideWaitingBanner();
       }
     } catch (e) {

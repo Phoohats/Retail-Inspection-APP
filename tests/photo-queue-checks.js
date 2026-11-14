@@ -409,7 +409,9 @@ check('final-state-helper-isFinal', /_isInspectionFinal[\s\S]{0,300}isFinal === 
 check('signoff-uses-final-helper', /function openSignOff\(\)[\s\S]{0,800}_isInspectionFinal\(inspection\)/.test(inspect), 'openSignOff() rejects via _isInspectionFinal (no longer === final only)');
 check('submit-rejects-final', /submitCurrentInspection[\s\S]{0,500}_isInspectionFinal\(inspection\)/.test(inspect), 'submitCurrentInspection rejects when inspection is already final');
 check('progress-signoff-submitted-only', /signOffBtn[\s\S]{0,240}isSubmitted/.test(inspect), 'updateProgress shows Sign only after submit and hides it in final/draft states');
-check('unlock-edit-flow-present', /id="unlockOverlay"/.test(inspect) && /UNLOCK_EDIT_HASH/.test(inspect) && /confirmUnlockEdit/.test(inspect), 'Back to Edit modal requires credentials and reason');
+check('unlock-edit-flow-present', /id="unlockOverlay"/.test(inspect) && /function canUnlockEdit\(/.test(inspect) && /confirmUnlockEdit/.test(inspect), 'Back to Edit modal requires a manager/admin/developer account and a reason');
+// P0 2026-11-14 — no shared credential may ship in page source.
+check('unlock-no-client-secret', !/UNLOCK_EDIT_HASH|UNLOCK_EDIT_USER|unlockPassword/.test(inspect), 'inspect.html must not contain the old unlock username/password hash');
 check('unlock-preserves-sign-history', /signHistory/.test(firestore) && /previousSign/.test(firestore) && /preservedAt/.test(firestore), 'unlockInspection preserves previous signatures in signHistory');
 check('review-sign-primary-flow', /id="submitBtn"[\s\S]{0,220}openSignOff\(\)[\s\S]{0,120}Review &amp; Sign/.test(inspect), 'draft primary action is Review & Sign, not a separate Submit-only step');
 check('sticky-uses-final-helper', /updateStickyPrimary[\s\S]{0,500}_isInspectionFinal\(inspection\)/.test(inspect), 'updateStickyPrimary uses _isInspectionFinal — final/signed shows Print');

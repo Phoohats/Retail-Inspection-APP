@@ -37,20 +37,19 @@ assert('tooltip placement avoids covering the highlighted button (feedback)',
   'positionTip must try sides and reject placements that overlap the target');
 assert('inspect.html wires ❓ Help + TOUR_inspect + first-run',
   /id="btnHelp"/.test(inspect) && /window\.TOUR_inspect\s*=/.test(inspect)
-    && /anv-tour\.js\?v=/.test(inspect) && /startOnce\('anv_tour_inspect_v1'/.test(inspect),
-  'inspect.html must load anv-tour.js, define TOUR_inspect, wire #btnHelp, and start-once');
+    && /anv-tour\.js\?v=/.test(inspect) && !/AnvTour\.startOnce\(/.test(inspect),
+  'inspect.html must load anv-tour.js, define TOUR_inspect, wire #btnHelp, and NOT auto-start (P0 2026-11-14)');
 assert('index.html wires ❓ Help + TOUR_index + first-run',
   /id="btnHelp"/.test(index) && /window\.TOUR_index\s*=/.test(index)
-    && /anv-tour\.js\?v=/.test(index) && /startOnce\('anv_tour_index_v1'/.test(index),
-  'index.html must load anv-tour.js, define TOUR_index, wire #btnHelp, and start-once');
+    && /anv-tour\.js\?v=/.test(index) && !/AnvTour\.startOnce\(/.test(index),
+  'index.html must load anv-tour.js, define TOUR_index, wire #btnHelp, and NOT auto-start (P0 2026-11-14)');
 
 // 2026-06-12 — guide the add-room data-entry modal (หน้ากรอกข้อมูล) + the add-round button.
 assert('index.html guides the add-room form (TOUR_roomForm + ❓ in modal + first-run on open)',
   /id="btnHelpRoom"/.test(index) && /window\.TOUR_roomForm\s*=/.test(index)
     && /#roomModal \.btn-primary/.test(index)
-    && /startOnce\('anv_tour_roomform_v1'/.test(index)
-    && /window\.openAddRoomModal\s*=\s*function/.test(index),
-  'index.html must define TOUR_roomForm, wire #btnHelpRoom, and play it once when the room modal opens');
+    && !/AnvTour\.startOnce\(/.test(index),
+  'index.html must define TOUR_roomForm, wire #btnHelpRoom (on demand only, no auto-start since P0 2026-11-14)');
 assert('inspect.html tour includes the add-round button',
   /window\.TOUR_inspect\s*=/.test(inspect) && /#btnStartNextRound/.test(inspect),
   'TOUR_inspect must include a step for #btnStartNextRound (เพิ่มรอบตรวจ)');

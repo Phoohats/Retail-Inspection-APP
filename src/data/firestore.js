@@ -647,7 +647,9 @@ function _normalizeItem(item) {
     name: item.name || '',
     result,
     status: result,
-    severity: result === 'fail' ? (item.severity || 'minor') : null,
+    // P0 2026-11-14 — keep null: autosave used to turn an unchosen severity
+    // into 'minor' 3 s after Fail was tapped (why all 137 live defects were minor).
+    severity: result === 'fail' ? (item.severity || null) : null,
     note: item.note || '',
     linkedDefectId: item.linkedDefectId || null,
     lockedFromPreviousRound: Boolean(item.lockedFromPreviousRound),
@@ -804,11 +806,35 @@ function _serverOrIso() {
     : _now();
 }
 
+// P0 2026-11-14 — dates arrive in several shapes: ISO strings, Firestore
+// Timestamps, plain {seconds,nanoseconds} objects (cached/JSON copies of a
+// Timestamp), Date objects and epoch millis. `new Date(timestampObject)` gives
+// Invalid Date, which showed as "NaN" in the year filter and "Invalid Date" on
+// the dashboard. anvToDate() reads every shape and returns a Date or null.
+function anvToDate(value) {
+  if (value === null || value === undefined || value === '') return null;
+  let d = null;
+  if (value instanceof Date) d = value;
+  else if (typeof value.toDate === 'function') { try { d = value.toDate(); } catch (_) { d = null; } }
+  else if (typeof value === 'number') d = new Date(value);
+  else if (typeof value === 'string') d = new Date(value);
+  else if (typeof value === 'object') {
+    const sec = (typeof value.seconds === 'number') ? value.seconds
+      : (typeof value._seconds === 'number') ? value._seconds : null;
+    if (sec !== null) {
+      const ns = Number(value.nanoseconds || value._nanoseconds || 0);
+      d = new Date(sec * 1000 + Math.floor(ns / 1e6));
+    }
+  }
+  return (d && !isNaN(d.getTime())) ? d : null;
+}
+if (typeof window !== 'undefined') window.anvToDate = anvToDate;
+
 function _toIso(value) {
   if (!value) return _now();
   if (typeof value === 'string') return value;
-  if (value.toDate) return value.toDate().toISOString();
-  return _now();
+  const d = anvToDate(value);
+  return d ? d.toISOString() : _now();
 }
 
 function _currentUid() {
@@ -917,6 +943,49 @@ function _awaitAuthSettled() {
   return _authSettledPromise;
 }
 
+// 2026-11-14 (P0 speed) — ONE token read per page, shared by every caller.
+// Before: anvinest-auth.js and _refreshCurrentOrgId() each forced a token
+// refresh (getIdTokenResult(true)) on every page load = two network round
+// trips (~0.3-0.6 s) before any data. Now: read the cached token; force a
+// refresh only when it lacks organizationId/role (the cold-WebView race the
+// 2026-06-16 fix was for) or is older than 10 minutes (so role / expiry
+// changes made by an admin still reach the user within 10 minutes).
+// Concurrent callers on the same page share one promise.
+function _anvTokenResult(user) {
+  var w = (typeof window !== 'undefined') ? window : {};
+  if (!user || typeof user.getIdTokenResult !== 'function') return Promise.resolve(null);
+  if (w.__anvTokenP && w.__anvTokenUid === user.uid) return w.__anvTokenP;
+  w.__anvTokenUid = user.uid;
+  var p = (async function () {
+    var MAX_AGE_MS = 10 * 60 * 1000;
+    var res = null;
+    try { res = await user.getIdTokenResult(false); } catch (_) { res = null; }
+    var c = (res && res.claims) || {};
+    var issued = res ? (Date.parse(res.issuedAtTime) || 0) : 0;
+    if (!res || !c.organizationId || !c.role || (Date.now() - issued) > MAX_AGE_MS) {
+      try { res = await user.getIdTokenResult(true); }
+      catch (e) { if (!res) throw e; /* offline: keep the cached token */ }
+    }
+    return res;
+  })();
+  w.__anvTokenP = p;
+  p.then(function (r) {
+    // Never keep a result without org/role for the page's lifetime: the next
+    // caller should try a fresh read (the old per-call forced behaviour).
+    var cc = (r && r.claims) || {};
+    if ((!cc.organizationId || !cc.role) && w.__anvTokenP === p) w.__anvTokenP = null;
+  }, function () { if (w.__anvTokenP === p) w.__anvTokenP = null; });
+  return p;
+}
+// Call after a forced getIdToken(true) elsewhere so the next read is fresh.
+function _anvTokenInvalidate() {
+  if (typeof window !== 'undefined') window.__anvTokenP = null;
+}
+if (typeof window !== 'undefined') {
+  window.__anvTokenResult = _anvTokenResult;
+  window.__anvTokenInvalidate = _anvTokenInvalidate;
+}
+
 // Async refresher — call once after sign-in to get the latest claim.
 async function _refreshCurrentOrgId() {
   try {
@@ -936,7 +1005,8 @@ async function _refreshCurrentOrgId() {
       // returns no org → _currentOrgId() = '' → empty-org write denied. Forcing
       // a fresh decode closes that cold-restore race for every writer that
       // relies on the primed org (inspection + defect creates). 2026-06-16.
-      const res = await auth.currentUser.getIdTokenResult(true);
+      // P0 2026-11-14: shared + cached; still forces when the org claim is missing.
+      const res = await _anvTokenResult(auth.currentUser);
       const orgId = _canonicalOrgId(res && res.claims && res.claims.organizationId);
       if (orgId) {
         _cachedOrgId = orgId;

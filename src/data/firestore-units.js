@@ -166,11 +166,24 @@ async function saveUnit(unit) {
         10000,
         'unit write'
       );
-      await _queueWithTimeout(
-        _ensureProject(writeData.projectId, writeData.projectName),
-        8000,
-        'project ensure'
-      );
+      // 2026-11-14 (P0) — The unit is already saved at this point. The
+      // project doc is only an index (the rooms list and project filter are
+      // built from units), and rules let only managers/admins create one.
+      // An inspector or developer adding a room under a NEW project name got
+      // permission-denied here, so the whole save was reported as failed
+      // ("สิทธิ์/เซสชันมีปัญหา") although the unit existed. Never fail the
+      // save because of the project index; log it and move on.
+      // Not awaited: on a slow LINE WebView it added up to 8 s to every save.
+      Promise.resolve()
+        .then(() => _queueWithTimeout(
+          _ensureProject(writeData.projectId, writeData.projectName),
+          8000,
+          'project ensure'
+        ))
+        .catch(pe => {
+          console.warn('saveUnit: project index not written (unit saved):',
+            pe && pe.code, pe && pe.message);
+        });
       return data;
     } catch (e) {
       // A genuine timeout (offline / flaky LINE WebView) MAY degrade to a

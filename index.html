@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260623-photofit">
-<link rel="stylesheet" href="assets/css/components.css?v=20260623-photofit">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260623-photofit">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260623-photofit">
+<link rel="stylesheet" href="assets/css/base.css?v=20261114-p0">
+<link rel="stylesheet" href="assets/css/components.css?v=20261114-p0">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20261114-p0">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20261114-p0">
 
 <!-- Firebase SDK moved from <head> to the body script block (2026-06-12, perf):
      same synchronous order, but the parser paints the UI before blocking. -->
@@ -275,14 +275,14 @@ body.boot-ready #bootSkeleton { display: none; }
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="src/config/firebase.js?v=20260623-photofit"></script>
-<script src="src/data/firestore.js?v=20260623-photofit"></script>
-<script src="src/data/firestore-units.js?v=20260623-photofit"></script>
-<script src="src/data/firestore-defects.js?v=20260623-photofit"></script>
-<script src="src/data/firestore-inspections.js?v=20260623-photofit"></script>
-<script src="src/data/firestore-finals.js?v=20260623-photofit"></script>
-<script src="src/data/checklist-template.js?v=20260623-photofit"></script>
-<script src="src/ui/room-modal.js?v=20260623-photofit"></script>
+<script src="src/config/firebase.js?v=20261114-p0"></script>
+<script src="src/data/firestore.js?v=20261114-p0"></script>
+<script src="src/data/firestore-units.js?v=20261114-p0"></script>
+<script src="src/data/firestore-defects.js?v=20261114-p0"></script>
+<script src="src/data/firestore-inspections.js?v=20261114-p0"></script>
+<script src="src/data/firestore-finals.js?v=20261114-p0"></script>
+<script src="src/data/checklist-template.js?v=20261114-p0"></script>
+<script src="src/ui/room-modal.js?v=20261114-p0"></script>
 
 <script>
 // ── STATE ──────────────────────────────────────────────────
@@ -736,8 +736,11 @@ function populateProjectFilter() {
 
 function _roomYear(r) {
   // Use updatedAt if the room has been inspected, else createdAt
-  const ts = r.updatedAt || r.createdAt || '';
-  return ts ? String(new Date(ts).getFullYear()) : '';
+  // P0 2026-11-14: anvToDate reads ISO strings AND Firestore Timestamps
+  // (new Date(timestamp) gave NaN in the year filter).
+  const toD = (typeof window.anvToDate === 'function') ? window.anvToDate : (v => { const d = new Date(v); return isNaN(d) ? null : d; });
+  const d = toD(r.updatedAt) || toD(r.createdAt);
+  return d ? String(d.getFullYear()) : '';
 }
 
 function populateYearFilter() {
@@ -784,13 +787,13 @@ function showToast(msg, type = 'default') {
   </div>
 </nav>
 
-<script src="assets/js/anvinest-branding.js?v=20260623-photofit"></script>
-<script src="assets/js/anvinest-auth.js?v=20260623-photofit"></script>
-<script src="src/payments/promptpay.js?v=20260623-photofit"></script>
-<script src="assets/js/anvinest-billing.js?v=20260623-photofit"></script>
-<script src="assets/js/anvinest-tenant-switcher.js?v=20260623-photofit"></script>
-<script src="assets/js/anvinest-nav.js?v=20260623-photofit"></script>
-<script src="assets/js/anv-tour.js?v=20260623-photofit"></script>
+<script src="assets/js/anvinest-branding.js?v=20261114-p0"></script>
+<script src="assets/js/anvinest-auth.js?v=20261114-p0"></script>
+<script src="src/payments/promptpay.js?v=20261114-p0"></script>
+<script src="assets/js/anvinest-billing.js?v=20261114-p0"></script>
+<script src="assets/js/anvinest-tenant-switcher.js?v=20261114-p0"></script>
+<script src="assets/js/anvinest-nav.js?v=20261114-p0"></script>
+<script src="assets/js/anv-tour.js?v=20261114-p0"></script>
 <script>
   // Coach-mark guide (2026-06-09) for the rooms screen. First-run auto-play; ❓ replays.
   window.TOUR_index = [
@@ -807,19 +810,7 @@ function showToast(msg, type = 'default') {
     { sel:'#fProject', title:'โครงการ *', text:'จำเป็น — ชื่อโครงการ พิมพ์ใหม่หรือเลือกที่เคยกรอกไว้ได้' },
     { sel:'#roomModal .btn-primary', title:'บันทึก', text:'กดบันทึกแล้วระบบจะพาเข้าหน้าตรวจของห้องนี้ให้อัตโนมัติ' }
   ];
-  // Wrap the global modal opener so first-run guide fires after the form is shown.
-  (function () {
-    var _open = window.openAddRoomModal;
-    if (typeof _open === 'function') {
-      window.openAddRoomModal = function () {
-        _open.apply(this, arguments);
-        if (window.AnvTour) AnvTour.startOnce('anv_tour_roomform_v1', window.TOUR_roomForm, { delay: 700 });
-      };
-    }
-  })();
-  window.addEventListener('load', function () {
-    if (window.AnvTour) AnvTour.startOnce('anv_tour_index_v1', window.TOUR_index, { delay: 1600 });
-  });
+  // P0 2026-11-14 — no auto-start tour (it covered the page on first visit and caused a big layout shift, CLS ~1.4). The ❓ button still plays it on demand.
 </script>
 
 <!-- ─── PiChang platform attribution (Phase 1 design refresh) ─── -->

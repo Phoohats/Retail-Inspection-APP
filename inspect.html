@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20260623-photofit">
-<link rel="stylesheet" href="assets/css/components.css?v=20260623-photofit">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20260623-photofit">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20260623-photofit">
+<link rel="stylesheet" href="assets/css/base.css?v=20261114-p0">
+<link rel="stylesheet" href="assets/css/components.css?v=20261114-p0">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20261114-p0">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20261114-p0">
 <!-- qrcode + Firebase SDKs moved to the body script block (2026-06-12, perf):
      same synchronous order, but the parser paints the UI before blocking. -->
 <style>
@@ -61,6 +61,10 @@
 .item-detail{margin-top:10px;padding:10px;background:var(--hover);border-radius:var(--radius-md)}
 .severity-row{display:none;margin-bottom:8px}
 .item.fail .severity-row{display:block}
+/* P0 2026-11-14 — severity is required on fail: no silent 'minor' default */
+.severity-row .form-select.sev-missing{border:2px solid #C62828;background:#FFF5F5}
+.severity-row .sev-hint{display:none;color:#C62828;font-size:13px;margin-top:4px}
+.severity-row .form-select.sev-missing + .sev-hint{display:block}
 .photo-grid{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .photo-thumb{position:relative;width:74px;height:74px;border-radius:8px;overflow:hidden;border:1px solid var(--border);background:#fff}
 .photo-thumb img{width:100%;height:100%;object-fit:cover;display:block}
@@ -663,14 +667,7 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
     <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px">
       ใช้เมื่อต้องแก้รายงานหลัง Submit หรือหลังลงนามแล้ว ระบบจะเก็บลายเซ็นเดิมไว้ในประวัติ
     </p>
-    <div class="form-group" style="margin-bottom:10px">
-      <label class="form-label" for="unlockUser">User *</label>
-      <input class="form-input" id="unlockUser" autocomplete="username" placeholder="User">
-    </div>
-    <div class="form-group" style="margin-bottom:10px">
-      <label class="form-label" for="unlockPassword">Password *</label>
-      <input class="form-input" id="unlockPassword" type="password" autocomplete="current-password" placeholder="Password">
-    </div>
+    <p style="font-size:13px;margin-bottom:10px">ผู้อนุมัติ: <b id="unlockApprover">—</b> (ใช้สิทธิ์ของบัญชีที่ล็อกอินอยู่)</p>
     <div class="form-group" style="margin-bottom:10px">
       <label class="form-label" for="unlockReason">Reason * (อย่างน้อย 10 ตัวอักษร)</label>
       <textarea class="form-textarea" id="unlockReason" rows="3" placeholder="เช่น แก้ไขชื่อผู้รับมอบ / เพิ่มข้อมูลหน่วยงาน / แก้รายละเอียดรายงาน"></textarea>
@@ -737,25 +734,25 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
-<script src="src/config/firebase.js?v=20260623-photofit"></script>
-<script src="src/data/firestore.js?v=20260623-photofit"></script>
-<script src="src/data/firestore-units.js?v=20260623-photofit"></script>
-<script src="src/data/firestore-defects.js?v=20260623-photofit"></script>
-<script src="src/data/firestore-inspections.js?v=20260623-photofit"></script>
-<script src="src/data/firestore-finals.js?v=20260623-photofit"></script>
-<script src="src/data/round-lifecycle.js?v=20260623-photofit"></script>
-<script src="src/data/defect-lifecycle.js?v=20260623-photofit"></script>
-<script src="src/data/defect-instances.js?v=20260623-photofit"></script>
-<script src="src/data/storage.js?v=20260623-photofit"></script>
-<script src="src/data/checklist-template.js?v=20260623-photofit"></script>
-<script src="src/print/pdfFonts.js?v=20260623-photofit"></script>
-<script src="src/print/pdfImages.js?v=20260623-photofit"></script>
-<script src="src/print/signatureAdapter.js?v=20260623-photofit"></script>
-<script src="src/print/pdfDocDef.js?v=20260623-photofit"></script>
-<script src="src/print/pdfReport.js?v=20260623-photofit"></script>
-<script src="src/print/pdfShare.js?v=20260623-photofit"></script>
-<script src="src/print/legacyBrowserPrint.js?v=20260623-photofit"></script>
-<script src="src/export/inspectionExcel.js?v=20260623-photofit"></script>
+<script src="src/config/firebase.js?v=20261114-p0"></script>
+<script src="src/data/firestore.js?v=20261114-p0"></script>
+<script src="src/data/firestore-units.js?v=20261114-p0"></script>
+<script src="src/data/firestore-defects.js?v=20261114-p0"></script>
+<script src="src/data/firestore-inspections.js?v=20261114-p0"></script>
+<script src="src/data/firestore-finals.js?v=20261114-p0"></script>
+<script src="src/data/round-lifecycle.js?v=20261114-p0"></script>
+<script src="src/data/defect-lifecycle.js?v=20261114-p0"></script>
+<script src="src/data/defect-instances.js?v=20261114-p0"></script>
+<script src="src/data/storage.js?v=20261114-p0"></script>
+<script src="src/data/checklist-template.js?v=20261114-p0"></script>
+<script src="src/print/pdfFonts.js?v=20261114-p0"></script>
+<script src="src/print/pdfImages.js?v=20261114-p0"></script>
+<script src="src/print/signatureAdapter.js?v=20261114-p0"></script>
+<script src="src/print/pdfDocDef.js?v=20261114-p0"></script>
+<script src="src/print/pdfReport.js?v=20261114-p0"></script>
+<script src="src/print/pdfShare.js?v=20261114-p0"></script>
+<script src="src/print/legacyBrowserPrint.js?v=20261114-p0"></script>
+<script src="src/export/inspectionExcel.js?v=20261114-p0"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -1202,6 +1199,15 @@ function closeForceNotPassModal() {
 async function confirmForceNotPass() {
   const btn = document.getElementById('fnpConfirmBtn');
   if (!document.getElementById('fnpAck').checked) return;
+  // P0 2026-11-14 — Force Not Pass signs the round, so items already marked
+  // fail must have a chosen severity first (same rule as Review & Sign).
+  const missingSev = _failItemsMissingSeverity();
+  if (missingSev.length) {
+    closeForceNotPassModal();
+    const first = missingSev[0];
+    if (first.category && first.category !== activeCatId) switchCat(first.category);
+    return showToast('ยังปิดรอบไม่ได้: เลือกความรุนแรงให้ข้อที่ไม่ผ่านอีก ' + missingSev.length + ' ข้อ', 'error');
+  }
   btn.disabled = true; btn.textContent = '⏳ กำลังปิด Round + เริ่มรอบใหม่…';
   try {
     const result = await startNextRound(UNIT_ID, { forceNotPass: true });
@@ -1840,7 +1846,7 @@ function _isInspectionEditable() {
 function _refuseEditWithToast() {
   const status = (inspection && inspection.workflowStatus) || 'unknown';
   showToast(
-    'แก้ไขไม่ได้: รายงานอยู่ในสถานะ ' + status + ' — กด ↩ Edit (ต้องใช้รหัสและเหตุผล) เพื่อแก้',
+    'แก้ไขไม่ได้: รายงานอยู่ในสถานะ ' + status + ' — ผู้จัดการ/แอดมินกด ↩ กลับไปแก้ไข (ต้องระบุเหตุผล) เพื่อแก้',
     'error'
   );
 }
@@ -1855,7 +1861,9 @@ function setResult(itemId, result) {
   if (current === next) return;
   item.result = next;
   item.status = next;
-  item.severity = next === 'fail' ? (item.severity || 'minor') : null;
+  // P0 2026-11-14 — no silent 'minor' default: the inspector must choose.
+  // (All 137 live defects were 'minor' because of the old default.)
+  item.severity = next === 'fail' ? (item.severity || null) : null;
   renderChecklist(activeCatId);
   buildCategoryTabs();
   updateProgress();
@@ -1873,7 +1881,19 @@ function setSeverity(itemId, severity) {
   if (!item) return;
   if (!['minor', 'major', 'critical'].includes(severity)) return;
   item.severity = severity;
+  try {
+    const sel = document.querySelector('select[data-sev-item="' + itemId + '"]');
+    if (sel) sel.classList.remove('sev-missing');
+  } catch (_) {}
   autoSaveDraft();
+}
+
+// P0 2026-11-14 — fail items that still have no severity. Sign-off is blocked
+// until each one is chosen, so the report can say which defects are urgent.
+function _failItemsMissingSeverity() {
+  const items = (inspection && Array.isArray(inspection.items)) ? inspection.items : [];
+  return items.filter(i => (i.result || i.status) === 'fail'
+    && !['minor', 'major', 'critical'].includes(i.severity));
 }
 
 function setNote(itemId, note) {
@@ -2211,7 +2231,7 @@ function updateProgress() {
   // depth: Firestore rules also block, but hiding the button avoids
   // server-rejected surprises.
   const _role = currentRole();
-  const canUnlock = ['manager', 'admin'].indexOf(_role) !== -1;
+  const canUnlock = canUnlockEdit();
   const canForcePass = ['inspector', 'manager', 'admin'].indexOf(_role) !== -1;
 
   const unlockBtn = document.getElementById('unlockEditBtn');
@@ -2272,13 +2292,31 @@ function onStickyPrimary() {
   return saveDraft();
 }
 
-const UNLOCK_EDIT_USER = 'Phoohats';
-const UNLOCK_EDIT_HASH = 'dc8d97a23c9a4749a7dcb1fe8a602c626f88f490056546016394895be4bddd70';
+// P0 2026-11-14 — the shared username + password hash that used to live here
+// was readable by anyone who opened the page (and guessable offline). Back to
+// Edit now uses the signed-in account's role instead: manager, admin or
+// developer. NOTE: Firestore rules still let any inspector of the org write
+// signed -> draft directly; tightening that needs a rules change + emulator
+// tests (follow-up, not in this patch).
+function canUnlockEdit() {
+  try {
+    const a = window.__anvAuth;
+    if (!a || !a.user) return false;
+    return a.developer === true || ['manager', 'admin'].indexOf(a.role) !== -1;
+  } catch (_) { return false; }
+}
+
+// The role arrives after the page has drawn its buttons; redraw them then so
+// "กลับไปแก้ไข" appears for managers/admins/developers on submitted reports.
+window.addEventListener('anv:auth-changed', function () {
+  try { if (inspection && typeof updateProgress === 'function') updateProgress(); } catch (_) {}
+});
 
 function openUnlockEdit() {
   if (!inspection || inspection.workflowStatus === 'draft') return;
-  document.getElementById('unlockUser').value = '';
-  document.getElementById('unlockPassword').value = '';
+  if (!canUnlockEdit()) return showToast('เฉพาะผู้จัดการ แอดมิน หรือ developer เท่านั้นที่ปลดล็อกได้', 'error');
+  const who = (window.__anvAuth && window.__anvAuth.email) || '—';
+  document.getElementById('unlockApprover').textContent = who;
   document.getElementById('unlockReason').value = '';
   document.getElementById('unlockError').style.display = 'none';
   document.getElementById('unlockOverlay').classList.add('active');
@@ -2288,27 +2326,19 @@ function closeUnlockEdit() {
   document.getElementById('unlockOverlay').classList.remove('active');
 }
 
-async function _sha256Hex(text) {
-  if (!window.crypto || !window.crypto.subtle) throw new Error('secure hash is not available in this browser');
-  const data = new TextEncoder().encode(text);
-  const buf = await window.crypto.subtle.digest('SHA-256', data);
-  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-}
-
 async function confirmUnlockEdit() {
   if (!inspection || isLocked()) return;
-  const user = document.getElementById('unlockUser').value.trim();
-  const pass = document.getElementById('unlockPassword').value;
   const reason = document.getElementById('unlockReason').value.trim();
   const errBox = document.getElementById('unlockError');
   const btn = document.getElementById('unlockConfirmBtn');
   const cancelBtn = document.getElementById('unlockCancelBtn');
   errBox.style.display = 'none';
-  if (user !== UNLOCK_EDIT_USER || !pass) {
-    errBox.textContent = 'User หรือ Password ไม่ถูกต้อง';
+  if (!canUnlockEdit()) {
+    errBox.textContent = 'บัญชีนี้ไม่มีสิทธิ์ปลดล็อก (ต้องเป็นผู้จัดการ แอดมิน หรือ developer)';
     errBox.style.display = '';
     return;
   }
+  const approver = (window.__anvAuth && window.__anvAuth.email) || currentUid();
   if (reason.length < 10) {
     errBox.textContent = 'กรุณาระบุเหตุผลอย่างน้อย 10 ตัวอักษร';
     errBox.style.display = '';
@@ -2317,9 +2347,7 @@ async function confirmUnlockEdit() {
   setOperationLock('unlock');
   btn.disabled = true; cancelBtn.disabled = true; btn.textContent = 'Unlocking...';
   try {
-    const hash = await _sha256Hex(user + ':' + pass);
-    if (hash !== UNLOCK_EDIT_HASH) throw new Error('User หรือ Password ไม่ถูกต้อง');
-    await unlockInspection(inspection.id, reason + ' | approvedBy=' + user);
+    await unlockInspection(inspection.id, reason + ' | approvedBy=' + approver);
     const refreshed = await getInspectionById(inspection.id);
     if (refreshed) inspection = refreshed;
     populateMeta();
@@ -3015,7 +3043,7 @@ function renderItem(item) {
   const result = item.result || item.status || 'pending';
   const isForced = item.forcedPass === true;
   const failClass = result === 'fail' ? 'fail' : '';
-  const severity = item.severity || 'minor';
+  const severity = item.severity || '';
   const customBadge = item.isCustom ? '<span class="item-custom-badge">Custom</span>' : '';
   // Phase 1 (2026-05-20) — carry-forward visual: lockedFromPreviousRound is
   // set on items that came from a prior round still-open defect. Show the
@@ -3052,12 +3080,14 @@ function renderItem(item) {
       ${forcedBanner}
       <div class="item-detail">
         <div class="severity-row">
-          <label class="form-label">Severity</label>
-          <select class="form-select" ${disAttr} onchange="setSeverity('${item.id}', this.value)">
-            <option value="minor" ${severity === 'minor' ? 'selected' : ''}>Minor</option>
-            <option value="major" ${severity === 'major' ? 'selected' : ''}>Major</option>
-            <option value="critical" ${severity === 'critical' ? 'selected' : ''}>Critical</option>
+          <label class="form-label">ความรุนแรง (ต้องเลือก)</label>
+          <select class="form-select ${!severity ? 'sev-missing' : ''}" data-sev-item="${item.id}" ${disAttr} onchange="setSeverity('${item.id}', this.value)">
+            <option value="" disabled ${!severity ? 'selected' : ''}>— เลือกความรุนแรง —</option>
+            <option value="minor" ${severity === 'minor' ? 'selected' : ''}>เล็กน้อย (Minor)</option>
+            <option value="major" ${severity === 'major' ? 'selected' : ''}>ปานกลาง (Major)</option>
+            <option value="critical" ${severity === 'critical' ? 'selected' : ''}>ร้ายแรง (Critical)</option>
           </select>
+          <div class="sev-hint">ยังไม่ได้เลือกความรุนแรง</div>
         </div>
         ${result === 'fail' ? renderItemPinRow(item) : ''}
         <textarea class="form-textarea" placeholder="Note / defect details..." data-note-item="${item.id}" ${disAttr} oninput="setNote('${item.id}', this.value)">${escapeHtml(item.note || '')}</textarea>
@@ -3466,6 +3496,19 @@ async function openSignOff() {
     return showToast('การตรวจนี้เสร็จสิ้นและลงนามแล้ว', 'error');
   }
   if (isLocked()) return;
+  // P0 2026-11-14 — every fail item needs a chosen severity before sign-off.
+  if (inspection.workflowStatus === 'draft') {
+    const missingSev = _failItemsMissingSeverity();
+    if (missingSev.length) {
+      const first = missingSev[0];
+      if (first.category && first.category !== activeCatId) switchCat(first.category);
+      setTimeout(() => {
+        const sel = document.querySelector('select[data-sev-item="' + first.id + '"]');
+        if (sel) { sel.scrollIntoView({ block: 'center', behavior: 'smooth' }); try { sel.focus(); } catch (_) {} }
+      }, 50);
+      return showToast('ยังเซ็นไม่ได้: เลือกความรุนแรงให้ข้อที่ไม่ผ่านอีก ' + missingSev.length + ' ข้อ', 'error');
+    }
+  }
   // Phase 1 (2026-05-20) — when the user is signing off on an explicitly
   // Final round, every critical AND major defect must be verified/waived.
   // Minor defects don't block. canSignFinal lives in round-lifecycle.js.
@@ -4184,13 +4227,13 @@ function escapeHtml(value) {
   }[ch]));
 }
 </script>
-<script src="assets/js/anvinest-branding.js?v=20260623-photofit"></script>
-<script src="assets/js/anvinest-auth.js?v=20260623-photofit"></script>
-<script src="src/payments/promptpay.js?v=20260623-photofit"></script>
-<script src="assets/js/anvinest-billing.js?v=20260623-photofit"></script>
-<script src="assets/js/anvinest-tenant-switcher.js?v=20260623-photofit"></script>
-<script src="assets/js/anvinest-nav.js?v=20260623-photofit"></script>
-<script src="assets/js/anv-tour.js?v=20260623-photofit"></script>
+<script src="assets/js/anvinest-branding.js?v=20261114-p0"></script>
+<script src="assets/js/anvinest-auth.js?v=20261114-p0"></script>
+<script src="src/payments/promptpay.js?v=20261114-p0"></script>
+<script src="assets/js/anvinest-billing.js?v=20261114-p0"></script>
+<script src="assets/js/anvinest-tenant-switcher.js?v=20261114-p0"></script>
+<script src="assets/js/anvinest-nav.js?v=20261114-p0"></script>
+<script src="assets/js/anv-tour.js?v=20261114-p0"></script>
 <script>
   // Coach-mark guide (2026-06-09) — explains each main button. First-run auto-play;
   // the ❓ Help button replays it. Missing/hidden selectors are skipped by the engine.
@@ -4202,9 +4245,7 @@ function escapeHtml(value) {
     { sel:'#headerMoreBtn', title:'เมนูเพิ่มเติม', text:'Print / PDF และ Export Excel อยู่ในเมนู ⋯ นี้' },
     { sel:'#btnHelp', title:'ช่วยเหลือ', text:'กดปุ่ม ❓ นี้เพื่อดูแนะนำการใช้งานซ้ำได้ทุกเมื่อ' }
   ];
-  window.addEventListener('load', function () {
-    if (window.AnvTour) AnvTour.startOnce('anv_tour_inspect_v1', window.TOUR_inspect, { delay: 1600 });
-  });
+  // P0 2026-11-14 — no auto-start tour (it covered the page on first visit and caused a big layout shift, CLS ~1.4). The ❓ button still plays it on demand.
 </script>
 
 <!-- ─── PiChang platform attribution (Phase 1 design refresh) ─── -->

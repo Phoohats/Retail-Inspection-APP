@@ -86,7 +86,12 @@ if (USE_FIREBASE) {
     //    rules are deployed and active — our catch-all match denies reads on
     //    paths outside inspections/ defects/ signatures/, which is correct)
     //  - storage/unknown / network → bucket missing OR Storage not enabled (BAD)
-    try {
+    // P0 2026-11-14 (speed) — run the probe once per browser session, not on
+    // every page (it is a wasted request that always returns 403/404).
+    let _probeDone = false;
+    try { _probeDone = sessionStorage.getItem('anv_bucket_probe_done') === '1'; } catch (_) {}
+    if (!_probeDone) try {
+      try { sessionStorage.setItem('anv_bucket_probe_done', '1'); } catch (_) {}
       const probeRef = storage.ref('__bucket_probe__');
       probeRef.getMetadata().catch(probeErr => {
         const code = probeErr && probeErr.code ? String(probeErr.code) : 'unknown';
