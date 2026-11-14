@@ -28,7 +28,7 @@ function extractFn(src, name) {
 const FNS = ['setResult', 'clearResult', 'setSeverity', '_itemNeedsDetail', 'toggleItemDetail',
   'renderItem', 'renderItemDetail', 'renderPhotoGrid', 'updateStickyPrimary', 'onStickyPrimary',
   '_pendingItems', 'goToNextPending', '_nextCategory', 'openLightbox', 'deleteLightboxPhoto',
-  'closeLightbox', '_updateMetaSummary', '_filterLabelTh', '_clearForcePass', '_keepItemInView'];
+  'closeLightbox', '_updateMetaSummary', '_filterLabelTh', '_clearForcePass', '_keepItemInView', '_failItemsWithoutPhoto'];
 
 // Tiny DOM stand-in: elements by id, with the few members the code touches.
 function makeEl(id) {
@@ -284,6 +284,20 @@ function makeCtx(items, opts) {
     ok('PDF: critical tag is solid red with white text', /"text":"ไม่ผ่าน · ร้ายแรง"[^}]*"color":"#FFFFFF","fillColor":"#B42318"/.test(str));
     ok('PDF: the summary line splits fails by severity', str.indexOf('ไม่ผ่าน 2 (ร้ายแรง 1 · เล็กน้อย 1)') > -1);
   }
+}
+
+// 7e. Owner 2026-11-15 — photo of a failed spot: remind, never force.
+{
+  const items = [
+    { id: 'n', category: 'c1', result: 'fail', severity: 'minor', photos: [] },
+    { id: 'y', category: 'c1', result: 'fail', severity: 'minor', photos: [{ url: 'u', photoId: 'p' }] }
+  ];
+  const ctx = makeCtx(items);
+  ok('fail without a photo shows the soft photo reminder', /class="photo-hint"/.test(vm.runInContext("renderItem(findItem('n'))", ctx)));
+  ok('fail with a photo shows no reminder', !/class="photo-hint"/.test(vm.runInContext("renderItem(findItem('y'))", ctx)));
+  ok('sign-off only warns about missing photos (no return / no block)',
+    vm.runInContext('_failItemsWithoutPhoto().map(i => i.id).join()', ctx) === 'n'
+      && /const noPhoto = _failItemsWithoutPhoto\(\);\s*if \(noPhoto\.length\) \{\s*showToast\('แจ้งเตือน: [\s\S]{0,120}\(เซ็นต่อได้\)', 'default'\);\s*\}/.test(inspect));
 }
 
 // 8. CSS / markup.
