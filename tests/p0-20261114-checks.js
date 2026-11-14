@@ -172,8 +172,12 @@ function extractFn(src, name) {
     catch (e) { sev = 'ERR ' + e.message; }
     ok('autosave keeps an unchosen severity empty', sev === null, String(sev));
   }
-  ok('severity select starts empty with a required prompt',
-    /<option value="" disabled \$\{!severity \? 'selected' : ''\}>/.test(inspect));
+  // U1 2026-11-15 — the select became 3 chips; still nothing picked by default
+  // and the group is flagged until the inspector chooses.
+  ok('severity starts unchosen with a required prompt',
+    /class="sev-chips \$\{!severity \? 'sev-missing' : ''\}"/.test(inspect)
+      && /sev-chip\$\{severity === v \? ' on' : ''\}/.test(inspect)
+      && /ยังไม่ได้เลือกความรุนแรง/.test(inspect));
   {
     const ctx = { inspection: { items: [
       { id: 'a', result: 'fail', severity: null },
@@ -190,7 +194,7 @@ function extractFn(src, name) {
     /async function openSignOff\(\)[\s\S]{0,1500}_failItemsMissingSeverity\(\)[\s\S]{0,700}return showToast\('ยังเซ็นไม่ได้/.test(inspect));
 
   ok('Force Not Pass also requires severity on fail items',
-    /async function confirmForceNotPass\(\)[\s\S]{0,500}_failItemsMissingSeverity\(\)[\s\S]{0,400}return showToast\('ยังปิดรอบไม่ได้/.test(inspect));
+    /async function confirmForceNotPass\(\)[\s\S]{0,500}_failItemsMissingSeverity\(\)[\s\S]{0,800}return showToast\('ยังปิดรอบไม่ได้/.test(inspect));
   ok('PDF prints "-" (not "minor") for an unchosen severity',
     !/severity \|\| \(r === 'fail' \? 'minor'/.test(read('src/print/pdfDocDef.js'))
       && !/inst\.severity \|\| 'minor'/.test(read('src/print/pdfDocDef.js')));

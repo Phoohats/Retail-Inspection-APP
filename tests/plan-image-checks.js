@@ -153,7 +153,7 @@ check('pin-modal-markup',
   && /position:fixed;inset:0/.test(inspect),
   'pin popup modal present (fixed overlay + big plan img + floor select)');
 check('pin-per-item-row',
-  /function renderItemPinRow\(/.test(inspect) && /result === 'fail' \? renderItemPinRow\(item\)/.test(inspect),
+  /function renderItemPinRow\(/.test(inspect) && /(result === 'fail'|isFail) \? renderItemPinRow\(item\)/.test(inspect),
   'pin control lives IN the Fail item card (renderItemPinRow, shown when result=fail)');
 check('pin-floor-select',
   /function onPinFloorChange\(/.test(inspect) && /_pinModalFloorId/.test(inspect) && /function _loadPinModalFloor\(/.test(inspect),

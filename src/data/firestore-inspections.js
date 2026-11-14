@@ -444,7 +444,7 @@ function _buildCarriedItems(prevInspection, prevDefects, newInspId, newRound) {
         category: it.category || '',
         name: it.name || '',
         result: 'pending',                                  // reset — must re-inspect
-        severity: prevDefect.severity || it.severity || 'minor',
+        severity: prevDefect.severity || it.severity || null,   // U1 review: never a silent 'minor'
         note: '',
         linkedDefectId: newDefectId,
         lockedFromPreviousRound: true,

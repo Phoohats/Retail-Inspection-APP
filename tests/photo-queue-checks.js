@@ -29,7 +29,7 @@ check('handle-cache-before-upload', inspect.includes('await cachePendingPhotoBlo
 check('handle-stable-photo-id', inspect.includes('photoId: localPhoto.photoId'), 'uploadPhoto receives the same photoId as the local preview');
 check('queue-has-photo-id', inspect.includes('photoId: photo.photoId') && inspect.includes("type: 'photo_retry'"), 'photo_retry queue entries include the photoId');
 check('hydrate-pending-previews', inspect.includes('async function hydratePendingPhotoPreviews()') && inspect.includes('getPendingPhotoObjectUrl(photo.photoId)'), 'inspect.html hydrates pending previews from IndexedDB');
-check('render-pending-no-broken-img', inspect.includes('Upload pending<br>Retake if needed'), 'renderPhotoGrid shows a pending placeholder instead of an empty broken image');
+check('render-pending-no-broken-img', inspect.includes('รอส่งรูป<br>ถ่ายใหม่ถ้าจำเป็น'), 'renderPhotoGrid shows a pending placeholder instead of an empty broken image');
 // 2026-06-16 — P1 (nipatacompany, bug #2): non-dev photo upload was denied because
 // the storage photo rule gated org via inspectionInCallerOrg() → firestore.get(),
 // which DENIES for non-developers in this project (devs masked by isDeveloper()
@@ -413,7 +413,7 @@ check('unlock-edit-flow-present', /id="unlockOverlay"/.test(inspect) && /functio
 // P0 2026-11-14 — no shared credential may ship in page source.
 check('unlock-no-client-secret', !/UNLOCK_EDIT_HASH|UNLOCK_EDIT_USER|unlockPassword/.test(inspect), 'inspect.html must not contain the old unlock username/password hash');
 check('unlock-preserves-sign-history', /signHistory/.test(firestore) && /previousSign/.test(firestore) && /preservedAt/.test(firestore), 'unlockInspection preserves previous signatures in signHistory');
-check('review-sign-primary-flow', /id="submitBtn"[\s\S]{0,220}openSignOff\(\)[\s\S]{0,120}Review &amp; Sign/.test(inspect), 'draft primary action is Review & Sign, not a separate Submit-only step');
+check('review-sign-primary-flow', /id="submitBtn"[\s\S]{0,220}openSignOff\(\)[\s\S]{0,160}(Review &amp; Sign|เซ็นรายงาน)/.test(inspect), 'draft primary action is Review & Sign, not a separate Submit-only step');
 check('sticky-uses-final-helper', /updateStickyPrimary[\s\S]{0,500}_isInspectionFinal\(inspection\)/.test(inspect), 'updateStickyPrimary uses _isInspectionFinal — final/signed shows Print');
 
 // Stuck-queue cleanup — orphaned photo_retry must not retry forever.

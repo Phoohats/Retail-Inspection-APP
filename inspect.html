@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20261114-p0">
-<link rel="stylesheet" href="assets/css/components.css?v=20261114-p0">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20261114-p0">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20261114-p0">
+<link rel="stylesheet" href="assets/css/base.css?v=20261115-u1">
+<link rel="stylesheet" href="assets/css/components.css?v=20261115-u1">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20261115-u1">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20261115-u1">
 <!-- qrcode + Firebase SDKs moved to the body script block (2026-06-12, perf):
      same synchronous order, but the parser paints the UI before blocking. -->
 <style>
@@ -61,10 +61,16 @@
 .item-detail{margin-top:10px;padding:10px;background:var(--hover);border-radius:var(--radius-md)}
 .severity-row{display:none;margin-bottom:8px}
 .item.fail .severity-row{display:block}
-/* P0 2026-11-14 — severity is required on fail: no silent 'minor' default */
-.severity-row .form-select.sev-missing{border:2px solid #C62828;background:#FFF5F5}
-.severity-row .sev-hint{display:none;color:#C62828;font-size:13px;margin-top:4px}
-.severity-row .form-select.sev-missing + .sev-hint{display:block}
+/* P0 2026-11-14 — severity is required on fail: no silent 'minor' default.
+   U1 2026-11-15 — chosen with 3 chips (one tap) instead of a native select. */
+.severity-row .sev-hint{display:none;color:#C62828;font-size:14px;margin-top:6px}
+.sev-chips{display:flex;gap:8px;margin-top:8px}
+.severity-row > .form-label{display:block;margin-bottom:0}
+.sev-chip{flex:1;min-height:44px;border:0;border-radius:999px;background:#eef2f1;color:#3f4b49;font-family:inherit;font-size:15px;font-weight:500;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.sev-chip.on{background:#1c2430;color:#fff;font-weight:600}
+.sev-chip:disabled{cursor:not-allowed;opacity:.7}
+.sev-chips.sev-missing{outline:2px solid #C62828;outline-offset:3px;border-radius:999px}
+.sev-chips.sev-missing + .sev-hint{display:block}
 .photo-grid{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .photo-thumb{position:relative;width:74px;height:74px;border-radius:8px;overflow:hidden;border:1px solid var(--border);background:#fff}
 .photo-thumb img{width:100%;height:100%;object-fit:cover;display:block}
@@ -277,16 +283,100 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
 .anv-switch input:checked + .anv-switch-slider::before { transform: translateX(18px); }
 .anv-switch input:disabled + .anv-switch-slider { opacity: .5; cursor: not-allowed; }
 .anv-switch input:focus-visible + .anv-switch-slider { outline: 2px solid var(--anv-brand, #176A61); outline-offset: 2px; }
+
+/* ── U1 2026-11-15 — inspector phone UX ─────────────────────────────────
+   1) Sticky needs a non-scrolling ancestor. overflow-x:hidden on html/body
+      (base.css) turned body into a scroll container, so the header and the
+      category tabs scrolled away. clip keeps "no sideways scroll" without
+      that; hidden stays as the fallback for browsers without clip. */
+html, body { overflow-x: hidden; overflow-x: clip; }
+#checklistArea { scroll-margin-top: 60px; }
+/* With sticky working again, the search/filter bar would slide under the
+   (sticky, desktop) header. Only the category tabs stick (phone). */
+.checklist-toolbar { position: static !important; }
+
+/* 2) Pass / Fail / N/A: Thai, readable, soft when unpicked, SOLID when picked.
+      Beats the pale !important overrides in anvinest-theme.css. */
+.item-actions .status-btn{font-size:15px !important;font-weight:500 !important;min-height:44px;border:1px solid transparent !important;background:#eef2f1 !important;color:#3f4b49 !important;border-radius:10px !important;box-shadow:none !important}
+/* Unpicked: soft tint + coloured text so ผ่าน / ไม่ผ่าน read apart at a glance
+   (persona panel: "all three look the same grey" for far-sighted users). */
+.item-actions .status-btn.sb-pass{background:#e8f4ec !important;color:#17663a !important}
+.item-actions .status-btn.sb-fail{background:#fbeceb !important;color:#a3261d !important}
+.item-actions .status-btn.sb-na{background:#eef1f3 !important;color:#46535f !important}
+.item-actions .status-btn.active-pass{background:#16a34a !important;color:#fff !important;font-weight:600 !important}
+.item-actions .status-btn.active-fail{background:#dc2626 !important;color:#fff !important;font-weight:600 !important}
+.item-actions .status-btn.active-na{background:#475569 !important;color:#fff !important;font-weight:600 !important}
+.item-actions .status-btn.active-pass.force-passed{background:#15803d !important}
+
+/* 3) Item details (note / photos) only when they matter. */
+.item-head-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.item-more{flex:none;display:inline-flex;align-items:center;gap:4px;margin:-10px -4px -10px 0;border:0;background:none;color:#1f5f59;font-family:inherit;font-size:15px;font-weight:500;min-height:44px;padding:0 4px;cursor:pointer;white-space:nowrap}
+.sticky-progress-text{font-size:13px !important;color:#2f3d3b !important}
+.item-clear{border:0;background:none;color:#5b6b67;font-family:inherit;font-size:14px;min-height:44px;padding:0 4px;cursor:pointer;text-decoration:underline}
+.item-detail-foot{display:flex;justify-content:flex-end}
+.item.flash{animation:itemFlash 1.2s ease-out}
+@keyframes itemFlash{0%{box-shadow:inset 0 0 0 3px #f59e0b}100%{box-shadow:inset 0 0 0 0 transparent}}
+
+/* 4) On fail: one big camera button, gallery as a quiet link. */
+.fail-photo-actions{display:flex;gap:10px;align-items:center;margin:10px 0 4px}
+.btn-cam-big{flex:1;min-height:48px;border:0;border-radius:12px;background:var(--anv-brand,#176A61);color:#fff;font-family:inherit;font-size:16px;font-weight:600;cursor:pointer;touch-action:manipulation}
+.link-gallery{border:0;background:none;color:var(--anv-brand,#176A61);font-family:inherit;font-size:14px;min-height:44px;padding:0 6px;cursor:pointer;text-decoration:underline;white-space:nowrap}
+
+/* 5) "Next category" at the end of a category. */
+.next-cat{display:flex;width:100%;justify-content:center;align-items:center;gap:6px;min-height:52px;margin:0 0 16px;border:0;border-radius:12px;background:#e6f0ee;color:#0f4e49;font-family:inherit;font-size:16px;font-weight:600;cursor:pointer}
+
+/* 6) Photo delete lives in the full-size view (no 24 px red x on thumbnails). */
+#lightbox .lb-bar{position:absolute;left:0;right:0;bottom:0;display:flex;gap:10px;justify-content:center;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px))}
+#lightbox .lb-bar button{min-height:44px;padding:0 20px;border-radius:10px;border:0;font-family:inherit;font-size:15px;cursor:pointer}
+#lightbox .lb-del{background:#dc2626;color:#fff}
+#lightbox .lb-close{background:#fff;color:#1c2430}
+.photo-caption{font-size:11px}
+
+/* 7) Inputs 16 px or more — iPhone zooms the page on smaller ones. */
+.form-input,.form-select,.form-textarea,.checklist-search-input{font-size:16px !important}
+
+/* 8) Collapsible inspection info. */
+.meta-card > summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:14px 16px;min-height:52px}
+.meta-card > summary::-webkit-details-marker{display:none}
+.meta-card > summary h3{margin:0;font-size:16px;font-weight:600}
+.meta-card > summary .meta-sum{font-size:13px;color:#5b6b67;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta-card[open] > summary{border-bottom:1px solid var(--border)}
+
+/* 9) Phone header: one short row, not sticky; the category tabs stick instead. */
+@media (max-width: 640px) {
+  .app-header{position:static !important;flex-direction:row !important;flex-wrap:nowrap !important;align-items:center !important;padding:8px 10px !important;gap:6px !important}
+  .app-header .header-left{width:auto !important;flex:1 1 auto;min-width:0;gap:6px !important}
+  /* Room number is the focal point here: the logo and ☰ drawer make way on
+     phones (Back already returns to the rooms list, which has both). */
+  .app-header .header-logo, .app-header .anv-menu-btn{display:none !important}
+  #backBtn .btn-lbl{display:none}
+  .app-header .header-title{min-width:0}
+  .app-header .header-title h1{font-family:inherit !important;font-size:16px !important;font-weight:600 !important;letter-spacing:0 !important;text-transform:none !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .app-header .header-right{width:auto !important;display:flex !important;flex-wrap:nowrap !important;gap:6px !important;flex:0 0 auto}
+  .app-header .header-right .btn{width:auto !important;min-width:44px;min-height:44px !important}
+  #submitBtn, #signOffBtn, #btnHelp{display:none !important}
+  #anvAuthBtn{font-size:0 !important;margin-left:0 !important}
+  #anvAuthBtn svg{width:18px !important;height:18px !important;margin:0 !important}
+  .app-header #backBtn{width:44px !important;min-width:44px;flex:0 0 auto;padding:6px !important;justify-content:center}
+  .tabs{top:0 !important;position:sticky;z-index:35}
+  /* Only the tabs stick: the search/filter bar scrolls away (it would
+     otherwise stack under the tabs and eat ~100 px of every screen). */
+  /* Brand line goes to the end of the page instead of floating over the
+     bottom action button. */
+  .pi-powered-by{position:static !important;background:transparent !important;padding:12px 0 calc(118px + env(safe-area-inset-bottom,0px)) !important;pointer-events:auto}
+  .tab{font-size:14px;letter-spacing:0}
+  .item-name{font-size:15px;font-weight:500}
+}
 </style>
 </head>
 <body>
 
 <header class="app-header">
   <div class="header-left">
-    <button class="btn btn-white btn-sm" onclick="goBack()">Back</button>
+    <button class="btn btn-white btn-sm" id="backBtn" onclick="goBack()" aria-label="กลับไปหน้ารายการห้อง">←<span class="btn-lbl"> กลับ</span></button>
     <div class="header-logo" aria-label="PiChang Inspect"></div>
     <div class="header-title">
-      <h1 id="headerTitle">Retail Unit Inspection</h1>
+      <h1 id="headerTitle">ตรวจห้อง</h1>
       <p id="headerSub">Loading...</p>
     </div>
   </div>
@@ -295,8 +385,8 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
        Now: Save · Review&Sign (primary) + ⋯ (everything else) — all
        buttons reach Apple HIG 44 px touch target. -->
   <div class="header-right">
-    <button class="btn btn-white btn-sm" id="saveDraftBtn" onclick="saveDraft()" title="Save Draft" aria-label="Save">💾<span class="btn-lbl-always"> Save</span></button>
-    <button class="btn btn-success btn-sm" id="submitBtn" onclick="openSignOff()" title="Review &amp; Sign" aria-label="Review and Sign" disabled>✓<span class="btn-lbl-always"> Review &amp; Sign</span></button>
+    <button class="btn btn-white btn-sm" id="saveDraftBtn" onclick="saveDraft()" title="บันทึก" aria-label="บันทึก">💾<span class="btn-lbl-always"> บันทึก</span></button>
+    <button class="btn btn-success btn-sm" id="submitBtn" onclick="openSignOff()" title="ตรวจครบแล้ว เซ็นรายงาน" aria-label="เซ็นรายงาน" disabled>✓<span class="btn-lbl-always"> เซ็นรายงาน</span></button>
     <button class="btn btn-primary btn-sm" id="signOffBtn" onclick="openSignOff()" title="Sign submitted inspection" aria-label="Sign" style="display:none">🤝<span class="btn-lbl-always"> Sign</span></button>
     <button class="btn btn-white btn-sm" id="btnHelp" type="button" onclick="window.AnvTour&amp;&amp;AnvTour.start(window.TOUR_inspect||[])" title="วิธีใช้ / แนะนำการใช้งาน" aria-label="ช่วยเหลือ">❓</button>
 
@@ -305,6 +395,7 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
     <div class="header-overflow">
       <button class="btn btn-white btn-sm header-overflow-trigger" id="headerMoreBtn" type="button" title="เมนูเพิ่มเติม" aria-label="เมนูเพิ่มเติม" aria-haspopup="true" aria-expanded="false" onclick="toggleHeaderOverflow()">⋯</button>
       <div class="header-overflow-menu" id="headerOverflowMenu" role="menu" hidden>
+        <button type="button" role="menuitem" onclick="closeHeaderOverflow();window.AnvTour&amp;&amp;AnvTour.start(window.TOUR_inspect||[])">❓ <span>วิธีใช้</span></button>
         <button type="button" role="menuitem" onclick="closeHeaderOverflow();printOrShare()">🖨️ <span>Print / PDF</span></button>
         <button type="button" role="menuitem" onclick="closeHeaderOverflow();exportFullInspection()">📊 <span>Export Excel (รูปจริง)</span></button>
         <button type="button" role="menuitem" onclick="closeHeaderOverflow();exportThisInspection()">📥 <span>Export Excel (ลิงก์รูป)</span></button>
@@ -383,60 +474,62 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
 <div class="tabs" id="catTabs"></div>
 
 <main class="main inspection-shell">
-  <div class="card" style="margin-bottom:16px">
-    <div class="card-head"><h3>Inspection Information</h3></div>
+  <!-- U1 2026-11-15 — collapsible: open until the inspector name is filled,
+       then folded to one line so item 1 is near the top of the screen. -->
+  <details class="card meta-card" id="metaCard" style="margin-bottom:16px" open>
+    <summary><h3>ข้อมูลการตรวจ</h3><span class="meta-sum" id="metaSummary">แตะเพื่อกรอก</span></summary>
     <div class="card-body">
       <div class="form-grid">
         <div class="form-group">
-          <label class="form-label">Handover Stage *</label>
+          <label class="form-label">ช่วงส่งมอบ *</label>
           <select class="form-select" id="metaHandoverStage" onchange="autoSaveDraft()">
-            <option value="before">Before Handover</option>
-            <option value="after">After Handover</option>
+            <option value="before">ก่อนส่งมอบ</option>
+            <option value="after">หลังส่งมอบ</option>
           </select>
         </div>
         <div class="form-group">
-          <label class="form-label">Inspection Type *</label>
+          <label class="form-label">ประเภทการตรวจ *</label>
           <select class="form-select" id="metaInspectionType" onchange="autoSaveDraft()">
-            <option value="initial">Initial</option>
-            <option value="follow_up">Follow-up</option>
-            <option value="final">Final</option>
+            <option value="initial">ตรวจครั้งแรก</option>
+            <option value="follow_up">ตรวจซ้ำ</option>
+            <option value="final">ตรวจรอบสุดท้าย</option>
           </select>
         </div>
         <div class="form-group">
-          <label class="form-label">Inspector *</label>
-          <input class="form-input" id="metaInspector" placeholder="Inspector name" oninput="autoSaveDraft()">
+          <label class="form-label">ผู้ตรวจ *</label>
+          <input class="form-input" id="metaInspector" placeholder="ชื่อผู้ตรวจ" oninput="autoSaveDraft();_updateMetaSummary()">
         </div>
         <div class="form-group">
-          <label class="form-label">Owner / Receiver</label>
-          <input class="form-input" id="metaOwner" placeholder="Owner or receiver name" oninput="autoSaveDraft()">
+          <label class="form-label">เจ้าของ / ผู้รับมอบ</label>
+          <input class="form-input" id="metaOwner" placeholder="ชื่อเจ้าของหรือผู้รับมอบ" oninput="autoSaveDraft()">
         </div>
         <div class="form-group">
-          <label class="form-label">Repair Assignee <span style="font-weight:400;color:var(--text-muted);font-size:11px">/ ผู้รับผิดชอบแก้ไข</span></label>
-          <input class="form-input" id="metaRepairAssignee" placeholder="Contractor / ผู้รับเหมา ที่จะเก็บงาน defect" oninput="autoSaveDraft()">
+          <label class="form-label">ผู้รับผิดชอบแก้ไข</label>
+          <input class="form-input" id="metaRepairAssignee" placeholder="ผู้รับเหมาที่จะเก็บงาน defect" oninput="autoSaveDraft()">
         </div>
         <div class="form-group">
-          <label class="form-label">Inspected Date</label>
-          <input class="form-input" id="metaDate" type="date" onchange="autoSaveDraft()">
+          <label class="form-label">วันที่ตรวจ</label>
+          <input class="form-input" id="metaDate" type="date" onchange="autoSaveDraft();_updateMetaSummary()">
         </div>
         <div class="form-group">
-          <label class="form-label">Appointment Date</label>
+          <label class="form-label">วันนัดหมาย</label>
           <input class="form-input" id="metaAppt" type="date" onchange="autoSaveDraft()">
         </div>
         <div class="form-group">
-          <label class="form-label">Electric Meter</label>
-          <input class="form-input" id="metaElec" type="number" placeholder="0000.0" oninput="autoSaveDraft()">
+          <label class="form-label">มิเตอร์ไฟฟ้า</label>
+          <input class="form-input" id="metaElec" type="number" inputmode="decimal" placeholder="0000.0" oninput="autoSaveDraft()">
         </div>
         <div class="form-group">
-          <label class="form-label">Water Meter</label>
-          <input class="form-input" id="metaWater" type="number" placeholder="000.000" oninput="autoSaveDraft()">
+          <label class="form-label">มิเตอร์น้ำ</label>
+          <input class="form-input" id="metaWater" type="number" inputmode="decimal" placeholder="000.000" oninput="autoSaveDraft()">
         </div>
         <div class="form-group full">
-          <label class="form-label">Notes</label>
-          <textarea class="form-textarea" id="metaNotes" placeholder="General notes..." oninput="autoSaveDraft()"></textarea>
+          <label class="form-label">หมายเหตุ</label>
+          <textarea class="form-textarea" id="metaNotes" placeholder="หมายเหตุทั่วไป..." oninput="autoSaveDraft()"></textarea>
         </div>
       </div>
     </div>
-  </div>
+  </details>
 
   <!-- 2026-05-19 — search + filter chips for long checklists -->
   <div class="checklist-toolbar" id="checklistToolbar">
@@ -447,9 +540,9 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
     </div>
     <div class="checklist-chips" role="tablist" aria-label="กรองตามผลการตรวจ">
       <button type="button" class="checklist-chip active" data-filter="all"     role="tab" onclick="setChecklistFilter('all')">ทั้งหมด <span class="chip-count" id="chipCountAll">0</span></button>
-      <button type="button" class="checklist-chip pending" data-filter="pending" role="tab" onclick="setChecklistFilter('pending')">⏳ Pending <span class="chip-count" id="chipCountPending">0</span></button>
-      <button type="button" class="checklist-chip fail" data-filter="fail" role="tab" onclick="setChecklistFilter('fail')">✕ Fail <span class="chip-count" id="chipCountFail">0</span></button>
-      <button type="button" class="checklist-chip pass" data-filter="pass" role="tab" onclick="setChecklistFilter('pass')">✓ Pass <span class="chip-count" id="chipCountPass">0</span></button>
+      <button type="button" class="checklist-chip pending" data-filter="pending" role="tab" onclick="setChecklistFilter('pending')">ยังไม่ตรวจ <span class="chip-count" id="chipCountPending">0</span></button>
+      <button type="button" class="checklist-chip fail" data-filter="fail" role="tab" onclick="setChecklistFilter('fail')">ไม่ผ่าน <span class="chip-count" id="chipCountFail">0</span></button>
+      <button type="button" class="checklist-chip pass" data-filter="pass" role="tab" onclick="setChecklistFilter('pass')">ผ่าน <span class="chip-count" id="chipCountPass">0</span></button>
     </div>
   </div>
 
@@ -726,7 +819,12 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
 </div>
 
 <div id="toast"></div>
-<div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt=""></div>
+<div id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src="" alt="">
+  <div class="lb-bar" onclick="event.stopPropagation()">
+    <button type="button" class="lb-del" id="lightboxDelBtn" style="display:none" onclick="deleteLightboxPhoto()">🗑 ลบรูปนี้</button>
+    <button type="button" class="lb-close" onclick="closeLightbox()">ปิด</button>
+  </div>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -734,25 +832,25 @@ body.sig-pad-open{overflow:hidden;position:fixed;width:100%;left:0;right:0;overs
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
-<script src="src/config/firebase.js?v=20261114-p0"></script>
-<script src="src/data/firestore.js?v=20261114-p0"></script>
-<script src="src/data/firestore-units.js?v=20261114-p0"></script>
-<script src="src/data/firestore-defects.js?v=20261114-p0"></script>
-<script src="src/data/firestore-inspections.js?v=20261114-p0"></script>
-<script src="src/data/firestore-finals.js?v=20261114-p0"></script>
-<script src="src/data/round-lifecycle.js?v=20261114-p0"></script>
-<script src="src/data/defect-lifecycle.js?v=20261114-p0"></script>
-<script src="src/data/defect-instances.js?v=20261114-p0"></script>
-<script src="src/data/storage.js?v=20261114-p0"></script>
-<script src="src/data/checklist-template.js?v=20261114-p0"></script>
-<script src="src/print/pdfFonts.js?v=20261114-p0"></script>
-<script src="src/print/pdfImages.js?v=20261114-p0"></script>
-<script src="src/print/signatureAdapter.js?v=20261114-p0"></script>
-<script src="src/print/pdfDocDef.js?v=20261114-p0"></script>
-<script src="src/print/pdfReport.js?v=20261114-p0"></script>
-<script src="src/print/pdfShare.js?v=20261114-p0"></script>
-<script src="src/print/legacyBrowserPrint.js?v=20261114-p0"></script>
-<script src="src/export/inspectionExcel.js?v=20261114-p0"></script>
+<script src="src/config/firebase.js?v=20261115-u1"></script>
+<script src="src/data/firestore.js?v=20261115-u1"></script>
+<script src="src/data/firestore-units.js?v=20261115-u1"></script>
+<script src="src/data/firestore-defects.js?v=20261115-u1"></script>
+<script src="src/data/firestore-inspections.js?v=20261115-u1"></script>
+<script src="src/data/firestore-finals.js?v=20261115-u1"></script>
+<script src="src/data/round-lifecycle.js?v=20261115-u1"></script>
+<script src="src/data/defect-lifecycle.js?v=20261115-u1"></script>
+<script src="src/data/defect-instances.js?v=20261115-u1"></script>
+<script src="src/data/storage.js?v=20261115-u1"></script>
+<script src="src/data/checklist-template.js?v=20261115-u1"></script>
+<script src="src/print/pdfFonts.js?v=20261115-u1"></script>
+<script src="src/print/pdfImages.js?v=20261115-u1"></script>
+<script src="src/print/signatureAdapter.js?v=20261115-u1"></script>
+<script src="src/print/pdfDocDef.js?v=20261115-u1"></script>
+<script src="src/print/pdfReport.js?v=20261115-u1"></script>
+<script src="src/print/pdfShare.js?v=20261115-u1"></script>
+<script src="src/print/legacyBrowserPrint.js?v=20261115-u1"></script>
+<script src="src/export/inspectionExcel.js?v=20261115-u1"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -1205,7 +1303,13 @@ async function confirmForceNotPass() {
   if (missingSev.length) {
     closeForceNotPassModal();
     const first = missingSev[0];
+    if (_checklistFilter !== 'all') setChecklistFilter('all');
+    if (_checklistQuery) clearChecklistSearch();
     if (first.category && first.category !== activeCatId) switchCat(first.category);
+    setTimeout(() => {
+      const box = document.querySelector('[data-sev-item="' + first.id + '"]');
+      if (box) { box.scrollIntoView({ block: 'center', behavior: 'smooth' }); try { box.focus(); } catch (_) {} }
+    }, 50);
     return showToast('ยังปิดรอบไม่ได้: เลือกความรุนแรงให้ข้อที่ไม่ผ่านอีก ' + missingSev.length + ' ข้อ', 'error');
   }
   btn.disabled = true; btn.textContent = '⏳ กำลังปิด Round + เริ่มรอบใหม่…';
@@ -1464,9 +1568,9 @@ async function syncPendingQueueAndRefresh() {
 }
 
 function renderUnitInfo() {
-  document.getElementById('headerTitle').textContent = `Unit ${currentUnit.unitNumber}`;
+  document.getElementById('headerTitle').textContent = `ห้อง ${currentUnit.unitNumber}`;
   document.getElementById('headerSub').textContent = currentUnit.projectName || currentUnit.project || '';
-  document.getElementById('unitTitle').textContent = `Unit ${currentUnit.unitNumber}`;
+  document.getElementById('unitTitle').textContent = `ห้อง ${currentUnit.unitNumber}`;
   document.getElementById('unitMeta').textContent = [
     currentUnit.projectName || currentUnit.project,
     currentUnit.building,
@@ -1801,6 +1905,30 @@ function populateMeta() {
   document.getElementById('metaElec').value = inspection.electricStart || '';
   document.getElementById('metaWater').value = inspection.waterStart || '';
   document.getElementById('metaNotes').value = inspection.notes || '';
+  // U1 2026-11-15 — fold the info card once the inspector name is known.
+  // Only on the first fill: populateMeta also runs after background syncs
+  // and unlock, and must not snap the card shut while someone is typing.
+  const card = document.getElementById('metaCard');
+  if (card && !card.dataset.folded) {
+    card.open = !String(inspection.inspectedBy || '').trim();
+    card.dataset.folded = '1';
+  }
+  _updateMetaSummary();
+}
+
+// U1 2026-11-15 — one-line summary shown on the folded info card.
+function _updateMetaSummary() {
+  const el = document.getElementById('metaSummary');
+  if (!el) return;
+  const who = (document.getElementById('metaInspector') || {}).value || '';
+  const d = (document.getElementById('metaDate') || {}).value || '';
+  let dateTh = '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+    const p = d.split('-');
+    dateTh = Number(p[2]) + '/' + Number(p[1]) + '/' + (Number(p[0]) + 543);
+  }
+  const parts = [who.trim(), dateTh].filter(Boolean);
+  el.textContent = parts.length ? parts.join(' · ') : 'แตะเพื่อกรอก';
 }
 
 function collectMeta() {
@@ -1823,9 +1951,18 @@ function collectMeta() {
 }
 
 function switchCat(catId) {
+  _syncOpenNotesFromDOM(); // a half-typed note survives the tab change
   activeCatId = catId;
   buildCategoryTabs();
   renderChecklist(catId);
+  // U1 2026-11-15 — after switching from far down a long category, start the
+  // new one at its top (under the sticky tabs) instead of mid-list.
+  const area = document.getElementById('checklistArea');
+  if (area && area.getBoundingClientRect().top < 0) {
+    try { area.scrollIntoView({ block: 'start' }); } catch (_) {}
+  }
+  const tab = document.querySelector('#catTabs .tab.active');
+  if (tab) { try { tab.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (_) {} }
 }
 
 // 2026-05-19: Defense-in-depth guard. After Submit & Sign the inspection
@@ -1856,11 +1993,15 @@ function setResult(itemId, result) {
   const item = findItem(itemId);
   if (!item) return;
   const current = item.result || item.status || 'pending';
-  const next = current === result && !item.forcedPass ? 'pending' : result;
-  // No-op — same result, same forcedPass
+  // U1 2026-11-15 — tapping the already-picked button again does NOTHING.
+  // It used to flip the item back to pending silently, so a hurried double
+  // tap erased a result with no undo. Clearing is now an explicit "ล้างผล".
+  const next = result;
   if (current === next) return;
+  _syncOpenNotesFromDOM(); // keep a half-typed note across the re-render
   item.result = next;
   item.status = next;
+  if (next !== 'pass') _clearForcePass(item);
   // P0 2026-11-14 — no silent 'minor' default: the inspector must choose.
   // (All 137 live defects were 'minor' because of the old default.)
   item.severity = next === 'fail' ? (item.severity || null) : null;
@@ -1868,6 +2009,9 @@ function setResult(itemId, result) {
   buildCategoryTabs();
   updateProgress();
   autoSaveDraft();
+  // A failed item opens its severity / camera block: keep the item's top in
+  // view (just under the sticky tabs) so the inspector sees what to fill.
+  if (next === 'fail') _keepItemInView(itemId);
   // 2026-05-20: removed undo toast on pass/fail/N/A toggle per user
   // feedback — toast appearing after every tap was annoying. Tap-again
   // already restores prior state (current === next → no-op), so undo is
@@ -1882,10 +2026,118 @@ function setSeverity(itemId, severity) {
   if (!['minor', 'major', 'critical'].includes(severity)) return;
   item.severity = severity;
   try {
-    const sel = document.querySelector('select[data-sev-item="' + itemId + '"]');
-    if (sel) sel.classList.remove('sev-missing');
+    const box = document.querySelector('[data-sev-item="' + itemId + '"]');
+    if (box) {
+      box.classList.remove('sev-missing');
+      box.querySelectorAll('.sev-chip').forEach(function (b) {
+        const on = b.getAttribute('data-sev') === severity;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+      });
+    }
   } catch (_) {}
   autoSaveDraft();
+}
+
+// U1 2026-11-15 — explicit "clear result" (replaces the silent tap-again).
+function clearResult(itemId) {
+  if (!_isInspectionEditable()) return _refuseEditWithToast();
+  const item = findItem(itemId);
+  if (!item) return;
+  if ((item.result || item.status || 'pending') === 'pending') return;
+  _syncOpenNotesFromDOM();
+  item.result = 'pending';
+  item.status = 'pending';
+  item.severity = null;
+  _clearForcePass(item);
+  renderChecklist(activeCatId);
+  buildCategoryTabs();
+  updateProgress();
+  autoSaveDraft();
+}
+
+function _keepItemInView(itemId) {
+  const el = document.getElementById('item-' + itemId);
+  if (!el || !el.getBoundingClientRect) return;
+  const tabs = document.getElementById('catTabs');
+  const top = tabs ? Math.max(0, tabs.getBoundingClientRect().bottom) : 0;
+  const r = el.getBoundingClientRect();
+  const bar = 110; // bottom sticky bar
+  if (r.top < top || r.bottom > window.innerHeight - bar) {
+    window.scrollBy(0, r.top - top - 8);
+  }
+}
+
+// A Force Pass only describes a "pass": once the result changes, the banner,
+// print and Excel must stop saying FORCE PASS.
+function _clearForcePass(item) {
+  if (!item || !item.forcedPass) return;
+  item.forcedPass = false;
+  delete item.forcePassReason;
+  delete item.forcePassBy;
+}
+
+// U1 2026-11-15 — note/photo area is folded on items that do not need it
+// (pending / pass / N/A with no note or photo). The inspector can open it.
+const _openItemDetails = new Set();
+function _itemNeedsDetail(item) {
+  const r = item.result || item.status || 'pending';
+  if (r === 'fail') return true;
+  if (String(item.note || '').trim()) return true;
+  if (Array.isArray(item.photos) && item.photos.length) return true;
+  if (item.lockedFromPreviousRound) return true;
+  return _openItemDetails.has(item.id);
+}
+function toggleItemDetail(itemId) {
+  _syncOpenNotesFromDOM();
+  if (_openItemDetails.has(itemId)) _openItemDetails.delete(itemId);
+  else _openItemDetails.add(itemId);
+  renderChecklist(activeCatId);
+  const el = document.getElementById('item-' + itemId);
+  if (el && _openItemDetails.has(itemId)) {
+    const ta = el.querySelector('textarea[data-note-item]');
+    if (ta) { try { ta.focus({ preventScroll: true }); } catch (_) {} }
+  }
+}
+
+// U1 2026-11-15 — "เหลือ N ข้อ" button: jump to the next unchecked item,
+// starting with the category on screen, then the rest in template order.
+function _pendingItems() {
+  const items = (inspection && Array.isArray(inspection.items)) ? inspection.items : [];
+  return items.filter(i => (i.result || i.status || 'pending') === 'pending');
+}
+function goToNextPending() {
+  const pend = _pendingItems();
+  if (!pend.length) return;
+  const order = CHECKLIST_TEMPLATE.map(c => c.id);
+  const start = Math.max(0, order.indexOf(activeCatId));
+  const rotated = order.slice(start).concat(order.slice(0, start));
+  let target = null;
+  for (const catId of rotated) {
+    target = pend.find(i => i.category === catId);
+    if (target) break;
+  }
+  if (!target) target = pend[0];
+  // A search or a result filter could hide the target: reset both.
+  if (_checklistFilter !== 'all') setChecklistFilter('all');
+  if (_checklistQuery) clearChecklistSearch();
+  // Custom items added to a standard category show in that category's tab;
+  // only the ones kept in the Custom tab live under '__custom__'.
+  const catId = order.indexOf(target.category) !== -1 ? target.category : '__custom__';
+  if (catId && catId !== activeCatId) switchCat(catId);
+  setTimeout(() => {
+    const el = document.getElementById('item-' + target.id);
+    if (!el) return showToast('หาข้อที่ยังไม่ตรวจไม่เจอ: ' + (target.name || target.id), 'error');
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+  }, 50);
+}
+
+// U1 2026-11-15 — the next standard category after `catId` (null at the end).
+function _nextCategory(catId) {
+  const i = CHECKLIST_TEMPLATE.findIndex(c => c.id === catId);
+  if (i < 0 || i + 1 >= CHECKLIST_TEMPLATE.length) return null;
+  return CHECKLIST_TEMPLATE[i + 1];
 }
 
 // P0 2026-11-14 — fail items that still have no severity. Sign-off is blocked
@@ -2204,13 +2456,13 @@ function updateProgress() {
   const pct = total ? Math.round((done / total) * 100) : 0;
   const result = calcOverallResult(inspection.items);
   inspection.overallResult = result;
-  document.getElementById('progLabel').textContent = `${done}/${total} reviewed`;
+  document.getElementById('progLabel').textContent = `ตรวจแล้ว ${done}/${total} ข้อ`;
   document.getElementById('progPct').textContent = `${pct}%`;
   document.getElementById('progFill').style.width = `${pct}%`;
   document.getElementById('progFill').className = `progress-fill ${result === 'fail' ? 'red' : pct === 100 ? 'green' : 'blue'}`;
   const badge = document.getElementById('overallBadge');
   badge.className = `badge ${result === 'pass' ? 'badge-pass' : result === 'fail' ? 'badge-fail' : 'badge-pending'}`;
-  badge.textContent = result;
+  badge.textContent = ({ pass: 'ผ่าน', fail: 'ไม่ผ่าน', pending: 'ยังตรวจไม่ครบ' })[result] || result;
   const isDraft     = inspection.workflowStatus === 'draft' && !inspection.isFinal;
   const isSubmitted = inspection.workflowStatus === 'submitted' && !inspection.isFinal;
   const isFinal     = _isInspectionFinal(inspection);
@@ -2265,17 +2517,19 @@ function updateStickyPrimary() {
   const allDone = total > 0 && done === total;
   const status = inspection.workflowStatus || 'draft';
   const isFinal = _isInspectionFinal(inspection);
-  let label = 'Save', handler = 'save';
+  let label = 'บันทึก', handler = 'save';
   if (isFinal) {
     // Terminal state — only Print remains useful. Covers 'signed', 'final',
     // or isFinal:true with any workflowStatus value.
-    label = '🖨️ Print / PDF'; handler = 'print';
+    label = '🖨️ พิมพ์ / PDF'; handler = 'print';
   } else if (status === 'submitted') {
-    label = '🤝 Sign'; handler = 'commit';
+    label = '✍️ เซ็นรายงาน'; handler = 'commit';
   } else if (allDone) {
-    label = '🤝 Review & Sign'; handler = 'commit';
+    label = '✍️ ตรวจครบ · เซ็นรายงาน'; handler = 'commit';
   } else {
-    label = '💾 Save'; handler = 'save';
+    // U1 2026-11-15 — say what is left and take the inspector there.
+    // (Saving is automatic; the header 💾 บันทึก stays for a manual save.)
+    label = `ข้อถัดไป → (เหลือ ${total - done})`; handler = 'next';
   }
   btn.textContent = label;
   btn.dataset.action = handler;
@@ -2287,6 +2541,7 @@ function onStickyPrimary() {
   if (!btn || isLocked()) return;
   const action = btn.dataset.action || 'save';
   if (action === 'print')  return printOrShare();
+  if (action === 'next')   return goToNextPending();
   if (action === 'commit') return openSignOff();
   if (action === 'submit') return submitCurrentInspection();
   return saveDraft();
@@ -2987,17 +3242,29 @@ function renderChecklist(catId) {
   const items = allItems.filter(_passSearch).filter(_passFilter);
   const customCount = items.filter(i => i.isCustom).length;
   const filterNote = (_checklistQuery || _checklistFilter !== 'all')
-    ? `<div class="checklist-filter-note">แสดง ${items.length} จาก ${allItems.length} รายการ${_checklistQuery ? ' · ค้น "' + escapeHtml(_checklistQuery) + '"' : ''}${_checklistFilter !== 'all' ? ' · กรอง ' + _checklistFilter : ''}</div>`
+    ? `<div class="checklist-filter-note">แสดง ${items.length} จาก ${allItems.length} รายการ${_checklistQuery ? ' · ค้น "' + escapeHtml(_checklistQuery) + '"' : ''}${_checklistFilter !== 'all' ? ' · กรอง ' + _filterLabelTh(_checklistFilter) : ''}</div>`
     : '';
   const emptyMsg = items.length === 0 && allItems.length > 0
     ? `<div class="empty-state" style="padding:18px"><h3>ไม่พบรายการที่ตรงกับเงื่อนไข</h3><p style="font-size:12px;color:var(--text-muted);margin-top:6px">ลองล้างคำค้นหรือเปลี่ยน filter</p></div>`
     : items.map(renderItem).join('');
+  const doneInCat = allItems.filter(i => (i.result || i.status || 'pending') !== 'pending').length;
+  // U1 2026-11-15 — "next category" at the end, so nobody scrolls ~2,700 px
+  // back up to the tabs. Hidden while searching (the list is partial then).
+  const nextCat = _nextCategory(cat.id);
+  const nextBtn = (nextCat && !_checklistQuery)
+    ? `<button type="button" class="next-cat" onclick="switchCat('${nextCat.id}')">หมวดถัดไป: ${escapeHtml(nextCat.name)} →</button>`
+    : '';
   document.getElementById('checklistArea').innerHTML = `
     <section class="check-section">
-      <div class="check-head"><span>${categoryIconTile(cat.id)} ${cat.name}</span><span>${items.length} items${customCount ? ` (${customCount} custom)` : ''}</span></div>
+      <div class="check-head"><span>${categoryIconTile(cat.id)} ${cat.name}</span><span>${doneInCat}/${allItems.length} ข้อ${customCount ? ` (เพิ่มเอง ${customCount})` : ''}</span></div>
       ${filterNote}
       ${emptyMsg}
-    </section>`;
+    </section>
+    ${nextBtn}`;
+}
+
+function _filterLabelTh(f) {
+  return ({ pending: 'ยังไม่ตรวจ', fail: 'ไม่ผ่าน', pass: 'ผ่าน', all: 'ทั้งหมด' })[f] || f;
 }
 
 // 2026-05-20: aggregate-by-category renderer used when a result-filter
@@ -3013,14 +3280,18 @@ function _renderChecklistFilteredAll() {
     sections.push(
       '<section class="check-section">'
       + '<div class="check-head"><span>' + categoryIconTile(cat.id) + ' ' + escapeHtml(cat.name) + '</span>'
-      + '<span>' + items.length + ' items</span></div>'
+      + '<span>' + items.length + ' ข้อ</span></div>'
       + items.map(renderItem).join('')
       + '</section>'
     );
   });
   // Custom items as one extra section
-  const customItems = inspection.items.filter(function (i) { return i.isCustom; })
-                                       .filter(_passSearch).filter(_passFilter);
+  // U1 review — a custom item filed under a standard category is already in
+  // that category's section; listing it here too drew two textareas with the
+  // same data-note-item and the stale copy overwrote the typed note.
+  const customItems = inspection.items.filter(function (i) {
+    return i.isCustom && !CHECKLIST_TEMPLATE.some(function (c) { return c.id === i.category; });
+  }).filter(_passSearch).filter(_passFilter);
   if (customItems.length) {
     sections.push(
       '<section class="check-section">'
@@ -3030,7 +3301,7 @@ function _renderChecklistFilteredAll() {
       + '</section>'
     );
   }
-  const note = '<div class="checklist-filter-note">กรอง <strong>' + escapeHtml(_checklistFilter) + '</strong> · ทุก category'
+  const note = '<div class="checklist-filter-note">กรอง <strong>' + escapeHtml(_filterLabelTh(_checklistFilter)) + '</strong> · ทุกหมวด'
     + (_checklistQuery ? ' · ค้น "' + escapeHtml(_checklistQuery) + '"' : '')
     + '</div>';
   const body = sections.length
@@ -3063,40 +3334,70 @@ function renderItem(item) {
   const locked = !_isInspectionEditable();
   const disAttr = locked ? 'disabled' : '';
   const lockedClass = locked ? ' item-locked' : '';
+  // U1 2026-11-15 — folded items get a small "＋ โน้ต / รูป" link on the
+  // name row (not a row of its own: that kept each item ~150 px tall).
+  const needsDetail = _itemNeedsDetail(item);
+  const showMore = !needsDetail && !locked;
   return `
     <div class="item ${failClass}${lockedClass}" id="item-${item.id}">
       <div class="item-top">
         <div>
-          <div class="item-name">${customBadge}${carryBadge} ${escapeHtml(item.name)}</div>
+          <div class="item-head-row">
+            <div class="item-name">${customBadge}${carryBadge} ${escapeHtml(item.name)}</div>
+            ${showMore ? `<button type="button" class="item-more" onclick="toggleItemDetail('${item.id}')">＋ โน้ต / รูป${result !== 'pending' ? ' · ล้างผล' : ''}${item.isCustom ? ' · ลบ' : ''}</button>` : ''}
+          </div>
           ${item.isCustom ? `<div class="custom-row-meta">Custom category: ${escapeHtml(categoryName(item.category))}</div>` : ''}
         </div>
         <div class="item-actions">
-          <button class="status-btn ${result === 'pass' ? 'active-pass' + (isForced ? ' force-passed' : '') : ''}" ${disAttr} onclick="setResult('${item.id}','pass')">✓ Pass</button>
-          <button class="status-btn ${result === 'fail' ? 'active-fail' : ''}" ${disAttr} onclick="setResult('${item.id}','fail')">✗ Fail</button>
-          <button class="status-btn ${result === 'na' ? 'active-na' : ''}" ${disAttr} onclick="setResult('${item.id}','na')">N/A</button>
-          ${item.isCustom ? `<button class="status-btn" style="color:#dc2626" ${disAttr} onclick="removeCustomItem('${item.id}')">Delete</button>` : ''}
+          <button class="status-btn sb-pass ${result === 'pass' ? 'active-pass' + (isForced ? ' force-passed' : '') : ''}" ${disAttr} aria-pressed="${result === 'pass'}" onclick="setResult('${item.id}','pass')">ผ่าน</button>
+          <button class="status-btn sb-fail ${result === 'fail' ? 'active-fail' : ''}" ${disAttr} aria-pressed="${result === 'fail'}" onclick="setResult('${item.id}','fail')">ไม่ผ่าน</button>
+          <button class="status-btn sb-na ${result === 'na' ? 'active-na' : ''}" ${disAttr} aria-pressed="${result === 'na'}" onclick="setResult('${item.id}','na')" title="ห้องนี้ไม่มีจุดนี้ให้ตรวจ">ไม่มีจุดนี้</button>
         </div>
       </div>
       ${forcedBanner}
+      ${needsDetail ? renderItemDetail(item, result, severity, disAttr, locked) : ''}
+    </div>`;
+}
+
+// U1 2026-11-15 — the note / photo / severity block. Only rendered when the
+// item needs it (fail, has a note or photo, carried over) or was opened.
+function renderItemDetail(item, result, severity, disAttr, locked) {
+  const id = item.id;
+  const isFail = result === 'fail';
+  const sevChip = (v, label) => `<button type="button" class="sev-chip${severity === v ? ' on' : ''}" data-sev="${v}" role="radio" aria-checked="${severity === v}" ${disAttr} onclick="setSeverity('${id}','${v}')">${label}</button>`;
+  const canAddPhoto = !locked && (item.photos || []).length < MAX_PHOTOS_ITEM;
+  // On fail: one big camera button straight to the camera (no choice sheet),
+  // gallery as a quiet link. Otherwise the small "+ รูป" tile in the grid.
+  const failPhoto = (isFail && canAddPhoto)
+    ? `<div class="fail-photo-actions">
+         <button type="button" class="btn-cam-big" onclick="document.getElementById('cam-${id}').click()">📷 ถ่ายรูป</button>
+         <button type="button" class="link-gallery" onclick="document.getElementById('file-${id}').click()">เลือกจากคลังรูป</button>
+       </div>`
+    : '';
+  const canClear = !locked && result !== 'pending';
+  const canFold = !locked && !isFail && _openItemDetails.has(id);
+  const removeCustom = (!locked && item.isCustom) ? `<button type="button" class="item-clear" style="color:#b42318" onclick="removeCustomItem('${id}')">ลบหัวข้อนี้</button>` : '';
+  const foot = (canClear || canFold || removeCustom)
+    ? `<div class="item-detail-foot">${removeCustom}${canClear ? `<button type="button" class="item-clear" onclick="clearResult('${id}')">ล้างผล</button>` : ''}${canFold ? `<button type="button" class="item-clear" onclick="toggleItemDetail('${id}')">ซ่อน</button>` : ''}</div>`
+    : '';
+  return `
       <div class="item-detail">
         <div class="severity-row">
           <label class="form-label">ความรุนแรง (ต้องเลือก)</label>
-          <select class="form-select ${!severity ? 'sev-missing' : ''}" data-sev-item="${item.id}" ${disAttr} onchange="setSeverity('${item.id}', this.value)">
-            <option value="" disabled ${!severity ? 'selected' : ''}>— เลือกความรุนแรง —</option>
-            <option value="minor" ${severity === 'minor' ? 'selected' : ''}>เล็กน้อย (Minor)</option>
-            <option value="major" ${severity === 'major' ? 'selected' : ''}>ปานกลาง (Major)</option>
-            <option value="critical" ${severity === 'critical' ? 'selected' : ''}>ร้ายแรง (Critical)</option>
-          </select>
+          <div class="sev-chips ${!severity ? 'sev-missing' : ''}" data-sev-item="${id}" role="radiogroup" aria-label="ความรุนแรง" tabindex="-1">
+            ${sevChip('minor', 'เล็กน้อย')}${sevChip('major', 'ปานกลาง')}${sevChip('critical', 'ร้ายแรง')}
+          </div>
           <div class="sev-hint">ยังไม่ได้เลือกความรุนแรง</div>
         </div>
-        ${result === 'fail' ? renderItemPinRow(item) : ''}
-        <textarea class="form-textarea" placeholder="Note / defect details..." data-note-item="${item.id}" ${disAttr} oninput="setNote('${item.id}', this.value)">${escapeHtml(item.note || '')}</textarea>
-        <div class="photo-grid" id="photos-${item.id}">${renderPhotoGrid(item)}</div>
-        <input type="file" id="cam-${item.id}" accept="image/*" capture="environment" style="display:none" ${disAttr} onchange="handlePhoto('${item.id}', this)">
-        <input type="file" id="file-${item.id}" accept="image/*" multiple style="display:none" ${disAttr} onchange="handlePhoto('${item.id}', this)">
-        ${result === 'fail' ? renderDefectPoints(item) : ''}
-      </div>
-    </div>`;
+        ${failPhoto}
+        ${isFail ? renderItemPinRow(item) : ''}
+        <textarea class="form-textarea" placeholder="${isFail ? 'อธิบาย defect (ถ้ามี)' : 'โน้ต (ถ้ามี)'}" data-note-item="${id}" ${disAttr} oninput="setNote('${id}', this.value)">${escapeHtml(item.note || '')}</textarea>
+        <div class="photo-grid" id="photos-${id}">${renderPhotoGrid(item)}</div>
+        <input type="file" id="cam-${id}" accept="image/*" capture="environment" style="display:none" ${disAttr} onchange="handlePhoto('${id}', this)">
+        <input type="file" id="file-${id}" accept="image/*" multiple style="display:none" ${disAttr} onchange="handlePhoto('${id}', this)">
+        ${isFail ? renderDefectPoints(item) : ''}
+        ${foot}
+      </div>`;
 }
 
 // ── Defect sub-instances ("จุดเพิ่มเติม") — Hybrid Model B, additive.
@@ -3142,13 +3443,16 @@ function renderInstancePhotoGrid(item, inst) {
   var thumbs = photos.map(function (p, idx) {
     var src = photoSrc(p);
     var pending = p.pendingUpload || p.uploadFailed || p.previewOnly;
+    // U1 2026-11-15 — delete moved into the full-size view (see openLightbox).
+    var delArgs = locked ? '' : ', {itemId:\'' + escapeHtml(item.id) + '\', instId:\'' + escapeHtml(inst.id) + '\', idx:' + idx + ', photoId:\'' + escapeHtml(p.photoId || '') + '\'}';
     var thumb = src
-      ? '<button class="photo-thumb" type="button" onclick="openLightbox(\'' + escapeHtml(src) + '\')"><img src="' + escapeHtml(src) + '" alt="photo ' + (idx + 1) + '"></button>'
-      : '<div class="photo-thumb" style="display:flex;align-items:center;justify-content:center;text-align:center;color:#b45309;font-size:11px;padding:6px;background:#fffbeb;border-color:#facc15">Upload pending<br>Retake if needed</div>';
-    var rm = locked ? ''
-      : '<button class="photo-remove" type="button" onclick="event.stopPropagation();removeInstancePhoto(\'' + escapeHtml(item.id) + '\',\'' + escapeHtml(inst.id) + '\',' + idx + ');" title="Delete photo">x</button>';
-    return '<div class="photo-wrap">' + rm + thumb
-      + '<div class="photo-caption">รูป ' + (idx + 1) + (pending ? ' - pending' : '') + '</div></div>';
+      ? '<button class="photo-thumb" type="button" onclick="openLightbox(\'' + escapeHtml(src) + '\'' + delArgs + ')"><img src="' + escapeHtml(src) + '" alt="รูป ' + (idx + 1) + '"></button>'
+      : '<div class="photo-thumb" style="display:flex;align-items:center;justify-content:center;text-align:center;color:#b45309;font-size:11px;padding:6px;background:#fffbeb;border-color:#facc15">รอส่งรูป<br>ถ่ายใหม่ถ้าจำเป็น</div>';
+    var rm = (!locked && !src)
+      ? '<button class="item-clear" type="button" style="color:#b42318" onclick="removeInstancePhoto(\'' + escapeHtml(item.id) + '\',\'' + escapeHtml(inst.id) + '\',' + idx + ');">ลบ</button>'
+      : '';
+    return '<div class="photo-wrap">' + thumb
+      + '<div class="photo-caption">รูป ' + (idx + 1) + (pending ? ' · รอส่ง' : '') + '</div>' + rm + '</div>';
   }).join('');
   var cap = (typeof MAX_PHOTOS_POINT === 'number' ? MAX_PHOTOS_POINT : 6);
   var canAdd = !locked && photos.length < cap;
@@ -3263,31 +3567,39 @@ async function removeInstancePhoto(itemId, instId, photoIndex) {
 
 function renderPhotoGrid(item) {
   const photos = item.photos || [];
-  // 2026-05-19 v2: hide the remove (✕) overlay and the Add Photo
-  // button when the inspection is locked (post-submit). Thumbnails
-  // remain visible (read-only viewing is fine).
+  // 2026-05-19 v2: hide the Add Photo button when the inspection is locked
+  // (post-submit). Thumbnails remain visible (read-only viewing is fine).
+  // U1 2026-11-15 — no 24 px red "x" on the thumbnail corner any more (easy
+  // to hit by mistake): delete lives in the full-size view (openLightbox).
   const locked = !_isInspectionEditable();
+  const iid = escapeHtml(item.id);
   const thumbs = photos.map((p, idx) => {
     const src = photoSrc(p);
     const pending = p.pendingUpload || p.uploadFailed || p.previewOnly;
+    const delArgs = locked ? '' : `, {itemId:'${iid}', idx:${idx}, photoId:'${escapeHtml(p.photoId || '')}'}`;
     const thumb = src
-      ? `<button class="photo-thumb" type="button" onclick="openLightbox('${escapeHtml(src)}')"><img src="${escapeHtml(src)}" alt="photo ${idx + 1}"></button>`
-      : `<div class="photo-thumb" style="display:flex;align-items:center;justify-content:center;text-align:center;color:#b45309;font-size:11px;padding:6px;background:#fffbeb;border-color:#facc15">Upload pending<br>Retake if needed</div>`;
-    const removeBtn = locked
-      ? ''
-      : `<button class="photo-remove" type="button" onclick="event.stopPropagation();removeItemPhoto('${escapeHtml(item.id)}', ${idx});" title="Delete photo">x</button>`;
+      ? `<button class="photo-thumb" type="button" onclick="openLightbox('${escapeHtml(src)}'${delArgs})"><img src="${escapeHtml(src)}" alt="รูป ${idx + 1}"></button>`
+      : `<div class="photo-thumb" style="display:flex;align-items:center;justify-content:center;text-align:center;color:#b45309;font-size:11px;padding:6px;background:#fffbeb;border-color:#facc15">รอส่งรูป<br>ถ่ายใหม่ถ้าจำเป็น</div>`;
+    // A photo with no viewable src cannot open the viewer, so it keeps a
+    // (bigger) delete button of its own.
+    const removeBtn = (!locked && !src)
+      ? `<button class="item-clear" type="button" style="color:#b42318" onclick="removeItemPhoto('${iid}', ${idx});">ลบ</button>`
+      : '';
     return `
       <div class="photo-wrap">
-        ${removeBtn}
         ${thumb}
-        <div class="photo-caption">Photo ${idx + 1}${pending ? ' - pending' : ''}</div>
+        <div class="photo-caption">รูป ${idx + 1}${pending ? ' · รอส่ง' : ''}</div>
+        ${removeBtn}
       </div>`;
   }).join('');
-  const canAdd = !locked && photos.length < MAX_PHOTOS_ITEM;
+  // Fail items use the big "📷 ถ่ายรูป" button instead of this tile. Derived
+  // here (not passed in) so partial refreshes after upload/delete agree.
+  const isFail = (item.result || item.status) === 'fail';
+  const canAdd = !locked && !isFail && photos.length < MAX_PHOTOS_ITEM;
   const addBtn = canAdd ? `
-    <button class="photo-add" onclick="openPhotoSheet('${escapeHtml(item.id)}')" title="Add photo">
+    <button class="photo-add" onclick="openPhotoSheet('${iid}')" title="เพิ่มรูป">
       <span style="font-size:22px;line-height:1">+</span>
-      <span>Photo</span>
+      <span>รูป</span>
     </button>` : '';
   return thumbs + addBtn;
 }
@@ -3501,9 +3813,11 @@ async function openSignOff() {
     const missingSev = _failItemsMissingSeverity();
     if (missingSev.length) {
       const first = missingSev[0];
+      if (_checklistFilter !== 'all') setChecklistFilter('all');
+      if (_checklistQuery) clearChecklistSearch();
       if (first.category && first.category !== activeCatId) switchCat(first.category);
       setTimeout(() => {
-        const sel = document.querySelector('select[data-sev-item="' + first.id + '"]');
+        const sel = document.querySelector('[data-sev-item="' + first.id + '"]');
         if (sel) { sel.scrollIntoView({ block: 'center', behavior: 'smooth' }); try { sel.focus(); } catch (_) {} }
       }, 50);
       return showToast('ยังเซ็นไม่ได้: เลือกความรุนแรงให้ข้อที่ไม่ผ่านอีก ' + missingSev.length + ' ข้อ', 'error');
@@ -4066,13 +4380,44 @@ function onAcceptedResultChange() {
   }
 }
 
-function openLightbox(url) {
+// U1 2026-11-15 — `del` ({itemId, idx[, instId]}) adds a "ลบรูปนี้" button
+// to the full-size view; deleting keeps the existing 6 s undo toast.
+let _lightboxDel = null;
+function openLightbox(url, del) {
   if (!url) return;
+  _lightboxDel = (del && del.itemId != null && _isInspectionEditable()) ? del : null;
   document.getElementById('lightboxImg').src = url;
+  const delBtn = document.getElementById('lightboxDelBtn');
+  if (delBtn) delBtn.style.display = _lightboxDel ? '' : 'none';
   document.getElementById('lightbox').classList.add('active');
 }
 
+function deleteLightboxPhoto() {
+  const d = _lightboxDel;
+  closeLightbox();
+  if (!d) return;
+  // A background sync or an undo may have reordered the photos while the
+  // viewer was open: find the photo again by its id, and refuse if it moved
+  // out from under us rather than deleting a different one.
+  const item = findItem(d.itemId);
+  if (!item) return;
+  let list = item.photos;
+  if (d.instId) {
+    const inst = Array.isArray(item.instances) ? item.instances.find(x => x.id === d.instId) : null;
+    list = inst && inst.photos;
+  }
+  if (!Array.isArray(list)) return;
+  let idx = d.idx;
+  if (d.photoId) {
+    idx = list.findIndex(p => p && p.photoId === d.photoId);
+    if (idx < 0) return showToast('รูปนี้ถูกลบหรือย้ายไปแล้ว', 'error');
+  }
+  if (d.instId) removeInstancePhoto(d.itemId, d.instId, idx);
+  else removeItemPhoto(d.itemId, idx);
+}
+
 function closeLightbox() {
+  _lightboxDel = null;
   document.getElementById('lightbox').classList.remove('active');
 }
 
@@ -4227,13 +4572,13 @@ function escapeHtml(value) {
   }[ch]));
 }
 </script>
-<script src="assets/js/anvinest-branding.js?v=20261114-p0"></script>
-<script src="assets/js/anvinest-auth.js?v=20261114-p0"></script>
-<script src="src/payments/promptpay.js?v=20261114-p0"></script>
-<script src="assets/js/anvinest-billing.js?v=20261114-p0"></script>
-<script src="assets/js/anvinest-tenant-switcher.js?v=20261114-p0"></script>
-<script src="assets/js/anvinest-nav.js?v=20261114-p0"></script>
-<script src="assets/js/anv-tour.js?v=20261114-p0"></script>
+<script src="assets/js/anvinest-branding.js?v=20261115-u1"></script>
+<script src="assets/js/anvinest-auth.js?v=20261115-u1"></script>
+<script src="src/payments/promptpay.js?v=20261115-u1"></script>
+<script src="assets/js/anvinest-billing.js?v=20261115-u1"></script>
+<script src="assets/js/anvinest-tenant-switcher.js?v=20261115-u1"></script>
+<script src="assets/js/anvinest-nav.js?v=20261115-u1"></script>
+<script src="assets/js/anv-tour.js?v=20261115-u1"></script>
 <script>
   // Coach-mark guide (2026-06-09) — explains each main button. First-run auto-play;
   // the ❓ Help button replays it. Missing/hidden selectors are skipped by the engine.

@@ -1,0 +1,258 @@
+// U1 2026-11-15 — inspector phone UX on inspect.html. Functional checks run
+// the real browser functions in a vm sandbox; a few CSS checks are regex.
+// Each check is written to FAIL on the code before U1.
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const root = path.resolve(__dirname, '..');
+const inspect = fs.readFileSync(path.join(root, 'inspect.html'), 'utf8');
+
+let pass = 0; const fails = [];
+function ok(name, cond, detail) {
+  if (cond) { pass++; console.log('[pass] ' + name); }
+  else { fails.push(name + (detail ? ': ' + detail : '')); console.error('[fail] ' + name + (detail ? ': ' + detail : '')); }
+}
+
+function extractFn(src, name) {
+  const start = src.search(new RegExp('(async\\s+)?function\\s+' + name + '\\s*\\('));
+  if (start < 0) throw new Error('function not found: ' + name);
+  let i = src.indexOf('{', start), depth = 0;
+  for (; i < src.length; i++) {
+    if (src[i] === '{') depth++;
+    else if (src[i] === '}') { depth--; if (depth === 0) return src.slice(start, i + 1); }
+  }
+  throw new Error('unbalanced: ' + name);
+}
+
+const FNS = ['setResult', 'clearResult', 'setSeverity', '_itemNeedsDetail', 'toggleItemDetail',
+  'renderItem', 'renderItemDetail', 'renderPhotoGrid', 'updateStickyPrimary', 'onStickyPrimary',
+  '_pendingItems', 'goToNextPending', '_nextCategory', 'openLightbox', 'deleteLightboxPhoto',
+  'closeLightbox', '_updateMetaSummary', '_filterLabelTh', '_clearForcePass', '_keepItemInView'];
+
+// Tiny DOM stand-in: elements by id, with the few members the code touches.
+function makeEl(id) {
+  return {
+    id, value: '', textContent: '', disabled: false, open: true, style: {}, dataset: {},
+    classList: { _s: new Set(), add(c) { this._s.add(c); }, remove(c) { this._s.delete(c); }, toggle(c, on) { on ? this._s.add(c) : this._s.delete(c); }, contains(c) { return this._s.has(c); } },
+    _attrs: {}, setAttribute(k, v) { this._attrs[k] = v; }, getAttribute(k) { return this._attrs[k]; },
+    querySelector() { return null; }, querySelectorAll() { return []; },
+    scrollIntoView() { this._scrolled = true; }, focus() {}, click() { this._clicked = true; },
+    get offsetWidth() { return 1; }
+  };
+}
+
+function makeCtx(items, opts) {
+  opts = opts || {};
+  const els = {};
+  const log = [];
+  const ctx = {
+    console, setTimeout: (f) => f(), Set, Array, String, Number, Math, JSON, Object,
+    log, els,
+    inspection: { id: 'insp1', workflowStatus: opts.status || 'draft', items },
+    activeCatId: opts.activeCatId || 'c1',
+    _checklistFilter: 'all', _checklistQuery: '',
+    CHECKLIST_TEMPLATE: [{ id: 'c1', name: 'ประตู' }, { id: 'c2', name: 'ระบบไฟฟ้า' }, { id: 'c3', name: 'ห้องน้ำ' }],
+    MAX_PHOTOS_ITEM: 6,
+    document: {
+      getElementById(id) { return els[id] || (els[id] = makeEl(id)); },
+      querySelector() { return null; }, querySelectorAll() { return []; }
+    },
+    findItem: (id) => items.find(i => i.id === id),
+    _isInspectionEditable: () => opts.editable !== false,
+    _isInspectionFinal: () => false,
+    isLocked: () => false,
+    _refuseEditWithToast: () => log.push('refused'),
+    _syncOpenNotesFromDOM: () => log.push('sync'),
+    renderChecklist: () => log.push('render'),
+    buildCategoryTabs: () => log.push('tabs'),
+    updateProgress: () => log.push('progress'),
+    autoSaveDraft: () => log.push('save'),
+    switchCat: (c) => { log.push('switch:' + c); ctx.activeCatId = c; },
+    setChecklistFilter: (f) => { log.push('filter:' + f); ctx._checklistFilter = f; },
+    clearChecklistSearch: () => { log.push('clearSearch'); ctx._checklistQuery = ''; },
+    showToast: (m) => log.push('toast:' + m),
+    printOrShare: () => log.push('print'), openSignOff: () => log.push('sign'),
+    submitCurrentInspection: () => log.push('submit'), saveDraft: () => log.push('manualSave'),
+    removeItemPhoto: (a, b) => log.push('rmItem:' + a + ':' + b),
+    removeInstancePhoto: (a, b, c) => log.push('rmInst:' + a + ':' + b + ':' + c),
+    escapeHtml: (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]),
+    categoryName: () => 'x', renderItemPinRow: () => '<!--pin-->', renderDefectPoints: () => '<!--points-->',
+    photoSrc: (p) => p.url || ''
+  };
+  ctx._openItemDetails = new Set();
+  ctx._lightboxDel = null;
+  vm.createContext(ctx);
+  vm.runInContext(FNS.map(n => extractFn(inspect, n)).join('\n'), ctx);
+  return ctx;
+}
+
+// 1. Re-tap no longer clears; explicit clear does.
+{
+  const items = [{ id: 'a', category: 'c1', result: 'pass', status: 'pass' }];
+  const ctx = makeCtx(items);
+  vm.runInContext("setResult('a','pass')", ctx);
+  ok('tapping the picked button again keeps the result', items[0].result === 'pass' && !ctx.log.includes('save'), JSON.stringify(items[0]) + ' ' + ctx.log);
+  vm.runInContext("setResult('a','fail')", ctx);
+  ok('changing the result syncs open notes BEFORE re-rendering', ctx.log.indexOf('sync') > -1 && ctx.log.indexOf('sync') < ctx.log.indexOf('render'), ctx.log.join(','));
+  ok('fail keeps severity unchosen', items[0].result === 'fail' && items[0].severity === null);
+  items[0].severity = 'major';
+  vm.runInContext("clearResult('a')", ctx);
+  ok('ล้างผล resets to pending and drops severity', items[0].result === 'pending' && items[0].status === 'pending' && items[0].severity === null);
+}
+
+// 2. Details only when needed.
+{
+  const items = [
+    { id: 'p', category: 'c1', result: 'pending' },
+    { id: 'f', category: 'c1', result: 'fail' },
+    { id: 'n', category: 'c1', result: 'pass', note: 'รอยขีด' },
+    { id: 'ph', category: 'c1', result: 'na', photos: [{ url: 'u' }] },
+    { id: 'o', category: 'c1', result: 'pass' }
+  ];
+  const ctx = makeCtx(items);
+  ctx._openItemDetails.add('o');
+  const need = id => vm.runInContext("_itemNeedsDetail(findItem('" + id + "'))", ctx);
+  ok('pending item with nothing typed stays folded', need('p') === false);
+  ok('fail / note / photo / opened items show details', need('f') && need('n') && need('ph') && need('o'));
+
+  const pendingHtml = vm.runInContext("renderItem(findItem('p'))", ctx);
+  ok('folded item has no note box, only a small "＋ โน้ต / รูป" link',
+    !/<textarea/.test(pendingHtml) && /class="item-more"/.test(pendingHtml) && /＋ โน้ต \/ รูป/.test(pendingHtml), pendingHtml.slice(0, 300));
+  ok('status buttons are Thai: ผ่าน / ไม่ผ่าน / ไม่มีจุดนี้ (not the ambiguous "ไม่มี")',
+    />ผ่าน<\/button>/.test(pendingHtml) && />ไม่ผ่าน<\/button>/.test(pendingHtml) && />ไม่มีจุดนี้<\/button>/.test(pendingHtml) && !/✓ Pass|✗ Fail/.test(pendingHtml));
+
+  const failHtml = vm.runInContext("renderItem(findItem('f'))", ctx);
+  ok('fail item: 3 severity chips, none picked, group flagged',
+    (failHtml.match(/class="sev-chip[ "]/g) || []).length === 3 && !/sev-chip on/.test(failHtml) && /sev-chips sev-missing/.test(failHtml) && !/<select[^>]*data-sev-item/.test(failHtml));
+  ok('fail item: one big camera button straight to the camera input',
+    /class="btn-cam-big" onclick="document\.getElementById\('cam-f'\)\.click\(\)"/.test(failHtml) && /cam-f" accept="image\/\*" capture="environment"/.test(failHtml));
+  ok('fail item: no "+ รูป" tile duplicating the camera button', !/class="photo-add"/.test(failHtml));
+  ok('no red "x" delete on thumbnails', !/photo-remove/.test(vm.runInContext("renderItem(findItem('ph'))", ctx)));
+}
+
+// 3. Severity chip pick updates the chips in place.
+{
+  const items = [{ id: 'f', category: 'c1', result: 'fail', severity: null }];
+  const ctx = makeCtx(items);
+  const chips = ['minor', 'major', 'critical'].map(v => { const e = makeEl('chip-' + v); e._attrs['data-sev'] = v; return e; });
+  const box = makeEl('box'); box.classList.add('sev-missing'); box.querySelectorAll = () => chips;
+  ctx.document.querySelector = (sel) => (sel === '[data-sev-item="f"]' ? box : null);
+  vm.runInContext("setSeverity('f','critical')", ctx);
+  ok('severity chip: model set, flag cleared, only the picked chip is on',
+    items[0].severity === 'critical' && !box.classList.contains('sev-missing')
+      && chips[2].classList.contains('on') && !chips[0].classList.contains('on') && chips[2]._attrs['aria-checked'] === 'true');
+}
+
+// 4. Bottom button says what is left and goes there.
+{
+  const items = [
+    { id: 'a', category: 'c1', result: 'pass' }, { id: 'b', category: 'c1', result: 'pending' },
+    { id: 'c', category: 'c2', result: 'pending' }, { id: 'd', category: 'c3', result: 'pending' }
+  ];
+  const ctx = makeCtx(items, { activeCatId: 'c2' });
+  vm.runInContext('updateStickyPrimary()', ctx);
+  const btn = ctx.els.stickyPrimaryBtn;
+  ok('draft with 3 left: bottom button reads "ข้อถัดไป → (เหลือ 3)"', btn.textContent === 'ข้อถัดไป → (เหลือ 3)' && btn.dataset.action === 'next', btn.textContent + ' / ' + btn.dataset.action);
+  vm.runInContext('onStickyPrimary()', ctx);
+  ok('tapping it jumps to the next unchecked item, starting with the tab on screen',
+    ctx.els['item-c'] && ctx.els['item-c']._scrolled === true && !ctx.log.some(l => l.indexOf('switch:') === 0), ctx.log.join(','));
+  items[2].result = 'pass';
+  ctx.log.length = 0;
+  vm.runInContext('goToNextPending()', ctx);
+  ok('then it moves on to the next category that still has work', ctx.log.includes('switch:c3') && ctx.els['item-d']._scrolled === true, ctx.log.join(','));
+  ctx._checklistFilter = 'pass'; ctx._checklistQuery = 'ห้อง';
+  ctx.log.length = 0;
+  vm.runInContext('goToNextPending()', ctx);
+  ok('a result filter or search that would hide the target is reset', ctx.log.includes('filter:all') && ctx.log.includes('clearSearch'), ctx.log.join(','));
+  items.forEach(i => { i.result = 'pass'; });
+  vm.runInContext('updateStickyPrimary()', ctx);
+  ok('all checked: bottom button becomes sign-off', btn.dataset.action === 'commit' && /เซ็นรายงาน/.test(btn.textContent), btn.textContent);
+}
+
+// 5. Next category helper.
+{
+  const ctx = makeCtx([]);
+  ok('next category after c1 is c2; none after the last',
+    vm.runInContext("_nextCategory('c1').id", ctx) === 'c2' && vm.runInContext("_nextCategory('c3')", ctx) === null);
+  ok('renderChecklist adds a "หมวดถัดไป" button and Thai counts',
+    /class="next-cat" onclick="switchCat\('\$\{nextCat\.id\}'\)">หมวดถัดไป:/.test(inspect) && /\$\{doneInCat\}\/\$\{allItems\.length\} ข้อ/.test(inspect));
+}
+
+// 6. Photo delete lives in the full-size view.
+{
+  const items = [{ id: 'a', category: 'c1', result: 'fail',
+    photos: [{ url: 'u1', photoId: 'p1' }, { url: 'u1b', photoId: 'p2' }],
+    instances: [{ id: 'i9', photos: [{ photoId: 'q1' }, { photoId: 'q2' }, { photoId: 'q3' }] }] }];
+  const ctx = makeCtx(items);
+  vm.runInContext("openLightbox('u1', {itemId:'a', idx:0, photoId:'p1'})", ctx);
+  ok('full-size view shows "ลบรูปนี้" when editable', ctx.els.lightboxDelBtn.style.display === '');
+  vm.runInContext('deleteLightboxPhoto()', ctx);
+  ok('deleting there calls the undoable removeItemPhoto', ctx.log.includes('rmItem:a:0'));
+  vm.runInContext("openLightbox('u2', {itemId:'a', instId:'i9', idx:2, photoId:'q3'})", ctx);
+  vm.runInContext('deleteLightboxPhoto()', ctx);
+  ok('extra-point photos delete through removeInstancePhoto', ctx.log.includes('rmInst:a:i9:2'));
+  // Review fix — the photo list changed while the viewer was open.
+  vm.runInContext("openLightbox('u1b', {itemId:'a', idx:1, photoId:'p2'})", ctx);
+  items[0].photos.unshift({ url: 'new', photoId: 'p0' });   // background sync added one in front
+  ctx.log.length = 0;
+  vm.runInContext('deleteLightboxPhoto()', ctx);
+  ok('delete finds the photo by id after a reorder (index 2, not the stale 1)', ctx.log.includes('rmItem:a:2'), ctx.log.join(','));
+  vm.runInContext("openLightbox('gone', {itemId:'a', idx:0, photoId:'zzz'})", ctx);
+  ctx.log.length = 0;
+  vm.runInContext('deleteLightboxPhoto()', ctx);
+  ok('a photo that disappeared is not deleted by position', !ctx.log.some(l => l.indexOf('rmItem') === 0) && ctx.log.some(l => l.indexOf('toast:') === 0), ctx.log.join(','));
+  const ro = makeCtx(items, { editable: false });
+  vm.runInContext("openLightbox('u1', {itemId:'a', idx:0})", ro);
+  ok('signed (read-only) report: no delete in the viewer', ro.els.lightboxDelBtn.style.display === 'none');
+}
+
+// 7. Info card summary uses a Buddhist-era date.
+{
+  const ctx = makeCtx([]);
+  ctx.document.getElementById('metaInspector').value = 'ภู';
+  ctx.document.getElementById('metaDate').value = '2026-11-15';
+  vm.runInContext('_updateMetaSummary()', ctx);
+  ok('folded info card reads "ภู · 15/11/2569"', ctx.els.metaSummary.textContent === 'ภู · 15/11/2569', ctx.els.metaSummary.textContent);
+  ok('info card is a <details> that folds once the inspector is known',
+    /<details class="card meta-card" id="metaCard"/.test(inspect) && /card\.open = !String\(inspection\.inspectedBy/.test(inspect));
+}
+
+// 7b. Review fixes.
+{
+  const items = [{ id: 'f', category: 'c1', result: 'pass', status: 'pass', forcedPass: true, forcePassReason: 'x', forcePassBy: 'y' }];
+  const ctx = makeCtx(items);
+  vm.runInContext("setResult('f','fail')", ctx);
+  ok('leaving "pass" drops the Force Pass markers', items[0].forcedPass === false && !('forcePassReason' in items[0]) && !('forcePassBy' in items[0]));
+  items[0].forcedPass = true; items[0].forcePassReason = 'x';
+  vm.runInContext("clearResult('f')", ctx);
+  ok('ล้างผล drops the Force Pass markers too', items[0].forcedPass === false && !('forcePassReason' in items[0]));
+  const ctx2 = makeCtx([{ id: 'z', category: 'gone', result: 'pending' }]);
+  ctx2.document.getElementById = (id) => (id.indexOf('item-') === 0 ? null : (ctx2.els[id] || (ctx2.els[id] = makeEl(id))));
+  vm.runInContext('goToNextPending()', ctx2);
+  ok('"next" never silently does nothing: a toast when the item cannot be shown', ctx2.log.some(l => l.indexOf('toast:') === 0), ctx2.log.join(','));
+  ok('filtered view lists a custom item only once (not again in the custom section)',
+    /return i\.isCustom && !CHECKLIST_TEMPLATE\.some\(function \(c\) \{ return c\.id === i\.category; \}\);/.test(inspect));
+  ok('search/filter bar is never sticky (any width)', /^\.checklist-toolbar \{ position: static !important; \}/m.test(inspect));
+  ok('info card folds only on the first fill', /if \(card && !card\.dataset\.folded\)/.test(inspect));
+  ok('severity gates reset filter + search before jumping',
+    (inspect.match(/if \(_checklistFilter !== 'all'\) setChecklistFilter\('all'\);\s*\n\s*if \(_checklistQuery\) clearChecklistSearch\(\);\s*\n\s*if \(first\.category/g) || []).length === 2);
+  ok('a failed item is kept in view after the re-render', /if \(next === 'fail'\) _keepItemInView\(itemId\);/.test(inspect));
+  ok('fail items never get the extra "+ รูป" tile, whoever redraws the grid',
+    /const isFail = \(item\.result \|\| item\.status\) === 'fail';\s*\n\s*const canAdd = !locked && !isFail/.test(inspect));
+}
+
+// 8. CSS / markup.
+ok('sticky works: overflow-x clip on html/body (hidden kept as fallback)', /html, body \{ overflow-x: hidden; overflow-x: clip; \}/.test(inspect));
+ok('phone: header not sticky, category tabs stick at the top',
+  /@media \(max-width: 640px\) \{\s*\.app-header\{position:static !important/.test(inspect) && /\.tabs\{top:0 !important;position:sticky/.test(inspect));
+ok('picked result is a solid colour (beats the pale theme override)',
+  /\.item-actions \.status-btn\.active-pass\{background:#16a34a !important;color:#fff !important/.test(inspect)
+    && /\.item-actions \.status-btn\.active-fail\{background:#dc2626 !important/.test(inspect));
+ok('inputs are 16 px (no iPhone zoom)', /\.form-input,\.form-select,\.form-textarea,\.checklist-search-input\{font-size:16px !important\}/.test(inspect));
+ok('one Save: the bottom button no longer says Save in draft', !/label = '💾 Save'; handler = 'save';/.test(inspect));
+ok('severity gates find the chip group (not a <select>)', !/select\[data-sev-item/.test(inspect));
+ok('page title shows the room in Thai', /textContent = `ห้อง \$\{currentUnit\.unitNumber\}`/.test(inspect));
+
+console.log(`\n=== u1-20261115: ${pass} passed, ${fails.length} failed ===`);
+if (fails.length) process.exit(1);

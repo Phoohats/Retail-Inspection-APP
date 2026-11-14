@@ -215,7 +215,7 @@ ok('planPointKey-collision-3',
      /data-dp-item="'\s*\+\s*item\.id\s*\+\s*'"\s*data-dp-inst="'\s*\+\s*inst\.id/.test(inspectSrc),
      'defect textarea must carry data-dp-item + data-dp-inst');
   ok('2A-main-note-textarea-has-data-hook',
-     /data-note-item="\$\{item\.id\}"/.test(inspectSrc),
+     /data-note-item="\$\{(item\.)?id\}"/.test(inspectSrc),
      'main note textarea must carry data-note-item');
 
   // ── Phase 1 (2026-06-03) — per-point photos: UI + offline contracts ──
