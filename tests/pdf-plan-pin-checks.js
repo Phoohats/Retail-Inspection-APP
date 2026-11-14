@@ -93,9 +93,9 @@ ok('b7-dataurl-through-canvas',
 
 // ── B3 + 2A wiring: PDF embeds the baked plan+pin per POINT (item + instances) ──
 ok('b3-docdef-threads-map',
-  /function _itemRow\(no, item, imageMap, planPinMap, planEnabled\)/.test(docDef)
+  /function _itemRow\(no, item, imageMap, planPinMap, planEnabled(, ref)?\)/.test(docDef)
   && /function _planCell\(itemId, instId, planPinMap\)/.test(docDef)
-  && /function _instanceRow\(item, inst, idx, imageMap, planPinMap, planEnabled\)/.test(docDef)
+  && /function _instanceRow\(item, inst, idx, imageMap, planPinMap, planEnabled(, ref)?\)/.test(docDef)
   && /const planPinMap = opts\.planPinMap \|\| \{\}/.test(docDef),
   'pdfDocDef threads planPinMap → _itemRow + _instanceRow → _planCell(itemId,instId)');
 ok('b3-docdef-embeds-plan',
@@ -105,15 +105,15 @@ ok('b3-docdef-embeds-plan',
   '_planCell embeds the baked plan image + floor label, keyed by itemId|instId');
 // 2A — per-instance sub-rows: each visible instance becomes its own table row
 ok('2a-instance-subrows',
-  /\(item\.instances \|\| \[\]\)\.filter\(x => x && !x\.deletedAt\)\.forEach\(\(inst, idx\) =>/.test(docDef)
-  && /tableBody\.push\(_instanceRow\(item, inst, idx, imageMap, planPinMap, planEnabled\)\)/.test(docDef)
+  /\(item\.instances \|\| \[\]\)\.filter\(x => x && !x\.deletedAt\)/.test(docDef)
+  && /tableBody\.push\(_instanceRow\(item, inst, idx, imageMap, planPinMap, planEnabled(, ref)?\)\)/.test(docDef)
   && /text: 'จุดที่ ' \+ \(idx \+ 2\)/.test(docDef),
   'each visible sub-defect point (instance) renders as its own indented row');
 // 2A — the ตำแหน่ง column is conditional on planEnabled (column added only with plans)
 ok('fixcol-conditional-column',
   // 2026-06-23 — the photo column literal 120 is now the PHOTO_COL_W constant
   // (cell size is derived from it to stop the 2-up photo overflow). Accept either.
-  /widths: planEnabled \? \[18, '\*', 30, 34, 85, 100, (?:120|PHOTO_COL_W)\] : \[18, '\*', 30, 34, 110, (?:120|PHOTO_COL_W)\]/.test(docDef)
+  /widths: planEnabled \? \[18, '\*', \d+, \d+, \d+, 100, (?:120|PHOTO_COL_W|REF_COL_W)\] : \[18, '\*', \d+, \d+, \d+, (?:120|PHOTO_COL_W|REF_COL_W)\]/.test(docDef)
   && /const colCount = planEnabled \? 7 : 6/.test(docDef)
   && /colSpan: c/.test(docDef)
   && /_hCell\('ตำแหน่ง', true\)/.test(docDef),

@@ -167,16 +167,16 @@ check('docDef-qr-draft-placeholder',
     && /QR สำหรับลูกค้า\/ผู้รับเหมาจะปรากฏหลังกด Submit/.test(docDef),
   'pdfDocDef shows an explicit "QR appears after Submit/Sign" placeholder on drafts instead of an empty slot');
 check('docDef-no-window', !/window\./.test(docDef), 'pdfDocDef has no window.* access (pure)');
-check('docDef-pending-placeholder', docDef.includes('upload\\npending') || docDef.includes('upload\npending'), 'pdfDocDef renders pending-photo placeholder');
+check('docDef-pending-placeholder', docDef.includes('รูปยังอัปโหลดไม่เสร็จ'), 'pdfDocDef renders pending-photo placeholder');
 // Distinct placeholder for cloud-fetch-failed (e.g. CORS missing) so users
 // don't see "upload pending" for photos that DO have a cloud URL but
 // just couldn't be downloaded into the PDF.
-check('docDef-cors-failed-placeholder', docDef.includes('image\\nunavailable') || docDef.includes('image\nunavailable'), 'pdfDocDef renders distinct "image unavailable" placeholder for cloud-fetch failures');
+check('docDef-cors-failed-placeholder', docDef.includes('ดาวน์โหลดรูปไม่ได้'), 'pdfDocDef renders distinct "image unavailable" placeholder for cloud-fetch failures');
 check('docDef-distinguishes-fetch-failed', /imageMap\.has\(cloudUrl\)\s*&&\s*imageMap\.get\(cloudUrl\)\s*==\s*null/.test(docDef), 'pdfDocDef checks map.has() + null to distinguish fetch-failed from no-url');
 check('docDef-namespace', docDef.includes('root.PdfDocDef'), 'pdfDocDef attaches to window.PdfDocDef');
 check('docDef-sarabun-default', /DEFAULT_FONT\s*=\s*'Sarabun'/.test(docDef), 'pdfDocDef defaults to Sarabun font');
 check('docDef-default-style-uses-font', /defaultStyle:\s*\{\s*font:\s*fontFamily/.test(docDef), 'pdfDocDef defaultStyle uses configured font family');
-check('docDef-photo-grid-rows', /columns:\s*\[a,\s*b\]/.test(docDef), 'pdfDocDef wraps photos into 2-per-row grid to fit cell width');
+check('docDef-photo-grid-rows', /function _photoTileRows\(/.test(docDef) && /columns: cols, columnGap: TILE_GAP/.test(docDef), 'pdfDocDef lays photos out as rows of same-size tiles');
 check('docDef-qr-centered', /function _qrBlock/.test(docDef) && /qr:\s*String\(url\)/.test(docDef) && /alignment:\s*'center'/.test(docDef), 'pdfDocDef renders centered QR block when publicUrl is provided');
 check('docDef-accepts-branding-override', /function _brand\(override\)/.test(docDef) && /_brand\(opts\.branding \|\| opts\.brand\)/.test(docDef), 'pdfDocDef accepts a branding snapshot from pdfReport');
 
@@ -222,42 +222,35 @@ check('logo-fit-no-distort',
   /_logoNode[\s\S]{0,600}fit: \[w, h\]/.test(docDef) && !/width: w, height: h, fit/.test(docDef),
   '_logoNode uses fit:[w,h] only (no width+height) so square & rectangular logos are not stretched');
 
-// ── 2026-06-23 — Evidence-photo overflow regression ──────────────────────
-// The right photo spilled into the page's right margin because the photo
-// column is 120pt but _photoRow laid out 2 × 80 + gap = 164pt. Cell sizes are
-// now DERIVED from the column width; parse the real numbers from the source
-// and assert the pair actually fits so the 80px regression can't return.
+// ── 2026-11-15 — Evidence photos left the items table ────────────────
+// Photos used to be 52×39 pt inside a 120 pt column (portrait ≈1 cm wide).
+// They now print as same-size tiles in a defects section. Parse the real
+// constants and assert the tile row fits the A4 content width, photos keep
+// their aspect ratio, and the items table only carries a narrow ref column.
 (function () {
   const num = (re) => { const m = docDef.match(re); return m ? Number(m[1]) : NaN; };
-  const COL   = num(/const PHOTO_COL_W\s*=\s*(\d+)/);
-  const GAP   = num(/const PHOTO_GAP\s*=\s*(\d+)/);
-  const PAD   = num(/const PHOTO_PAD\s*=\s*(\d+)/);
-  const SLACK = num(/const PHOTO_SLACK\s*=\s*(\d+)/);
-  const W = Math.floor((COL - PAD - GAP - SLACK) / 2); // mirrors the source formula
-  check('docDef-photo-consts-present',
-    [COL, GAP, PAD, SLACK].every(Number.isFinite),
-    'pdfDocDef defines PHOTO_COL_W / PHOTO_GAP / PHOTO_PAD / PHOTO_SLACK');
-  // Core invariant — two photos + the gap must fit the column's inner width.
-  check('docDef-photo-pair-fits-column',
-    Number.isFinite(W) && (2 * W + GAP) <= (COL - PAD),
-    '2 × PHOTO_W + PHOTO_GAP must be <= PHOTO_COL_W - PHOTO_PAD (right photo must not overflow the page)');
-  // The photo column in the widths arrays must reference the constant so the
-  // cell size and the column width can never drift apart again.
-  check('docDef-widths-use-photo-const',
-    /widths:\s*planEnabled\s*\?\s*\[[^\]]*PHOTO_COL_W\]\s*:\s*\[[^\]]*PHOTO_COL_W\]/.test(docDef),
-    'both widths arrays end with PHOTO_COL_W (column width tied to the photo-size constant)');
-  // The old overflowing 80×60 photo cell must be gone.
-  check('docDef-no-stale-80x60-photo',
-    !/image:\s*cached,\s*width:\s*80,\s*height:\s*60/.test(docDef),
-    'the 80×60 photo cell (the overflow source) is replaced by PHOTO_W/PHOTO_H');
-  // Photo cell must use fit:[w,h] (aspect-preserving), NOT width+height, so a
-  // non-4:3 evidence photo isn't distorted — same rule as logo-fit-no-distort.
-  // (Scoped to the PHOTO_W/PHOTO_H fit form; the no-stale-80x60 check above
-  // guards the old width+height shape. A blanket "no image:cached,width:"
-  // would false-match the signature cell's fit:[120,50] box, line ~465.)
-  check('docDef-photo-cell-uses-fit',
-    /image:\s*cached,\s*fit:\s*\[PHOTO_W,\s*PHOTO_H\]/.test(docDef),
-    'cached photo cell uses fit:[PHOTO_W, PHOTO_H] (aspect-preserving), not width+height');
+  const PAGE_W = num(/const PAGE_W\s*=\s*([\d.]+)/);
+  const MX     = num(/const PAGE_MX\s*=\s*(\d+)/);
+  const COLS   = num(/const TILE_COLS\s*=\s*(\d+)/);
+  const GAP    = num(/const TILE_GAP\s*=\s*(\d+)/);
+  const W = Math.floor((PAGE_W - 2 * MX - GAP * (COLS - 1)) / COLS);
+  check('docDef-photo-consts-present', [PAGE_W, MX, COLS, GAP].every(Number.isFinite),
+    'pdfDocDef defines PAGE_W / PAGE_MX / TILE_COLS / TILE_GAP');
+  check('docDef-tile-row-fits-page', Number.isFinite(W) && (COLS * W + GAP * (COLS - 1)) <= (PAGE_W - 2 * MX),
+    'TILE_COLS × TILE_W + gaps must fit the A4 content width');
+  check('docDef-tiles-big-enough', W >= 150,
+    'evidence tiles are at least 150 pt wide (old cells were 52 pt)');
+  check('docDef-page-margin-matches', /pageMargins:\s*\[PAGE_MX|pageMargins:\s*\[32,/.test(docDef) && MX === 32,
+    'PAGE_MX matches the doc pageMargins');
+  check('docDef-widths-use-ref-col', /widths:\s*planEnabled\s*\?\s*\[[^\]]*REF_COL_W\]\s*:\s*\[[^\]]*REF_COL_W\]/.test(docDef),
+    'items table ends with the narrow REF_COL_W "รูป" column (no photos inside the table)');
+  check('docDef-no-stale-80x60-photo', !/image:\s*cached,\s*width:\s*80,\s*height:\s*60/.test(docDef),
+    'the old 80×60 photo cell is gone');
+  check('docDef-photo-cell-uses-fit', /image:\s*cached,\s*fit:\s*\[TILE_W,\s*TILE_H\]/.test(docDef),
+    'cached photo tile uses fit:[TILE_W, TILE_H] (aspect-preserving), not width+height');
+  check('docDef-defects-before-table', docDef.indexOf('_evidenceSection(evidence, imageMap)') !== -1
+      && docDef.indexOf('_evidenceSection(evidence, imageMap)') < docDef.indexOf('// ── Items table ──'),
+    'the defects-with-photos section prints before the full items table');
 })();
 
 let failed = 0;

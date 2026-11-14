@@ -149,8 +149,8 @@ if (fakeWindow.PdfDocDef && fakeWindow.PdfDocDef.buildDocDefinition) {
   // p3 has no cloud URL → not in map at all
   const doc = fakeWindow.PdfDocDef.buildDocDefinition(inspWithCloudPhoto, { unitNumber: '1' }, map, {});
   const docStr = JSON.stringify(doc);
-  check('placeholder-image-unavailable', docStr.indexOf('image\\nunavailable') !== -1, '"image unavailable" rendered for cloud-fetch failure');
-  check('placeholder-upload-pending', docStr.indexOf('upload\\npending') !== -1, '"upload pending" rendered for no-cloud-url photo');
+  check('placeholder-image-unavailable', docStr.indexOf('ดาวน์โหลดรูปไม่ได้') !== -1, '"image unavailable" rendered for cloud-fetch failure');
+  check('placeholder-upload-pending', docStr.indexOf('รูปยังอัปโหลดไม่เสร็จ') !== -1, '"upload pending" rendered for no-cloud-url photo');
   check('placeholder-real-image-embedded', docStr.indexOf('data:image/jpeg;base64,abc') !== -1, 'real dataUrl embedded when fetch succeeded');
 }
 

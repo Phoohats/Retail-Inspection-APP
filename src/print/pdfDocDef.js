@@ -25,22 +25,21 @@
 
   const DEFAULT_FONT = 'Sarabun';
 
-  // ── Evidence-photo sizing — 2026-06-23 overflow fix ──────────────
-  // The "ภาพหลักฐาน" column is PHOTO_COL_W pt wide. pdfmake adds ~4pt of
-  // cell padding on each side, so the usable inner width is
-  // PHOTO_COL_W − PHOTO_PAD. Two photos sit side-by-side separated by
-  // PHOTO_GAP, so each photo MUST be ≤ (inner − gap)/2 or the RIGHT photo
-  // overflows past the column into the page's right margin (the reported
-  // bug). The old hard-coded 80×60 cells assumed a ~170pt column that no
-  // longer exists (it shrank to 120 when the ตำแหน่ง/plan column was added)
-  // → 2×80 + 4 = 164 > 112 inner → spill. Deriving the cell size from the
-  // column width keeps the two values from drifting apart again.
-  const PHOTO_COL_W = 120;          // ภาพหลักฐาน table column width (pt)
-  const PHOTO_GAP   = 4;            // columnGap between the two photos
-  const PHOTO_PAD   = 8;            // pdfmake default cell padding (4 + 4)
-  const PHOTO_SLACK = 4;            // breathing room so a border never clips
-  const PHOTO_W = Math.floor((PHOTO_COL_W - PHOTO_PAD - PHOTO_GAP - PHOTO_SLACK) / 2); // 52
-  const PHOTO_H = Math.round(PHOTO_W * 3 / 4);                                          // 39 (4:3)
+  // ── Evidence photos — 2026-11-15 layout ─────────────────────────────
+  // Photos used to sit inside a 120 pt table column: 52×39 pt each (portrait
+  // phone shots ~29×39 pt, about 1 cm wide), with gaps around them, and the
+  // column cost ~120 pt on every one of ~89 rows ("ไม่มีภาพ"). Now the items
+  // table keeps a narrow "รูป" reference column (D1, D2 …) and the photos go
+  // to their own section after the table: same-size tiles, TILE_COLS per row,
+  // TILE_GAP apart, each photo fit (aspect kept) and centred in its tile.
+  const PAGE_W    = 595.28;         // A4 width (pt)
+  const PAGE_MX   = 32;             // left/right page margin (pageMargins below)
+  const CONTENT_W = PAGE_W - 2 * PAGE_MX;                                         // ≈531
+  const TILE_COLS = 3;
+  const TILE_GAP  = 8;
+  const TILE_W = Math.floor((CONTENT_W - TILE_GAP * (TILE_COLS - 1)) / TILE_COLS); // 171
+  const TILE_H = Math.round(TILE_W * 3 / 4);                                       // 128 (4:3)
+  const REF_COL_W = 40;             // "รูป" reference column in the items table
 
   // ── 2026-05-19 v4 — Corporate green palette (per user spec) ──
   // pdfmake does NOT support rgba() in fillColor — it falls back to
@@ -158,11 +157,21 @@
 
   function _esc(s) { return (s == null ? '' : String(s)); }
 
+  // 2026-11-15 — Thai labels (the report goes to Thai owners / tenants).
   function _resultLabel(r) {
-    return r === 'pass' ? 'PASS'
-      : r === 'fail' ? 'FAIL'
-      : r === 'na' ? 'N/A'
-      : 'PENDING';
+    return r === 'pass' ? 'ผ่าน'
+      : r === 'fail' ? 'ไม่ผ่าน'
+      : r === 'na' ? 'ไม่มีจุดนี้'
+      : 'รอตรวจ';
+  }
+  function _sevLabel(v) {
+    return v === 'minor' ? 'เล็กน้อย'
+      : v === 'major' ? 'ปานกลาง'
+      : v === 'critical' ? 'ร้ายแรง'
+      : (v ? String(v) : '-');
+  }
+  function _sevColor(v) {
+    return v === 'critical' ? '#B42318' : v === 'major' ? '#B45309' : PAL.naText;
   }
 
   function _resultColor(r) {
@@ -200,16 +209,16 @@
   //   • Anything Date.parse() understands
   //   • Pre-formatted display strings (returned untouched)
   function _formatDateShort(value) {
+    // 2026-11-15 — one date style in the report: "15 พ.ย. 2569" (Buddhist
+    // era), same family as the long date in the header.
+    const TH_MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
     if (!value) return '-';
     const s = String(value);
     const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (m) return m[3] + '/' + m[2] + '/' + m[1].slice(-2);
+    if (m) return Number(m[3]) + ' ' + TH_MON[Number(m[2]) - 1] + ' ' + (Number(m[1]) + 543);
     const d = new Date(s);
     if (!isNaN(d.getTime())) {
-      const dd = String(d.getDate()).padStart(2, '0');
-      const mm = String(d.getMonth() + 1).padStart(2, '0');
-      const yy = String(d.getFullYear() % 100).padStart(2, '0');
-      return dd + '/' + mm + '/' + yy;
+      return d.getDate() + ' ' + TH_MON[d.getMonth()] + ' ' + (d.getFullYear() + 543);
     }
     return s; // unknown shape — surface as-is
   }
@@ -254,77 +263,70 @@
     return _esc(fromCollect || sign.staffName || insp.inspectedBy || '-');
   }
 
-  // Photo cell — 80 wide × 60 tall is large enough to recognise the
-  // subject but still fits 2 per row in a 170pt table cell.
-  // Three states:
-  //   1. cached  → embed image
-  //   2. cloud URL exists but imageMap.get() returned null
-  //      → cloud-fetch failed (CORS / network / token revoked).
-  //        Render an orange "image unavailable / CORS blocked"
-  //        placeholder so users don't confuse it with a still-uploading
-  //        photo.
-  //   3. no cloud URL at all (photo.pendingUpload / uploadFailed / no
-  //      storagePath) → genuine "upload pending" — yellow placeholder.
-  function _photoCell(photo, imageMap) {
+  // One photo tile (TILE_W × TILE_H, light grey) + caption. Three states:
+  //   1. cached  → embed image, fit (aspect kept) and centred in the tile
+  //   2. cloud URL exists but imageMap.get() returned null → cloud-fetch
+  //      failed (CORS / network / token revoked): orange "ดาวน์โหลดรูปไม่ได้"
+  //   3. no cloud URL at all (pendingUpload / uploadFailed) → genuine
+  //      "รูปยังอัปโหลดไม่เสร็จ" — yellow.
+  function _photoTile(photo, imageMap, caption) {
     const cloudUrl = photo && (photo.downloadUrl || photo.url);
     const isCloudUrl = typeof cloudUrl === 'string' && /^https?:\/\//i.test(cloudUrl);
     const cached = isCloudUrl && imageMap && imageMap.get(cloudUrl);
+    let inner, fill = '#F1F4F3';
     if (cached) {
-      // fit:[w,h] (NOT width+height) bounds the photo inside a PHOTO_W×PHOTO_H
-      // box while preserving its true aspect ratio — a portrait crack photo is
-      // never squished. Same anti-distortion rule the logo uses (_logoNode).
-      // The fitted width is always ≤ PHOTO_W, so the 2-up pair still fits the
-      // column (2 × PHOTO_W + PHOTO_GAP ≤ PHOTO_COL_W − PHOTO_PAD).
-      return { image: cached, fit: [PHOTO_W, PHOTO_H], margin: [0, 0, 0, 4] };
-    }
-    // Distinguish (2) cloud-fetch-failed from (3) genuine pending upload
-    const fetchFailed = isCloudUrl && imageMap && imageMap.has(cloudUrl) && imageMap.get(cloudUrl) == null;
-    if (fetchFailed) {
-      return {
-        table: {
-          widths: [PHOTO_W - 4],
-          body: [[{ text: 'image\nunavailable', alignment: 'center', fontSize: 8, color: '#9a3412' }]]
-        },
-        layout: {
-          hLineColor: () => '#fb923c',
-          vLineColor: () => '#fb923c',
-          fillColor: () => '#fff7ed',
-          paddingTop: () => 8, paddingBottom: () => 8
-        },
-        width: PHOTO_W,
-        margin: [0, 0, 0, 4]
+      // fit:[w,h] (NOT width+height): never distorted — a portrait crack
+      // photo fills the tile height, a 4:3 landscape fills the whole tile.
+      inner = { image: cached, fit: [TILE_W, TILE_H], alignment: 'center' };
+    } else {
+      const fetchFailed = isCloudUrl && imageMap && imageMap.has(cloudUrl) && imageMap.get(cloudUrl) == null;
+      fill = fetchFailed ? '#FFF7ED' : '#FFFBEB';
+      inner = {
+        text: fetchFailed ? 'ดาวน์โหลดรูปไม่ได้' : 'รูปยังอัปโหลดไม่เสร็จ',
+        alignment: 'center', fontSize: 9, color: fetchFailed ? '#9A3412' : '#B45309',
+        margin: [4, TILE_H / 2 - 8, 4, 0]
       };
     }
-    // Genuine upload-pending — no cloud URL at all
     return {
-      table: {
-        widths: [PHOTO_W - 4],
-        body: [[{ text: 'upload\npending', alignment: 'center', fontSize: 8, color: '#b45309' }]]
-      },
-      layout: {
-        hLineColor: () => '#facc15',
-        vLineColor: () => '#facc15',
-        fillColor: () => '#fffbeb',
-        paddingTop: () => 8, paddingBottom: () => 8
-      },
-      width: PHOTO_W,
-      margin: [0, 0, 0, 4]
+      width: TILE_W,
+      stack: [
+        {
+          table: { widths: [TILE_W], heights: [TILE_H], body: [[inner]] },
+          layout: {
+            hLineWidth: () => 0, vLineWidth: () => 0,
+            paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 0, paddingBottom: () => 0,
+            fillColor: () => fill
+          }
+        },
+        { text: caption || '', fontSize: 8, color: PAL.naText, alignment: 'center', margin: [0, 2, 0, 0] }
+      ]
     };
   }
 
-  // Wrap photos into rows of two so the pair stays inside the photo
-  // column. PHOTO_W is derived from PHOTO_COL_W, so 2 × PHOTO_W + PHOTO_GAP
-  // ≤ PHOTO_COL_W − PHOTO_PAD — the right photo can never overflow the page.
-  function _photoRow(item, imageMap) {
-    const photos = (item.photos || []);
-    if (!photos.length) return { text: 'ไม่มีภาพ', italics: true, color: '#999', fontSize: 9 };
+  // Photos → rows of TILE_COLS same-size tiles. Each row is unbreakable so a
+  // tile never splits across pages. Short last rows are padded with empty
+  // columns so every tile keeps the same width and left alignment.
+  function _photoTileRows(photos, imageMap, captionPrefix) {
+    const list = Array.isArray(photos) ? photos : [];
     const rows = [];
-    for (let i = 0; i < photos.length; i += 2) {
-      const a = _photoCell(photos[i], imageMap);
-      const b = (i + 1 < photos.length) ? _photoCell(photos[i + 1], imageMap) : { text: '' };
-      rows.push({ columns: [a, b], columnGap: PHOTO_GAP, margin: [0, 0, 0, 2] });
+    for (let i = 0; i < list.length; i += TILE_COLS) {
+      const cols = [];
+      for (let k = 0; k < TILE_COLS; k++) {
+        const ph = list[i + k];
+        cols.push(ph ? _photoTile(ph, imageMap, (captionPrefix || 'รูป ') + (i + k + 1)) : { width: TILE_W, text: '' });
+      }
+      rows.push({ columns: cols, columnGap: TILE_GAP, margin: [0, 0, 0, TILE_GAP], unbreakable: true });
     }
-    return { stack: rows };
+    return rows;
+  }
+
+  // Narrow "รูป" cell in the items table: the evidence reference (D1 …) and
+  // how many photos it has, or "-" when the row has nothing to show.
+  function _refCell(ref, nPhotos) {
+    if (!ref) return { text: '-', alignment: 'center', color: '#bbb', fontSize: 9 };
+    const t = [{ text: ref, bold: true, color: PAL.headerText, fontSize: 9 }];
+    if (nPhotos) t.push({ text: '\n' + nPhotos + ' รูป', fontSize: 8, color: PAL.naText });
+    return { text: t, alignment: 'center' };
   }
 
   // Phase 3d (fix_column) + 2A — dedicated ตำแหน่ง cell: the unit plan with this
@@ -340,35 +342,35 @@
   }
 
   // The item-level row (point 1). planEnabled appends the ตำแหน่ง cell.
-  function _itemRow(no, item, imageMap, planPinMap, planEnabled) {
+  function _itemRow(no, item, imageMap, planPinMap, planEnabled, ref) {
     const r = item.result || item.status || 'pending';
     const row = [
       { text: String(no), alignment: 'center', color: PAL.bodyText },
       { text: _esc(item.name), color: PAL.bodyText },
       // 2026-05-19 v4: result cell gets a pill-style fill matching status
-      { text: _resultLabel(r), color: _resultColor(r), fillColor: _resultFill(r), bold: true, alignment: 'center' },
-      { text: _esc(item.severity || '-'), alignment: 'center', fontSize: 9, color: PAL.naText },
+      { text: _resultLabel(r), color: _resultColor(r), fillColor: _resultFill(r), bold: true, alignment: 'center', fontSize: 9 },
+      { text: r === 'fail' ? _sevLabel(item.severity) : '-', alignment: 'center', fontSize: 9, color: r === 'fail' ? _sevColor(item.severity) : '#bbb' },
       { text: _esc(item.note), fontSize: 9, color: PAL.bodyText }
     ];
     if (planEnabled) row.push(_planCell(item.id, '', planPinMap));
-    row.push(_photoRow(item, imageMap));
+    row.push(_refCell(ref, (item.photos || []).length));
     return row;
   }
 
   // 2A — a sub-defect point (instance) row: indented "จุดที่ N" with its own
   // ผล/ระดับ/หมายเหตุ/ตำแหน่ง(its pin)/ภาพ(its photos). Matches Excel + screen.
-  function _instanceRow(item, inst, idx, imageMap, planPinMap, planEnabled) {
+  function _instanceRow(item, inst, idx, imageMap, planPinMap, planEnabled, ref) {
     const r = inst.result || 'fail';
     const row = [
       { text: '', alignment: 'center' },
       // No special glyph (Sarabun has no ↳); a left indent signals the sub-row.
       { text: 'จุดที่ ' + (idx + 2), margin: [12, 0, 0, 0], italics: true, color: PAL.naText },
       { text: _resultLabel(r), color: _resultColor(r), fillColor: _resultFill(r), bold: true, alignment: 'center', fontSize: 9 },
-      { text: _esc(inst.severity || '-'), alignment: 'center', fontSize: 9, color: PAL.naText },
+      { text: _sevLabel(inst.severity), alignment: 'center', fontSize: 9, color: _sevColor(inst.severity) },
       { text: _esc(inst.note), fontSize: 9, color: PAL.bodyText }
     ];
     if (planEnabled) row.push(_planCell(item.id, inst.id, planPinMap));
-    row.push(_photoRow(inst, imageMap));
+    row.push(_refCell(ref, (inst.photos || []).length));
     return row;
   }
 
@@ -391,8 +393,7 @@
       bold: true,
       color: PAL.sectionText,
       margin: [10, 6, 4, 6],
-      fontSize: 10,
-      characterSpacing: 0.5
+      fontSize: 10
     }].concat(fillers);
   }
 
@@ -513,6 +514,63 @@
     return { stack };
   }
 
+  // 2026-11-15 — "รายการที่ไม่ผ่าน และรูปประกอบ": one block per evidence row
+  // (fail items, and any item with photos), in table order, keyed by the same
+  // D-reference shown in the table. Header + note + first photo row stay
+  // together on a page; later photo rows may move to the next page.
+  function _visibleInstances(item) {
+    return (item.instances || []).filter(x => x && !x.deletedAt);
+  }
+  function _evidenceBlock(ev, imageMap) {
+    const item = ev.item;
+    const r = item.result || item.status || 'pending';
+    const tag = r === 'fail'
+      ? _resultLabel(r) + ' · ' + _sevLabel(item.severity)
+      : _resultLabel(r);
+    const head = {
+      table: {
+        widths: ['auto', '*', 'auto'],
+        body: [[
+          { text: ev.ref, bold: true, color: '#FFFFFF', fillColor: PAL.headerText, alignment: 'center', margin: [4, 2, 4, 2] },
+          { text: [{ text: 'ข้อ ' + ev.no + '  ', color: PAL.naText, fontSize: 9 }, { text: _esc(item.name), bold: true }], margin: [4, 2, 4, 2] },
+          { text: tag, bold: true, fontSize: 9, color: _resultColor(r), fillColor: _resultFill(r), margin: [6, 3, 6, 2] }
+        ]]
+      },
+      layout: 'noBorders',
+      margin: [0, 0, 0, 4]
+    };
+    const meta = [];
+    meta.push({ text: [{ text: 'หมวด ', color: PAL.naText }, _esc(ev.catName)], fontSize: 9, margin: [0, 0, 0, 2] });
+    if (item.note) meta.push({ text: _esc(item.note), fontSize: 10, margin: [0, 0, 0, 4] });
+    const rows = _photoTileRows(item.photos, imageMap, 'รูป ');
+    if (!rows.length) meta.push({ text: 'ไม่มีรูป', italics: true, color: '#999', fontSize: 9, margin: [0, 0, 0, 4] });
+    const out = [{ stack: [head].concat(meta, rows.slice(0, 1)), unbreakable: true }].concat(rows.slice(1));
+    _visibleInstances(item).forEach((inst, idx) => {
+      const ir = inst.result || 'fail';
+      const sub = {
+        text: [
+          { text: 'จุดที่ ' + (idx + 2) + '  ', bold: true, color: PAL.sectionText },
+          { text: _resultLabel(ir) + (inst.severity ? ' · ' + _sevLabel(inst.severity) : ''), color: _resultColor(ir), bold: true, fontSize: 9 },
+          inst.note ? { text: '  ' + _esc(inst.note), fontSize: 10 } : ''
+        ],
+        margin: [0, 2, 0, 4]
+      };
+      const irows = _photoTileRows(inst.photos, imageMap, 'รูป ');
+      out.push({ stack: [sub].concat(irows.slice(0, 1)), unbreakable: true });
+      irows.slice(1).forEach(x => out.push(x));
+    });
+    return { stack: out, margin: [0, 0, 0, 14] };
+  }
+  function _evidenceSection(evList, imageMap) {
+    if (!evList.length) return null;
+    return {
+      stack: [
+        { text: 'รายการที่ไม่ผ่าน และรูปประกอบ', fontSize: 13, bold: true, color: PAL.headerText, margin: [0, 4, 0, 2] },
+        { text: 'รหัส D ตรงกับคอลัมน์ "รูป" ในตารางตรวจทั้งหมดด้านหลัง', fontSize: 9, color: PAL.naText, margin: [0, 0, 0, 10] }
+      ].concat(evList.map(ev => _evidenceBlock(ev, imageMap)))
+    };
+  }
+
   function buildDocDefinition(inspection, unit, imageMap, opts = {}) {
     const insp = inspection || {};
     const u = unit || {};
@@ -548,17 +606,25 @@
       _hCell('#', true), _hCell('รายการ'), _hCell('ผล', true), _hCell('ระดับ', true), _hCell('หมายเหตุ')
     ];
     if (planEnabled) headerRow.push(_hCell('ตำแหน่ง', true));
-    headerRow.push(_hCell('ภาพหลักฐาน', true));
+    headerRow.push(_hCell('รูป', true));
     const tableBody = [headerRow];
     const colCount = planEnabled ? 7 : 6;
     let no = 1;
+    // 2026-11-15 — evidence rows (fail, or any photo) get a D-reference; their
+    // photos print in the section after the table.
+    const evidence = [];
     Object.keys(byCat).forEach(catName => {
       tableBody.push(_categoryHeaderRow(catName, brand, colCount));
       byCat[catName].forEach(item => {
-        tableBody.push(_itemRow(no++, item, imageMap, planPinMap, planEnabled));
+        const r = item.result || item.status || 'pending';
+        const insts = _visibleInstances(item);
+        const hasPhotos = (item.photos || []).length > 0 || insts.some(x => (x.photos || []).length > 0);
+        const ref = (r === 'fail' || hasPhotos) ? 'D' + (evidence.length + 1) : '';
+        if (ref) evidence.push({ ref: ref, no: no, item: item, catName: catName });
+        tableBody.push(_itemRow(no++, item, imageMap, planPinMap, planEnabled, ref));
         // 2A — one sub-row per visible sub-defect point (instance).
-        (item.instances || []).filter(x => x && !x.deletedAt).forEach((inst, idx) => {
-          tableBody.push(_instanceRow(item, inst, idx, imageMap, planPinMap, planEnabled));
+        insts.forEach((inst, idx) => {
+          tableBody.push(_instanceRow(item, inst, idx, imageMap, planPinMap, planEnabled, ref));
         });
       });
     });
@@ -590,7 +656,7 @@
       pageSize: 'A4',
       // Logo identity stays in the header band on every page. Same
       // margins kept so headers/footers line up consistently.
-      pageMargins: [32, 72, 32, 56],
+      pageMargins: [PAGE_MX, 72, PAGE_MX, 56],
       ...(watermarkNode ? { watermark: watermarkNode } : {}),
       defaultStyle: { font: fontFamily, fontSize: 11, color: '#111', lineHeight: 1.18 },
 
@@ -735,7 +801,10 @@
                 (function () {
                   // superseded round shows FAIL in the ผลรวม cell too — same
                   // single-source predicate as the banner override above.
-                  const effective = _isSupersededRound(insp, u) ? 'fail' : (insp.overallResult || 'pending');
+                  // 2026-11-15 — derive from the items when overallResult is
+                  // missing, so the header never says "รอตรวจ" next to "รอตรวจ 0".
+                  const derived = fail > 0 ? 'fail' : (pending > 0 ? 'pending' : 'pass');
+                  const effective = _isSupersededRound(insp, u) ? 'fail' : (insp.overallResult || derived);
                   return {
                     text: _resultLabel(effective),
                     color: _resultColor(effective),
@@ -761,13 +830,17 @@
         {
           columns: [
             { text: 'รวม ' + items.length + ' รายการ', fontSize: 10, color: brand.secondary, bold: true },
-            { text: 'Pass ' + pass, fontSize: 10, color: '#15803d', bold: true, alignment: 'center' },
-            { text: 'Fail ' + fail, fontSize: 10, color: '#dc2626', bold: true, alignment: 'center' },
-            { text: 'N/A ' + na,    fontSize: 10, color: '#64748b', bold: true, alignment: 'center' },
-            { text: 'Pending ' + pending, fontSize: 10, color: '#d97706', bold: true, alignment: 'right' }
+            { text: 'ผ่าน ' + pass, fontSize: 10, color: '#15803d', bold: true, alignment: 'center' },
+            { text: 'ไม่ผ่าน ' + fail, fontSize: 10, color: '#dc2626', bold: true, alignment: 'center' },
+            { text: 'ไม่มีจุดนี้ ' + na,    fontSize: 10, color: '#64748b', bold: true, alignment: 'center' },
+            { text: 'รอตรวจ ' + pending, fontSize: 10, color: '#d97706', bold: true, alignment: 'right' }
           ],
           margin: [0, 0, 0, 12]
         },
+        // ── Defects first (2026-11-15) ── owners / tenants / contractors want
+        // the failed items with large photos before the full checklist.
+        _evidenceSection(evidence, imageMap),
+        evidence.length ? { text: 'รายการตรวจทั้งหมด', fontSize: 13, bold: true, color: PAL.headerText, margin: [0, 8, 0, 8], pageBreak: 'before' } : null,
         // ── Items table ──
         // headerRows: 1 + keepWithHeaderRows + dontBreakRows make
         // pdfmake repeat the header row on every page and keep
@@ -775,7 +848,7 @@
         {
           table: {
             headerRows: 1,
-            widths: planEnabled ? [18, '*', 30, 34, 85, 100, PHOTO_COL_W] : [18, '*', 30, 34, 110, PHOTO_COL_W],
+            widths: planEnabled ? [18, '*', 40, 46, 100, 100, REF_COL_W] : [18, '*', 40, 46, 150, REF_COL_W],
             body: tableBody,
             dontBreakRows: true,
             keepWithHeaderRows: 1
