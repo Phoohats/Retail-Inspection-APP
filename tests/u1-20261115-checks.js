@@ -29,7 +29,7 @@ const FNS = ['setResult', 'clearResult', 'setSeverity', '_itemNeedsDetail', 'tog
   'renderItem', 'renderItemDetail', 'renderPhotoGrid', 'updateStickyPrimary', 'onStickyPrimary',
   '_pendingItems', 'goToNextPending', '_nextCategory', 'openLightbox', 'deleteLightboxPhoto',
   'closeLightbox', '_updateMetaSummary', '_filterLabelTh', '_clearForcePass', '_keepItemInView', '_failItemsWithoutPhoto',
-  '_safeId', '_guardItemIds'];
+  '_safeId', '_guardItemIds', '_isItemLeft', '_goToItem'];
 
 // Tiny DOM stand-in: elements by id, with the few members the code touches.
 function makeEl(id) {
@@ -337,7 +337,7 @@ ok('picking a severity refreshes the "เหลือ N" count', /function setSe
   ok('marker CSS + scroll offset under the sticky tabs exist',
     /\.item\.is-current \.item-name::before\{content:"▶ ข้อนี้"/.test(inspect) && /\.item\{scroll-margin-top:60px\}/.test(inspect));
   ok('a done failed item (severity + photo) offers "✓ ไปข้อถัดไป" in place',
-    /class="btn-next-inline" onclick="goToNextPending\(\)"/.test(vm.runInContext("renderPhotoGrid(findItem('f'))", ctx)));
+    /class="btn-next-inline" onclick="goToNextPending\(&quot;f&quot;\)"/.test(vm.runInContext("renderPhotoGrid(findItem('f'))", ctx)));
   items[1].severity = null;
   ok('...but not before a severity is chosen', !/btn-next-inline/.test(vm.runInContext("renderPhotoGrid(findItem('f'))", ctx)));
   items[1].severity = 'minor'; items[1].photos = [];
@@ -348,7 +348,63 @@ ok('picking a severity refreshes the "เหลือ N" count', /function setSe
     /const done = total - _pendingItems\(\)\.length;/.test(inspect));
   ok('picked ผ่าน is dark enough (#15803d) and shows ✓, not colour alone',
     /\.item-actions \.status-btn\.active-pass\{background:#15803d !important\}/.test(inspect)
-      && /\.status-btn\[aria-pressed="true"\]::before\{content:"✓ "\}/.test(inspect));
+      && /\.status-btn\.sb-pass\[aria-pressed="true"\]::before\{content:"✓ "\}/.test(inspect));
+}
+
+// 10. U1.1 review (scrutinize) fixes.
+{
+  const items = [
+    { id: 'p1', category: 'c1', result: 'pending' },
+    { id: 'f1', category: 'c1', result: 'fail', severity: 'major', photos: [{ url: 'u', photoId: 'x' }] },
+    { id: 'p2', category: 'c1', result: 'pending' },
+    { id: 'p3', category: 'c2', result: 'pending' }
+  ];
+  const ctx = makeCtx(items);
+  vm.runInContext("goToNextPending('f1')", ctx);
+  ok('in-item "ไปข้อถัดไป" goes to the next unfinished item BELOW (p2), not back up to a skipped one (p1)',
+    ctx._currentItemId === 'p2', String(ctx._currentItemId));
+  items[2].result = 'pass';
+  vm.runInContext("goToNextPending('f1')", ctx);
+  ok('...then on into the next category (p3)', ctx._currentItemId === 'p3' && ctx.log.includes('switch:c2'), ctx.log.join(','));
+  ok('in-item button passes its own item id', /onclick="goToNextPending\(\$\{jsArg\(item\.id\)\}\)">✓ ไปข้อถัดไป/.test(inspect));
+  ok('fail without severity is "left" for every counter (one rule)',
+    vm.runInContext("_isItemLeft({ result: 'fail' }) && !_isItemLeft({ result: 'fail', severity: 'minor' }) && _isItemLeft({ result: 'pending' }) && !_isItemLeft({ result: 'na' })", ctx));
+  ok('category tabs count with the same rule', /const done = items\.filter\(i => !_isItemLeft\(i\)\)\.length;/.test(inspect)
+    && /const customDone = customItems\.filter\(i => !_isItemLeft\(i\)\)\.length;/.test(inspect));
+  ok('picking a severity rebuilds the tabs', /function setSeverity\([\s\S]*?buildCategoryTabs\(\)[\s\S]*?autoSaveDraft\(\);\s*\}/.test(inspect));
+  ok('tab red/green/amber cues are not overridden by the grey text rule',
+    /\.tab:not\(\.active\):not\(\.tab-fail\):not\(\.tab-done\):not\(\.tab-partial\)\{color:#475569 !important\}/.test(inspect));
+  ok('the marker keeps a failed item red (no pale background on .fail)', /\.item\.is-current:not\(\.fail\)\{background:#fffbeb !important\}/.test(inspect));
+  ok('overall badge: Thai label for every result, "not finished" while a fail lacks severity',
+    /conditional_pass: 'ผ่านมีเงื่อนไข' \}\)\[shownResult\]/.test(inspect) && /const shownResult = \(result !== 'fail' && _failItemsMissingSeverity\(\)\.length\) \? 'pending' : result;/.test(inspect));
+}
+
+// 11. No stuck hover on phones: every :hover in the app CSS sits inside @media (hover:hover).
+{
+  const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '');
+  const files = ['assets/css/anvinest-theme.css', 'assets/css/base.css', 'assets/css/components.css', 'assets/css/pichang-theme.css'];
+  const pages = ['inspect.html', 'index.html', 'dashboard.html', 'defects.html', 'manager.html'];
+  const bad = [];
+  const scan = (name, css) => {
+    // walk rules; a rule whose selector has :hover must be inside an @media (hover:hover) block
+    let depth = 0, stack = [], start = 0;
+    for (let i = 0; i < css.length; i++) {
+      const ch = css[i];
+      if (ch === '{') { stack.push(css.slice(start, i).trim()); start = i + 1; depth++; }
+      else if (ch === '}') { stack.pop(); depth--; start = i + 1; }
+      else if (ch === ';' && depth === 0) start = i + 1;
+      if (ch === '{') {
+        const sel = stack[stack.length - 1];
+        if (/:hover/.test(sel) && !/^@media/.test(sel) && !stack.slice(0, -1).some(p => /^@media \(hover:hover\)/.test(p))) bad.push(name + ': ' + sel.slice(0, 60));
+      }
+    }
+  };
+  files.forEach(f => scan(f, strip(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'))));
+  pages.forEach(f => {
+    const src = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+    (src.match(/<style[^>]*>[\s\S]*?<\/style>/g) || []).forEach(b => scan(f, strip(b.replace(/<\/?style[^>]*>/g, ''))));
+  });
+  ok('every :hover rule in the app is inside @media (hover:hover) (touch screens never keep it)', bad.length === 0, bad.join(' | '));
 }
 
 console.log(`\n=== u1-20261115: ${pass} passed, ${fails.length} failed ===`);

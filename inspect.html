@@ -325,7 +325,8 @@ html, body { overflow-x: hidden; overflow-x: clip; }
    The item "ข้อถัดไป" lands on now stays marked until it is answered, and it
    lands just under the sticky category tabs instead of mid-screen. */
 .item{scroll-margin-top:60px}
-.item.is-current{box-shadow:inset 5px 0 0 #b45309;background:#fffbeb !important}
+.item.is-current{box-shadow:inset 5px 0 0 #b45309}
+.item.is-current:not(.fail){background:#fffbeb !important}
 .item.is-current .item-name::before{content:"▶ ข้อนี้";display:inline-block;margin-right:6px;padding:0 8px;border-radius:999px;background:#b45309;color:#fff;font-size:13px;font-weight:600;line-height:22px;vertical-align:1px}
 /* After the first photo the camera steps back and "ไปข้อถัดไป" leads. */
 .item-detail:has(> .photo-grid .photo-wrap) .photo-hint{display:none}
@@ -334,10 +335,10 @@ html, body { overflow-x: hidden; overflow-x: clip; }
 /* Contrast (panel a11y review): picked ผ่าน was white on #16a34a = 3.3:1;
    picked state also gets a ✓ so it is not told by colour alone. */
 .item-actions .status-btn.active-pass{background:#15803d !important}
-.item-actions .status-btn[aria-pressed="true"]::before{content:"✓ "}
+.item-actions .status-btn.sb-pass[aria-pressed="true"]::before{content:"✓ "}
 .photo-caption{font-size:13px !important;color:#5b6b67 !important}
 .tab{font-size:14px !important;letter-spacing:0 !important}
-.tab:not(.active){color:#475569 !important}
+.tab:not(.active):not(.tab-fail):not(.tab-done):not(.tab-partial){color:#475569 !important}
 .sev-chips.sev-missing{outline:3px solid #b45309}
 .sev-chip{border:1px solid #94a3b8 !important}
 
@@ -2063,7 +2064,9 @@ function setSeverity(itemId, severity) {
       });
     }
   } catch (_) {}
-  // U1.1 — the in-item "ไปข้อถัดไป" button depends on the severity too.
+  // U1.1 — the tab count ("10/10") and the in-item "ไปข้อถัดไป" button
+  // depend on the severity too.
+  try { buildCategoryTabs(); } catch (_) {}
   try { const g = document.getElementById('photos-' + itemId); if (g) g.innerHTML = renderPhotoGrid(item); } catch (_) {}
   // 2026-11-15 test: a failed item counts as "left" until it has a severity,
   // so picking one must refresh the progress line and the bottom
@@ -2135,18 +2138,36 @@ function toggleItemDetail(itemId) {
 
 // U1 2026-11-15 — "เหลือ N ข้อ" button: jump to the next unchecked item,
 // starting with the category on screen, then the rest in template order.
+// Persona panel: a failed item without a severity was counted as done
+// ("เหลือ 88") although sign-off will refuse it. It is still work left.
+// U1.1 — the ONE rule for "left" used by the progress line, the bottom button
+// and the category tabs.
+function _isItemLeft(i) {
+  const r = i.result || i.status || 'pending';
+  return r === 'pending' || (r === 'fail' && !['minor', 'major', 'critical'].includes(i.severity));
+}
 function _pendingItems() {
   const items = (inspection && Array.isArray(inspection.items)) ? inspection.items : [];
-  // Persona panel: a failed item without a severity was counted as done
-  // ("เหลือ 88") although sign-off will refuse it. It is still work left.
-  return items.filter(i => {
-    const r = i.result || i.status || 'pending';
-    return r === 'pending' || (r === 'fail' && !['minor', 'major', 'critical'].includes(i.severity));
-  });
+  return items.filter(_isItemLeft);
 }
-function goToNextPending() {
+function goToNextPending(fromId) {
   const pend = _pendingItems();
   if (!pend.length) return;
+  // U1.1 — the in-item "✓ ไปข้อถัดไป" passes its own item: go to the next
+  // unfinished item BELOW it (in template order), wrapping at the end, so it
+  // never jumps back up to an item skipped earlier.
+  if (fromId) {
+    const order0 = CHECKLIST_TEMPLATE.map(c => c.id);
+    const all = (inspection.items || []).slice().sort((a, b) => {
+      const ca = order0.indexOf(a.category), cb = order0.indexOf(b.category);
+      return (ca < 0 ? 1e9 : ca) - (cb < 0 ? 1e9 : cb);
+    });
+    const at = all.findIndex(i => i.id === fromId);
+    if (at !== -1) {
+      const after = all.slice(at + 1).concat(all.slice(0, at)).find(i => i.id !== fromId && _isItemLeft(i));
+      if (after) return _goToItem(after);
+    }
+  }
   const order = CHECKLIST_TEMPLATE.map(c => c.id);
   const start = Math.max(0, order.indexOf(activeCatId));
   const rotated = order.slice(start).concat(order.slice(0, start));
@@ -2156,6 +2177,11 @@ function goToNextPending() {
     if (target) break;
   }
   if (!target) target = pend[0];
+  return _goToItem(target);
+}
+// Show one item: open its category, mark it "▶ ข้อนี้", bring it to the top.
+function _goToItem(target) {
+  const order = CHECKLIST_TEMPLATE.map(c => c.id);
   // A search or a result filter could hide the target: reset both.
   if (_checklistFilter !== 'all') setChecklistFilter('all');
   if (_checklistQuery) clearChecklistSearch();
@@ -2523,7 +2549,11 @@ function updateProgress() {
   document.getElementById('progFill').className = `progress-fill ${result === 'fail' ? 'red' : pct === 100 ? 'green' : 'blue'}`;
   const badge = document.getElementById('overallBadge');
   badge.className = `badge ${result === 'pass' ? 'badge-pass' : result === 'fail' ? 'badge-fail' : 'badge-pending'}`;
-  badge.textContent = ({ pass: 'ผ่าน', fail: 'ไม่ผ่าน', pending: 'ยังตรวจไม่ครบ' })[result] || result;
+  // U1.1 — Thai label for every result (it printed "conditional_pass"), and
+  // while a failed item still has no severity the room is not finished.
+  const shownResult = (result !== 'fail' && _failItemsMissingSeverity().length) ? 'pending' : result;
+  badge.className = `badge ${shownResult === 'pass' ? 'badge-pass' : shownResult === 'fail' ? 'badge-fail' : 'badge-pending'}`;
+  badge.textContent = ({ pass: 'ผ่าน', fail: 'ไม่ผ่าน', pending: 'ยังตรวจไม่ครบ', conditional_pass: 'ผ่านมีเงื่อนไข' })[shownResult] || 'ยังตรวจไม่ครบ';
   const isDraft     = inspection.workflowStatus === 'draft' && !inspection.isFinal;
   const isSubmitted = inspection.workflowStatus === 'submitted' && !inspection.isFinal;
   const isFinal     = _isInspectionFinal(inspection);
@@ -3184,7 +3214,7 @@ function fallbackPhotoFromFile(file, itemId, photoType = 'inspection') {
 function buildCategoryTabs() {
   const standardTabs = CHECKLIST_TEMPLATE.map(cat => {
     const items = inspection.items.filter(i => i.category === cat.id);
-    const done = items.filter(i => i.result !== 'pending').length;
+    const done = items.filter(i => !_isItemLeft(i)).length;
     const active = cat.id === activeCatId ? 'active' : '';
     // 2026-06-17 — fail takes priority: a category whose items are all 'fail'
     // (or any fail) previously counted as done===items.length → 'tab-done'
@@ -3197,7 +3227,7 @@ function buildCategoryTabs() {
   });
   const customItems = inspection.items.filter(i => i.isCustom);
   const customActive = activeCatId === '__custom__' ? 'active' : '';
-  const customDone = customItems.filter(i => i.result !== 'pending').length;
+  const customDone = customItems.filter(i => !_isItemLeft(i)).length;
   const customHasFail = customItems.some(i => (i.result || i.status) === 'fail');
   const customCompletion = customItems.length === 0 ? '' : customHasFail ? 'tab-fail' : customDone === customItems.length ? 'tab-done' : customDone > 0 ? 'tab-partial' : '';
   const customTab = `<button class="tab ${customActive} ${customCompletion}" onclick="switchCat('__custom__')">${categoryIconTile('__custom__')} Custom ${customDone}/${customItems.length}</button>`;
@@ -3712,7 +3742,7 @@ function renderPhotoGrid(item) {
   const sevOk = ['minor', 'major', 'critical'].includes(item.severity);
   const othersLeft = (typeof _pendingItems === 'function') ? _pendingItems().filter(i => i.id !== item.id).length : 0;
   const nextBtn = (!locked && isFail && sevOk && photos.length && othersLeft)
-    ? `<button type="button" class="btn-next-inline" onclick="goToNextPending()">✓ ไปข้อถัดไป</button>` : '';
+    ? `<button type="button" class="btn-next-inline" onclick="goToNextPending(${jsArg(item.id)})">✓ ไปข้อถัดไป</button>` : '';
   return thumbs + addBtn + nextBtn;
 }
 

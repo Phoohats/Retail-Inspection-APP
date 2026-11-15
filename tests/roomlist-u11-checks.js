@@ -23,14 +23,15 @@ function extractFn(src, name) {
 
 function makeCtx(rooms) {
   const els = {};
-  const el = id => els[id] || (els[id] = { id, value: '', innerHTML: '', textContent: '', classList: { _s: new Set(), add(c) { this._s.add(c); }, remove(c) { this._s.delete(c); }, contains(c) { return this._s.has(c); }, toggle(c, on) { (on === undefined ? !this._s.has(c) : on) ? this._s.add(c) : this._s.delete(c); } }, setAttribute(k, v) { this[k] = v; } });
-  const ctx = { console, Set, Object, String, Array, Math, els, document: { getElementById: el, querySelector: () => null }, allRooms: rooms,
+  const el = id => els[id] || (els[id] = { id, value: '', innerHTML: '', textContent: '', classList: { _s: new Set(), add(c) { this._s.add(c); }, remove(c) { this._s.delete(c); }, contains(c) { return this._s.has(c); }, toggle(c, on) { (on === undefined ? !this._s.has(c) : on) ? this._s.add(c) : this._s.delete(c); } }, setAttribute(k, v) { this[k] = v; }, focus() { ctx.focused = id; }, remove() { ctx.log.push('banner-removed'); } });
+  const ctx = { console, Set, Object, String, Array, Math, els, document: { getElementById: el, querySelector: () => null, activeElement: null }, allRooms: rooms,
+    location: { search: '', pathname: '/index.html' }, history: { replaceState() { ctx.log.push('url-cleared'); } },
     renderKPI() {}, _bootReady() {}, _roomYear: () => '2026', editRoom: id => ctx.log.push('edit:' + id), confirmDeleteRoom: (id, u) => ctx.log.push('del:' + id + ':' + u), log: [] };
   const w = {}; vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src/ui/safe-html.js'), 'utf8'), vm.createContext({ window: w }));
   ctx.jsArg = w.jsArg; ctx.escHtml = w.escHtml;
   vm.createContext(ctx);
-  const fns = ['applyFilters', '_chipMatch', 'renderStatusChips', 'setStatusChip', 'renderRoomsSub', 'toggleMoreFilters', 'openRoomMenu', 'closeRoomMenu', 'renderRooms', 'roomCard', 'clearFilters'];
-  vm.runInContext('var _chipStatus = "";\n' + fns.map(n => extractFn(INDEX, n)).join('\n'), ctx);
+  const fns = ['applyFilters', '_chipMatch', 'renderStatusChips', 'setStatusChip', 'renderRoomsSub', 'toggleMoreFilters', 'openRoomMenu', 'closeRoomMenu', 'renderRooms', 'roomCard', 'clearFilters', '_dropUrlFilter'];
+  vm.runInContext('var _chipStatus = ""; var _roomMenuOpener = null;\n' + fns.map(n => extractFn(INDEX, n)).join('\n'), ctx);
   return ctx;
 }
 const mk = (id, u, p, st) => ({ id, unitNumber: u, project: p, status: st, building: 'A', type: 'Condo', floor: '10' });
@@ -77,6 +78,31 @@ const rooms = [mk('r1', 'A-101', 'Sukhumvit 33', 'pass'), mk('r2', 'A-102', 'Suk
   vm.runInContext(`openRoomMenu('r9', 'A')`, ctx); ctx.els.roomMenuEdit.onclick();
   ok('menu edit opens the existing edit form', ctx.log.includes('edit:r9'));
 }
+
+// U1.1 review fixes
+{
+  const ctx = makeCtx(rooms);
+  // Dashboard link ?filter=fail: init sets the dropdown AND the chip
+  ctx.document.getElementById('filterStatus').value = 'fail';
+  vm.runInContext("_chipStatus = 'fail'; applyFilters()", ctx);
+  ok('Dashboard ?filter=fail: the lit chip is "ไม่ผ่าน" and the list shows only failed rooms',
+    /aria-pressed="true"[^>]*>ไม่ผ่าน/.test(ctx.els.statusChips.innerHTML) && /A-103/.test(ctx.els.roomContainer.innerHTML) && !/A-102/.test(ctx.els.roomContainer.innerHTML));
+  ctx.els.filterStatus.value = 'conditional_pass';
+  vm.runInContext("_chipStatus = ''; applyFilters()", ctx);
+  ok('a dropdown-only status (ผ่านมีเงื่อนไข) lights no chip, so "ทั้งหมด" never claims all rooms',
+    !/aria-pressed="true"/.test(ctx.els.statusChips.innerHTML) && /C-305/.test(ctx.els.roomContainer.innerHTML) && !/A-101/.test(ctx.els.roomContainer.innerHTML));
+  ctx.location.search = '?filter=conditional_pass';
+  vm.runInContext('clearFilters()', ctx);
+  ok('clear also drops the Dashboard banner and the ?filter= in the address', ctx.log.includes('url-cleared') && ctx.els.filterStatus.value === '');
+  const card = vm.runInContext("roomCard({ id: 'r4', unitNumber: 'C-305', status: 'conditional_pass' })", ctx);
+  ok('a "ผ่านมีเงื่อนไข" room says so on its card (it said "รอตรวจ")', /ผ่านมีเงื่อนไข/.test(card) && !/รอตรวจ/.test(card));
+  vm.runInContext('applyFilters()', ctx);
+  ok('project line counts ผ่านมีเงื่อนไข as passed (Rama 9: 1 ผ่าน / 0 ไม่ผ่าน / 1 รอ)',
+    /1 ผ่าน \/ 0 ไม่ผ่าน \/ 1 รอ/.test(ctx.els.roomContainer.innerHTML), ctx.els.roomContainer.innerHTML.match(/\d+ ผ่าน[^<]*/g));
+  vm.runInContext("openRoomMenu('r1', 'A-101')", ctx);
+  ok('⋯ menu moves focus into the menu', ctx.focused === 'roomMenuEdit');
+}
+ok('⋯ menu closes on Escape', /e\.key === 'Escape'[\s\S]{0,120}closeRoomMenu\(\)/.test(INDEX));
 
 // CSS / markup the panel asked for (phone)
 ok('search sits above the status chips and the room list', INDEX.indexOf('id="searchInput"') < INDEX.indexOf('id="statusChips"') && INDEX.indexOf('id="statusChips"') < INDEX.indexOf('id="roomContainer"'));

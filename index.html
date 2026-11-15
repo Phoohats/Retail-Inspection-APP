@@ -404,19 +404,24 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (_urlFilter) {
     const sel = document.getElementById('filterStatus');
     if (sel) sel.value = _urlFilter;
-    // Show active filter banner
-    const bar = document.querySelector('.filter-bar');
+    // U1.1 — phones filter with the chips (the status dropdown is hidden):
+    // pick the matching chip so the highlighted chip and the list agree.
+    if (['pending', 'fail', 'pass'].indexOf(_urlFilter) !== -1) _chipStatus = _urlFilter;
+    // Show active filter banner — above the chips, outside the filter bar
+    // (which is folded away on phones).
+    const bar = document.getElementById('statusChips');
     if (bar) {
       const filterLabels = {
         pass: 'ผ่านแล้ว', fail: 'ไม่ผ่าน',
         pending: 'รอตรวจ', conditional_pass: 'ผ่านมีเงื่อนไข'
       };
       const banner = document.createElement('div');
-      banner.style.cssText = 'width:100%;font-size:12px;color:#1d4ed8;background:#dbeafe;border-radius:6px;padding:6px 10px;display:flex;justify-content:space-between;align-items:center';
+      banner.id = 'urlFilterBanner';
+      banner.style.cssText = 'width:100%;margin-bottom:8px;font-size:14px;color:#1d4ed8;background:#dbeafe;border-radius:6px;padding:6px 10px;display:flex;justify-content:space-between;align-items:center';
       // Use only known label from whitelist — never interpolate raw URL param to prevent XSS
       const _safeLabel = filterLabels[_urlFilter] || 'ไม่ระบุ';
       banner.innerHTML = `<span>🔍 กรอง: <strong>${_safeLabel}</strong> — จาก Dashboard</span><button onclick="clearFilter()" style="font-size:11px;background:none;border:none;cursor:pointer;color:#1d4ed8">✕ ล้างตัวกรอง</button>`;
-      bar.prepend(banner);
+      bar.parentNode.insertBefore(banner, bar);
     }
   }
   // 2026-05-27 — Flicker fix. Wait for Firebase Auth to finish
@@ -624,13 +629,15 @@ function renderStatusChips(base) {
   // Zero chips are hidden (owner rule), except "ทั้งหมด" and the one picked.
   box.innerHTML = defs.map(([v, label]) => {
     const n = v ? base.filter(r => _chipMatch(r, v)).length : base.length;
-    const on = _chipStatus === v;
+    const selV = (document.getElementById('filterStatus') || {}).value || '';
+    const on = _chipStatus === v && !(v === '' && selV);
     if (v && !n && !on) return '';
     return `<button type="button" class="chip chip-${v || 'all'}${on ? ' on' : ''}" aria-pressed="${on}" onclick="setStatusChip(${jsArg(v)})">${label} <b>${n}</b></button>`;
   }).join('');
 }
 function setStatusChip(v) {
   _chipStatus = v || '';
+  _dropUrlFilter();
   const sel = document.getElementById('filterStatus');
   if (sel) sel.value = '';
   applyFilters();
@@ -651,15 +658,23 @@ function toggleMoreFilters() {
 
 // ⋯ menu on a room card. Values arrive as JS strings (jsArg) and are only
 // ever used as text or passed to the existing functions — never as HTML.
+let _roomMenuOpener = null;
 function openRoomMenu(id, unit) {
+  _roomMenuOpener = document.activeElement;
   document.getElementById('roomMenuTitle').textContent = 'ห้อง ' + unit;
   document.getElementById('roomMenuEdit').onclick = function () { closeRoomMenu(); editRoom(id); };
   document.getElementById('roomMenuDelete').onclick = function () { closeRoomMenu(); confirmDeleteRoom(id, unit); };
   document.getElementById('roomMenu').classList.add('active');
+  try { document.getElementById('roomMenuEdit').focus(); } catch (_) {}
 }
 function closeRoomMenu() {
   document.getElementById('roomMenu').classList.remove('active');
+  try { if (_roomMenuOpener && _roomMenuOpener.focus) _roomMenuOpener.focus(); } catch (_) {}
+  _roomMenuOpener = null;
 }
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') { const m = document.getElementById('roomMenu'); if (m && m.classList.contains('active')) closeRoomMenu(); }
+});
 
 // 2026-05-19: KPI trend — compare today's counts vs a snapshot stored
 // from yesterday's first render. Stored in localStorage so it survives
@@ -737,12 +752,15 @@ function renderKPI(rooms) {
 function clearFilter() {
   const sel = document.getElementById('filterStatus');
   if (sel) sel.value = '';
-  // Remove banner
-  const banner = document.querySelector('.filter-bar [style*="dbeafe"]');
-  if (banner) banner.remove();
-  // Remove URL param without reload
-  history.replaceState({}, '', location.pathname);
+  _chipStatus = '';
+  _dropUrlFilter();
   applyFilters();
+}
+// U1.1 — the Dashboard ?filter= banner + URL param go with any "clear".
+function _dropUrlFilter() {
+  const banner = document.getElementById('urlFilterBanner');
+  if (banner) banner.remove();
+  if (location.search) history.replaceState({}, '', location.pathname);
 }
 
 function renderRooms(rooms, opts) {
@@ -777,7 +795,8 @@ function renderRooms(rooms, opts) {
   });
 
   container.innerHTML = Object.entries(byProject).map(([proj, pRooms]) => {
-    const pass    = pRooms.filter(r => r.status === 'pass').length;
+    // U1.1 — "ผ่านมีเงื่อนไข" counts as passed (same as the chips and KPI).
+    const pass    = pRooms.filter(r => r.status === 'pass' || r.status === 'conditional_pass').length;
     const fail    = pRooms.filter(r => r.status === 'fail').length;
     const pct     = Math.round((pass / pRooms.length) * 100);
     return `
@@ -805,6 +824,7 @@ function roomCard(r) {
   const statusMap = {
     pass:    { label: 'ผ่าน ✓',     cls: 'badge-pass' },
     fail:    { label: 'ไม่ผ่าน ✗',  cls: 'badge-fail' },
+    conditional_pass: { label: 'ผ่านมีเงื่อนไข', cls: 'badge-pass' },
     pending: { label: 'รอตรวจ',     cls: 'badge-pending' }
   };
   const s = statusMap[r.status] || statusMap.pending;
@@ -909,6 +929,7 @@ function clearFilters() {
   document.getElementById('filterStatus').value  = '';
   document.getElementById('filterYear').value    = '';
   _chipStatus = '';
+  _dropUrlFilter();
   applyFilters();
 }
 
