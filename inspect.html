@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20261115-u13">
-<link rel="stylesheet" href="assets/css/components.css?v=20261115-u13">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20261115-u13">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20261115-u13">
+<link rel="stylesheet" href="assets/css/base.css?v=20261115-u14">
+<link rel="stylesheet" href="assets/css/components.css?v=20261115-u14">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20261115-u14">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20261115-u14">
 <!-- qrcode + Firebase SDKs moved to the body script block (2026-06-12, perf):
      same synchronous order, but the parser paints the UI before blocking. -->
 <style>
@@ -353,7 +353,16 @@ body { overflow-x: hidden; } /* U1.2: html visible → body's value goes to the 
   .sticky-progress-text{display:none !important}
   .sticky-bar .progress-bar{height:4px !important;margin:0 !important}
   #stickyPrimaryBtn{width:100% !important;min-height:56px !important;font-size:18px !important;font-weight:600 !important;border-radius:14px !important}
+  /* U1.3 — first checklist item higher: search folded behind "🔍 ค้นหา",
+     slimmer category head (the tab above already shows the count). */
+  .checklist-toolbar:not(.search-open) .checklist-search-wrap{display:none !important}
+  .check-head{padding:8px 12px !important;min-height:0 !important;font-size:15px !important}
+  /* end of a category with items left: a real button, not a yellow note */
+  .next-cat.next-cat-left{background:#fff !important;color:#7a4f00 !important;border:2px solid #b45309 !important}
 }
+.chip-search-toggle{display:none}
+.checklist-chip[hidden]{display:none !important}
+@media (max-width: 640px){ .chip-search-toggle{display:inline-flex !important} }
 
 /* 4) On fail: one big camera button, gallery as a quiet link. */
 .fail-photo-actions{display:flex;gap:10px;align-items:center;margin:10px 0 4px}
@@ -433,7 +442,7 @@ body { overflow-x: hidden; } /* U1.2: html visible → body's value goes to the 
     <!-- Overflow menu: secondary actions (Print/Excel) + destructive
          (Force Pass / Back-to-Edit). Always 44 px wide. -->
     <div class="header-overflow">
-      <button class="btn btn-white btn-sm header-overflow-trigger" id="headerMoreBtn" type="button" title="เมนูเพิ่มเติม" aria-label="เมนูเพิ่มเติม" aria-haspopup="true" aria-expanded="false" onclick="toggleHeaderOverflow()">⋯</button>
+      <button class="btn btn-white btn-sm header-overflow-trigger" id="headerMoreBtn" type="button" title="เมนูเพิ่มเติม" aria-label="เมนูเพิ่มเติม" aria-haspopup="true" aria-expanded="false" onclick="toggleHeaderOverflow()">⋯<span class="btn-lbl-always"> เมนู</span></button>
       <div class="header-overflow-menu" id="headerOverflowMenu" role="menu" hidden>
         <button type="button" role="menuitem" onclick="closeHeaderOverflow();window.AnvTour&amp;&amp;AnvTour.start(window.TOUR_inspect||[])">❓ <span>วิธีใช้</span></button>
         <button type="button" role="menuitem" onclick="closeHeaderOverflow();printOrShare()">🖨️ <span>Print / PDF</span></button>
@@ -579,6 +588,7 @@ body { overflow-x: hidden; } /* U1.2: html visible → body's value goes to the 
       <button type="button" id="checklistSearchClear" class="checklist-search-clear" onclick="clearChecklistSearch()" style="display:none" aria-label="ล้างคำค้น">✕</button>
     </div>
     <div class="checklist-chips" role="tablist" aria-label="กรองตามผลการตรวจ">
+      <button type="button" class="checklist-chip chip-search-toggle" id="checklistSearchToggle" aria-expanded="false" aria-controls="checklistSearch" onclick="toggleChecklistSearch()">🔍 ค้นหา</button>
       <button type="button" class="checklist-chip active" data-filter="all"     role="tab" onclick="setChecklistFilter('all')">ทั้งหมด <span class="chip-count" id="chipCountAll">0</span></button>
       <button type="button" class="checklist-chip pending" data-filter="pending" role="tab" onclick="setChecklistFilter('pending')">ยังไม่ตรวจ <span class="chip-count" id="chipCountPending">0</span></button>
       <button type="button" class="checklist-chip fail" data-filter="fail" role="tab" onclick="setChecklistFilter('fail')">ไม่ผ่าน <span class="chip-count" id="chipCountFail">0</span></button>
@@ -872,27 +882,27 @@ body { overflow-x: hidden; } /* U1.2: html visible → body's value goes to the 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
-<script src="src/ui/safe-html.js?v=20261115-u13"></script>
-<script src="src/ui/preview-badge.js?v=20261115-u13"></script>
-<script src="src/config/firebase.js?v=20261115-u13"></script>
-<script src="src/data/firestore.js?v=20261115-u13"></script>
-<script src="src/data/firestore-units.js?v=20261115-u13"></script>
-<script src="src/data/firestore-defects.js?v=20261115-u13"></script>
-<script src="src/data/firestore-inspections.js?v=20261115-u13"></script>
-<script src="src/data/firestore-finals.js?v=20261115-u13"></script>
-<script src="src/data/round-lifecycle.js?v=20261115-u13"></script>
-<script src="src/data/defect-lifecycle.js?v=20261115-u13"></script>
-<script src="src/data/defect-instances.js?v=20261115-u13"></script>
-<script src="src/data/storage.js?v=20261115-u13"></script>
-<script src="src/data/checklist-template.js?v=20261115-u13"></script>
-<script src="src/print/pdfFonts.js?v=20261115-u13"></script>
-<script src="src/print/pdfImages.js?v=20261115-u13"></script>
-<script src="src/print/signatureAdapter.js?v=20261115-u13"></script>
-<script src="src/print/pdfDocDef.js?v=20261115-u13"></script>
-<script src="src/print/pdfReport.js?v=20261115-u13"></script>
-<script src="src/print/pdfShare.js?v=20261115-u13"></script>
-<script src="src/print/legacyBrowserPrint.js?v=20261115-u13"></script>
-<script src="src/export/inspectionExcel.js?v=20261115-u13"></script>
+<script src="src/ui/safe-html.js?v=20261115-u14"></script>
+<script src="src/ui/preview-badge.js?v=20261115-u14"></script>
+<script src="src/config/firebase.js?v=20261115-u14"></script>
+<script src="src/data/firestore.js?v=20261115-u14"></script>
+<script src="src/data/firestore-units.js?v=20261115-u14"></script>
+<script src="src/data/firestore-defects.js?v=20261115-u14"></script>
+<script src="src/data/firestore-inspections.js?v=20261115-u14"></script>
+<script src="src/data/firestore-finals.js?v=20261115-u14"></script>
+<script src="src/data/round-lifecycle.js?v=20261115-u14"></script>
+<script src="src/data/defect-lifecycle.js?v=20261115-u14"></script>
+<script src="src/data/defect-instances.js?v=20261115-u14"></script>
+<script src="src/data/storage.js?v=20261115-u14"></script>
+<script src="src/data/checklist-template.js?v=20261115-u14"></script>
+<script src="src/print/pdfFonts.js?v=20261115-u14"></script>
+<script src="src/print/pdfImages.js?v=20261115-u14"></script>
+<script src="src/print/signatureAdapter.js?v=20261115-u14"></script>
+<script src="src/print/pdfDocDef.js?v=20261115-u14"></script>
+<script src="src/print/pdfReport.js?v=20261115-u14"></script>
+<script src="src/print/pdfShare.js?v=20261115-u14"></script>
+<script src="src/print/legacyBrowserPrint.js?v=20261115-u14"></script>
+<script src="src/export/inspectionExcel.js?v=20261115-u14"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -3300,7 +3310,22 @@ function _updateChipCounts() {
   ['all','pending','fail','pass'].forEach(function (k) {
     const el = document.getElementById('chipCount' + k.charAt(0).toUpperCase() + k.slice(1));
     if (el) el.textContent = counts[k];
+    // U1.3 — owner rule: hide a chip that says 0 ("ไม่ผ่าน 0"), unless it is the picked one.
+    const chip = el && el.closest ? el.closest('.checklist-chip') : null;
+    if (chip) chip.hidden = k !== 'all' && counts[k] === 0 && _checklistFilter !== k;
   });
+}
+// U1.3 — phones: the search box stays folded behind "🔍 ค้นหา" (it pushed the
+// first checklist item to mid-screen). Opening focuses it; closing clears it.
+function toggleChecklistSearch() {
+  const bar = document.getElementById('checklistToolbar');
+  const btn = document.getElementById('checklistSearchToggle');
+  if (!bar) return;
+  const open = !bar.classList.contains('search-open');
+  bar.classList.toggle('search-open', open);
+  if (btn) btn.setAttribute('aria-expanded', String(open));
+  if (open) { const el = document.getElementById('checklistSearch'); if (el) el.focus(); }
+  else if (_checklistQuery) clearChecklistSearch();
 }
 
 function renderChecklist(catId) {
@@ -3366,7 +3391,7 @@ function renderChecklist(catId) {
   const leftInCat = allItems.filter(i => pendSet.has(i.id)).length;
   const nextBtn = _checklistQuery ? ''
     : leftInCat > 0
-      ? `<button type="button" class="next-cat next-cat-left" onclick="goToNextPending()">ยังเหลือ ${leftInCat} ข้อในหมวดนี้ ↑</button>`
+      ? `<button type="button" class="next-cat next-cat-left" onclick="goToNextPending()">↑ ไปข้อที่ยังไม่ตรวจในหมวดนี้ (เหลือ ${leftInCat})</button>`
       : nextCat
         ? `<button type="button" class="next-cat" onclick="switchCat(${jsArg(nextCat.id)})">หมวดถัดไป: ${escapeHtml(nextCat.name)} →</button>`
         : '';
@@ -4736,13 +4761,13 @@ function escapeHtml(value) {
   }[ch]));
 }
 </script>
-<script src="assets/js/anvinest-branding.js?v=20261115-u13"></script>
-<script src="assets/js/anvinest-auth.js?v=20261115-u13"></script>
-<script src="src/payments/promptpay.js?v=20261115-u13"></script>
-<script src="assets/js/anvinest-billing.js?v=20261115-u13"></script>
-<script src="assets/js/anvinest-tenant-switcher.js?v=20261115-u13"></script>
-<script src="assets/js/anvinest-nav.js?v=20261115-u13"></script>
-<script src="assets/js/anv-tour.js?v=20261115-u13"></script>
+<script src="assets/js/anvinest-branding.js?v=20261115-u14"></script>
+<script src="assets/js/anvinest-auth.js?v=20261115-u14"></script>
+<script src="src/payments/promptpay.js?v=20261115-u14"></script>
+<script src="assets/js/anvinest-billing.js?v=20261115-u14"></script>
+<script src="assets/js/anvinest-tenant-switcher.js?v=20261115-u14"></script>
+<script src="assets/js/anvinest-nav.js?v=20261115-u14"></script>
+<script src="assets/js/anv-tour.js?v=20261115-u14"></script>
 <script>
   // Coach-mark guide (2026-06-09) — explains each main button. First-run auto-play;
   // the ❓ Help button replays it. Missing/hidden selectors are skipped by the engine.

@@ -258,7 +258,12 @@ function makeCtx(items, opts) {
   vm.runInContext('updateStickyPrimary()', ctx);
   ok('…so the bottom button does not offer sign-off yet', ctx.els.stickyPrimaryBtn.dataset.action === 'next' && /เหลือ 1/.test(ctx.els.stickyPrimaryBtn.textContent), ctx.els.stickyPrimaryBtn.textContent);
   ok('end-of-category bar says what is left here before offering the next category',
-    /ยังเหลือ \$\{leftInCat\} ข้อในหมวดนี้/.test(inspect) && /leftInCat > 0/.test(inspect));
+    /↑ ไปข้อที่ยังไม่ตรวจในหมวดนี้ \(เหลือ \$\{leftInCat\}\)/.test(inspect) && /leftInCat > 0/.test(inspect));
+  ok('U1.3: zero chips hidden, search folded behind "🔍 ค้นหา" on phones, header menu says "เมนู"',
+    /chip\.hidden = k !== 'all' && counts\[k\] === 0 && _checklistFilter !== k;/.test(inspect)
+      && /\.checklist-toolbar:not\(\.search-open\) \.checklist-search-wrap\{display:none !important\}/.test(inspect)
+      && /function toggleChecklistSearch\(\)/.test(inspect)
+      && /onclick="toggleHeaderOverflow\(\)">⋯<span class="btn-lbl-always"> เมนู<\/span>/.test(inspect));
   ok('severity ring is amber until a blocked sign-off turns it red',
     /\.sev-chips\.sev-missing\{outline:2px solid #E0A100/.test(inspect) && /\.sev-chips\.sev-missing\.sev-alert\{outline-color:#C62828\}/.test(inspect)
       && (inspect.match(/classList\.add\('sev-alert'\)/g) || []).length === 2);
