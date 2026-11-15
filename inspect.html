@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20261115-u1b">
-<link rel="stylesheet" href="assets/css/components.css?v=20261115-u1b">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20261115-u1b">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20261115-u1b">
+<link rel="stylesheet" href="assets/css/base.css?v=20261115-u1c">
+<link rel="stylesheet" href="assets/css/components.css?v=20261115-u1c">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20261115-u1c">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20261115-u1c">
 <!-- qrcode + Firebase SDKs moved to the body script block (2026-06-12, perf):
      same synchronous order, but the parser paints the UI before blocking. -->
 <style>
@@ -838,25 +838,26 @@ html, body { overflow-x: hidden; overflow-x: clip; }
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
-<script src="src/config/firebase.js?v=20261115-u1b"></script>
-<script src="src/data/firestore.js?v=20261115-u1b"></script>
-<script src="src/data/firestore-units.js?v=20261115-u1b"></script>
-<script src="src/data/firestore-defects.js?v=20261115-u1b"></script>
-<script src="src/data/firestore-inspections.js?v=20261115-u1b"></script>
-<script src="src/data/firestore-finals.js?v=20261115-u1b"></script>
-<script src="src/data/round-lifecycle.js?v=20261115-u1b"></script>
-<script src="src/data/defect-lifecycle.js?v=20261115-u1b"></script>
-<script src="src/data/defect-instances.js?v=20261115-u1b"></script>
-<script src="src/data/storage.js?v=20261115-u1b"></script>
-<script src="src/data/checklist-template.js?v=20261115-u1b"></script>
-<script src="src/print/pdfFonts.js?v=20261115-u1b"></script>
-<script src="src/print/pdfImages.js?v=20261115-u1b"></script>
-<script src="src/print/signatureAdapter.js?v=20261115-u1b"></script>
-<script src="src/print/pdfDocDef.js?v=20261115-u1b"></script>
-<script src="src/print/pdfReport.js?v=20261115-u1b"></script>
-<script src="src/print/pdfShare.js?v=20261115-u1b"></script>
-<script src="src/print/legacyBrowserPrint.js?v=20261115-u1b"></script>
-<script src="src/export/inspectionExcel.js?v=20261115-u1b"></script>
+<script src="src/ui/safe-html.js?v=20261115-u1c"></script>
+<script src="src/config/firebase.js?v=20261115-u1c"></script>
+<script src="src/data/firestore.js?v=20261115-u1c"></script>
+<script src="src/data/firestore-units.js?v=20261115-u1c"></script>
+<script src="src/data/firestore-defects.js?v=20261115-u1c"></script>
+<script src="src/data/firestore-inspections.js?v=20261115-u1c"></script>
+<script src="src/data/firestore-finals.js?v=20261115-u1c"></script>
+<script src="src/data/round-lifecycle.js?v=20261115-u1c"></script>
+<script src="src/data/defect-lifecycle.js?v=20261115-u1c"></script>
+<script src="src/data/defect-instances.js?v=20261115-u1c"></script>
+<script src="src/data/storage.js?v=20261115-u1c"></script>
+<script src="src/data/checklist-template.js?v=20261115-u1c"></script>
+<script src="src/print/pdfFonts.js?v=20261115-u1c"></script>
+<script src="src/print/pdfImages.js?v=20261115-u1c"></script>
+<script src="src/print/signatureAdapter.js?v=20261115-u1c"></script>
+<script src="src/print/pdfDocDef.js?v=20261115-u1c"></script>
+<script src="src/print/pdfReport.js?v=20261115-u1c"></script>
+<script src="src/print/pdfShare.js?v=20261115-u1c"></script>
+<script src="src/print/legacyBrowserPrint.js?v=20261115-u1c"></script>
+<script src="src/export/inspectionExcel.js?v=20261115-u1c"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -3154,7 +3155,7 @@ function buildCategoryTabs() {
     const completionClass = items.length === 0 ? '' : hasFail ? 'tab-fail' : done === items.length ? 'tab-done' : done > 0 ? 'tab-partial' : '';
     const customCount = items.filter(i => i.isCustom).length;
     const customMark = customCount ? ` +${customCount} custom` : '';
-    return `<button class="tab ${active} ${completionClass}" onclick="switchCat('${cat.id}')">${categoryIconTile(cat.id)} ${cat.name} ${done}/${items.length}${customMark}</button>`;
+    return `<button class="tab ${active} ${completionClass}" onclick="switchCat(${jsArg(cat.id)})">${categoryIconTile(cat.id)} ${escapeHtml(cat.name)} ${done}/${items.length}${customMark}</button>`;
   });
   const customItems = inspection.items.filter(i => i.isCustom);
   const customActive = activeCatId === '__custom__' ? 'active' : '';
@@ -3282,7 +3283,7 @@ function renderChecklist(catId) {
     : leftInCat > 0
       ? `<button type="button" class="next-cat next-cat-left" onclick="goToNextPending()">ยังเหลือ ${leftInCat} ข้อในหมวดนี้ ↑</button>`
       : nextCat
-        ? `<button type="button" class="next-cat" onclick="switchCat('${nextCat.id}')">หมวดถัดไป: ${escapeHtml(nextCat.name)} →</button>`
+        ? `<button type="button" class="next-cat" onclick="switchCat(${jsArg(nextCat.id)})">หมวดถัดไป: ${escapeHtml(nextCat.name)} →</button>`
         : '';
   document.getElementById('checklistArea').innerHTML = `
     <section class="check-section">
@@ -3341,6 +3342,7 @@ function _renderChecklistFilteredAll() {
 }
 
 function renderItem(item) {
+  _guardItemIds(item);
   const result = item.result || item.status || 'pending';
   const isForced = item.forcedPass === true;
   const failClass = result === 'fail' ? 'fail' : '';
@@ -3473,6 +3475,7 @@ function renderDefectPoints(item) {
 // inst.photos, with NO cap (user decision), and routes add/remove to the
 // instance handlers. Container id: iphotos-<itemId>-<instId>.
 function renderInstancePhotoGrid(item, inst) {
+  _guardItemIds(item);
   var photos = (inst && inst.photos) || [];
   var locked = !_isInspectionEditable();
   var thumbs = photos.map(function (p, idx) {
@@ -3481,7 +3484,7 @@ function renderInstancePhotoGrid(item, inst) {
     // U1 2026-11-15 — delete moved into the full-size view (see openLightbox).
     var delArgs = locked ? '' : ', {itemId:\'' + escapeHtml(item.id) + '\', instId:\'' + escapeHtml(inst.id) + '\', idx:' + idx + ', photoId:\'' + escapeHtml(p.photoId || '') + '\'}';
     var thumb = src
-      ? '<button class="photo-thumb" type="button" onclick="openLightbox(\'' + escapeHtml(src) + '\'' + delArgs + ')"><img src="' + escapeHtml(src) + '" alt="รูป ' + (idx + 1) + '"></button>'
+      ? '<button class="photo-thumb" type="button" onclick="openLightbox(' + jsArg(src) + delArgs + ')"><img src="' + escapeHtml(src) + '" alt="รูป ' + (idx + 1) + '"></button>'
       : '<div class="photo-thumb" style="display:flex;align-items:center;justify-content:center;text-align:center;color:#b45309;font-size:11px;padding:6px;background:#fffbeb;border-color:#facc15">รอส่งรูป<br>ถ่ายใหม่ถ้าจำเป็น</div>';
     var rm = (!locked && !src)
       ? '<button class="item-clear" type="button" style="color:#b42318" onclick="removeInstancePhoto(\'' + escapeHtml(item.id) + '\',\'' + escapeHtml(inst.id) + '\',' + idx + ');">ลบ</button>'
@@ -3600,7 +3603,35 @@ async function removeInstancePhoto(itemId, instId, photoIndex) {
   autoSaveDraft();
 }
 
+// 2026-11-15 security fix — ids come from Firestore and any same-org
+// inspector can write raw items[] there, so an id like  a"><img onerror=...>
+// would break out of id="item-${id}" / onclick="setResult('${id}')" and run
+// as the viewer. Every id the app itself makes is [A-Za-z0-9_.-] (template ids,
+// cust_<ts>, _uid(), preview_/local_ photo ids). Anything else is swapped for a
+// stable safe id before rendering, so every HTML/handler/selector use is safe.
+const _SAFE_ID = /^[A-Za-z0-9_.-]{1,120}$/;
+function _safeId(v) {
+  const s = String(v == null ? '' : v);
+  if (_SAFE_ID.test(s)) return s;
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+  return 'unsafe_' + h.toString(36);
+}
+function _guardItemIds(item) {
+  if (!item || typeof item !== 'object') return item;
+  const fixed = _safeId(item.id);
+  if (fixed !== item.id) { try { console.warn('[security] unsafe item id replaced'); } catch (_) {} item.id = fixed; }
+  (item.photos || []).forEach(p => { if (p && p.photoId != null) { p.photoId = _safeId(p.photoId); if (p.itemId != null) p.itemId = item.id; } });
+  (Array.isArray(item.instances) ? item.instances : []).forEach(inst => {
+    if (!inst || typeof inst !== 'object') return;
+    inst.id = _safeId(inst.id);
+    (inst.photos || []).forEach(p => { if (p && p.photoId != null) p.photoId = _safeId(p.photoId); });
+  });
+  return item;
+}
+
 function renderPhotoGrid(item) {
+  _guardItemIds(item);
   const photos = item.photos || [];
   // 2026-05-19 v2: hide the Add Photo button when the inspection is locked
   // (post-submit). Thumbnails remain visible (read-only viewing is fine).
@@ -3613,7 +3644,7 @@ function renderPhotoGrid(item) {
     const pending = p.pendingUpload || p.uploadFailed || p.previewOnly;
     const delArgs = locked ? '' : `, {itemId:'${iid}', idx:${idx}, photoId:'${escapeHtml(p.photoId || '')}'}`;
     const thumb = src
-      ? `<button class="photo-thumb" type="button" onclick="openLightbox('${escapeHtml(src)}'${delArgs})"><img src="${escapeHtml(src)}" alt="รูป ${idx + 1}"></button>`
+      ? `<button class="photo-thumb" type="button" onclick="openLightbox(${jsArg(src)}${delArgs})"><img src="${escapeHtml(src)}" alt="รูป ${idx + 1}"></button>`
       : `<div class="photo-thumb" style="display:flex;align-items:center;justify-content:center;text-align:center;color:#b45309;font-size:11px;padding:6px;background:#fffbeb;border-color:#facc15">รอส่งรูป<br>ถ่ายใหม่ถ้าจำเป็น</div>`;
     // A photo with no viewable src cannot open the viewer, so it keeps a
     // (bigger) delete button of its own.
@@ -4612,13 +4643,13 @@ function escapeHtml(value) {
   }[ch]));
 }
 </script>
-<script src="assets/js/anvinest-branding.js?v=20261115-u1b"></script>
-<script src="assets/js/anvinest-auth.js?v=20261115-u1b"></script>
-<script src="src/payments/promptpay.js?v=20261115-u1b"></script>
-<script src="assets/js/anvinest-billing.js?v=20261115-u1b"></script>
-<script src="assets/js/anvinest-tenant-switcher.js?v=20261115-u1b"></script>
-<script src="assets/js/anvinest-nav.js?v=20261115-u1b"></script>
-<script src="assets/js/anv-tour.js?v=20261115-u1b"></script>
+<script src="assets/js/anvinest-branding.js?v=20261115-u1c"></script>
+<script src="assets/js/anvinest-auth.js?v=20261115-u1c"></script>
+<script src="src/payments/promptpay.js?v=20261115-u1c"></script>
+<script src="assets/js/anvinest-billing.js?v=20261115-u1c"></script>
+<script src="assets/js/anvinest-tenant-switcher.js?v=20261115-u1c"></script>
+<script src="assets/js/anvinest-nav.js?v=20261115-u1c"></script>
+<script src="assets/js/anv-tour.js?v=20261115-u1c"></script>
 <script>
   // Coach-mark guide (2026-06-09) — explains each main button. First-run auto-play;
   // the ❓ Help button replays it. Missing/hidden selectors are skipped by the engine.

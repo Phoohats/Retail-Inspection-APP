@@ -28,7 +28,8 @@ function extractFn(src, name) {
 const FNS = ['setResult', 'clearResult', 'setSeverity', '_itemNeedsDetail', 'toggleItemDetail',
   'renderItem', 'renderItemDetail', 'renderPhotoGrid', 'updateStickyPrimary', 'onStickyPrimary',
   '_pendingItems', 'goToNextPending', '_nextCategory', 'openLightbox', 'deleteLightboxPhoto',
-  'closeLightbox', '_updateMetaSummary', '_filterLabelTh', '_clearForcePass', '_keepItemInView', '_failItemsWithoutPhoto'];
+  'closeLightbox', '_updateMetaSummary', '_filterLabelTh', '_clearForcePass', '_keepItemInView', '_failItemsWithoutPhoto',
+  '_safeId', '_guardItemIds'];
 
 // Tiny DOM stand-in: elements by id, with the few members the code touches.
 function makeEl(id) {
@@ -81,6 +82,8 @@ function makeCtx(items, opts) {
     photoSrc: (p) => p.url || ''
   };
   ctx._openItemDetails = new Set();
+  ctx._SAFE_ID = /^[A-Za-z0-9_.-]{1,120}$/;
+  { const w = {}; vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src/ui/safe-html.js'), 'utf8'), vm.createContext({ window: w })); ctx.jsArg = w.jsArg; ctx.escHtml = w.escHtml; }
   ctx._lightboxDel = null;
   vm.createContext(ctx);
   vm.runInContext(FNS.map(n => extractFn(inspect, n)).join('\n'), ctx);
@@ -176,7 +179,7 @@ function makeCtx(items, opts) {
   ok('next category after c1 is c2; none after the last',
     vm.runInContext("_nextCategory('c1').id", ctx) === 'c2' && vm.runInContext("_nextCategory('c3')", ctx) === null);
   ok('renderChecklist adds a "หมวดถัดไป" button and Thai counts',
-    /class="next-cat" onclick="switchCat\('\$\{nextCat\.id\}'\)">หมวดถัดไป:/.test(inspect) && /\$\{doneInCat\}\/\$\{allItems\.length\} ข้อ/.test(inspect));
+    /class="next-cat" onclick="switchCat\(\$\{jsArg\(nextCat\.id\)\}\)">หมวดถัดไป:/.test(inspect) && /\$\{doneInCat\}\/\$\{allItems\.length\} ข้อ/.test(inspect));
 }
 
 // 6. Photo delete lives in the full-size view.

@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20261115-u1b">
-<link rel="stylesheet" href="assets/css/components.css?v=20261115-u1b">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20261115-u1b">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20261115-u1b">
+<link rel="stylesheet" href="assets/css/base.css?v=20261115-u1c">
+<link rel="stylesheet" href="assets/css/components.css?v=20261115-u1c">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20261115-u1c">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20261115-u1c">
 
 <!-- Firebase SDKs moved to the body script block (2026-06-12, perf) -->
 
@@ -553,18 +553,19 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
-<script src="src/config/firebase.js?v=20261115-u1b"></script>
-<script src="src/data/firestore.js?v=20261115-u1b"></script>
-<script src="src/data/firestore-units.js?v=20261115-u1b"></script>
-<script src="src/data/firestore-defects.js?v=20261115-u1b"></script>
-<script src="src/data/firestore-inspections.js?v=20261115-u1b"></script>
-<script src="src/data/firestore-finals.js?v=20261115-u1b"></script>
-<script src="src/data/defect-lifecycle.js?v=20261115-u1b"></script>
-<script src="assets/js/anvinest-branding.js?v=20261115-u1b"></script>
-<script src="assets/js/anvinest-auth.js?v=20261115-u1b"></script>
-<script src="src/payments/promptpay.js?v=20261115-u1b"></script>
-<script src="assets/js/anvinest-billing.js?v=20261115-u1b"></script>
-<script src="assets/js/anvinest-tenant-switcher.js?v=20261115-u1b"></script>
+<script src="src/ui/safe-html.js?v=20261115-u1c"></script>
+<script src="src/config/firebase.js?v=20261115-u1c"></script>
+<script src="src/data/firestore.js?v=20261115-u1c"></script>
+<script src="src/data/firestore-units.js?v=20261115-u1c"></script>
+<script src="src/data/firestore-defects.js?v=20261115-u1c"></script>
+<script src="src/data/firestore-inspections.js?v=20261115-u1c"></script>
+<script src="src/data/firestore-finals.js?v=20261115-u1c"></script>
+<script src="src/data/defect-lifecycle.js?v=20261115-u1c"></script>
+<script src="assets/js/anvinest-branding.js?v=20261115-u1c"></script>
+<script src="assets/js/anvinest-auth.js?v=20261115-u1c"></script>
+<script src="src/payments/promptpay.js?v=20261115-u1c"></script>
+<script src="assets/js/anvinest-billing.js?v=20261115-u1c"></script>
+<script src="assets/js/anvinest-tenant-switcher.js?v=20261115-u1c"></script>
 
 <script>
 let allInspections = [];
@@ -1482,11 +1483,11 @@ function renderSubmitted() {
         </span>
       </div>
       <div class="insp-info">
-        <div class="insp-unit">${unitLabel(insp)}</div>
+        <div class="insp-unit">${escHtml(unitLabel(insp))}</div>
         <div class="insp-meta">รอบ ${insp.round || 1} · ${insp.inspectedBy || '—'} · ${fmtDate(insp.submittedAt || insp.updatedAt)}</div>
       </div>
       <div class="insp-actions">
-        <button class="btn btn-ghost btn-sm" onclick="openOverride('${insp.id}')">⚡ Override</button>
+        <button class="btn btn-ghost btn-sm" onclick="openOverride(${jsArg(insp.id)})">⚡ Override</button>
         <button class="btn btn-primary btn-sm" onclick="location.href='inspect.html?unitId=${insp.unitId || insp.roomId}'">เปิด</button>
       </div>
     </div>`).join('');
@@ -1508,12 +1509,12 @@ function renderFinal() {
         </span>
       </div>
       <div class="insp-info">
-        <div class="insp-unit">${unitLabel(insp)}</div>
+        <div class="insp-unit">${escHtml(unitLabel(insp))}</div>
         <div class="insp-meta">รอบ ${insp.round || 1} · Final ล็อคแล้ว · ${fmtDate(insp.lockedAt || insp.updatedAt)}</div>
       </div>
       <div class="insp-actions">
-        <button class="btn btn-ghost btn-sm" onclick="openOverride('${insp.id}')">⚡ Override</button>
-        <button class="btn btn-white btn-sm" onclick="openUnlock('${insp.id}')">🔓 Unlock</button>
+        <button class="btn btn-ghost btn-sm" onclick="openOverride(${jsArg(insp.id)})">⚡ Override</button>
+        <button class="btn btn-white btn-sm" onclick="openUnlock(${jsArg(insp.id)})">🔓 Unlock</button>
       </div>
     </div>`).join('');
 }
@@ -1984,7 +1985,7 @@ function showToast(msg, type = 'default') {
     });
   })();
 </script>
-<script src="assets/js/anvinest-nav.js?v=20261115-u1b"></script>
+<script src="assets/js/anvinest-nav.js?v=20261115-u1c"></script>
 
 <!-- ─── PiChang platform attribution (Phase 1 design refresh) ─── -->
 <footer class="pi-powered-by">

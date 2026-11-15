@@ -96,7 +96,8 @@ assert('openInspection routes through buildInspectUrl',
   /function openInspection[\s\S]{0,260}buildInspectUrl\(/.test(indexHtml),
   'openInspection must build the URL via buildInspectUrl');
 assert('card body and ตรวจ button both call openInspection (single path)',
-  (indexHtml.match(/onclick="openInspection\('\$\{r\.id\}'\)"/g) || []).length >= 2,
+  // 2026-11-15 security fix: the id is passed as ${jsArg(r.id)} (safe JS literal).
+  (indexHtml.match(/onclick="openInspection\(\$\{jsArg\(r\.id\)\}\)"/g) || []).length >= 2,
   'both the card div and the ตรวจ button must call openInspection(${r.id})');
 // Behavioral: extract buildInspectUrl from index.html and exercise it.
 (function () {

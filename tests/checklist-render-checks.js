@@ -139,7 +139,7 @@ check('buildCategoryTabs has fail-priority + .tab-fail css',
     cats.every(id => !/stroke="#(?!fff)/.test(ctx.__ICONS[id].svg)), 'icons should be white-stroke on the colored tile');
 })();
 check('buildCategoryTabs renders the SVG tile (not emoji)',
-  /onclick="switchCat\('\$\{cat\.id\}'\)">\$\{categoryIconTile\(cat\.id\)\}/.test(html),
+  /onclick="switchCat\(\$\{jsArg\(cat\.id\)\}\)">\$\{categoryIconTile\(cat\.id\)\}/.test(html),
   'tab strip must use categoryIconTile(cat.id)');
 check('section header renders the SVG tile',
   /check-head"><span>\$\{categoryIconTile\(cat\.id\)\}/.test(html),

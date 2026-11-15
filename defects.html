@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20261115-u1b">
-<link rel="stylesheet" href="assets/css/components.css?v=20261115-u1b">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20261115-u1b">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20261115-u1b">
+<link rel="stylesheet" href="assets/css/base.css?v=20261115-u1c">
+<link rel="stylesheet" href="assets/css/components.css?v=20261115-u1c">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20261115-u1c">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20261115-u1c">
 <!-- Firebase SDKs moved to the body script block (2026-06-12, perf) -->
 <style>
 .filter-bar{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:12px 16px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px}
@@ -149,13 +149,14 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
-<script src="src/config/firebase.js?v=20261115-u1b"></script>
-<script src="src/data/firestore.js?v=20261115-u1b"></script>
-<script src="src/data/firestore-units.js?v=20261115-u1b"></script>
-<script src="src/data/firestore-defects.js?v=20261115-u1b"></script>
-<script src="src/data/firestore-inspections.js?v=20261115-u1b"></script>
-<script src="src/data/firestore-finals.js?v=20261115-u1b"></script>
-<script src="src/data/defect-lifecycle.js?v=20261115-u1b"></script>
+<script src="src/ui/safe-html.js?v=20261115-u1c"></script>
+<script src="src/config/firebase.js?v=20261115-u1c"></script>
+<script src="src/data/firestore.js?v=20261115-u1c"></script>
+<script src="src/data/firestore-units.js?v=20261115-u1c"></script>
+<script src="src/data/firestore-defects.js?v=20261115-u1c"></script>
+<script src="src/data/firestore-inspections.js?v=20261115-u1c"></script>
+<script src="src/data/firestore-finals.js?v=20261115-u1c"></script>
+<script src="src/data/defect-lifecycle.js?v=20261115-u1c"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId');
@@ -278,14 +279,14 @@ function renderList(defects, todayStr) {
       const label = escHtml(statusLabel(target));
       const needsReason = (target === 'accepted_with_condition' || target === 'rejected');
       if (needsReason) {
-        return `<button class="btn btn-outline btn-sm" onclick="openReasonModal('${d.id}','${target}')">${label}…</button>`;
+        return `<button class="btn btn-outline btn-sm" onclick="openReasonModal(${jsArg(d.id)},${jsArg(target)})">${label}…</button>`;
       }
-      return `<button class="btn btn-primary btn-sm" onclick="quickTransition('${d.id}','${target}')">→ ${label}</button>`;
+      return `<button class="btn btn-primary btn-sm" onclick="quickTransition(${jsArg(d.id)},${jsArg(target)})">→ ${label}</button>`;
     }).join('');
 
     return `
     <div class="defect-card ${cardClass}" id="dc-${d.id}">
-      <div class="defect-head" onclick="toggleCard('${d.id}')">
+      <div class="defect-head" onclick="toggleCard(${jsArg(d.id)})">
         <div class="defect-info">
           <div class="defect-name">${escHtml(d.name || d.itemId)}
             ${isOverdue ? '<span class="overdue-flag">OVERDUE</span>' : ''}
@@ -293,7 +294,7 @@ function renderList(defects, todayStr) {
           <div class="defect-meta">
             <span class="badge badge-${d.severity === 'critical' ? 'fail' : d.severity === 'major' ? 'pending' : 'blue'}">${d.severity || 'minor'}</span>
             ${statusPill}
-            <span>${d.projectId || ''}</span>
+            <span>${escHtml(d.projectId || '')}</span>
             <span>Round ${d.round || 1}</span>
             ${d.dueDate ? `<span>Due ${d.dueDate}</span>` : ''}
           </div>
@@ -308,17 +309,17 @@ function renderList(defects, todayStr) {
           <div class="form-group">
             <label class="form-label">Assigned To</label>
             <input class="form-input" value="${escHtml(d.assignedTo||'')}" placeholder="Contractor / person"
-              onchange="updateField('${d.id}','assignedTo',this.value)">
+              onchange="updateField(${jsArg(d.id)},'assignedTo',this.value)">
           </div>
           <div class="form-group">
             <label class="form-label">Due Date</label>
             <input class="form-input" type="date" value="${d.dueDate||''}"
-              onchange="updateField('${d.id}','dueDate',this.value)">
+              onchange="updateField(${jsArg(d.id)},'dueDate',this.value)">
           </div>
           <div class="form-group full">
             <label class="form-label">Fix Notes</label>
             <textarea class="form-textarea" placeholder="Fix progress notes…"
-              onchange="updateField('${d.id}','fixNotes',this.value)">${escHtml(d.fixNotes||'')}</textarea>
+              onchange="updateField(${jsArg(d.id)},'fixNotes',this.value)">${escHtml(d.fixNotes||'')}</textarea>
           </div>
         </div>
         <div class="defect-actions">
@@ -521,12 +522,12 @@ function escHtml(v) {
   return String(v||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 </script>
-<script src="assets/js/anvinest-branding.js?v=20261115-u1b"></script>
-<script src="assets/js/anvinest-auth.js?v=20261115-u1b"></script>
-<script src="src/payments/promptpay.js?v=20261115-u1b"></script>
-<script src="assets/js/anvinest-billing.js?v=20261115-u1b"></script>
-<script src="assets/js/anvinest-tenant-switcher.js?v=20261115-u1b"></script>
-<script src="assets/js/anvinest-nav.js?v=20261115-u1b"></script>
+<script src="assets/js/anvinest-branding.js?v=20261115-u1c"></script>
+<script src="assets/js/anvinest-auth.js?v=20261115-u1c"></script>
+<script src="src/payments/promptpay.js?v=20261115-u1c"></script>
+<script src="assets/js/anvinest-billing.js?v=20261115-u1c"></script>
+<script src="assets/js/anvinest-tenant-switcher.js?v=20261115-u1c"></script>
+<script src="assets/js/anvinest-nav.js?v=20261115-u1c"></script>
 
 <!-- ─── PiChang platform attribution (Phase 1 design refresh) ─── -->
 <footer class="pi-powered-by">
