@@ -311,6 +311,7 @@ ok('inputs are 16 px (no iPhone zoom)', /\.form-input,\.form-select,\.form-texta
 ok('one Save: the bottom button no longer says Save in draft', !/label = '💾 Save'; handler = 'save';/.test(inspect));
 ok('severity gates find the chip group (not a <select>)', !/select\[data-sev-item/.test(inspect));
 ok('page title shows the room in Thai', /textContent = `ห้อง \$\{currentUnit\.unitNumber\}`/.test(inspect));
+ok('picking a severity refreshes the "เหลือ N" count', /function setSeverity\([\s\S]*?updateProgress\(\)[\s\S]*?autoSaveDraft\(\);\s*\}/.test(inspect));
 
 console.log(`\n=== u1-20261115: ${pass} passed, ${fails.length} failed ===`);
 if (fails.length) process.exit(1);

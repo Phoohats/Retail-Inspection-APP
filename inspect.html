@@ -2042,6 +2042,10 @@ function setSeverity(itemId, severity) {
       });
     }
   } catch (_) {}
+  // 2026-11-15 test: a failed item counts as "left" until it has a severity,
+  // so picking one must refresh the progress line and the bottom
+  // "ข้อถัดไป (เหลือ N)" button (it stayed at the old count).
+  try { updateProgress(); } catch (_) {}
   autoSaveDraft();
 }
 
