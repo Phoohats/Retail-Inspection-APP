@@ -39,6 +39,7 @@
   const TILE_GAP  = 8;
   const TILE_W = Math.floor((CONTENT_W - TILE_GAP * (TILE_COLS - 1)) / TILE_COLS); // 171
   const TILE_H = Math.round(TILE_W * 3 / 4);                                       // 128 (4:3)
+  const TILE_MAX_H = Math.round(TILE_W * 4 / 3);                                   // 228 (3:4 portrait)
   const REF_COL_W = 40;             // "รูป" reference column in the items table
 
   // ── 2026-05-19 v4 — Corporate green palette (per user spec) ──
@@ -289,9 +290,18 @@
     const cached = isCloudUrl && imageMap && imageMap.get(cloudUrl);
     let inner, fill = '#F1F4F3';
     if (cached) {
-      // fit:[w,h] (NOT width+height): never distorted — a portrait crack
-      // photo fills the tile height, a 4:3 landscape fills the whole tile.
-      inner = { image: cached, fit: [TILE_W, TILE_H], alignment: 'center' };
+      // 2026-11-15 owner: most phone photos are portrait, and a landscape
+      // frame turned them into thin strips between grey bars ("ห่างกันและแปลก").
+      // Each photo now takes the full column width at its own shape:
+      // landscape 4:3 → 171×128, portrait 3:4 → 171×228 (capped at TILE_MAX_H).
+      // fit:[w,h] keeps the aspect ratio. No grey frame around real photos.
+      return {
+        width: TILE_W,
+        stack: [
+          { image: cached, fit: [TILE_W, TILE_MAX_H] },
+          { text: caption || '', fontSize: 8, color: PAL.naText, alignment: 'center', margin: [0, 2, 0, 0] }
+        ]
+      };
     } else {
       const fetchFailed = isCloudUrl && imageMap && imageMap.has(cloudUrl) && imageMap.get(cloudUrl) == null;
       fill = fetchFailed ? '#FFF7ED' : '#FFFBEB';

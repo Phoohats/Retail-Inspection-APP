@@ -401,3 +401,13 @@ td { padding: 10px 14px; vertical-align: middle; }
   .note-row input { width: 100%; min-height: 42px; }
   table { min-width: 640px; }
 }
+
+/* 2026-11-15 — iPhone zoom guard. iOS zooms the whole page in when a text
+   field under 16px gets focus (13px → 16/13 = 1.23×) and stays zoomed, so
+   fixed bars and bottom sheets end up partly off-screen (owner's iPhone:
+   delete sheet cut off on the room list). Every field is 16px on phones. */
+@media (max-width: 640px), (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]),
+  select,
+  textarea { font-size: 16px !important; }
+}

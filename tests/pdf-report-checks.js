@@ -246,8 +246,10 @@ check('logo-fit-no-distort',
     'items table ends with the narrow REF_COL_W "รูป" column (no photos inside the table)');
   check('docDef-no-stale-80x60-photo', !/image:\s*cached,\s*width:\s*80,\s*height:\s*60/.test(docDef),
     'the old 80×60 photo cell is gone');
-  check('docDef-photo-cell-uses-fit', /image:\s*cached,\s*fit:\s*\[TILE_W,\s*TILE_H\]/.test(docDef),
-    'cached photo tile uses fit:[TILE_W, TILE_H] (aspect-preserving), not width+height');
+  check('docDef-photo-cell-uses-fit', /image:\s*cached,\s*fit:\s*\[TILE_W,\s*TILE_MAX_H\]/.test(docDef),
+    'cached photo uses fit:[TILE_W, TILE_MAX_H] (aspect-preserving, full column width), not width+height');
+  check('docDef-portrait-tile-3x4', /TILE_MAX_H\s*=\s*Math\.round\(TILE_W\s*\*\s*4\s*\/\s*3\)/.test(docDef),
+    'portrait phone photos get a 3:4 box (owner 2026-11-15: thin strips between grey bars)');
   check('docDef-defects-before-table', docDef.indexOf('_evidenceSection(evidence, imageMap)') !== -1
       && docDef.indexOf('_evidenceSection(evidence, imageMap)') < docDef.indexOf('// ── Items table ──'),
     'the defects-with-photos section prints before the full items table');
