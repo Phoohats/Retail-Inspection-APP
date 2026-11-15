@@ -64,7 +64,7 @@ const rooms = [mk('r1', 'A-101', 'Sukhumvit 33', 'pass'), mk('r2', 'A-102', 'Suk
 }
 {
   const evil = `x');window.__pwn=1;//"><img src=x onerror=alert(1)>`;
-  const ctx = makeCtx([mk('r9', evil, 'P', 'pending')]);
+  const ctx = makeCtx([Object.assign(mk('r9', evil, 'P', 'pending'), { building: evil, type: evil, floor: evil })]);
   vm.runInContext('applyFilters()', ctx);
   const card = ctx.els.roomContainer.innerHTML;
   ok('card: one "ตรวจ ›" button + the card itself open the room; edit/delete are in ⋯',
@@ -111,4 +111,39 @@ ok('phone: brand line no longer floats over the bottom nav', /\.pi-powered-by \{
 ok('tour still finds the "ตรวจ" button', /sel:'button\[onclick\^="openInspection"\]'/.test(INDEX) && /class="btn btn-outline btn-sm rc-go" onclick="openInspection\(/.test(INDEX));
 
 console.log(`\n=== roomlist-u11: ${pass} passed, ${fails.length} failed ===`);
+if (fails.length) process.exit(1);
+
+// U1.2 2026-11-15 — owner's iPhone round
+{
+  const ok2 = ok;
+  const ctx = makeCtx([mk('r1', 'A-101', 'S', 'pass')]);
+  vm.runInContext('applyFilters()', ctx);
+  const row = ctx.els.roomContainer.innerHTML;
+  ok2('row: status pill and "building · type · ชั้น" share one line under the room number',
+    /<div class="room-meta"><span class="badge badge-pass">ผ่าน ✓<\/span><span class="room-project">A · Condo · ชั้น 10<\/span><\/div>/.test(row), row);
+  ok2('row: the edit/delete button says "แก้ไข" (a bare ⋯ was not found on the iPhone)', /class="rc-more"[^>]*>แก้ไข<\/button>/.test(row));
+  ok2('phone list has no coloured side stripe (status is the pill)', /\.room-card \{[^}]*border: 0 !important;/.test(INDEX));
+}
+{
+  const INSPECT = fs.readFileSync(path.join(__dirname, '..', 'inspect.html'), 'utf8');
+  ok('inspect: tabs stick on iOS < 16 too (no overflow clip there → no horizontal clipping)',
+    /@supports not \(overflow: clip\) \{\s*html, body \{ overflow-x: visible !important; \}/.test(INSPECT));
+  ok('inspect phone: "ข้อถัดไป" is the one full-width button (print moved to the ⋯ menu)',
+    /\.sticky-print-btn\{display:none !important\}/.test(INSPECT) && /#stickyPrimaryBtn\{width:100% !important;min-height:56px/.test(INSPECT)
+      && /closeHeaderOverflow\(\);printOrShare\(\)/.test(INSPECT));
+  const BADGE = fs.readFileSync(path.join(__dirname, '..', 'src/ui/preview-badge.js'), 'utf8');
+  const run = (host, ua) => {
+    const body = { first: null, insertBefore(el) { this.first = el; } };
+    const doc = { readyState: 'complete', body, getElementById: () => null, createElement: () => ({ style: {}, setAttribute() {} }), addEventListener() {} };
+    const c = { location: { hostname: host }, navigator: { userAgent: ua }, document: doc, window: {}, CSS: { supports: () => false } };
+    c.window = c; vm.createContext(c); vm.runInContext(BADGE, c); return body.first;
+  };
+  const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 15_7 like Mac OS X) AppleWebKit/605.1.15 Line/14.0.0';
+  const b = run('retail-inspection-app-9783d--u1-preview-87hzd0dt.web.app', iphone);
+  ok('test link shows the build, iOS version, LINE and the tab mode', b && /ลิงก์ทดลอง U1\.2 · iOS 15\.7 · ใน LINE · แถบหมวด: แบบสำรอง/.test(b.textContent), b && b.textContent);
+  ok('the live site never shows the test band', run('retail-inspection-app-9783d.web.app', iphone) === null);
+  ['index.html', 'inspect.html', 'dashboard.html', 'defects.html', 'manager.html'].forEach(pg =>
+    ok(pg + ' loads preview-badge.js', fs.readFileSync(path.join(__dirname, '..', pg), 'utf8').includes('src/ui/preview-badge.js')));
+}
+console.log(`\n=== roomlist-u12 extra done: ${pass} passed, ${fails.length} failed ===`);
 if (fails.length) process.exit(1);
