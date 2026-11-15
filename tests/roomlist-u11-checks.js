@@ -1,0 +1,88 @@
+// roomlist-u11-checks.js — U1.1 room list (2026-11-15, age-group panel + UX
+// review: "the first screen shows no room", "searched and saw only numbers
+// change", "no match says ยังไม่มีห้อง"). Runs the real index.html functions in
+// a vm with a tiny DOM stand-in.
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const INDEX = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+
+let pass = 0; const fails = [];
+function ok(name, cond, info) { if (cond) { pass++; console.log('PASS: ' + name); } else { fails.push(name); console.log('FAIL: ' + name + (info ? ' :: ' + info : '')); } }
+
+function extractFn(src, name) {
+  const re = new RegExp('function ' + name + '\\s*\\(');
+  const m = re.exec(src); if (!m) throw new Error('missing ' + name);
+  let i = src.indexOf('{', m.index), depth = 0;
+  for (let j = i; j < src.length; j++) {
+    if (src[j] === '{') depth++;
+    else if (src[j] === '}') { depth--; if (depth === 0) return src.slice(m.index, j + 1); }
+  }
+  throw new Error('unbalanced ' + name);
+}
+
+function makeCtx(rooms) {
+  const els = {};
+  const el = id => els[id] || (els[id] = { id, value: '', innerHTML: '', textContent: '', classList: { _s: new Set(), add(c) { this._s.add(c); }, remove(c) { this._s.delete(c); }, contains(c) { return this._s.has(c); }, toggle(c, on) { (on === undefined ? !this._s.has(c) : on) ? this._s.add(c) : this._s.delete(c); } }, setAttribute(k, v) { this[k] = v; } });
+  const ctx = { console, Set, Object, String, Array, Math, els, document: { getElementById: el, querySelector: () => null }, allRooms: rooms,
+    renderKPI() {}, _bootReady() {}, _roomYear: () => '2026', editRoom: id => ctx.log.push('edit:' + id), confirmDeleteRoom: (id, u) => ctx.log.push('del:' + id + ':' + u), log: [] };
+  const w = {}; vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src/ui/safe-html.js'), 'utf8'), vm.createContext({ window: w }));
+  ctx.jsArg = w.jsArg; ctx.escHtml = w.escHtml;
+  vm.createContext(ctx);
+  const fns = ['applyFilters', '_chipMatch', 'renderStatusChips', 'setStatusChip', 'renderRoomsSub', 'toggleMoreFilters', 'openRoomMenu', 'closeRoomMenu', 'renderRooms', 'roomCard', 'clearFilters'];
+  vm.runInContext('var _chipStatus = "";\n' + fns.map(n => extractFn(INDEX, n)).join('\n'), ctx);
+  return ctx;
+}
+const mk = (id, u, p, st) => ({ id, unitNumber: u, project: p, status: st, building: 'A', type: 'Condo', floor: '10' });
+const rooms = [mk('r1', 'A-101', 'Sukhumvit 33', 'pass'), mk('r2', 'A-102', 'Sukhumvit 33', 'pending'), mk('r3', 'A-103', 'Sukhumvit 33', 'fail'),
+  mk('r4', 'C-305', 'Rama 9', 'conditional_pass'), mk('r5', 'C-306', 'Rama 9', 'pending')];
+
+{
+  const ctx = makeCtx(rooms);
+  vm.runInContext('applyFilters()', ctx);
+  const chips = ctx.els.statusChips.innerHTML;
+  ok('chips show counts: ทั้งหมด 5 · รอตรวจ 2 · ไม่ผ่าน 1 · ผ่าน 2 (conditional counts as ผ่าน)',
+    /ทั้งหมด <b>5<\/b>/.test(chips) && /รอตรวจ <b>2<\/b>/.test(chips) && /ไม่ผ่าน <b>1<\/b>/.test(chips) && /ผ่าน <b>2<\/b>/.test(chips), chips);
+  ok('title line says how many rooms and projects', ctx.els.roomsSub.textContent === '5 ห้อง · 2 โครงการ', ctx.els.roomsSub.textContent);
+  vm.runInContext("setStatusChip('pending')", ctx);
+  const list = ctx.els.roomContainer.innerHTML;
+  ok('tapping "รอตรวจ" lists only the pending rooms', /A-102/.test(list) && /C-306/.test(list) && !/A-101/.test(list) && !/A-103/.test(list));
+  ok('other chips keep their counts while one is picked', /ไม่ผ่าน <b>1<\/b>/.test(ctx.els.statusChips.innerHTML) && /aria-pressed="true"[^>]*>รอตรวจ/.test(ctx.els.statusChips.innerHTML));
+  ctx.els.searchInput.value = 'zzz';
+  vm.runInContext("setStatusChip('')", ctx);
+  ok('no match says "ไม่พบห้องที่ตรงกับคำค้น" with a clear button (not "ยังไม่มีห้อง")',
+    /ไม่พบห้องที่ตรงกับคำค้น/.test(ctx.els.roomContainer.innerHTML) && /clearFilters\(\)/.test(ctx.els.roomContainer.innerHTML) && !/ยังไม่มีห้อง/.test(ctx.els.roomContainer.innerHTML));
+  ok('zero chips are hidden (owner rule), ทั้งหมด stays', /ทั้งหมด <b>0<\/b>/.test(ctx.els.statusChips.innerHTML) && !/รอตรวจ/.test(ctx.els.statusChips.innerHTML));
+  vm.runInContext('clearFilters()', ctx);
+  ok('clear resets search and chips', ctx.els.searchInput.value === '' && /ทั้งหมด <b>5<\/b>/.test(ctx.els.statusChips.innerHTML));
+}
+{
+  const ctx = makeCtx([]);
+  vm.runInContext('applyFilters()', ctx);
+  ok('no rooms at all still says "ยังไม่มีห้อง"', /ยังไม่มีห้อง/.test(ctx.els.roomContainer.innerHTML));
+}
+{
+  const evil = `x');window.__pwn=1;//"><img src=x onerror=alert(1)>`;
+  const ctx = makeCtx([mk('r9', evil, 'P', 'pending')]);
+  vm.runInContext('applyFilters()', ctx);
+  const card = ctx.els.roomContainer.innerHTML;
+  ok('card: one "ตรวจ ›" button + the card itself open the room; edit/delete are in ⋯',
+    (card.match(/openInspection\(/g) || []).length === 2 && /class="rc-more"/.test(card) && !/editRoom\(|confirmDeleteRoom\(/.test(card));
+  ok('card text and aria-label are escaped', !/<img src=x/.test(card));
+  vm.runInContext(`openRoomMenu('r9', ${JSON.stringify(evil)})`, ctx);
+  ok('⋯ menu opens with the room number as plain text', ctx.els.roomMenu.classList.contains('active') && ctx.els.roomMenuTitle.textContent === 'ห้อง ' + evil);
+  ctx.els.roomMenuDelete.onclick();
+  ok('menu delete goes to the existing confirm (with the exact room number) and closes the menu',
+    ctx.log.includes('del:r9:' + evil) && !ctx.els.roomMenu.classList.contains('active'));
+  vm.runInContext(`openRoomMenu('r9', 'A')`, ctx); ctx.els.roomMenuEdit.onclick();
+  ok('menu edit opens the existing edit form', ctx.log.includes('edit:r9'));
+}
+
+// CSS / markup the panel asked for (phone)
+ok('search sits above the status chips and the room list', INDEX.indexOf('id="searchInput"') < INDEX.indexOf('id="statusChips"') && INDEX.indexOf('id="statusChips"') < INDEX.indexOf('id="roomContainer"'));
+ok('phone hides the 4 KPI boxes and the Dashboard header button (it is in the bottom nav)', /\.kpi-grid \{ display: none !important; \}/.test(INDEX) && /#dashBtn \{ display: none !important; \}/.test(INDEX));
+ok('phone: brand line no longer floats over the bottom nav', /\.pi-powered-by \{ position: static !important;/.test(INDEX));
+ok('tour still finds the "ตรวจ" button', /sel:'button\[onclick\^="openInspection"\]'/.test(INDEX) && /class="btn btn-outline btn-sm rc-go" onclick="openInspection\(/.test(INDEX));
+
+console.log(`\n=== roomlist-u11: ${pass} passed, ${fails.length} failed ===`);
+if (fails.length) process.exit(1);

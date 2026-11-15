@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20261115-u1c">
-<link rel="stylesheet" href="assets/css/components.css?v=20261115-u1c">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20261115-u1c">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20261115-u1c">
+<link rel="stylesheet" href="assets/css/base.css?v=20261115-u11">
+<link rel="stylesheet" href="assets/css/components.css?v=20261115-u11">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20261115-u11">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20261115-u11">
 
 <!-- Firebase SDK moved from <head> to the body script block (2026-06-12, perf):
      same synchronous order, but the parser paints the UI before blocking. -->
@@ -66,6 +66,67 @@
   /* confirm-overlay mobile styles — in components.css */
 }
 
+/* ── U1.1 2026-11-15 — room list (age-group panel + UX review). Phone:
+   one focal job, "find the room and open it". Title + search on top, one
+   row of status chips instead of 4 big KPI boxes, short room cards with
+   "ตรวจ ›" + a ⋯ menu (edit / delete) instead of 3 full-width buttons. ── */
+.rooms-head, .status-chips, .filter-toggle { display: none; }
+.room-search { margin-bottom: 12px; }
+.room-floor { font-size: 13px; color: var(--text-muted); }
+.rc-more { border: 0; background: transparent; min-width: 44px; min-height: 44px; border-radius: 10px; font-size: 22px; line-height: 1; color: #475569; cursor: pointer; font-family: inherit; }
+.room-menu-box { text-align: left; }
+.room-menu-box h3 { margin: 0 0 4px; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.room-menu-item { display: block; width: 100%; text-align: left; min-height: 52px; padding: 0 16px; margin-top: 8px; border: 0; border-radius: 12px; background: #f1f5f4; color: #1f2a28; font-family: inherit; font-size: 16px; cursor: pointer; }
+.room-menu-item.danger { color: #b42318; background: #fdf0ef; }
+.room-menu-cancel { width: 100%; margin-top: 12px; min-height: 48px; }
+@media (max-width: 640px) {
+  /* header: one short row (☰ logo … + เพิ่มห้อง ❓); Dashboard is in the bottom nav */
+  .app-header { flex-direction: row !important; flex-wrap: nowrap !important; align-items: center !important; padding: 8px 10px !important; gap: 6px !important; }
+  .app-header .header-left { width: auto !important; flex: 1 1 auto; min-width: 0; gap: 6px !important; }
+  .app-header .header-title { display: none !important; }
+  .app-header .header-right { width: auto !important; display: flex !important; flex-wrap: nowrap !important; gap: 6px !important; flex: 0 0 auto; }
+  .app-header .header-right .btn { width: auto !important; min-width: 44px; min-height: 44px !important; }
+  #dashBtn { display: none !important; }
+  #anvAuthBtn { font-size: 0 !important; margin-left: 0 !important; }
+  #anvAuthBtn svg { width: 18px !important; height: 18px !important; margin: 0 !important; }
+  .status-bar.connected { display: none !important; }
+  .rooms-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 2px 0 10px; }
+  .rooms-title { margin: 0; font-size: 24px; font-weight: 600; line-height: 1.3; color: var(--text-primary); }
+  .rooms-sub { font-size: 14px; color: var(--text-muted); white-space: nowrap; }
+  .room-search .form-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .room-search .form-input { min-height: 48px; border-radius: 12px; }
+  .status-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 6px; }
+  .chip { flex: none; border: 0; border-radius: 999px; min-height: 40px; padding: 0 12px; background: #eef2f1; color: #3f4b49; font-family: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
+  .chip b { font-weight: 600; margin-left: 2px; }
+  .chip-fail:not(.on) { background: #fbeceb; color: #a3261d; }
+  .chip.on { background: #1c2430; color: #fff; }
+  .kpi-grid { display: none !important; }
+  .filter-toggle { display: block; border: 0; background: none; color: var(--anv-brand, #176A61); font-family: inherit; font-size: 14px; min-height: 44px; padding: 0; margin: 0 0 6px; text-decoration: underline; cursor: pointer; }
+  .filter-bar { display: none !important; }
+  .filter-bar.open { display: flex !important; }
+  .filter-bar .fg-status { display: none; }
+  .project-section { margin-bottom: 18px; }
+  .project-header { flex-direction: row !important; flex-wrap: wrap; align-items: baseline !important; gap: 4px 10px !important; border-bottom: 0 !important; margin-bottom: 6px !important; padding-bottom: 0 !important; }
+  .project-name { font-size: 16px !important; font-weight: 600 !important; }
+  .project-stats { font-size: 13px; }
+  .project-section .progress-bar { height: 4px; }
+  .rooms-grid { gap: 8px !important; }
+  .room-card { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "top act" "floor act"; align-items: center; gap: 2px 8px !important; padding: 10px 6px 10px 14px !important; }
+  .room-card .room-card-top { grid-area: top; }
+  .room-card .room-floor { grid-area: floor; }
+  .room-card .action-col { grid-area: act; display: flex !important; flex-direction: row !important; align-items: center; gap: 2px !important; width: auto !important; margin: 0 !important; }
+  .room-card .action-col .btn { width: auto !important; flex: none !important; }
+  .room-card .rc-go { min-height: 44px !important; padding: 0 14px !important; font-size: 15px !important; }
+  .room-unit { font-size: 17px !important; }
+  .room-project { font-size: 13px !important; font-family: inherit !important; }
+  /* one room per row on every phone width (2 squeezed columns appeared at 430 px) */
+  .rooms-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  .room-unit, .project-name { overflow-wrap: break-word !important; word-break: normal !important; }
+  .app-header .header-logo { flex: 0 1 124px; min-width: 0; background-size: contain !important; background-position: left center !important; }
+  /* brand line after the content, not floating over the bottom nav */
+  .pi-powered-by { position: static !important; background: transparent !important; padding: 12px 0 calc(84px + env(safe-area-inset-bottom, 0px)) !important; pointer-events: auto; }
+}
+
 /* 2026-05-27 — Boot skeleton. Hides .main until the first render
    commits, so the user never sees the mock-vs-real (or empty-vs-real)
    swap during the auth-restore + claims-fetch window. Stays under
@@ -103,7 +164,7 @@ body.boot-ready #bootSkeleton { display: none; }
     </div>
   </div>
   <div class="header-right">
-    <button class="btn btn-white btn-sm" onclick="location.href='dashboard.html'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><path d="M3 3v18h18"/><path d="M7 16v-5M12 16V8M17 16v-3"/></svg>Dashboard</button>
+    <button class="btn btn-white btn-sm" id="dashBtn" onclick="location.href='dashboard.html'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><path d="M3 3v18h18"/><path d="M7 16v-5M12 16V8M17 16v-3"/></svg>Dashboard</button>
     <button class="btn btn-white btn-sm" id="addRoomBtn" onclick="openAddRoomModal()">＋ เพิ่มห้อง</button>
     <button class="btn btn-white btn-sm" id="btnHelp" type="button" onclick="window.AnvTour&amp;&amp;AnvTour.start(window.TOUR_index||[])" title="วิธีใช้ / แนะนำการใช้งาน" aria-label="ช่วยเหลือ">❓</button>
   </div>
@@ -124,6 +185,20 @@ body.boot-ready #bootSkeleton { display: none; }
 
 <!-- MAIN -->
 <div class="main">
+
+  <!-- U1.1 2026-11-15 — phone: the page answers "which room do I open?"
+       first. Title + search on top, one row of status chips (they replace
+       the 4 big KPI boxes and the status dropdown on phones), rooms right
+       below. Desktop keeps the KPI grid and the filter bar. -->
+  <div class="rooms-head">
+    <h2 class="rooms-title">ห้องที่ตรวจ</h2>
+    <div class="rooms-sub" id="roomsSub"></div>
+  </div>
+  <div class="room-search filter-search form-group">
+    <label class="form-label" for="searchInput">ค้นหา</label>
+    <input class="form-input" id="searchInput" type="search" placeholder="🔍 พิมพ์เลขห้อง หรือชื่อโครงการ" oninput="applyFilters()" autocomplete="off">
+  </div>
+  <div class="status-chips" id="statusChips" role="group" aria-label="กรองตามสถานะ"></div>
 
   <!-- KPI -->
   <div class="kpi-grid" id="kpiGrid">
@@ -154,20 +229,17 @@ body.boot-ready #bootSkeleton { display: none; }
   </div>
 
   <!-- FILTERS -->
-  <div class="filter-bar">
-    <div class="filter-group filter-search form-group">
-      <label class="form-label">ค้นหา</label>
-      <input class="form-input" id="searchInput" type="search" placeholder="หมายเลขห้อง / โครงการ..." oninput="applyFilters()">
-    </div>
+  <button type="button" class="filter-toggle" id="filterToggle" aria-expanded="false" aria-controls="filterBar" onclick="toggleMoreFilters()">ตัวกรองโครงการ / ปี ▾</button>
+  <div class="filter-bar" id="filterBar">
     <div class="filter-group form-group">
       <label class="form-label">โครงการ</label>
       <select class="form-select" id="filterProject" onchange="applyFilters()">
         <option value="">ทั้งหมด</option>
       </select>
     </div>
-    <div class="filter-group form-group">
+    <div class="filter-group form-group fg-status">
       <label class="form-label">สถานะ</label>
-      <select class="form-select" id="filterStatus" onchange="applyFilters()">
+      <select class="form-select" id="filterStatus" onchange="_chipStatus='';applyFilters()">
         <option value="">ทั้งหมด</option>
         <option value="pending">รอตรวจ</option>
         <option value="pass">ผ่าน ✓</option>
@@ -269,21 +341,32 @@ body.boot-ready #bootSkeleton { display: none; }
   </div>
 </div>
 
+<!-- ── ROOM MENU (⋯ on a room card) — U1.1: edit / delete live here, not as
+     two full-width buttons on every card. Text is set with textContent. ── -->
+<div class="confirm-overlay" id="roomMenu" onclick="if(event.target===this)closeRoomMenu()">
+  <div class="confirm-box room-menu-box" role="dialog" aria-modal="true" aria-labelledby="roomMenuTitle">
+    <h3 id="roomMenuTitle">ห้อง</h3>
+    <button type="button" class="room-menu-item" id="roomMenuEdit">✏️ แก้ไขข้อมูลห้อง</button>
+    <button type="button" class="room-menu-item danger" id="roomMenuDelete">🗑 ลบห้องนี้</button>
+    <button type="button" class="btn btn-ghost room-menu-cancel" onclick="closeRoomMenu()">ยกเลิก</button>
+  </div>
+</div>
+
 <!-- ── SCRIPTS ── -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="src/ui/safe-html.js?v=20261115-u1c"></script>
-<script src="src/config/firebase.js?v=20261115-u1c"></script>
-<script src="src/data/firestore.js?v=20261115-u1c"></script>
-<script src="src/data/firestore-units.js?v=20261115-u1c"></script>
-<script src="src/data/firestore-defects.js?v=20261115-u1c"></script>
-<script src="src/data/firestore-inspections.js?v=20261115-u1c"></script>
-<script src="src/data/firestore-finals.js?v=20261115-u1c"></script>
-<script src="src/data/checklist-template.js?v=20261115-u1c"></script>
-<script src="src/ui/room-modal.js?v=20261115-u1c"></script>
+<script src="src/ui/safe-html.js?v=20261115-u11"></script>
+<script src="src/config/firebase.js?v=20261115-u11"></script>
+<script src="src/data/firestore.js?v=20261115-u11"></script>
+<script src="src/data/firestore-units.js?v=20261115-u11"></script>
+<script src="src/data/firestore-defects.js?v=20261115-u11"></script>
+<script src="src/data/firestore-inspections.js?v=20261115-u11"></script>
+<script src="src/data/firestore-finals.js?v=20261115-u11"></script>
+<script src="src/data/checklist-template.js?v=20261115-u11"></script>
+<script src="src/ui/room-modal.js?v=20261115-u11"></script>
 
 <script>
 // ── STATE ──────────────────────────────────────────────────
@@ -504,20 +587,78 @@ function applyFilters() {
   const status  = document.getElementById('filterStatus').value;
   const year    = document.getElementById('filterYear').value;
 
-  let filtered = allRooms.filter(r => {
-    const matchQ = !q || r.unitNumber.toLowerCase().includes(q) || (r.project||'').toLowerCase().includes(q);
+  // U1.1 — chips count what the search/project/year leave, before the status
+  // pick, so "ไม่ผ่าน 2" still shows while "รอตรวจ" is selected.
+  const base = allRooms.filter(r => {
+    const matchQ = !q || String(r.unitNumber || '').toLowerCase().includes(q) || (r.project||'').toLowerCase().includes(q);
     const matchP = !proj   || r.project === proj;
-    const matchS = !status || r.status  === status;
     const matchY = !year   || _roomYear(r) === year;
-    return matchQ && matchP && matchS && matchY;
+    return matchQ && matchP && matchY;
+  });
+  let filtered = base.filter(r => {
+    if (_chipStatus) return _chipMatch(r, _chipStatus);
+    return !status || r.status === status;
   });
 
   renderKPI(filtered);
-  renderRooms(filtered);
+  renderStatusChips(base);
+  renderRoomsSub();
+  renderRooms(filtered, { noMatch: allRooms.length > 0 });
   // 2026-05-27 — First render commits the boot-skeleton swap. After
   // this point the user sees real (or genuine signed-out mock) data,
   // never the empty placeholder state again.
   _bootReady();
+}
+
+// ── U1.1 2026-11-15 — status chips (phone), title line, more filters ──
+let _chipStatus = '';
+function _chipMatch(r, s) {
+  const st = r.status || 'pending';
+  if (s === 'pass') return st === 'pass' || st === 'conditional_pass';
+  return st === s;
+}
+function renderStatusChips(base) {
+  const box = document.getElementById('statusChips');
+  if (!box) return;
+  const defs = [['', 'ทั้งหมด'], ['pending', 'รอตรวจ'], ['fail', 'ไม่ผ่าน'], ['pass', 'ผ่าน']];
+  // Zero chips are hidden (owner rule), except "ทั้งหมด" and the one picked.
+  box.innerHTML = defs.map(([v, label]) => {
+    const n = v ? base.filter(r => _chipMatch(r, v)).length : base.length;
+    const on = _chipStatus === v;
+    if (v && !n && !on) return '';
+    return `<button type="button" class="chip chip-${v || 'all'}${on ? ' on' : ''}" aria-pressed="${on}" onclick="setStatusChip(${jsArg(v)})">${label} <b>${n}</b></button>`;
+  }).join('');
+}
+function setStatusChip(v) {
+  _chipStatus = v || '';
+  const sel = document.getElementById('filterStatus');
+  if (sel) sel.value = '';
+  applyFilters();
+}
+function renderRoomsSub() {
+  const el = document.getElementById('roomsSub');
+  if (!el) return;
+  const projects = new Set(allRooms.map(r => r.project).filter(Boolean)).size;
+  el.textContent = allRooms.length ? `${allRooms.length} ห้อง · ${projects} โครงการ` : '';
+}
+function toggleMoreFilters() {
+  const bar = document.getElementById('filterBar');
+  const btn = document.getElementById('filterToggle');
+  const open = !bar.classList.contains('open');
+  bar.classList.toggle('open', open);
+  if (btn) btn.setAttribute('aria-expanded', String(open));
+}
+
+// ⋯ menu on a room card. Values arrive as JS strings (jsArg) and are only
+// ever used as text or passed to the existing functions — never as HTML.
+function openRoomMenu(id, unit) {
+  document.getElementById('roomMenuTitle').textContent = 'ห้อง ' + unit;
+  document.getElementById('roomMenuEdit').onclick = function () { closeRoomMenu(); editRoom(id); };
+  document.getElementById('roomMenuDelete').onclick = function () { closeRoomMenu(); confirmDeleteRoom(id, unit); };
+  document.getElementById('roomMenu').classList.add('active');
+}
+function closeRoomMenu() {
+  document.getElementById('roomMenu').classList.remove('active');
 }
 
 // 2026-05-19: KPI trend — compare today's counts vs a snapshot stored
@@ -604,8 +745,19 @@ function clearFilter() {
   applyFilters();
 }
 
-function renderRooms(rooms) {
+function renderRooms(rooms, opts) {
   const container = document.getElementById('roomContainer');
+  if (!rooms.length && opts && opts.noMatch) {
+    // U1.1 — rooms exist but the search/filters hide them all. (It used to
+    // say "ยังไม่มีห้อง — กด + เพิ่มห้อง", which is wrong here.)
+    container.innerHTML = `
+      <div class="empty-state">
+        <h3>ไม่พบห้องที่ตรงกับคำค้น</h3>
+        <p>ลองพิมพ์ใหม่ หรือล้างการค้นหาและตัวกรอง</p>
+        <button type="button" class="btn btn-outline" onclick="_chipStatus='';clearFilters()">ล้างการค้นหา</button>
+      </div>`;
+    return;
+  }
   if (!rooms.length) {
     container.innerHTML = `
       <div class="empty-state">
@@ -665,11 +817,10 @@ function roomCard(r) {
         </div>
         <span class="badge ${s.cls}">${s.label}</span>
       </div>
-      ${r.floor ? `<div style="font-size:11px;color:var(--text-muted)">ชั้น ${escHtml(r.floor)}</div>` : ''}
+      ${r.floor ? `<div class="room-floor">ชั้น ${escHtml(r.floor)}</div>` : ''}
       <div class="action-col" onclick="event.stopPropagation()">
-        <button class="btn btn-outline btn-sm" onclick="openInspection(${jsArg(r.id)})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>ตรวจ</button>
-        <button class="btn btn-ghost btn-sm" onclick="editRoom(${jsArg(r.id)})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>แก้ไข</button>
-        <button class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="confirmDeleteRoom(${jsArg(r.id)},${jsArg(r.unitNumber)})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/></svg></button>
+        <button class="btn btn-outline btn-sm rc-go" onclick="openInspection(${jsArg(r.id)})">ตรวจ ›</button>
+        <button type="button" class="rc-more" aria-label="${escHtml('แก้ไขหรือลบห้อง ' + (r.unitNumber || ''))}" onclick="openRoomMenu(${jsArg(r.id)},${jsArg(r.unitNumber)})">⋯</button>
       </div>
     </div>`;
 }
@@ -757,6 +908,7 @@ function clearFilters() {
   document.getElementById('filterProject').value = '';
   document.getElementById('filterStatus').value  = '';
   document.getElementById('filterYear').value    = '';
+  _chipStatus = '';
   applyFilters();
 }
 
@@ -788,13 +940,13 @@ function showToast(msg, type = 'default') {
   </div>
 </nav>
 
-<script src="assets/js/anvinest-branding.js?v=20261115-u1c"></script>
-<script src="assets/js/anvinest-auth.js?v=20261115-u1c"></script>
-<script src="src/payments/promptpay.js?v=20261115-u1c"></script>
-<script src="assets/js/anvinest-billing.js?v=20261115-u1c"></script>
-<script src="assets/js/anvinest-tenant-switcher.js?v=20261115-u1c"></script>
-<script src="assets/js/anvinest-nav.js?v=20261115-u1c"></script>
-<script src="assets/js/anv-tour.js?v=20261115-u1c"></script>
+<script src="assets/js/anvinest-branding.js?v=20261115-u11"></script>
+<script src="assets/js/anvinest-auth.js?v=20261115-u11"></script>
+<script src="src/payments/promptpay.js?v=20261115-u11"></script>
+<script src="assets/js/anvinest-billing.js?v=20261115-u11"></script>
+<script src="assets/js/anvinest-tenant-switcher.js?v=20261115-u11"></script>
+<script src="assets/js/anvinest-nav.js?v=20261115-u11"></script>
+<script src="assets/js/anv-tour.js?v=20261115-u11"></script>
 <script>
   // Coach-mark guide (2026-06-09) for the rooms screen. First-run auto-play; ❓ replays.
   window.TOUR_index = [

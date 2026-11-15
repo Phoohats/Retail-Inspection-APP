@@ -53,7 +53,11 @@ const INDEX = read('index.html');
 ok('inspect: photo URL goes into openLightbox via jsArg (template)', /onclick="openLightbox\(\$\{jsArg\(src\)\}/.test(INSPECT));
 ok('inspect: photo URL goes into openLightbox via jsArg (instances)', /openLightbox\(' \+ jsArg\(src\)/.test(INSPECT));
 ok('inspect: no escapeHtml(src) inside an onclick string', !/onclick="openLightbox\(\\?'[^"]*escapeHtml\(src\)/.test(INSPECT));
-ok('index: delete button passes the room number via jsArg', /confirmDeleteRoom\(\$\{jsArg\(r\.id\)\},\$\{jsArg\(r\.unitNumber\)\}\)/.test(INDEX));
+// U1.1: edit/delete moved into the ⋯ room menu; the card passes id + room
+// number via jsArg and the menu only uses them as text / function args.
+ok('index: ⋯ menu gets the room number via jsArg', /openRoomMenu\(\$\{jsArg\(r\.id\)\},\$\{jsArg\(r\.unitNumber\)\}\)/.test(INDEX));
+ok('index: room menu sets its title with textContent (not innerHTML)', /getElementById\('roomMenuTitle'\)\.textContent = /.test(INDEX) && !/roomMenuTitle'\)\.innerHTML/.test(INDEX));
+ok('index: room menu wires edit/delete with closures (no HTML strings)', /roomMenuDelete'\)\.onclick = function \(\) \{ closeRoomMenu\(\); confirmDeleteRoom\(id, unit\); \}/.test(INDEX));
 ok('index: no raw ${r.unitNumber} left', !/\$\{r\.unitNumber\}/.test(INDEX));
 ok('index: room card text escaped', /\$\{escHtml\(r\.unitNumber\)\}/.test(INDEX) && /escHtml\(r\.building\)/.test(INDEX) && /\$\{escHtml\(proj\)\}/.test(INDEX));
 ok('index: no handler with quoted ${r.id}', !/on\w+="[^"]*'\$\{r\.id\}'/.test(INDEX));
