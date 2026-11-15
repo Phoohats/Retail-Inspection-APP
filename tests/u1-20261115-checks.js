@@ -305,7 +305,7 @@ function makeCtx(items, opts) {
 }
 
 // 8. CSS / markup.
-ok('sticky works: overflow-x clip on html/body (hidden kept as fallback)', /html, body \{ overflow-x: hidden; overflow-x: clip; \}/.test(inspect));
+ok('sticky works: no overflow-x on html, body keeps hidden (U1.2: works without overflow clip, iOS < 16 too)', /html \{ overflow-x: visible; \}\s*body \{ overflow-x: hidden; \}/.test(inspect));
 ok('phone: header not sticky, category tabs stick at the top',
   /@media \(max-width: 640px\) \{\s*\.app-header\{position:static !important/.test(inspect) && /\.tabs\{top:0 !important;position:sticky/.test(inspect));
 ok('picked result is a solid colour (beats the pale theme override)',

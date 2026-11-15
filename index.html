@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20261115-u12">
-<link rel="stylesheet" href="assets/css/components.css?v=20261115-u12">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20261115-u12">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20261115-u12">
+<link rel="stylesheet" href="assets/css/base.css?v=20261115-u13">
+<link rel="stylesheet" href="assets/css/components.css?v=20261115-u13">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20261115-u13">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20261115-u13">
 
 <!-- Firebase SDK moved from <head> to the body script block (2026-06-12, perf):
      same synchronous order, but the parser paints the UI before blocking. -->
@@ -72,7 +72,7 @@
    "ตรวจ ›" + a ⋯ menu (edit / delete) instead of 3 full-width buttons. ── */
 .rooms-head, .status-chips, .filter-toggle { display: none; }
 .room-search { margin-bottom: 12px; }
-.rc-more { border: 1px solid #c9d3d1; background: #fff; min-width: 44px; min-height: 40px; padding: 0 10px; border-radius: 10px; font-size: 14px; line-height: 1; color: #334155; cursor: pointer; font-family: inherit; }
+.rc-more { border: 1px solid #c9d3d1; background: #fff; min-width: 44px; min-height: 32px; padding: 0 8px; border-radius: 8px; font-size: 11px; line-height: 1; color: #334155; cursor: pointer; font-family: inherit; }
 .room-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 2px; }
 .room-menu-box { text-align: left; }
 .room-menu-box h3 { margin: 0 0 4px; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
@@ -122,9 +122,10 @@
   .room-card .rc-more { min-width: 0; min-height: 44px; padding: 0 10px; border: 1px solid #c9d3d1; border-radius: 10px; font-size: 14px; color: #334155; background: #fff; }
   .room-unit { font-size: 17px !important; line-height: 1.35; }
   .room-unit svg { display: none; }
-  .room-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 2px; }
-  .room-meta .badge { font-size: 12px !important; padding: 1px 8px !important; }
-  .room-project { font-size: 14px !important; font-family: inherit !important; margin: 0 !important; color: var(--text-muted); }
+  /* one line: pill + details, long details end in … (row stays ~64 px) */
+  .room-meta { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; margin-top: 2px; min-width: 0; }
+  .room-meta .badge { flex: none; font-size: 12px !important; padding: 1px 8px !important; white-space: nowrap; }
+  .room-project { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px !important; font-family: inherit !important; margin: 0 !important; color: var(--text-muted); }
   /* one room per row on every phone width (2 squeezed columns appeared at 430 px) */
   .rooms-grid { grid-template-columns: minmax(0, 1fr) !important; }
   .room-unit, .project-name { overflow-wrap: break-word !important; word-break: normal !important; }
@@ -364,16 +365,16 @@ body.boot-ready #bootSkeleton { display: none; }
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="src/ui/safe-html.js?v=20261115-u12"></script>
-<script src="src/ui/preview-badge.js?v=20261115-u12"></script>
-<script src="src/config/firebase.js?v=20261115-u12"></script>
-<script src="src/data/firestore.js?v=20261115-u12"></script>
-<script src="src/data/firestore-units.js?v=20261115-u12"></script>
-<script src="src/data/firestore-defects.js?v=20261115-u12"></script>
-<script src="src/data/firestore-inspections.js?v=20261115-u12"></script>
-<script src="src/data/firestore-finals.js?v=20261115-u12"></script>
-<script src="src/data/checklist-template.js?v=20261115-u12"></script>
-<script src="src/ui/room-modal.js?v=20261115-u12"></script>
+<script src="src/ui/safe-html.js?v=20261115-u13"></script>
+<script src="src/ui/preview-badge.js?v=20261115-u13"></script>
+<script src="src/config/firebase.js?v=20261115-u13"></script>
+<script src="src/data/firestore.js?v=20261115-u13"></script>
+<script src="src/data/firestore-units.js?v=20261115-u13"></script>
+<script src="src/data/firestore-defects.js?v=20261115-u13"></script>
+<script src="src/data/firestore-inspections.js?v=20261115-u13"></script>
+<script src="src/data/firestore-finals.js?v=20261115-u13"></script>
+<script src="src/data/checklist-template.js?v=20261115-u13"></script>
+<script src="src/ui/room-modal.js?v=20261115-u13"></script>
 
 <script>
 // ── STATE ──────────────────────────────────────────────────
@@ -838,7 +839,8 @@ function roomCard(r) {
   // U1.2 — one compact row: room number, then status + building · type ·
   // floor on one line; on the right "ตรวจ ›" and a worded "แก้ไข" button
   // (the bare ⋯ was not found by the owner on his iPhone).
-  const meta = [r.building, r.type, r.floor ? 'ชั้น ' + r.floor : ''].filter(Boolean).map(escHtml).join(' · ');
+  const hasFloor = r.floor !== undefined && r.floor !== null && r.floor !== '';
+  const meta = [r.building, r.type, hasFloor ? 'ชั้น ' + r.floor : ''].filter(Boolean).map(escHtml).join(' · ');
   return `
     <div class="room-card status-${escHtml(r.status)}" onclick="openInspection(${jsArg(r.id)})">
       <div class="room-card-top">
@@ -849,7 +851,7 @@ function roomCard(r) {
       </div>
       <div class="action-col" onclick="event.stopPropagation()">
         <button class="btn btn-outline btn-sm rc-go" onclick="openInspection(${jsArg(r.id)})">ตรวจ ›</button>
-        <button type="button" class="rc-more" aria-label="${escHtml('แก้ไขหรือลบห้อง ' + (r.unitNumber || ''))}" onclick="openRoomMenu(${jsArg(r.id)},${jsArg(r.unitNumber)})">แก้ไข</button>
+        <button type="button" class="rc-more" aria-label="${escHtml('แก้ไขหรือลบห้อง ' + (r.unitNumber || ''))}" onclick="openRoomMenu(${jsArg(r.id)},${jsArg(r.unitNumber)})">แก้ไข/ลบ</button>
       </div>
     </div>`;
 }
@@ -970,13 +972,13 @@ function showToast(msg, type = 'default') {
   </div>
 </nav>
 
-<script src="assets/js/anvinest-branding.js?v=20261115-u12"></script>
-<script src="assets/js/anvinest-auth.js?v=20261115-u12"></script>
-<script src="src/payments/promptpay.js?v=20261115-u12"></script>
-<script src="assets/js/anvinest-billing.js?v=20261115-u12"></script>
-<script src="assets/js/anvinest-tenant-switcher.js?v=20261115-u12"></script>
-<script src="assets/js/anvinest-nav.js?v=20261115-u12"></script>
-<script src="assets/js/anv-tour.js?v=20261115-u12"></script>
+<script src="assets/js/anvinest-branding.js?v=20261115-u13"></script>
+<script src="assets/js/anvinest-auth.js?v=20261115-u13"></script>
+<script src="src/payments/promptpay.js?v=20261115-u13"></script>
+<script src="assets/js/anvinest-billing.js?v=20261115-u13"></script>
+<script src="assets/js/anvinest-tenant-switcher.js?v=20261115-u13"></script>
+<script src="assets/js/anvinest-nav.js?v=20261115-u13"></script>
+<script src="assets/js/anv-tour.js?v=20261115-u13"></script>
 <script>
   // Coach-mark guide (2026-06-09) for the rooms screen. First-run auto-play; ❓ replays.
   window.TOUR_index = [

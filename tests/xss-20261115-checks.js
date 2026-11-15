@@ -59,7 +59,7 @@ ok('index: ⋯ menu gets the room number via jsArg', /openRoomMenu\(\$\{jsArg\(r
 ok('index: room menu sets its title with textContent (not innerHTML)', /getElementById\('roomMenuTitle'\)\.textContent = /.test(INDEX) && !/roomMenuTitle'\)\.innerHTML/.test(INDEX));
 ok('index: room menu wires edit/delete with closures (no HTML strings)', /roomMenuDelete'\)\.onclick = function \(\) \{ closeRoomMenu\(\); confirmDeleteRoom\(id, unit\); \}/.test(INDEX));
 ok('index: no raw ${r.unitNumber} left', !/\$\{r\.unitNumber\}/.test(INDEX));
-ok('index: room card text escaped', /\$\{escHtml\(r\.unitNumber\)\}/.test(INDEX) && /\[r\.building, r\.type, r\.floor \? 'ชั้น ' \+ r\.floor : ''\]\.filter\(Boolean\)\.map\(escHtml\)/.test(INDEX) && /\$\{escHtml\(proj\)\}/.test(INDEX));
+ok('index: room card text escaped', /\$\{escHtml\(r\.unitNumber\)\}/.test(INDEX) && /\[r\.building, r\.type, hasFloor \? 'ชั้น ' \+ r\.floor : ''\]\.filter\(Boolean\)\.map\(escHtml\)/.test(INDEX) && /\$\{escHtml\(proj\)\}/.test(INDEX));
 ok('index: no handler with quoted ${r.id}', !/on\w+="[^"]*'\$\{r\.id\}'/.test(INDEX));
 ok('defects: no handler with quoted ${d.id}', !/on\w+="[^"]*'\$\{d\.id\}'/.test(read('defects.html')));
 ok('manager: no handler with quoted ${insp.id}', !/on\w+="[^"]*'\$\{insp\.id\}'/.test(read('manager.html')));

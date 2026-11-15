@@ -56,7 +56,9 @@ html {
   text-size-adjust: 100%;
   width: 100%;
   max-width: 100%;
-  overflow-x: hidden;
+  /* U1.2: no overflow-x on html. body's overflow-x:hidden then passes up to
+     the viewport (sideways clipping stays) and body is NOT a scroll container,
+     so position:sticky works in every browser, also iOS < 16 (no 'clip'). */
 }
 
 body {
