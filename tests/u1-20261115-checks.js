@@ -38,7 +38,7 @@ function makeEl(id) {
     classList: { _s: new Set(), add(c) { this._s.add(c); }, remove(c) { this._s.delete(c); }, toggle(c, on) { on ? this._s.add(c) : this._s.delete(c); }, contains(c) { return this._s.has(c); } },
     _attrs: {}, setAttribute(k, v) { this._attrs[k] = v; }, getAttribute(k) { return this._attrs[k]; },
     querySelector() { return null; }, querySelectorAll() { return []; },
-    scrollIntoView() { this._scrolled = true; }, focus() {}, click() { this._clicked = true; },
+    scrollIntoView(o) { this._scrolled = true; this._scrollOpts = o; }, focus() {}, click() { this._clicked = true; },
     get offsetWidth() { return 1; }
   };
 }
@@ -82,6 +82,7 @@ function makeCtx(items, opts) {
     photoSrc: (p) => p.url || ''
   };
   ctx._openItemDetails = new Set();
+  ctx._currentItemId = null;
   ctx._SAFE_ID = /^[A-Za-z0-9_.-]{1,120}$/;
   { const w = {}; vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src/ui/safe-html.js'), 'utf8'), vm.createContext({ window: w })); ctx.jsArg = w.jsArg; ctx.escHtml = w.escHtml; }
   ctx._lightboxDel = null;
@@ -315,6 +316,40 @@ ok('one Save: the bottom button no longer says Save in draft', !/label = '💾 S
 ok('severity gates find the chip group (not a <select>)', !/select\[data-sev-item/.test(inspect));
 ok('page title shows the room in Thai', /textContent = `ห้อง \$\{currentUnit\.unitNumber\}`/.test(inspect));
 ok('picking a severity refreshes the "เหลือ N" count', /function setSeverity\([\s\S]*?updateProgress\(\)[\s\S]*?autoSaveDraft\(\);\s*\}/.test(inspect));
+
+// 9. U1.1 2026-11-15 — age-group panel: "pressed ข้อถัดไป, which item am I on?"
+{
+  const items = [
+    { id: 'a', category: 'c1', result: 'pass' },
+    { id: 'f', category: 'c1', result: 'fail', severity: 'major', photos: [{ url: 'u', photoId: 'p1' }] },
+    { id: 'b', category: 'c1', result: 'pending' },
+    { id: 'c', category: 'c1', result: 'pending' }
+  ];
+  const ctx = makeCtx(items);
+  vm.runInContext('goToNextPending()', ctx);
+  ok('ข้อถัดไป marks the item it lands on ("▶ ข้อนี้") and remembers it',
+    ctx._currentItemId === 'b' && ctx.els['item-b'].classList.contains('is-current'));
+  ok('ข้อถัดไป puts that item at the top (under the tabs), not mid-screen',
+    !!ctx.els['item-b']._scrollOpts && ctx.els['item-b']._scrollOpts.block === 'start');
+  ok('a redraw keeps the marker on that item only',
+    /class="item [^"]*is-current"/.test(vm.runInContext("renderItem(findItem('b'))", ctx))
+      && !/is-current/.test(vm.runInContext("renderItem(findItem('c'))", ctx)));
+  ok('marker CSS + scroll offset under the sticky tabs exist',
+    /\.item\.is-current \.item-name::before\{content:"▶ ข้อนี้"/.test(inspect) && /\.item\{scroll-margin-top:60px\}/.test(inspect));
+  ok('a done failed item (severity + photo) offers "✓ ไปข้อถัดไป" in place',
+    /class="btn-next-inline" onclick="goToNextPending\(\)"/.test(vm.runInContext("renderPhotoGrid(findItem('f'))", ctx)));
+  items[1].severity = null;
+  ok('...but not before a severity is chosen', !/btn-next-inline/.test(vm.runInContext("renderPhotoGrid(findItem('f'))", ctx)));
+  items[1].severity = 'minor'; items[1].photos = [];
+  ok('...and not before a photo', !/btn-next-inline/.test(vm.runInContext("renderPhotoGrid(findItem('f'))", ctx)));
+  ok('picking a severity redraws the photo grid (so the button can appear)',
+    /function setSeverity\([\s\S]*?getElementById\('photos-' \+ itemId\)[\s\S]*?renderPhotoGrid\(item\)/.test(inspect));
+  ok('one count: "ตรวจแล้ว N" uses the same pending rule as "เหลือ N"',
+    /const done = total - _pendingItems\(\)\.length;/.test(inspect));
+  ok('picked ผ่าน is dark enough (#15803d) and shows ✓, not colour alone',
+    /\.item-actions \.status-btn\.active-pass\{background:#15803d !important\}/.test(inspect)
+      && /\.status-btn\[aria-pressed="true"\]::before\{content:"✓ "\}/.test(inspect));
+}
 
 console.log(`\n=== u1-20261115: ${pass} passed, ${fails.length} failed ===`);
 if (fails.length) process.exit(1);

@@ -21,7 +21,7 @@
    tabs) below. Horizontal scroll on mobile; pill-style; current round filled. */
 .round-tabs{display:flex;gap:8px;overflow-x:auto;background:var(--surface);border-bottom:1px solid var(--border);padding:8px 24px;align-items:center}
 .round-tab{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:#fff;color:var(--text-primary);font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer;text-decoration:none}
-.round-tab:hover{background:#f9fafb}
+@media (hover:hover){.round-tab:hover {background:#f9fafb}}
 .round-tab.is-active{background:var(--blue);color:#fff;border-color:var(--blue)}
 .round-tab.is-final{background:#15803d;color:#fff;border-color:#15803d}
 .round-tab .round-tab-date{font-size:10px;opacity:.85;font-weight:500}
@@ -320,6 +320,26 @@ html, body { overflow-x: hidden; overflow-x: clip; }
 .item-detail-foot{display:flex;justify-content:flex-end}
 .item.flash{animation:itemFlash 1.2s ease-out}
 @keyframes itemFlash{0%{box-shadow:inset 0 0 0 3px #f59e0b}100%{box-shadow:inset 0 0 0 0 transparent}}
+/* U1.1 2026-11-15 (age-group panel, 5/5 testers: "pressed ข้อถัดไป, which
+   item am I on?"). The 1.2 s flash ran while the page was still scrolling.
+   The item "ข้อถัดไป" lands on now stays marked until it is answered, and it
+   lands just under the sticky category tabs instead of mid-screen. */
+.item{scroll-margin-top:60px}
+.item.is-current{box-shadow:inset 5px 0 0 #b45309;background:#fffbeb !important}
+.item.is-current .item-name::before{content:"▶ ข้อนี้";display:inline-block;margin-right:6px;padding:0 8px;border-radius:999px;background:#b45309;color:#fff;font-size:13px;font-weight:600;line-height:22px;vertical-align:1px}
+/* After the first photo the camera steps back and "ไปข้อถัดไป" leads. */
+.item-detail:has(> .photo-grid .photo-wrap) .photo-hint{display:none}
+.item-detail:has(> .photo-grid .photo-wrap) .btn-cam-big{flex:0 0 auto;min-height:44px;padding:0 16px;background:#e6f0ee;color:#0f4e49;font-size:15px}
+.btn-next-inline{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:52px;margin-top:6px;border:0;border-radius:12px;background:var(--anv-brand,#176A61);color:#fff;font-family:inherit;font-size:16px;font-weight:600;cursor:pointer;touch-action:manipulation}
+/* Contrast (panel a11y review): picked ผ่าน was white on #16a34a = 3.3:1;
+   picked state also gets a ✓ so it is not told by colour alone. */
+.item-actions .status-btn.active-pass{background:#15803d !important}
+.item-actions .status-btn[aria-pressed="true"]::before{content:"✓ "}
+.photo-caption{font-size:13px !important;color:#5b6b67 !important}
+.tab{font-size:14px !important;letter-spacing:0 !important}
+.tab:not(.active){color:#475569 !important}
+.sev-chips.sev-missing{outline:3px solid #b45309}
+.sev-chip{border:1px solid #94a3b8 !important}
 
 /* 4) On fail: one big camera button, gallery as a quiet link. */
 .fail-photo-actions{display:flex;gap:10px;align-items:center;margin:10px 0 4px}
@@ -2043,6 +2063,8 @@ function setSeverity(itemId, severity) {
       });
     }
   } catch (_) {}
+  // U1.1 — the in-item "ไปข้อถัดไป" button depends on the severity too.
+  try { const g = document.getElementById('photos-' + itemId); if (g) g.innerHTML = renderPhotoGrid(item); } catch (_) {}
   // 2026-11-15 test: a failed item counts as "left" until it has a severity,
   // so picking one must refresh the progress line and the bottom
   // "ข้อถัดไป (เหลือ N)" button (it stayed at the old count).
@@ -2141,13 +2163,20 @@ function goToNextPending() {
   // only the ones kept in the Custom tab live under '__custom__'.
   const catId = order.indexOf(target.category) !== -1 ? target.category : '__custom__';
   if (catId && catId !== activeCatId) switchCat(catId);
+  _currentItemId = target.id;
   setTimeout(() => {
     const el = document.getElementById('item-' + target.id);
     if (!el) return showToast('หาข้อที่ยังไม่ตรวจไม่เจอ: ' + (target.name || target.id), 'error');
-    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    document.querySelectorAll('.item.is-current').forEach(x => { if (x !== el) x.classList.remove('is-current'); });
+    el.classList.add('is-current');
+    // U1.1 — to the top (under the sticky tabs, via scroll-margin-top), not
+    // mid-screen where the previous item's defect block filled the top half.
+    el.scrollIntoView({ block: 'start', behavior: 'smooth' });
     el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
   }, 50);
 }
+// U1.1 — the item "ข้อถัดไป" last took the inspector to (marked "▶ ข้อนี้").
+var _currentItemId = null;
 
 // U1 2026-11-15 — the next standard category after `catId` (null at the end).
 function _nextCategory(catId) {
@@ -2475,8 +2504,17 @@ function _isInspectionFinal(insp) {
 
 function updateProgress() {
   const total = inspection.items.length;
-  const done = inspection.items.filter(i => i.result !== 'pending').length;
+  // U1.1 — one count for both places: a failed item with no severity yet is
+  // still "left" (sign-off refuses it), so the line said "ตรวจแล้ว 3/89" while
+  // the button said "เหลือ 87" (3 + 87 = 90). Both now use _pendingItems().
+  const done = total - _pendingItems().length;
   const pct = total ? Math.round((done / total) * 100) : 0;
+  // The "▶ ข้อนี้" marker goes once its item is answered.
+  if (_currentItemId && !_pendingItems().some(i => i.id === _currentItemId)) {
+    const cur = document.getElementById('item-' + _currentItemId);
+    if (cur) cur.classList.remove('is-current');
+    _currentItemId = null;
+  }
   const result = calcOverallResult(inspection.items);
   inspection.overallResult = result;
   document.getElementById('progLabel').textContent = `ตรวจแล้ว ${done}/${total} ข้อ`;
@@ -3371,7 +3409,7 @@ function renderItem(item) {
   const needsDetail = _itemNeedsDetail(item);
   const showMore = !needsDetail && !locked;
   return `
-    <div class="item ${failClass}${lockedClass}" id="item-${item.id}">
+    <div class="item ${failClass}${lockedClass}${item.id === _currentItemId ? ' is-current' : ''}" id="item-${item.id}">
       <div class="item-top">
         <div>
           <div class="item-head-row">
@@ -3667,7 +3705,15 @@ function renderPhotoGrid(item) {
       <span style="font-size:22px;line-height:1">+</span>
       <span>รูป</span>
     </button>` : '';
-  return thumbs + addBtn;
+  // U1.1 2026-11-15 — a failed item that has its severity and a photo is
+  // done: offer "ไปข้อถัดไป" right here (the owner could not find the way on
+  // after attaching a photo). Lives in the grid because the grid is redrawn
+  // after every photo change and after a severity pick.
+  const sevOk = ['minor', 'major', 'critical'].includes(item.severity);
+  const othersLeft = (typeof _pendingItems === 'function') ? _pendingItems().filter(i => i.id !== item.id).length : 0;
+  const nextBtn = (!locked && isFail && sevOk && photos.length && othersLeft)
+    ? `<button type="button" class="btn-next-inline" onclick="goToNextPending()">✓ ไปข้อถัดไป</button>` : '';
+  return thumbs + addBtn + nextBtn;
 }
 
 async function removeItemPhoto(itemId, photoIndex) {

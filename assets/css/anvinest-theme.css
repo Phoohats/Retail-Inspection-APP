@@ -125,7 +125,7 @@ body {
   text-shadow: 0 1px 1px rgba(0,0,0,.18);
   transition: background .16s ease, border-color .16s ease, box-shadow .16s ease, transform .16s ease;
 }
-.header-right .btn.btn-white:hover,
+
 .header-right .btn.btn-white:focus-visible {
   background:
     linear-gradient(145deg, rgba(255,255,255,.40), rgba(255,255,255,.18) 54%, rgba(255,255,255,.26)) !important;
@@ -137,6 +137,17 @@ body {
   transform: translateY(-1px);
   outline: none;
 }
+@media (hover:hover){.header-right .btn.btn-white:hover {
+  background:
+    linear-gradient(145deg, rgba(255,255,255,.40), rgba(255,255,255,.18) 54%, rgba(255,255,255,.26)) !important;
+  border-color: rgba(255,255,255,.64) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.50),
+    inset 0 -1px 0 rgba(15,78,73,.18),
+    0 14px 34px rgba(4,21,31,.24) !important;
+  transform: translateY(-1px);
+  outline: none;
+}}
 .header-right .btn.btn-success {
   background: var(--anv-gold) !important;
   border-color: var(--anv-gold) !important;
@@ -200,23 +211,23 @@ body {
   color: #fff !important;
   box-shadow: 0 6px 16px rgba(23, 106, 97, .22) !important;
 }
-.btn-primary:hover {
+@media (hover:hover){.btn-primary:hover {
   background: var(--anv-brand-2) !important;
-}
+}}
 .btn-success {
   background: var(--anv-brand) !important;
   border-color: var(--anv-brand) !important;
 }
-.btn-success:hover {
+@media (hover:hover){.btn-success:hover {
   background: var(--anv-brand-2) !important;
-}
+}}
 .btn-outline {
   border-color: var(--anv-line) !important;
 }
-.btn-outline:hover {
+@media (hover:hover){.btn-outline:hover {
   border-color: var(--anv-brand) !important;
   color: var(--anv-brand) !important;
-}
+}}
 
 /* ── Bottom nav (mobile sticky) ─────────────────────────────── */
 .bottom-nav {
@@ -363,9 +374,9 @@ body {
   border-left-color: var(--anv-brand) !important;
   transition: box-shadow .15s, border-color .15s;
 }
-.room-card:hover {
+@media (hover:hover){.room-card:hover {
   box-shadow: var(--anv-shadow) !important;
-}
+}}
 .room-card.status-pass { border-left-color: #16A34A !important; }
 .room-card.status-fail { border-left-color: #B42318 !important; }
 .room-card.status-conditional_pass { border-left-color: #B76E00 !important; }
@@ -430,10 +441,10 @@ body {
   padding: 14px 12px !important;
   transition: transform .12s, box-shadow .12s;
 }
-.kpi-card-brand:hover {
+@media (hover:hover){.kpi-card-brand:hover {
   transform: translateY(-1px);
   box-shadow: 0 6px 16px rgba(15, 78, 73, .12);
-}
+}}
 .kpi-card-brand .kpi-label { color: var(--anv-brand-2, #0F4E49) !important; font-weight: 700; }
 .kpi-card-brand .kpi-icon  { color: var(--anv-gold, #B88A44) !important; opacity: 0.35 !important; font-size: 32px !important; }
 
@@ -494,7 +505,7 @@ body {
   align-items: center;
   justify-content: center;
 }
-.checklist-search-clear:hover { background: var(--anv-muted); color: #fff; }
+@media (hover:hover){.checklist-search-clear:hover { background: var(--anv-muted); color: #fff; }}
 
 .checklist-chips {
   display: flex;
@@ -523,10 +534,10 @@ body {
   white-space: nowrap;
   transition: all .12s;
 }
-.checklist-chip:hover {
+@media (hover:hover){.checklist-chip:hover {
   border-color: var(--anv-brand);
   color: var(--anv-brand);
-}
+}}
 .checklist-chip.active {
   background: var(--anv-brand);
   color: #fff;
@@ -630,12 +641,17 @@ body {
   min-height: 44px;
   width: 100%;
 }
-.header-overflow-menu button:hover,
+
 .header-overflow-menu button:focus {
   background: var(--anv-brand-tint);
   color: var(--anv-brand-2);
   outline: none;
 }
+@media (hover:hover){.header-overflow-menu button:hover {
+  background: var(--anv-brand-tint);
+  color: var(--anv-brand-2);
+  outline: none;
+}}
 .header-overflow-menu button:first-child { font-size: 18px; line-height: 1; }
 .header-overflow-menu button span { flex: 1; font-size: 14px; }
 
@@ -671,7 +687,7 @@ body {
   transition: filter .12s;
   min-height: 36px;
 }
-#toast.undo-toast .undo-btn:hover { filter: brightness(1.1); }
+@media (hover:hover){#toast.undo-toast .undo-btn:hover { filter: brightness(1.1); }}
 #toast.undo-toast .undo-btn:focus { outline: 2px solid rgba(255,255,255,.5); outline-offset: 1px; }
 
 /* ── Status bar (Firebase connection indicator) ────────────── */
@@ -712,10 +728,14 @@ body {
   padding: 0;
   transition: background .15s;
 }
-.anv-menu-btn:hover, .anv-menu-btn:focus {
+ .anv-menu-btn:focus {
   background: rgba(255, 255, 255, .20);
   outline: none;
 }
+@media (hover:hover){.anv-menu-btn:hover {
+  background: rgba(255, 255, 255, .20);
+  outline: none;
+}}
 .anv-menu-btn span {
   font-weight: 700;
   line-height: 1;
@@ -789,8 +809,9 @@ body {
    the static version, but show a pointer cursor + subtle hover to hint
    it's clickable. */
 .anv-drawer-logo-link { text-decoration: none; cursor: pointer; transition: opacity .15s; }
-.anv-drawer-logo-link:hover,
+
 .anv-drawer-logo-link:focus-visible { opacity: 0.78; outline: none; }
+@media (hover:hover){.anv-drawer-logo-link:hover { opacity: 0.78; outline: none; }}
 .anv-drawer-logo-link:focus-visible { box-shadow: 0 0 0 2px rgba(255,255,255,0.45); border-radius: 4px; }
 .anv-drawer-brand { flex: 1; min-width: 0; }
 /* .anv-drawer-name removed 2026-05-20 — duplicate of wordmark. */
@@ -821,10 +842,14 @@ body {
   flex-shrink: 0;
   transition: background .15s;
 }
-.anv-drawer-close:hover, .anv-drawer-close:focus {
+ .anv-drawer-close:focus {
   background: rgba(255, 255, 255, .18);
   outline: none;
 }
+@media (hover:hover){.anv-drawer-close:hover {
+  background: rgba(255, 255, 255, .18);
+  outline: none;
+}}
 
 /* Drawer nav list */
 .anv-nav {
@@ -848,13 +873,13 @@ body {
   border: 1px solid transparent;
   transition: background .14s ease, color .14s ease, border-color .14s ease, box-shadow .14s ease, transform .14s ease;
 }
-.anv-nav-item:hover {
+@media (hover:hover){.anv-nav-item:hover {
   background: linear-gradient(145deg, rgba(255,255,255,.18), rgba(255,255,255,.08));
   border-color: rgba(255,255,255,.22);
   color: #fff;
   box-shadow: inset 0 1px 0 rgba(255,255,255,.18);
   transform: translateX(1px);
-}
+}}
 .anv-nav-item.active {
   background:
     linear-gradient(145deg, rgba(255,255,255,.26), rgba(255,255,255,.11)),
@@ -882,7 +907,7 @@ body {
   cursor: not-allowed;
   opacity: 0.45;
 }
-.anv-nav-item.disabled:hover { background: transparent; }
+@media (hover:hover){.anv-nav-item.disabled:hover { background: transparent; }}
 .anv-nav-icon {
   font-size: 20px;
   width: 28px;
@@ -1258,6 +1283,6 @@ body.anv-drawer-open {
   cursor: pointer;
   transition: filter .12s;
 }
-.anv-preview-btn:hover { filter: brightness(0.92); }
+@media (hover:hover){.anv-preview-btn:hover { filter: brightness(0.92); }}
 .anv-preview-btn.primary { background: var(--anv-brand); }
 .anv-preview-btn.accent  { background: var(--anv-gold); }

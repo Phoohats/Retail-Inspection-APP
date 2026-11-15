@@ -35,7 +35,7 @@
   font-family: var(--pi-serif) !important;
   font-weight: 600 !important;
   font-size: 18px !important;
-  letter-spacing: 0.14em !important;
+  letter-spacing: 0 !important; /* U1.1: 0.14em split Thai into "ร ะ บ บ" */
   text-transform: uppercase !important;
   line-height: 1.15 !important;
 }
@@ -324,7 +324,7 @@ input.form-input,
   padding: 14px !important;
   border-bottom: 1px solid var(--pi-line-hair) !important;
 }
-.proj-table tbody tr:hover td { background: rgba(15, 78, 73, 0.04); }
+@media (hover:hover){.proj-table tbody tr:hover td { background: rgba(15, 78, 73, 0.04); }}
 .proj-table tbody td:first-child {
   font-weight: 600;
   color: var(--anv-ink);
@@ -342,9 +342,9 @@ input.form-input,
   border-left: 3px solid transparent !important;
   transition: background .12s, border-color .12s !important;
 }
-.recent-item:hover {
+@media (hover:hover){.recent-item:hover {
   background: rgba(15, 78, 73, 0.04) !important;
-}
+}}
 /* Status left-border — emitted by renderRecentList as .recent-{key} */
 .recent-item.recent-pass             { border-left-color: #2D6B4F !important; }
 .recent-item.recent-fail             { border-left-color: #9B2D24 !important; }
@@ -395,11 +395,11 @@ input.form-input,
   min-width: 0;
 }
 .room-card * { min-width: 0; }
-.room-card:hover {
+@media (hover:hover){.room-card:hover {
   border-color: var(--anv-brand, #176A61) !important;
   background: rgba(15, 78, 73, 0.02) !important;
   box-shadow: 0 8px 22px -10px rgba(15, 78, 73, 0.15) !important;
-}
+}}
 /* The top row holds the unit code (long text in some seeds) + a
    status badge. Let the unit column shrink and the badge stay put
    at top-right so long IDs wrap inside the card instead of pushing
@@ -513,13 +513,13 @@ input.form-input,
   box-shadow: none !important;
   transition: border-color .15s, background .15s !important;
 }
-.defect-card:hover { border-color: var(--anv-brand, #176A61) !important; }
+@media (hover:hover){.defect-card:hover { border-color: var(--anv-brand, #176A61) !important; }}
 .defect-card.critical { border-left: 3px solid #9B2D24 !important; }
 .defect-card.major    { border-left: 3px solid #B47817 !important; }
 .defect-card.minor    { border-left: 3px solid var(--anv-brand, #176A61) !important; }
 .defect-card.overdue  { border-left: 3px solid #9B2D24 !important; background: rgba(155, 45, 36, 0.025); }
 
-.defect-head:hover { background: rgba(15, 78, 73, 0.04) !important; }
+@media (hover:hover){.defect-head:hover { background: rgba(15, 78, 73, 0.04) !important; }}
 .defect-name {
   font-family: var(--pi-serif) !important;
   font-weight: 600 !important;
@@ -565,7 +565,7 @@ input.form-input,
   border-bottom: 1px solid var(--pi-line-hair) !important;
   transition: background .12s !important;
 }
-.insp-row:hover { background: rgba(15, 78, 73, 0.04); }
+@media (hover:hover){.insp-row:hover { background: rgba(15, 78, 73, 0.04); }}
 .insp-unit {
   font-family: var(--pi-serif) !important;
   font-weight: 600 !important;
@@ -585,7 +585,7 @@ input.form-input,
   font-size: 13px !important;
   line-height: 1.5 !important;
 }
-.audit-row:hover { background: rgba(15, 78, 73, 0.04); }
+@media (hover:hover){.audit-row:hover { background: rgba(15, 78, 73, 0.04); }}
 .audit-action {
   font-weight: 600 !important;
   color: var(--anv-ink, #142321) !important;
@@ -741,7 +741,7 @@ body.anv-auth-open { overflow: hidden; }
   cursor: pointer;
   transition: background .12s;
 }
-.anv-auth-close:hover { background: var(--pi-line-hair); color: var(--anv-ink); }
+@media (hover:hover){.anv-auth-close:hover { background: var(--pi-line-hair); color: var(--anv-ink); }}
 
 .anv-auth-brand {
   text-align: center;
@@ -788,10 +788,10 @@ body.anv-auth-open { overflow: hidden; }
   cursor: pointer;
   transition: border-color .12s, background .12s;
 }
-.anv-auth-google:hover {
+@media (hover:hover){.anv-auth-google:hover {
   border-color: #5f6368;
   background: #f8fafd;
-}
+}}
 .anv-auth-google .g-logo {
   width: 24px;
   height: 24px;
@@ -868,7 +868,7 @@ body.anv-auth-open { overflow: hidden; }
   transition: background .12s;
   margin-top: 4px;
 }
-.anv-auth-submit:hover { background: var(--anv-brand-2, #0F4E49); }
+@media (hover:hover){.anv-auth-submit:hover { background: var(--anv-brand-2, #0F4E49); }}
 
 .anv-auth-links {
   display: flex;
@@ -887,10 +887,10 @@ body.anv-auth-open { overflow: hidden; }
   letter-spacing: 0.01em;
   transition: color .12s;
 }
-.anv-auth-links a:hover {
+@media (hover:hover){.anv-auth-links a:hover {
   color: var(--anv-gold, #B88A44);
   text-decoration: underline;
-}
+}}
 
 .anv-auth-hint {
   font-size: 12px;

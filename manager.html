@@ -92,15 +92,15 @@
   cursor: pointer; font-weight: 600; line-height: 1; min-width: 38px;
   transition: background 120ms, border-color 120ms;
 }
-.btn-preset:hover {
+@media (hover:hover){.btn-preset:hover {
   background: var(--anv-brand-2, #0F4E49); color: #fff;
   border-color: var(--anv-brand-2, #0F4E49);
-}
+}}
 .btn-preset-life {
   background: #fef3c7; color: #92400e; border-color: #fde68a;
   min-width: 28px;
 }
-.btn-preset-life:hover { background: #92400e; color: #fff; }
+@media (hover:hover){.btn-preset-life:hover { background: #92400e; color: #fff; }}
 @media (max-width: 760px) {
   .user-row-info { flex: 1 1 100%; }
   .user-row-role, .user-row-org, .user-row-date { width: auto; flex: 1; }
