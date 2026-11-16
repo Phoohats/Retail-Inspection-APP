@@ -981,11 +981,16 @@ function showToast(msg, type = 'default') {
 <script src="assets/js/anv-tour.js?v=20261115-u14"></script>
 <script>
   // Coach-mark guide (2026-06-09) for the rooms screen. First-run auto-play; ❓ replays.
+  // U1.3 2026-11-16 — tour follows the new phone room list (search on top,
+  // status chips, "ตรวจ ›" + "แก้ไข/ลบ" on each row). Steps whose target is
+  // hidden on this screen are skipped by AnvTour. Ends with a "safe to tap" note.
   window.TOUR_index = [
-    { sel:'#addRoomBtn', title:'เพิ่มห้อง', text:'เริ่มที่นี่ — สร้างห้อง/ยูนิตใหม่เพื่อเตรียมตรวจ' },
-    { sel:'#searchInput', title:'ค้นหา / กรอง', text:'ค้นหาห้องตามเลข/โครงการ หรือกรองตามสถานะ/ปี' },
-    { sel:'button[onclick^="openInspection"]', title:'เริ่มตรวจ', text:'กดปุ่ม "ตรวจ" ที่การ์ดห้องเพื่อเข้าหน้าตรวจ' },
-    { sel:'#btnHelp', title:'ช่วยเหลือ', text:'กดปุ่ม ❓ นี้เพื่อดูแนะนำการใช้งานซ้ำได้ทุกเมื่อ' }
+    { sel:'#searchInput', title:'ค้นหาห้อง', text:'พิมพ์เลขห้องหรือชื่อโครงการ รายการด้านล่างจะเหลือเฉพาะห้องที่ตรง' },
+    { sel:'#statusChips', title:'กรองตามสถานะ', text:'แตะ "รอตรวจ" / "ไม่ผ่าน" / "ผ่าน" เพื่อดูเฉพาะกลุ่มนั้น แตะ "ทั้งหมด" เพื่อกลับ' },
+    { sel:'#addRoomBtn', title:'เพิ่มห้อง', text:'สร้างห้องใหม่ที่จะตรวจ (บนมือถือมีปุ่ม "เพิ่ม" ที่แถบล่างด้วย)' },
+    { sel:'button[onclick^="openInspection"]', title:'เริ่มตรวจ', text:'กด "ตรวจ ›" หรือแตะที่แถวห้อง เพื่อเข้าหน้าตรวจของห้องนั้น' },
+    { sel:'.rc-more', title:'แก้ไข / ลบห้อง', text:'แก้ข้อมูลห้อง หรือลบห้องที่สร้างซ้ำ อยู่ในปุ่มนี้' },
+    { sel:'#btnHelp', title:'แตะลองได้เลย', text:'ไม่ต้องกลัวกดผิด: ลบห้องต้องกดยืนยันอีกครั้งเสมอ ส่วนปุ่มอื่นแค่เปิดดู กด ❓ เพื่อดูแนะนำนี้ซ้ำ' }
   ];
   // Form-fill guide for the "เพิ่มห้อง" modal (หน้ากรอกข้อมูล). Plays once the
   // first time the modal opens; the ❓ in the modal header replays it on demand.

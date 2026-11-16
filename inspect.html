@@ -4680,7 +4680,7 @@ function showUndoToast(msg, undoFn, durationMs) {
   const t = document.getElementById('toast');
   // Build inline content with undo button
   t.innerHTML = '<span class="undo-msg">' + escapeHtml(msg) + '</span>'
-    + '<button class="undo-btn" type="button" id="undoToastBtn">↶ Undo</button>';
+    + '<button class="undo-btn" type="button" id="undoToastBtn">↶ เลิกทำ</button>';
   t.className = 'undo-toast show';
   clearTimeout(t._timer);
   clearTimeout(_undoTimer);
@@ -4771,13 +4771,21 @@ function escapeHtml(value) {
 <script>
   // Coach-mark guide (2026-06-09) — explains each main button. First-run auto-play;
   // the ❓ Help button replays it. Missing/hidden selectors are skipped by the engine.
+  // U1.3 2026-11-16 — tour follows the new inspect screen (sticky tabs, 3
+  // result buttons, folded search, "ข้อถัดไป", "⋯ เมนู"). Hidden targets are
+  // skipped by AnvTour. Ends with a "safe to tap" note.
   window.TOUR_inspect = [
+    { sel:'#catTabs', title:'หมวดที่ตรวจ', text:'แตะเพื่อสลับหมวด ตัวเลขเช่น 3/7 คือตรวจแล้วกี่ข้อ แถบนี้ค้างอยู่ด้านบนตลอด' },
+    { sel:'.item .item-actions', title:'ผลของแต่ละข้อ', text:'กด ผ่าน / ไม่ผ่าน / ไม่มีจุดนี้ (ห้องนี้ไม่มีของชิ้นนี้)' },
+    { sel:'.sev-chips', title:'ข้อที่ไม่ผ่าน', text:'เลือกความรุนแรงก่อน (ต้องเลือก) แล้วถ่ายรูปจุดนั้น จากนั้นกด "✓ ไปข้อถัดไป"' },
+    { sel:'.item .item-more', title:'โน้ต / รูป', text:'ข้อที่ผ่านก็ใส่โน้ตหรือรูปได้ และ "ล้างผล" ถ้ากดผิด' },
+    { sel:'#checklistSearchToggle', title:'ค้นหา / กรอง', text:'แตะ "🔍 ค้นหา" เพื่อหาข้อตามชื่อ หรือแตะชิปเพื่อดูเฉพาะข้อที่ยังไม่ตรวจ / ไม่ผ่าน' },
+    { sel:'#stickyPrimaryBtn', title:'ข้อถัดไป', text:'พาไปข้อที่ยังไม่ตรวจ มีป้าย "▶ ข้อนี้" บอก และบอกว่าเหลืออีกกี่ข้อ ตรวจครบแล้วปุ่มจะเปลี่ยนเป็น "เซ็นรายงาน"' },
     { sel:'#planPinToggle', title:'ใช้แปลน', text:'เปิดสวิตช์นี้เพื่อแนบแปลนผัง แล้วปักตำแหน่ง defect บนแบบได้' },
     { sel:'#btnStartNextRound', title:'เพิ่มรอบตรวจ', text:'ตรวจซ้ำ? กดเพื่อปิดรอบนี้แล้วเริ่มรอบใหม่ — defect ที่ยังไม่ปิดจะถูกยกมารอบถัดไปให้' },
-    { sel:'#submitBtn', title:'Review & Sign', text:'ตรวจครบทุกหัวข้อแล้ว กดที่นี่เพื่อเซ็นรับมอบ + ออกรายงาน' },
-    { sel:'#saveDraftBtn', title:'Save', text:'เซฟร่างระหว่างตรวจได้ตลอด ข้อมูลไม่หาย' },
-    { sel:'#headerMoreBtn', title:'เมนูเพิ่มเติม', text:'Print / PDF และ Export Excel อยู่ในเมนู ⋯ นี้' },
-    { sel:'#btnHelp', title:'ช่วยเหลือ', text:'กดปุ่ม ❓ นี้เพื่อดูแนะนำการใช้งานซ้ำได้ทุกเมื่อ' }
+    { sel:'#saveDraftBtn', title:'บันทึก', text:'ระบบบันทึกให้อัตโนมัติ ปุ่มนี้กดเผื่อได้ ข้อมูลไม่หาย' },
+    { sel:'#headerMoreBtn', title:'เมนู', text:'พิมพ์ / PDF, Excel และ "วิธีใช้" (เปิดแนะนำนี้ซ้ำ) อยู่ในเมนูนี้' },
+    { sel:'#headerMoreBtn', title:'แตะลองได้เลย', text:'ไม่ต้องกลัวกดผิด: ผลแต่ละข้อกดเปลี่ยนหรือ "ล้างผล" ได้ ลบรูปทำได้จากหน้ารูปเต็มและกด "เลิกทำ" ได้ รายงานจะออกเมื่อกดเซ็นเท่านั้น' }
   ];
   // P0 2026-11-14 — no auto-start tour (it covered the page on first visit and caused a big layout shift, CLS ~1.4). The ❓ button still plays it on demand.
 </script>
