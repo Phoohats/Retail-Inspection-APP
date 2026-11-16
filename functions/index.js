@@ -1985,10 +1985,23 @@ exports.cloudFn_exportInspectionExcel = onCall(
     // (counted), never fails the export — same degrade-graceful rule as HEIC.
     const bucket = admin.storage().bucket();
     // VERIFY-001 (2026-11-16) — the admin SDK ignores storage.rules, and these
-    // paths come from documents inspectors can write: only read files that
-    // belong to THIS org and room.
-    const { isAllowedPhotoPath, isAllowedPlanPath } = require("./storagePathGuard");
-    const pathCtx = { orgId: orgId, unitIds: [inspection.unitId, inspection.roomId], canonicalize: canonicalOrgId };
+    // paths come from documents inspectors can write: only read files of THIS
+    // org (same rule as storage.rules). Legacy paths without an org pass only
+    // when their inspection doc belongs to this org (inspectionInCallerOrg).
+    const { isAllowedPhotoPath, isAllowedPlanPath, legacyInspectionIdsOf } = require("./storagePathGuard");
+    const legacyInspectionIds = new Set();
+    {
+      const allPaths = [];
+      (model.points || []).forEach((pt) => (pt.photos || []).forEach((ph) => { if (ph && ph.storagePath) allPaths.push(ph.storagePath); }));
+      const ids = Array.from(legacyInspectionIdsOf(allPaths)).slice(0, 50);
+      for (const id of ids) {
+        try {
+          const d = id === inspectionId ? snap : await db.collection("inspections").doc(id).get();
+          if (d.exists && canonicalOrgId((d.data() || {}).organizationId) === orgId) legacyInspectionIds.add(id);
+        } catch (e) { console.warn("export: legacy photo org check failed", id, e && e.message); }
+      }
+    }
+    const pathCtx = { orgId: orgId, canonicalize: canonicalOrgId, legacyInspectionIds: legacyInspectionIds };
     const { fetchPhotoBuffers } = require("./inspectionPhotoFetch");
     const { images, skippedPhotos, capHit } = await fetchPhotoBuffers({
       points: model.points,
