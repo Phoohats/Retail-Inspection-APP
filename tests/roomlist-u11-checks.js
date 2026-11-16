@@ -24,13 +24,13 @@ function extractFn(src, name) {
 function makeCtx(rooms) {
   const els = {};
   const el = id => els[id] || (els[id] = { id, value: '', innerHTML: '', textContent: '', classList: { _s: new Set(), add(c) { this._s.add(c); }, remove(c) { this._s.delete(c); }, contains(c) { return this._s.has(c); }, toggle(c, on) { (on === undefined ? !this._s.has(c) : on) ? this._s.add(c) : this._s.delete(c); } }, setAttribute(k, v) { this[k] = v; }, focus() { ctx.focused = id; }, remove() { ctx.log.push('banner-removed'); } });
-  const ctx = { console, Set, Object, String, Array, Math, els, document: { getElementById: el, querySelector: () => null, activeElement: null }, allRooms: rooms,
+  const ctx = { console, Set, Object, String, Array, Math, Date, window: {}, els, document: { getElementById: el, querySelector: () => null, activeElement: null }, allRooms: rooms,
     location: { search: '', pathname: '/index.html' }, history: { replaceState() { ctx.log.push('url-cleared'); } },
     renderKPI() {}, _bootReady() {}, _roomYear: () => '2026', editRoom: id => ctx.log.push('edit:' + id), confirmDeleteRoom: (id, u) => ctx.log.push('del:' + id + ':' + u), log: [] };
   const w = {}; vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src/ui/safe-html.js'), 'utf8'), vm.createContext({ window: w }));
   ctx.jsArg = w.jsArg; ctx.escHtml = w.escHtml;
   vm.createContext(ctx);
-  const fns = ['applyFilters', '_chipMatch', 'renderStatusChips', 'setStatusChip', 'renderRoomsSub', 'toggleMoreFilters', 'openRoomMenu', 'closeRoomMenu', 'renderRooms', 'roomCard', 'clearFilters', '_dropUrlFilter'];
+  const fns = ['applyFilters', '_chipMatch', 'renderStatusChips', 'setStatusChip', 'renderRoomsSub', 'toggleMoreFilters', 'openRoomMenu', 'closeRoomMenu', 'renderRooms', 'roomCard', 'clearFilters', '_dropUrlFilter', 'renderContinue'];
   vm.runInContext('var _chipStatus = ""; var _roomMenuOpener = null;\n' + fns.map(n => extractFn(INDEX, n)).join('\n'), ctx);
   return ctx;
 }
@@ -108,7 +108,26 @@ ok('⋯ menu closes on Escape', /e\.key === 'Escape'[\s\S]{0,120}closeRoomMenu\(
 ok('search sits above the status chips and the room list', INDEX.indexOf('id="searchInput"') < INDEX.indexOf('id="statusChips"') && INDEX.indexOf('id="statusChips"') < INDEX.indexOf('id="roomContainer"'));
 ok('phone hides the 4 KPI boxes and the Dashboard header button (it is in the bottom nav)', /\.kpi-grid \{ display: none !important; \}/.test(INDEX) && /#dashBtn \{ display: none !important; \}/.test(INDEX));
 ok('phone: brand line no longer floats over the bottom nav', /\.pi-powered-by \{ position: static !important;/.test(INDEX));
-ok('tour still finds the "ตรวจ" button', /sel:'button\[onclick\^="openInspection"\]'/.test(INDEX) && /class="btn btn-outline btn-sm rc-go" onclick="openInspection\(/.test(INDEX));
+ok('tour still finds the "ตรวจ" button', /sel:'button\[onclick\^="openInspection"\]'/.test(INDEX) && /class="btn btn-outline btn-sm rc-go" aria-label="[^"]*" onclick="openInspection\(/.test(INDEX));
+
+// U2 2026-11-17 — one focal "ตรวจต่อ" card (the pending room touched last)
+{
+  const ctx = makeCtx([
+    Object.assign(mk('r1', 'A-101', 'S33', 'pass'), { updatedAt: '2026-11-16T10:00:00Z' }),
+    Object.assign(mk('r2', 'A-102', 'S33', 'pending'), { updatedAt: '2026-11-17T08:00:00Z' }),
+    Object.assign(mk('r3', 'A-104', 'S33', 'pending'), { updatedAt: '2026-11-10T08:00:00Z' })
+  ]);
+  vm.runInContext('applyFilters()', ctx);
+  const slot = ctx.els.continueSlot.innerHTML;
+  ok('"ตรวจต่อ" opens the pending room touched most recently', /ตรวจต่อ A-102/.test(slot) && /openInspection\(&quot;r2&quot;\)/.test(slot), slot);
+  const ctx2 = makeCtx([mk('r1', 'A-101', 'S33', 'pass')]);
+  vm.runInContext('applyFilters()', ctx2);
+  ok('no pending room → no "ตรวจต่อ" card', ctx2.els.continueSlot.innerHTML === '');
+  const evil = `x');alert(1)//"><img src=x>`;
+  const ctx3 = makeCtx([Object.assign(mk('r9', evil, evil, 'pending'), { building: evil })]);
+  vm.runInContext('applyFilters()', ctx3);
+  ok('"ตรวจต่อ" card escapes room text', !/<img src=x/.test(ctx3.els.continueSlot.innerHTML));
+}
 
 // U1.2 2026-11-15 — owner's iPhone round
 {
@@ -140,7 +159,7 @@ ok('tour still finds the "ตรวจ" button', /sel:'button\[onclick\^="openIn
   };
   const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 15_7 like Mac OS X) AppleWebKit/605.1.15 Line/14.0.0';
   const b = run('retail-inspection-app-9783d--u1-preview-87hzd0dt.web.app', iphone);
-  ok('test link shows the build, iOS version and LINE', b && b.textContent === 'ลิงก์ทดลอง U1.3 · iOS 15.7 · ใน LINE', b && b.textContent);
+  ok('test link shows the build, iOS version and LINE', b && b.textContent === 'ลิงก์ทดลอง U2 · iOS 15.7 · ใน LINE', b && b.textContent);
   ok('on the inspect page the band MEASURES whether the tabs stay on top after scrolling',
     /getElementById\('catTabs'\)/.test(BADGE) && /r\.top <= 2 && r\.bottom > 0 \? 'ได้ ✓' : 'ไม่ได้ ✗'/.test(BADGE));
   ok('the live site never shows the test band', run('retail-inspection-app-9783d.web.app', iphone) === null && run('retail-inspection-app-9783d.firebaseapp.com', iphone) === null);

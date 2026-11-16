@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20261115-u14">
-<link rel="stylesheet" href="assets/css/components.css?v=20261115-u14">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20261115-u14">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20261115-u14">
+<link rel="stylesheet" href="assets/css/base.css?v=20261117-u2">
+<link rel="stylesheet" href="assets/css/components.css?v=20261117-u2">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20261117-u2">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20261117-u2">
 <!-- qrcode + Firebase SDKs moved to the body script block (2026-06-12, perf):
      same synchronous order, but the parser paints the UI before blocking. -->
 <style>
@@ -417,6 +417,8 @@ body { overflow-x: hidden; } /* U1.2: html visible → body's value goes to the 
   .item-name{font-size:15px;font-weight:500}
 }
 </style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="assets/css/u2.css?v=20261117-u2">
 </head>
 <body>
 
@@ -882,28 +884,28 @@ body { overflow-x: hidden; } /* U1.2: html visible → body's value goes to the 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
-<script src="src/ui/safe-html.js?v=20261115-u14"></script>
-<script src="src/ui/preview-badge.js?v=20261115-u14"></script>
-<script src="src/config/firebase.js?v=20261115-u14"></script>
-<script src="src/auth/line-liff.js?v=20261115-u14"></script>
-<script src="src/data/firestore.js?v=20261115-u14"></script>
-<script src="src/data/firestore-units.js?v=20261115-u14"></script>
-<script src="src/data/firestore-defects.js?v=20261115-u14"></script>
-<script src="src/data/firestore-inspections.js?v=20261115-u14"></script>
-<script src="src/data/firestore-finals.js?v=20261115-u14"></script>
-<script src="src/data/round-lifecycle.js?v=20261115-u14"></script>
-<script src="src/data/defect-lifecycle.js?v=20261115-u14"></script>
-<script src="src/data/defect-instances.js?v=20261115-u14"></script>
-<script src="src/data/storage.js?v=20261115-u14"></script>
-<script src="src/data/checklist-template.js?v=20261115-u14"></script>
-<script src="src/print/pdfFonts.js?v=20261115-u14"></script>
-<script src="src/print/pdfImages.js?v=20261115-u14"></script>
-<script src="src/print/signatureAdapter.js?v=20261115-u14"></script>
-<script src="src/print/pdfDocDef.js?v=20261115-u14"></script>
-<script src="src/print/pdfReport.js?v=20261115-u14"></script>
-<script src="src/print/pdfShare.js?v=20261115-u14"></script>
-<script src="src/print/legacyBrowserPrint.js?v=20261115-u14"></script>
-<script src="src/export/inspectionExcel.js?v=20261115-u14"></script>
+<script src="src/ui/safe-html.js?v=20261117-u2"></script>
+<script src="src/ui/preview-badge.js?v=20261117-u2"></script>
+<script src="src/config/firebase.js?v=20261117-u2"></script>
+<script src="src/auth/line-liff.js?v=20261117-u2"></script>
+<script src="src/data/firestore.js?v=20261117-u2"></script>
+<script src="src/data/firestore-units.js?v=20261117-u2"></script>
+<script src="src/data/firestore-defects.js?v=20261117-u2"></script>
+<script src="src/data/firestore-inspections.js?v=20261117-u2"></script>
+<script src="src/data/firestore-finals.js?v=20261117-u2"></script>
+<script src="src/data/round-lifecycle.js?v=20261117-u2"></script>
+<script src="src/data/defect-lifecycle.js?v=20261117-u2"></script>
+<script src="src/data/defect-instances.js?v=20261117-u2"></script>
+<script src="src/data/storage.js?v=20261117-u2"></script>
+<script src="src/data/checklist-template.js?v=20261117-u2"></script>
+<script src="src/print/pdfFonts.js?v=20261117-u2"></script>
+<script src="src/print/pdfImages.js?v=20261117-u2"></script>
+<script src="src/print/signatureAdapter.js?v=20261117-u2"></script>
+<script src="src/print/pdfDocDef.js?v=20261117-u2"></script>
+<script src="src/print/pdfReport.js?v=20261117-u2"></script>
+<script src="src/print/pdfShare.js?v=20261117-u2"></script>
+<script src="src/print/legacyBrowserPrint.js?v=20261117-u2"></script>
+<script src="src/export/inspectionExcel.js?v=20261117-u2"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -3452,6 +3454,13 @@ function _renderChecklistFilteredAll() {
   document.getElementById('checklistArea').innerHTML = body;
 }
 
+// U2 2026-11-17 — "ชื่อ — รายละเอียด" shows as a title line + a muted detail line.
+function _itemNameHtml(name) {
+  const s = String(name == null ? '' : name);
+  const i = s.indexOf(' — ');
+  if (i <= 0) return `<span class="it-t">${escapeHtml(s)}</span>`;
+  return `<span class="it-t">${escapeHtml(s.slice(0, i))}</span><span class="it-s">${escapeHtml(s.slice(i + 3))}</span>`;
+}
 function renderItem(item) {
   _guardItemIds(item);
   const result = item.result || item.status || 'pending';
@@ -3486,7 +3495,7 @@ function renderItem(item) {
       <div class="item-top">
         <div>
           <div class="item-head-row">
-            <div class="item-name">${customBadge}${carryBadge} ${escapeHtml(item.name)}</div>
+            <div class="item-name">${customBadge}${carryBadge} ${_itemNameHtml(item.name)}</div>
             ${showMore ? `<button type="button" class="item-more" onclick="toggleItemDetail('${item.id}')">＋ โน้ต / รูป${result !== 'pending' ? ' · ล้างผล' : ''}${item.isCustom ? ' · ลบ' : ''}</button>` : ''}
           </div>
           ${item.isCustom ? `<div class="custom-row-meta">Custom category: ${escapeHtml(categoryName(item.category))}</div>` : ''}
@@ -4762,13 +4771,13 @@ function escapeHtml(value) {
   }[ch]));
 }
 </script>
-<script src="assets/js/anvinest-branding.js?v=20261115-u14"></script>
-<script src="assets/js/anvinest-auth.js?v=20261115-u14"></script>
-<script src="src/payments/promptpay.js?v=20261115-u14"></script>
-<script src="assets/js/anvinest-billing.js?v=20261115-u14"></script>
-<script src="assets/js/anvinest-tenant-switcher.js?v=20261115-u14"></script>
-<script src="assets/js/anvinest-nav.js?v=20261115-u14"></script>
-<script src="assets/js/anv-tour.js?v=20261115-u14"></script>
+<script src="assets/js/anvinest-branding.js?v=20261117-u2"></script>
+<script src="assets/js/anvinest-auth.js?v=20261117-u2"></script>
+<script src="src/payments/promptpay.js?v=20261117-u2"></script>
+<script src="assets/js/anvinest-billing.js?v=20261117-u2"></script>
+<script src="assets/js/anvinest-tenant-switcher.js?v=20261117-u2"></script>
+<script src="assets/js/anvinest-nav.js?v=20261117-u2"></script>
+<script src="assets/js/anv-tour.js?v=20261117-u2"></script>
 <script>
   // Coach-mark guide (2026-06-09) — explains each main button. First-run auto-play;
   // the ❓ Help button replays it. Missing/hidden selectors are skipped by the engine.

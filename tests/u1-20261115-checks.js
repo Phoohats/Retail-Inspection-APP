@@ -29,7 +29,7 @@ const FNS = ['setResult', 'clearResult', 'setSeverity', '_itemNeedsDetail', 'tog
   'renderItem', 'renderItemDetail', 'renderPhotoGrid', 'updateStickyPrimary', 'onStickyPrimary',
   '_pendingItems', 'goToNextPending', '_nextCategory', 'openLightbox', 'deleteLightboxPhoto',
   'closeLightbox', '_updateMetaSummary', '_filterLabelTh', '_clearForcePass', '_keepItemInView', '_failItemsWithoutPhoto',
-  '_safeId', '_guardItemIds', '_isItemLeft', '_goToItem'];
+  '_safeId', '_guardItemIds', '_isItemLeft', '_goToItem', '_itemNameHtml'];
 
 // Tiny DOM stand-in: elements by id, with the few members the code touches.
 function makeEl(id) {

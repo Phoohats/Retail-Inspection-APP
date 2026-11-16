@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20261115-u14">
-<link rel="stylesheet" href="assets/css/components.css?v=20261115-u14">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20261115-u14">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20261115-u14">
+<link rel="stylesheet" href="assets/css/base.css?v=20261117-u2">
+<link rel="stylesheet" href="assets/css/components.css?v=20261117-u2">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20261117-u2">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20261117-u2">
 <!-- Firebase SDKs moved to the body script block (2026-06-12, perf) -->
 <style>
 .filter-bar{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:12px 16px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px}
@@ -149,15 +149,15 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
-<script src="src/ui/safe-html.js?v=20261115-u14"></script>
-<script src="src/ui/preview-badge.js?v=20261115-u14"></script>
-<script src="src/config/firebase.js?v=20261115-u14"></script>
-<script src="src/data/firestore.js?v=20261115-u14"></script>
-<script src="src/data/firestore-units.js?v=20261115-u14"></script>
-<script src="src/data/firestore-defects.js?v=20261115-u14"></script>
-<script src="src/data/firestore-inspections.js?v=20261115-u14"></script>
-<script src="src/data/firestore-finals.js?v=20261115-u14"></script>
-<script src="src/data/defect-lifecycle.js?v=20261115-u14"></script>
+<script src="src/ui/safe-html.js?v=20261117-u2"></script>
+<script src="src/ui/preview-badge.js?v=20261117-u2"></script>
+<script src="src/config/firebase.js?v=20261117-u2"></script>
+<script src="src/data/firestore.js?v=20261117-u2"></script>
+<script src="src/data/firestore-units.js?v=20261117-u2"></script>
+<script src="src/data/firestore-defects.js?v=20261117-u2"></script>
+<script src="src/data/firestore-inspections.js?v=20261117-u2"></script>
+<script src="src/data/firestore-finals.js?v=20261117-u2"></script>
+<script src="src/data/defect-lifecycle.js?v=20261117-u2"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId');
@@ -523,12 +523,12 @@ function escHtml(v) {
   return String(v||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 </script>
-<script src="assets/js/anvinest-branding.js?v=20261115-u14"></script>
-<script src="assets/js/anvinest-auth.js?v=20261115-u14"></script>
-<script src="src/payments/promptpay.js?v=20261115-u14"></script>
-<script src="assets/js/anvinest-billing.js?v=20261115-u14"></script>
-<script src="assets/js/anvinest-tenant-switcher.js?v=20261115-u14"></script>
-<script src="assets/js/anvinest-nav.js?v=20261115-u14"></script>
+<script src="assets/js/anvinest-branding.js?v=20261117-u2"></script>
+<script src="assets/js/anvinest-auth.js?v=20261117-u2"></script>
+<script src="src/payments/promptpay.js?v=20261117-u2"></script>
+<script src="assets/js/anvinest-billing.js?v=20261117-u2"></script>
+<script src="assets/js/anvinest-tenant-switcher.js?v=20261117-u2"></script>
+<script src="assets/js/anvinest-nav.js?v=20261117-u2"></script>
 
 <!-- ─── PiChang platform attribution (Phase 1 design refresh) ─── -->
 <footer class="pi-powered-by">

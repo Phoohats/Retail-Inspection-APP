@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20261115-u14">
-<link rel="stylesheet" href="assets/css/components.css?v=20261115-u14">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20261115-u14">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20261115-u14">
+<link rel="stylesheet" href="assets/css/base.css?v=20261117-u2">
+<link rel="stylesheet" href="assets/css/components.css?v=20261117-u2">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20261117-u2">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20261117-u2">
 
 <!-- Firebase SDK moved from <head> to the body script block (2026-06-12, perf):
      same synchronous order, but the parser paints the UI before blocking. -->
@@ -158,6 +158,8 @@
 body.boot-ready .main { visibility: visible; }
 body.boot-ready #bootSkeleton { display: none; }
 </style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="assets/css/u2.css?v=20261117-u2">
 </head>
 <body>
 
@@ -206,6 +208,7 @@ body.boot-ready #bootSkeleton { display: none; }
     <input class="form-input" id="searchInput" type="search" placeholder="🔍 พิมพ์เลขห้อง หรือชื่อโครงการ" oninput="applyFilters()" autocomplete="off">
   </div>
   <div class="status-chips" id="statusChips" role="group" aria-label="กรองตามสถานะ"></div>
+  <div id="continueSlot"></div>
 
   <!-- KPI -->
   <div class="kpi-grid" id="kpiGrid">
@@ -365,17 +368,17 @@ body.boot-ready #bootSkeleton { display: none; }
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="src/ui/safe-html.js?v=20261115-u14"></script>
-<script src="src/ui/preview-badge.js?v=20261115-u14"></script>
-<script src="src/config/firebase.js?v=20261115-u14"></script>
-<script src="src/auth/line-liff.js?v=20261115-u14"></script>
-<script src="src/data/firestore.js?v=20261115-u14"></script>
-<script src="src/data/firestore-units.js?v=20261115-u14"></script>
-<script src="src/data/firestore-defects.js?v=20261115-u14"></script>
-<script src="src/data/firestore-inspections.js?v=20261115-u14"></script>
-<script src="src/data/firestore-finals.js?v=20261115-u14"></script>
-<script src="src/data/checklist-template.js?v=20261115-u14"></script>
-<script src="src/ui/room-modal.js?v=20261115-u14"></script>
+<script src="src/ui/safe-html.js?v=20261117-u2"></script>
+<script src="src/ui/preview-badge.js?v=20261117-u2"></script>
+<script src="src/config/firebase.js?v=20261117-u2"></script>
+<script src="src/auth/line-liff.js?v=20261117-u2"></script>
+<script src="src/data/firestore.js?v=20261117-u2"></script>
+<script src="src/data/firestore-units.js?v=20261117-u2"></script>
+<script src="src/data/firestore-defects.js?v=20261117-u2"></script>
+<script src="src/data/firestore-inspections.js?v=20261117-u2"></script>
+<script src="src/data/firestore-finals.js?v=20261117-u2"></script>
+<script src="src/data/checklist-template.js?v=20261117-u2"></script>
+<script src="src/ui/room-modal.js?v=20261117-u2"></script>
 
 <script>
 // ── STATE ──────────────────────────────────────────────────
@@ -617,6 +620,7 @@ function applyFilters() {
   renderKPI(filtered);
   renderStatusChips(base);
   renderRoomsSub();
+  renderContinue();
   renderRooms(filtered, { noMatch: allRooms.length > 0 });
   // 2026-05-27 — First render commits the boot-skeleton swap. After
   // this point the user sees real (or genuine signed-out mock) data,
@@ -650,6 +654,19 @@ function setStatusChip(v) {
   const sel = document.getElementById('filterStatus');
   if (sel) sel.value = '';
   applyFilters();
+}
+// U2 2026-11-17 — the room list's one focal action: continue the room
+// still waiting for inspection that was touched most recently.
+function renderContinue() {
+  const slot = document.getElementById('continueSlot');
+  if (!slot) return;
+  const toD = (typeof window.anvToDate === 'function') ? window.anvToDate : (v => { const d = new Date(v); return isNaN(d) ? null : d; });
+  const t = r => { const d = toD(r.updatedAt) || toD(r.createdAt); return d ? d.getTime() : 0; };
+  const pend = allRooms.filter(r => !r.status || r.status === 'pending').sort((a, b) => t(b) - t(a));
+  const r = pend[0];
+  if (!r) { slot.innerHTML = ''; return; }
+  const meta = [r.project, r.building].filter(Boolean).map(escHtml).join(' · ');
+  slot.innerHTML = `<button type="button" class="continue-card" onclick="openInspection(${jsArg(r.id)})"><span class="cc-t"><b>ตรวจต่อ ${escHtml(r.unitNumber)}</b><small>${meta}</small></span><i>›</i></button>`;
 }
 function renderRoomsSub() {
   const el = document.getElementById('roomsSub');
@@ -851,7 +868,7 @@ function roomCard(r) {
         </div>
       </div>
       <div class="action-col" onclick="event.stopPropagation()">
-        <button class="btn btn-outline btn-sm rc-go" onclick="openInspection(${jsArg(r.id)})">ตรวจ ›</button>
+        <button class="btn btn-outline btn-sm rc-go" aria-label="${escHtml('ตรวจห้อง ' + (r.unitNumber || ''))}" onclick="openInspection(${jsArg(r.id)})"><span class="rc-go-lbl">ตรวจ </span>›</button>
         <button type="button" class="rc-more" aria-label="${escHtml('แก้ไขหรือลบห้อง ' + (r.unitNumber || ''))}" onclick="openRoomMenu(${jsArg(r.id)},${jsArg(r.unitNumber)})">แก้ไข/ลบ</button>
       </div>
     </div>`;
@@ -973,13 +990,13 @@ function showToast(msg, type = 'default') {
   </div>
 </nav>
 
-<script src="assets/js/anvinest-branding.js?v=20261115-u14"></script>
-<script src="assets/js/anvinest-auth.js?v=20261115-u14"></script>
-<script src="src/payments/promptpay.js?v=20261115-u14"></script>
-<script src="assets/js/anvinest-billing.js?v=20261115-u14"></script>
-<script src="assets/js/anvinest-tenant-switcher.js?v=20261115-u14"></script>
-<script src="assets/js/anvinest-nav.js?v=20261115-u14"></script>
-<script src="assets/js/anv-tour.js?v=20261115-u14"></script>
+<script src="assets/js/anvinest-branding.js?v=20261117-u2"></script>
+<script src="assets/js/anvinest-auth.js?v=20261117-u2"></script>
+<script src="src/payments/promptpay.js?v=20261117-u2"></script>
+<script src="assets/js/anvinest-billing.js?v=20261117-u2"></script>
+<script src="assets/js/anvinest-tenant-switcher.js?v=20261117-u2"></script>
+<script src="assets/js/anvinest-nav.js?v=20261117-u2"></script>
+<script src="assets/js/anv-tour.js?v=20261117-u2"></script>
 <script>
   // Coach-mark guide (2026-06-09) for the rooms screen. Plays only from the ❓ button (no auto-play).
   // U1.3 2026-11-16 — tour follows the new phone room list (search on top,
@@ -989,7 +1006,7 @@ function showToast(msg, type = 'default') {
     { sel:'#searchInput', title:'ค้นหาห้อง', text:'พิมพ์เลขห้องหรือชื่อโครงการ รายการด้านล่างจะเหลือเฉพาะห้องที่ตรง' },
     { sel:'#statusChips', title:'กรองตามสถานะ', text:'แตะ "รอตรวจ" / "ไม่ผ่าน" / "ผ่าน" เพื่อดูเฉพาะกลุ่มนั้น แตะ "ทั้งหมด" เพื่อกลับ' },
     { sel:'#addRoomBtn', title:'เพิ่มห้อง', text:'สร้างห้องใหม่ที่จะตรวจ (บนมือถือมีปุ่ม "เพิ่ม" ที่แถบล่างด้วย)' },
-    { sel:'button[onclick^="openInspection"]', title:'เริ่มตรวจ', text:'กด "ตรวจ ›" หรือแตะที่แถวห้อง เพื่อเข้าหน้าตรวจของห้องนั้น' },
+    { sel:'button[onclick^="openInspection"]', title:'เริ่มตรวจ', text:'แตะที่แถวห้อง (หรือ ›) เพื่อเข้าหน้าตรวจ ห้องที่ค้างอยู่ล่าสุดมีปุ่ม "ตรวจต่อ" สีเขียวด้านบน' },
     { sel:'.rc-more', title:'แก้ไข / ลบห้อง', text:'แก้ข้อมูลห้อง หรือลบห้องที่สร้างซ้ำ อยู่ในปุ่มนี้' },
     { sel:'#btnHelp', title:'แตะลองได้เลย', text:'ไม่ต้องกลัวกดผิด: ลบห้องต้องกดยืนยันอีกครั้งเสมอ ส่วนปุ่มอื่นแค่เปิดดู กด ❓ เพื่อดูแนะนำนี้ซ้ำ' }
   ];
