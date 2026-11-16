@@ -78,7 +78,7 @@ a { color: var(--blue); text-decoration: none; }
 
 img { max-width: 100%; display: block; }
 button, input, select, textarea { font: inherit; }
-button, a, input, select, textarea { touch-action: manipulation; }
+html, button, a, input, select, textarea { touch-action: manipulation; } /* U1.4: html too: no double-tap zoom anywhere (room rows, item cards); pinch zoom still works */
 
 /* â”€â”€ SCROLLBAR â”€â”€ */
 ::-webkit-scrollbar { width: 5px; height: 5px; }
