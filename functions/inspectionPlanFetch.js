@@ -73,6 +73,7 @@ async function fetchPlanPinImages(opts) {
   const sharp = opts.sharp;
   const caps = opts.caps || PLAN_CAPS;
   const onWarn = typeof opts.onWarn === 'function' ? opts.onWarn : function () {};
+  const isAllowedPath = typeof opts.isAllowedPath === 'function' ? opts.isAllowedPath : null;
 
   const planImages = {};
   let baked = 0, skipped = 0;
@@ -98,6 +99,8 @@ async function fetchPlanPinImages(opts) {
     const fid = floor.floorId;
     if (Object.prototype.hasOwnProperty.call(baseCache, fid)) return baseCache[fid];
     if (!floor.storagePath) { baseCache[fid] = null; return null; }     // can't bake without a path
+    // VERIFY-001 (2026-11-16) — the plan file must belong to this org + room.
+    if (isAllowedPath && !isAllowedPath(floor.storagePath)) { baseCache[fid] = null; onWarn(fid, 'plan path outside this org/room'); return null; }
     if (floorsDownloaded >= caps.maxFloors) { baseCache[fid] = null; return null; }
     try {
       // Pre-download size gate — FAIL-CLOSED on unknowable / compressed size.

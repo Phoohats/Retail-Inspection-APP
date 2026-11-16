@@ -37,6 +37,7 @@ async function fetchPhotoBuffers(opts) {
   const sharp = opts.sharp;
   const caps = opts.caps || EXPORT_CAPS;
   const onWarn = typeof opts.onWarn === 'function' ? opts.onWarn : function () {};
+  const isAllowedPath = typeof opts.isAllowedPath === 'function' ? opts.isAllowedPath : null;
 
   const images = {};
   const seen = {};
@@ -49,6 +50,11 @@ async function fetchPhotoBuffers(opts) {
     for (const ref of (p.photos || [])) {
       if (ref.pendingUpload || !ref.storagePath || seen[ref.photoId]) continue;
       seen[ref.photoId] = true;
+      // VERIFY-001 (2026-11-16) — never read a path outside this org + room
+      // (the admin SDK ignores storage.rules). Production always passes it.
+      if (isAllowedPath && !isAllowedPath(ref.storagePath)) {
+        skippedPhotos++; onWarn(ref.photoId, 'path outside this org/room'); continue;
+      }
 
       // (1) Attempted-refs ceiling — stop touching Storage past this many refs.
       if (attempted >= caps.maxAttemptedRefs) { skippedPhotos++; capHit = true; continue; }

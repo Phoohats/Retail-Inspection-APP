@@ -1984,6 +1984,11 @@ exports.cloudFn_exportInspectionExcel = onCall(
     // 512MiB function; exceeding any cap SKIPS the extra photo gracefully
     // (counted), never fails the export — same degrade-graceful rule as HEIC.
     const bucket = admin.storage().bucket();
+    // VERIFY-001 (2026-11-16) — the admin SDK ignores storage.rules, and these
+    // paths come from documents inspectors can write: only read files that
+    // belong to THIS org and room.
+    const { isAllowedPhotoPath, isAllowedPlanPath } = require("./storagePathGuard");
+    const pathCtx = { orgId: orgId, unitIds: [inspection.unitId, inspection.roomId], canonicalize: canonicalOrgId };
     const { fetchPhotoBuffers } = require("./inspectionPhotoFetch");
     const { images, skippedPhotos, capHit } = await fetchPhotoBuffers({
       points: model.points,
@@ -1991,6 +1996,7 @@ exports.cloudFn_exportInspectionExcel = onCall(
       sharp: sharp,
       caps: EXPORT_CAPS,
       onWarn: (photoId, msg) => console.warn("export: skip photo", photoId, msg),
+      isAllowedPath: (p) => isAllowedPhotoPath(p, pathCtx),
     });
 
     // Phase 3d (R4) — bake each Fail point's plan pin onto its floor plan so the
@@ -2011,6 +2017,7 @@ exports.cloudFn_exportInspectionExcel = onCall(
           bucket: bucket,
           sharp: sharp,
           onWarn: (id, msg) => console.warn("export: skip plan", id, msg),
+          isAllowedPath: (p) => isAllowedPlanPath(p, pathCtx),
         });
         planImages = res.planImages;
       }
