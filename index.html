@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20261117-u2">
-<link rel="stylesheet" href="assets/css/components.css?v=20261117-u2">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20261117-u2">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20261117-u2">
+<link rel="stylesheet" href="assets/css/base.css?v=20261117-u2b">
+<link rel="stylesheet" href="assets/css/components.css?v=20261117-u2b">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20261117-u2b">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20261117-u2b">
 
 <!-- Firebase SDK moved from <head> to the body script block (2026-06-12, perf):
      same synchronous order, but the parser paints the UI before blocking. -->
@@ -159,7 +159,7 @@ body.boot-ready .main { visibility: visible; }
 body.boot-ready #bootSkeleton { display: none; }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="assets/css/u2.css?v=20261117-u2">
+<link rel="stylesheet" href="assets/css/u2.css?v=20261117-u2b">
 </head>
 <body>
 
@@ -368,17 +368,17 @@ body.boot-ready #bootSkeleton { display: none; }
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="src/ui/safe-html.js?v=20261117-u2"></script>
-<script src="src/ui/preview-badge.js?v=20261117-u2"></script>
-<script src="src/config/firebase.js?v=20261117-u2"></script>
-<script src="src/auth/line-liff.js?v=20261117-u2"></script>
-<script src="src/data/firestore.js?v=20261117-u2"></script>
-<script src="src/data/firestore-units.js?v=20261117-u2"></script>
-<script src="src/data/firestore-defects.js?v=20261117-u2"></script>
-<script src="src/data/firestore-inspections.js?v=20261117-u2"></script>
-<script src="src/data/firestore-finals.js?v=20261117-u2"></script>
-<script src="src/data/checklist-template.js?v=20261117-u2"></script>
-<script src="src/ui/room-modal.js?v=20261117-u2"></script>
+<script src="src/ui/safe-html.js?v=20261117-u2b"></script>
+<script src="src/ui/preview-badge.js?v=20261117-u2b"></script>
+<script src="src/config/firebase.js?v=20261117-u2b"></script>
+<script src="src/auth/line-liff.js?v=20261117-u2b"></script>
+<script src="src/data/firestore.js?v=20261117-u2b"></script>
+<script src="src/data/firestore-units.js?v=20261117-u2b"></script>
+<script src="src/data/firestore-defects.js?v=20261117-u2b"></script>
+<script src="src/data/firestore-inspections.js?v=20261117-u2b"></script>
+<script src="src/data/firestore-finals.js?v=20261117-u2b"></script>
+<script src="src/data/checklist-template.js?v=20261117-u2b"></script>
+<script src="src/ui/room-modal.js?v=20261117-u2b"></script>
 
 <script>
 // ── STATE ──────────────────────────────────────────────────
@@ -662,9 +662,14 @@ function renderContinue() {
   if (!slot) return;
   const toD = (typeof window.anvToDate === 'function') ? window.anvToDate : (v => { const d = new Date(v); return isNaN(d) ? null : d; });
   const t = r => { const d = toD(r.updatedAt) || toD(r.createdAt); return d ? d.getTime() : 0; };
-  const pend = allRooms.filter(r => !r.status || r.status === 'pending').sort((a, b) => t(b) - t(a));
+  // Hidden while searching / filtering (the list is the answer then). Rooms
+  // already started (they have an inspection) come before never-opened ones.
+  const searching = (document.getElementById('searchInput') || {}).value || _chipStatus
+    || (document.getElementById('filterStatus') || {}).value || (document.getElementById('filterProject') || {}).value;
+  const pend = allRooms.filter(r => !r.status || r.status === 'pending')
+    .sort((a, b) => ((b.latestInspectionId ? 1 : 0) - (a.latestInspectionId ? 1 : 0)) || (t(b) - t(a)));
   const r = pend[0];
-  if (!r) { slot.innerHTML = ''; return; }
+  if (!r || searching) { slot.innerHTML = ''; return; }
   const meta = [r.project, r.building].filter(Boolean).map(escHtml).join(' · ');
   slot.innerHTML = `<button type="button" class="continue-card" onclick="openInspection(${jsArg(r.id)})"><span class="cc-t"><b>ตรวจต่อ ${escHtml(r.unitNumber)}</b><small>${meta}</small></span><i>›</i></button>`;
 }
@@ -982,21 +987,21 @@ function showToast(msg, type = 'default') {
       <span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M12 5v14M5 12h14"/></svg></span>เพิ่ม
     </button>
     <button class="bn-item" onclick="location.href='dashboard.html'">
-      <span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M3 3v18h18"/><path d="M7 16v-5M12 16V8M17 16v-3"/></svg></span>Dashboard
+      <span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M3 3v18h18"/><path d="M7 16v-5M12 16V8M17 16v-3"/></svg></span>ภาพรวม
     </button>
     <button class="bn-item" onclick="location.href='manager.html'">
-      <span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>Manager
+      <span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>ผู้จัดการ
     </button>
   </div>
 </nav>
 
-<script src="assets/js/anvinest-branding.js?v=20261117-u2"></script>
-<script src="assets/js/anvinest-auth.js?v=20261117-u2"></script>
-<script src="src/payments/promptpay.js?v=20261117-u2"></script>
-<script src="assets/js/anvinest-billing.js?v=20261117-u2"></script>
-<script src="assets/js/anvinest-tenant-switcher.js?v=20261117-u2"></script>
-<script src="assets/js/anvinest-nav.js?v=20261117-u2"></script>
-<script src="assets/js/anv-tour.js?v=20261117-u2"></script>
+<script src="assets/js/anvinest-branding.js?v=20261117-u2b"></script>
+<script src="assets/js/anvinest-auth.js?v=20261117-u2b"></script>
+<script src="src/payments/promptpay.js?v=20261117-u2b"></script>
+<script src="assets/js/anvinest-billing.js?v=20261117-u2b"></script>
+<script src="assets/js/anvinest-tenant-switcher.js?v=20261117-u2b"></script>
+<script src="assets/js/anvinest-nav.js?v=20261117-u2b"></script>
+<script src="assets/js/anv-tour.js?v=20261117-u2b"></script>
 <script>
   // Coach-mark guide (2026-06-09) for the rooms screen. Plays only from the ❓ button (no auto-play).
   // U1.3 2026-11-16 — tour follows the new phone room list (search on top,
@@ -1005,7 +1010,7 @@ function showToast(msg, type = 'default') {
   window.TOUR_index = [
     { sel:'#searchInput', title:'ค้นหาห้อง', text:'พิมพ์เลขห้องหรือชื่อโครงการ รายการด้านล่างจะเหลือเฉพาะห้องที่ตรง' },
     { sel:'#statusChips', title:'กรองตามสถานะ', text:'แตะ "รอตรวจ" / "ไม่ผ่าน" / "ผ่าน" เพื่อดูเฉพาะกลุ่มนั้น แตะ "ทั้งหมด" เพื่อกลับ' },
-    { sel:'#addRoomBtn', title:'เพิ่มห้อง', text:'สร้างห้องใหม่ที่จะตรวจ (บนมือถือมีปุ่ม "เพิ่ม" ที่แถบล่างด้วย)' },
+    { sel:'#addRoomBtn', title:'เพิ่มห้อง', text:'สร้างห้องใหม่ที่จะตรวจ' },
     { sel:'button[onclick^="openInspection"]', title:'เริ่มตรวจ', text:'แตะที่แถวห้อง (หรือ ›) เพื่อเข้าหน้าตรวจ ห้องที่ค้างอยู่ล่าสุดมีปุ่ม "ตรวจต่อ" สีเขียวด้านบน' },
     { sel:'.rc-more', title:'แก้ไข / ลบห้อง', text:'แก้ข้อมูลห้อง หรือลบห้องที่สร้างซ้ำ อยู่ในปุ่มนี้' },
     { sel:'#btnHelp', title:'แตะลองได้เลย', text:'ไม่ต้องกลัวกดผิด: ลบห้องต้องกดยืนยันอีกครั้งเสมอ ส่วนปุ่มอื่นแค่เปิดดู กด ❓ เพื่อดูแนะนำนี้ซ้ำ' }

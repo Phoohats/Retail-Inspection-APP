@@ -53,11 +53,15 @@ body, button, input, select, textarea{font-family:var(--u2-font) !important}
   .check-head .cat-tile,.check-head svg,.check-head [class*="icon"]{display:none !important}
   .item{background:var(--u2-surface) !important;border:0 !important;border-bottom:1px solid var(--u2-line) !important;border-radius:0 !important;box-shadow:none !important;margin:0 !important;padding:12px 16px 14px !important}
   .item.fail{background:var(--u2-fail-soft) !important}
-  .item.is-current{background:var(--u2-teal-soft) !important;box-shadow:none !important}
+  .item.is-current:not(.fail){background:var(--u2-teal-soft) !important}
+  .item.is-current{box-shadow:none !important}
   .item.is-current .item-name::before{display:block !important;background:none !important;color:var(--u2-teal) !important;padding:0 !important;margin:0 0 2px !important;font-size:13px !important;font-weight:500 !important;line-height:1.4 !important}
   .item-name{font-size:16px !important;font-weight:500 !important;color:var(--u2-ink) !important;line-height:1.4 !important}
   .item-name .it-s{display:block;font-weight:400;font-size:14px;color:var(--u2-muted)}
-  .item-more{color:var(--u2-teal) !important;font-weight:400 !important;font-size:14px !important}
+  .item-more{color:var(--u2-muted) !important;font-weight:400 !important;font-size:14px !important}
+  /* biggest cut (review): no "+ โน้ต / รูป" button on every row; tap the name, or use it on the current item */
+  .item:not(.is-current) .item-more{display:none !important}
+  .item-name[role="button"]{cursor:pointer}
 
   /* ── answers: one track, three segments, picked = solid ─────── */
   .item-actions{display:grid !important;grid-template-columns:1fr 1fr 1fr !important;gap:3px !important;background:var(--u2-track) !important;border-radius:12px !important;padding:3px !important;margin-top:10px !important}
@@ -135,4 +139,31 @@ body, button, input, select, textarea{font-family:var(--u2-font) !important}
   .item.is-current:not(.fail){background:var(--u2-teal-soft) !important}
   .next-cat{width:calc(100% - 32px) !important;white-space:normal !important;text-align:center;line-height:1.35;padding:10px 14px !important}
   .room-card .rc-more{order:-1}
+}
+
+/* U2 review fixes (17 Nov 2026) */
+@media (max-width: 640px){
+  /* locked / signed items must not look editable */
+  .item.item-locked{background:var(--u2-bg) !important}
+  .item-actions .status-btn:disabled:not([class*="active-"]){opacity:.45 !important;cursor:not-allowed !important}
+  /* severity alert turns red again */
+  .sev-chips.sev-missing.sev-alert{outline-color:var(--u2-fail) !important}
+  .tab.tab-fail.active{border-bottom-color:var(--u2-fail) !important}
+  /* one primary per screen: the sticky "ข้อถัดไป" (the in-item copy stays for desktop) */
+  .btn-next-inline{display:none !important}
+  /* header: subtitle only when it is the project name; header buttons in ink */
+  .app-header .header-title p:not([data-project]){display:none !important}
+  .app-header .btn,.app-header .btn.btn-white,.app-header .header-right .btn.btn-white{color:var(--u2-ink) !important}
+  .app-header #addRoomBtn{color:var(--u2-teal) !important}
+  /* closed side drawer cast a grey band on the left of every white screen */
+  .anv-drawer:not(.open):not(.active){box-shadow:none !important}
+  /* taps: 44 px */
+  .item-actions .status-btn,.item-actions .status-btn.sb-pass,.item-actions .status-btn.sb-fail,.item-actions .status-btn.sb-na,.sev-chip{min-height:44px !important}
+  .checklist-chip{min-height:44px !important}
+  .app-header .anv-menu-btn{min-width:44px !important;min-height:44px !important}
+  /* unpicked answers keep an edge on tinted rows / in sunlight */
+  .item-actions,.sev-chips{background:#E3E7EC !important}
+  /* quieter leftovers */
+  .filter-toggle{color:var(--u2-muted) !important}
+  .bn-item[onclick*="openAddRoomModal"]{display:none !important}
 }
