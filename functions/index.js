@@ -1636,6 +1636,93 @@ exports.adminSetUserClaims = onCall(async (request) => {
   return { ok: true, claims: access.claims };
 });
 
+// ── LINE sign-in (plan 2.1 D2, 2026-11-17) ─────────────────────────────
+// A LIFF page inside LINE sends liff.getIDToken(); LINE verifies it for OUR
+// LINE Login channel; the user gets a Firebase custom token for uid
+// "line:<LINE user id>". New people join with a one-time invite code.
+// Logic + tests: ./lineSignIn.js, tests/functions-line-signin-checks.js.
+// Needs before deploy: LINE_LOGIN_CHANNEL_ID (params/.env), and the
+// function's service account must have "Service Account Token Creator".
+const { defineString } = require("firebase-functions/params");
+const LINE_LOGIN_CHANNEL_ID = defineString("LINE_LOGIN_CHANNEL_ID", { default: "" });
+const lineAuth = require("./lineSignIn");
+const LINE_INVITES = "lineInvites"; // doc id = sha256 of the code; functions-only (no client rule)
+
+exports.cloudFn_lineSignIn = onCall(async (request) => {
+  const data = request.data || {};
+  const result = await lineAuth.lineSignIn({ idToken: data.idToken, inviteCode: data.inviteCode }, {
+    now: Date.now(),
+    verify: (idToken) => lineAuth.verifyLineIdToken({ idToken, channelId: LINE_LOGIN_CHANNEL_ID.value(), fetch: fetch }),
+    getUser: async (uid) => {
+      const s = await db.collection("users").doc(uid).get();
+      return s.exists ? s.data() : null;
+    },
+    redeemInvite: (hash, uid, now) => db.runTransaction(async (tx) => {
+      const ref = db.collection(LINE_INVITES).doc(hash);
+      const snap = await tx.get(ref);
+      const inv = snap.exists ? snap.data() : null;
+      const chk = lineAuth.checkInvite(inv, now);
+      if (!chk.ok) return chk;
+      tx.update(ref, { usedBy: uid, usedAt: FieldValue.serverTimestamp() });
+      return { ok: true, invite: inv };
+    }),
+    provision: async (uid, inv, profile) => {
+      // Same gate as approveUser: no non-developer in the platform org, lifetime
+      // access only if a developer issued the invite.
+      const access = resolveManagedAccess({
+        requestedRole: inv.role,
+        requestedExpiresAt: inv.accessExpiresAt,
+        requestedOrganizationId: inv.organizationId,
+        currentOrganizationId: inv.organizationId,
+        isPlatformAdmin: inv.createdByDeveloper === true
+      });
+      await assertTenantExists(access.organizationId);
+      try { await admin.auth().getUser(uid); } catch (e) {
+        await admin.auth().createUser({ uid: uid, displayName: profile.name || undefined });
+      }
+      await admin.auth().setCustomUserClaims(uid, access.claims);
+      await db.collection("users").doc(uid).set({
+        organizationId: access.organizationId, role: access.role, expiresAt: access.expiresAt,
+        displayName: profile.name || "", provider: "line",
+        pendingApproval: false, invitedBy: inv.createdBy || "",
+        createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()
+      }, { merge: true });
+    },
+    createCustomToken: (uid) => admin.auth().createCustomToken(uid),
+  });
+  if (result.status === "error") {
+    throw new HttpsError(result.code === "failed-precondition" ? "failed-precondition"
+      : result.code === "unavailable" ? "unavailable" : "unauthenticated", result.reason);
+  }
+  return result; // { status: ok | needs_invite | invite_invalid | blocked, token? }
+});
+
+exports.cloudFn_createLineInvite = onCall(async (request) => {
+  const token = assertActiveAuth(request);
+  const data = request.data || {};
+  const plan = lineAuth.planInvite(token, { role: data.role, organizationId: data.organizationId },
+    { canonicalize: canonicalOrgId, platformOrg: BUILTFLOW_ORG_ID });
+  if (!plan.ok) throw new HttpsError(plan.code, plan.reason);
+  await assertTenantExists(plan.organizationId);
+  const isDev = token.developer === true || token.role === "developer";
+  const days = Math.min(14, Math.max(1, Number(data.validDays) || 7));
+  const TRIAL_DEFAULT_MS = 30 * 24 * 60 * 60 * 1000; // same default as approveUser
+  const accessExpiresAt = (isDev && data.accessExpiresAt !== undefined) ? Number(data.accessExpiresAt) : Date.now() + TRIAL_DEFAULT_MS;
+  for (let i = 0; i < 5; i++) {
+    const code = lineAuth.newInviteCode();
+    const ref = db.collection(LINE_INVITES).doc(lineAuth.hashInviteCode(code));
+    try {
+      await ref.create({
+        organizationId: plan.organizationId, role: plan.role, accessExpiresAt: accessExpiresAt,
+        expiresAt: Date.now() + days * 24 * 60 * 60 * 1000, createdBy: request.auth.uid,
+        createdByDeveloper: isDev, usedBy: null, createdAt: FieldValue.serverTimestamp()
+      });
+      return { ok: true, code: code, validDays: days, role: plan.role, organizationId: plan.organizationId };
+    } catch (e) { /* hash collision (create() fails if it exists) → try another code */ }
+  }
+  throw new HttpsError("internal", "Could not create an invite code. Try again.");
+});
+
 // LINE Messaging API webhook (v1: FAQ/pricing auto-reply) — implemented in ./line.js
 const line = require("./line");
 // 2026-06-09 — developer-only LIVE config for the LINE chatbot (persona /

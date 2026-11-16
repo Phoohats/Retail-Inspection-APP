@@ -16,6 +16,10 @@ const FIREBASE_CONFIG = {
   measurementId:     "G-16DJJQLD02"
 };
 
+// LINE sign-in (plan 2.1 D2): the LIFF app id from LINE Developers, e.g.
+// "2001234567-AbCdEfGh". Empty = LINE sign-in off (src/auth/line-liff.js does
+// nothing). Public value, not a secret.
+window.PICHANG_LIFF_ID = window.PICHANG_LIFF_ID || "";
 const USE_FIREBASE = FIREBASE_CONFIG.apiKey !== "__FIREBASE_API_KEY__";
 const PUBLIC_LINK_MODE = false; // retired — app is auth/multi-tenant (see header)
 // No-auth LOCAL fallback identity ONLY. Never used for a signed-in user —
