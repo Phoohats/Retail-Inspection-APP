@@ -130,7 +130,7 @@ function makeCtx(items, opts) {
   ok('fail item: 3 severity chips, none picked, group flagged',
     (failHtml.match(/class="sev-chip[ "]/g) || []).length === 3 && !/sev-chip on/.test(failHtml) && /sev-chips sev-missing/.test(failHtml) && !/<select[^>]*data-sev-item/.test(failHtml));
   ok('fail item: one big camera button straight to the camera input',
-    /class="btn-cam-big" onclick="document\.getElementById\('cam-f'\)\.click\(\)"/.test(failHtml) && /cam-f" accept="image\/\*" capture="environment"/.test(failHtml));
+    /class="btn-cam-big"(?: aria-label="ถ่ายรูป")? onclick="document\.getElementById\('cam-f'\)\.click\(\)"/.test(failHtml) && /cam-f" accept="image\/\*" capture="environment"/.test(failHtml));
   ok('fail item: no "+ รูป" tile duplicating the camera button', !/class="photo-add"/.test(failHtml));
   ok('no red "x" delete on thumbnails', !/photo-remove/.test(vm.runInContext("renderItem(findItem('ph'))", ctx)));
 }
@@ -260,7 +260,7 @@ function makeCtx(items, opts) {
   ok('end-of-category bar says what is left here before offering the next category',
     /↑ ไปข้อที่ยังไม่ตรวจในหมวดนี้ \(เหลือ \$\{leftInCat\}\)/.test(inspect) && /leftInCat > 0/.test(inspect));
   ok('U1.3: zero chips hidden, search folded behind "🔍 ค้นหา" on phones, header menu says "เมนู"',
-    /chip\.hidden = k !== 'all' && counts\[k\] === 0 && _checklistFilter !== k;/.test(inspect)
+    /chip\.hidden = k !== 'all' && _checklistFilter !== k\s+&& \(counts\[k\] === 0 \|\| \(k === 'pending' && counts\.pending === counts\.all\)\);/.test(inspect)
       && /\.checklist-toolbar:not\(\.search-open\) \.checklist-search-wrap\{display:none !important\}/.test(inspect)
       && /function toggleChecklistSearch\(\)/.test(inspect)
       && /onclick="toggleHeaderOverflow\(\)">⋯<span class="btn-lbl-always"> เมนู<\/span>/.test(inspect));

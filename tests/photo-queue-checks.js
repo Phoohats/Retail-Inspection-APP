@@ -117,7 +117,7 @@ check('temp-create-diagnostic-removed',
 check('autosave-is-silent',
   /saveDraft\(\{ silent: true \}\)/.test(inspect)
     && /async function saveDraft\(opts = \{\}\)/.test(inspect)
-    && /if \(!opts\.silent\) showToast\('💾 บันทึก/.test(inspect),
+    && /if \(!opts\.silent\) showToast\('บันทึกในเครื่องแล้ว/.test(inspect),
   'autoSaveDraft calls saveDraft({silent:true}) and saveDraft suppresses the per-tick save toast on autosave');
 check('photo-save-is-silent',
   /await saveDraft\(\{ silent: true \}\);   \/\/ photo handler shows its own/.test(inspect)
@@ -375,7 +375,7 @@ check('firestore-projects-read-timeout', /projects list read/.test(firestore) &&
 // so user sees feedback in <1 s instead of waiting 10 s for the cloud try.
 check('save-draft-local-first', /saveInspection\(inspection,\s*\{\s*localOnly:\s*true\s*\}\)/.test(inspect) && /async function saveDraft/.test(inspect), 'saveDraft does local-first save (no waiting for cloud)');
 check('save-draft-background-sync', /async function saveDraft[\s\S]{0,4000}saveInspection\(inspection\)\.then/.test(inspect), 'saveDraft kicks off cloud sync in background (fire-and-forget)');
-check('save-draft-immediate-feedback', /บันทึกในเครื่องแล้ว — กำลัง sync/.test(inspect), 'saveDraft shows immediate "saved locally / syncing" feedback');
+check('save-draft-immediate-feedback', /บันทึกในเครื่องแล้ว — กำลังส่งขึ้นระบบ/.test(inspect), 'saveDraft shows immediate "saved locally / syncing" feedback');
 
 // P2: Submit/Commit must NOT proceed past the save step when cloud save
 // fell back to localStorage — final transition is cloud-authoritative.

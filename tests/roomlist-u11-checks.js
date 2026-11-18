@@ -44,7 +44,7 @@ const rooms = [mk('r1', 'A-101', 'Sukhumvit 33', 'pass'), mk('r2', 'A-102', 'Suk
   const chips = ctx.els.statusChips.innerHTML;
   ok('chips show counts: ทั้งหมด 5 · รอตรวจ 2 · ไม่ผ่าน 1 · ผ่าน 2 (conditional counts as ผ่าน)',
     /ทั้งหมด <b>5<\/b>/.test(chips) && /รอตรวจ <b>2<\/b>/.test(chips) && /ไม่ผ่าน <b>1<\/b>/.test(chips) && /ผ่าน <b>2<\/b>/.test(chips), chips);
-  ok('title line says how many rooms and projects', ctx.els.roomsSub.textContent === '5 ห้อง · 2 โครงการ', ctx.els.roomsSub.textContent);
+  ok('title line says how many projects (rooms are counted on the chip)', ctx.els.roomsSub.textContent === '2 โครงการ', ctx.els.roomsSub.textContent);
   vm.runInContext("setStatusChip('pending')", ctx);
   const list = ctx.els.roomContainer.innerHTML;
   ok('tapping "รอตรวจ" lists only the pending rooms', /A-102/.test(list) && /C-306/.test(list) && !/A-101/.test(list) && !/A-103/.test(list));
@@ -135,7 +135,7 @@ ok('tour still finds the "ตรวจ" button', /sel:'button\[onclick\^="openIn
   vm.runInContext('applyFilters()', ctx);
   const row = ctx.els.roomContainer.innerHTML;
   ok('row: status pill and "building · type · ชั้น" share one line under the room number',
-    /<div class="room-meta"><span class="badge badge-pass">ผ่าน ✓<\/span><span class="room-project">A · Condo · ชั้น 10<\/span><\/div>/.test(row), row);
+    /<div class="room-meta"><span class="badge badge-pass">ผ่าน<\/span><span class="room-project">A · Condo · ชั้น 10<\/span><\/div>/.test(row), row);
   ok('row: the edit/delete button says "แก้ไข" (a bare ⋯ was not found on the iPhone)', /class="rc-more"[^>]*>แก้ไข\/ลบ<\/button>/.test(row));
   ok('phone list has no coloured side stripe (status is the pill)', /\.room-card \{[^}]*border: 0 !important;/.test(INDEX));
 }
@@ -159,7 +159,7 @@ ok('tour still finds the "ตรวจ" button', /sel:'button\[onclick\^="openIn
   };
   const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 15_7 like Mac OS X) AppleWebKit/605.1.15 Line/14.0.0';
   const b = run('retail-inspection-app-9783d--u1-preview-87hzd0dt.web.app', iphone);
-  ok('test link shows the build, iOS version and LINE', b && b.textContent === 'ลิงก์ทดลอง U2 · iOS 15.7 · ใน LINE', b && b.textContent);
+  ok('test link shows the build, iOS version and LINE', b && b.textContent === 'ลิงก์ทดลอง U2c · iOS 15.7 · ใน LINE', b && b.textContent);
   ok('on the inspect page the band MEASURES whether the tabs stay on top after scrolling',
     /getElementById\('catTabs'\)/.test(BADGE) && /r\.top <= 2 && r\.bottom > 0 \? 'ได้ ✓' : 'ไม่ได้ ✗'/.test(BADGE));
   ok('the live site never shows the test band', run('retail-inspection-app-9783d.web.app', iphone) === null && run('retail-inspection-app-9783d.firebaseapp.com', iphone) === null);

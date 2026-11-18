@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20261117-u2b">
-<link rel="stylesheet" href="assets/css/components.css?v=20261117-u2b">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20261117-u2b">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20261117-u2b">
+<link rel="stylesheet" href="assets/css/base.css?v=20261118-u2c">
+<link rel="stylesheet" href="assets/css/components.css?v=20261118-u2c">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20261118-u2c">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20261118-u2c">
 
 <!-- Firebase SDK moved from <head> to the body script block (2026-06-12, perf):
      same synchronous order, but the parser paints the UI before blocking. -->
@@ -159,7 +159,7 @@ body.boot-ready .main { visibility: visible; }
 body.boot-ready #bootSkeleton { display: none; }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="assets/css/u2.css?v=20261117-u2b">
+<link rel="stylesheet" href="assets/css/u2.css?v=20261118-u2c">
 </head>
 <body>
 
@@ -175,7 +175,7 @@ body.boot-ready #bootSkeleton { display: none; }
   <div class="header-right">
     <button class="btn btn-white btn-sm" id="dashBtn" onclick="location.href='dashboard.html'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em;margin-right:.4em"><path d="M3 3v18h18"/><path d="M7 16v-5M12 16V8M17 16v-3"/></svg>Dashboard</button>
     <button class="btn btn-white btn-sm" id="addRoomBtn" onclick="openAddRoomModal()">＋ เพิ่มห้อง</button>
-    <button class="btn btn-white btn-sm" id="btnHelp" type="button" onclick="window.AnvTour&amp;&amp;AnvTour.start(window.TOUR_index||[])" title="วิธีใช้ / แนะนำการใช้งาน" aria-label="ช่วยเหลือ">❓</button>
+    <button class="btn btn-white btn-sm" id="btnHelp" type="button" onclick="window.AnvTour&amp;&amp;AnvTour.start(window.TOUR_index||[])" title="วิธีใช้ / แนะนำการใช้งาน" aria-label="ช่วยเหลือ"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></button>
   </div>
 </header>
 
@@ -205,7 +205,7 @@ body.boot-ready #bootSkeleton { display: none; }
   </div>
   <div class="room-search filter-search form-group">
     <label class="form-label" for="searchInput">ค้นหา</label>
-    <input class="form-input" id="searchInput" type="search" placeholder="🔍 พิมพ์เลขห้อง หรือชื่อโครงการ" oninput="applyFilters()" autocomplete="off">
+    <input class="form-input" id="searchInput" type="search" placeholder="พิมพ์เลขห้อง หรือชื่อโครงการ" oninput="applyFilters()" autocomplete="off">
   </div>
   <div class="status-chips" id="statusChips" role="group" aria-label="กรองตามสถานะ"></div>
   <div id="continueSlot"></div>
@@ -239,7 +239,7 @@ body.boot-ready #bootSkeleton { display: none; }
   </div>
 
   <!-- FILTERS -->
-  <button type="button" class="filter-toggle" id="filterToggle" aria-expanded="false" aria-controls="filterBar" onclick="toggleMoreFilters()">ตัวกรองโครงการ / ปี ▾</button>
+  <button type="button" class="filter-toggle" id="filterToggle" aria-expanded="false" aria-controls="filterBar" onclick="toggleMoreFilters()">ตัวกรองโครงการ / ปี <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
   <div class="filter-bar" id="filterBar">
     <div class="filter-group form-group">
       <label class="form-label">โครงการ</label>
@@ -286,7 +286,7 @@ body.boot-ready #bootSkeleton { display: none; }
     <div class="modal-head">
       <h3 id="modalTitle">＋ เพิ่มห้องใหม่</h3>
       <div style="display:flex;gap:6px;align-items:center">
-        <button class="modal-close" id="btnHelpRoom" type="button" onclick="window.AnvTour&amp;&amp;AnvTour.start(window.TOUR_roomForm||[])" title="วิธีกรอกข้อมูล" aria-label="ช่วยเหลือ" style="font-size:18px">❓</button>
+        <button class="modal-close" id="btnHelpRoom" type="button" onclick="window.AnvTour&amp;&amp;AnvTour.start(window.TOUR_roomForm||[])" title="วิธีกรอกข้อมูล" aria-label="ช่วยเหลือ" style="font-size:18px"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></button>
         <button class="modal-close" onclick="closeRoomModal()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-0.15em"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </div>
     </div>
@@ -356,8 +356,8 @@ body.boot-ready #bootSkeleton { display: none; }
 <div class="confirm-overlay" id="roomMenu" onclick="if(event.target===this)closeRoomMenu()">
   <div class="confirm-box room-menu-box" role="dialog" aria-modal="true" aria-labelledby="roomMenuTitle">
     <h3 id="roomMenuTitle">ห้อง</h3>
-    <button type="button" class="room-menu-item" id="roomMenuEdit">✏️ แก้ไขข้อมูลห้อง</button>
-    <button type="button" class="room-menu-item danger" id="roomMenuDelete">🗑 ลบห้องนี้</button>
+    <button type="button" class="room-menu-item" id="roomMenuEdit"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg> แก้ไขข้อมูลห้อง</button>
+    <button type="button" class="room-menu-item danger" id="roomMenuDelete"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg> ลบห้องนี้</button>
     <button type="button" class="btn btn-ghost room-menu-cancel" onclick="closeRoomMenu()">ยกเลิก</button>
   </div>
 </div>
@@ -368,17 +368,17 @@ body.boot-ready #bootSkeleton { display: none; }
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="src/ui/safe-html.js?v=20261117-u2b"></script>
-<script src="src/ui/preview-badge.js?v=20261117-u2b"></script>
-<script src="src/config/firebase.js?v=20261117-u2b"></script>
-<script src="src/auth/line-liff.js?v=20261117-u2b"></script>
-<script src="src/data/firestore.js?v=20261117-u2b"></script>
-<script src="src/data/firestore-units.js?v=20261117-u2b"></script>
-<script src="src/data/firestore-defects.js?v=20261117-u2b"></script>
-<script src="src/data/firestore-inspections.js?v=20261117-u2b"></script>
-<script src="src/data/firestore-finals.js?v=20261117-u2b"></script>
-<script src="src/data/checklist-template.js?v=20261117-u2b"></script>
-<script src="src/ui/room-modal.js?v=20261117-u2b"></script>
+<script src="src/ui/safe-html.js?v=20261118-u2c"></script>
+<script src="src/ui/preview-badge.js?v=20261118-u2c"></script>
+<script src="src/config/firebase.js?v=20261118-u2c"></script>
+<script src="src/auth/line-liff.js?v=20261118-u2c"></script>
+<script src="src/data/firestore.js?v=20261118-u2c"></script>
+<script src="src/data/firestore-units.js?v=20261118-u2c"></script>
+<script src="src/data/firestore-defects.js?v=20261118-u2c"></script>
+<script src="src/data/firestore-inspections.js?v=20261118-u2c"></script>
+<script src="src/data/firestore-finals.js?v=20261118-u2c"></script>
+<script src="src/data/checklist-template.js?v=20261118-u2c"></script>
+<script src="src/ui/room-modal.js?v=20261118-u2c"></script>
 
 <script>
 // ── STATE ──────────────────────────────────────────────────
@@ -466,9 +466,12 @@ function updateStatusBar() {
   const { connected, reason } = getFirebaseStatus();
   const dot  = document.getElementById('statusDot');
   const text = document.getElementById('statusText');
+  // U2b 2026-11-18: the row only shows when something is wrong.
+  const bar = document.getElementById('statusBar');
+  if (bar) bar.classList.toggle('connected', !!connected);
   if (connected) {
     dot.className  = 'status-dot';
-    text.textContent = '✅ เชื่อมต่อ Firebase — ข้อมูลบันทึกแบบ Real-time';
+    text.textContent = 'เชื่อมต่อแล้ว · บันทึกอัตโนมัติ';
   } else if (reason === 'not_configured') {
     dot.className  = 'status-dot offline';
     text.innerHTML = '⚠️ Firebase ยังไม่ได้ตั้งค่า — &nbsp;<a href="src/config/firebase.js" style="color:var(--orange)">แก้ไข src/config/firebase.js</a>&nbsp;— ใช้งาน localStorage ชั่วคราว';
@@ -671,13 +674,14 @@ function renderContinue() {
   const r = pend[0];
   if (!r || searching) { slot.innerHTML = ''; return; }
   const meta = [r.project, r.building].filter(Boolean).map(escHtml).join(' · ');
-  slot.innerHTML = `<button type="button" class="continue-card" onclick="openInspection(${jsArg(r.id)})"><span class="cc-t"><b>ตรวจต่อ ${escHtml(r.unitNumber)}</b><small>${meta}</small></span><i>›</i></button>`;
+  slot.innerHTML = `<button type="button" class="continue-card" onclick="openInspection(${jsArg(r.id)})"><span class="cc-t"><b>ตรวจต่อ ${escHtml(r.unitNumber)}</b><small>${meta}</small></span><i><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></i></button>`;
 }
 function renderRoomsSub() {
   const el = document.getElementById('roomsSub');
   if (!el) return;
   const projects = new Set(allRooms.map(r => r.project).filter(Boolean)).size;
-  el.textContent = allRooms.length ? `${allRooms.length} ห้อง · ${projects} โครงการ` : '';
+  // the "ทั้งหมด N" chip right below already counts rooms
+  el.textContent = allRooms.length ? `${projects} โครงการ` : '';
 }
 function toggleMoreFilters() {
   const bar = document.getElementById('filterBar');
@@ -853,8 +857,8 @@ function renderRooms(rooms, opts) {
 
 function roomCard(r) {
   const statusMap = {
-    pass:    { label: 'ผ่าน ✓',     cls: 'badge-pass' },
-    fail:    { label: 'ไม่ผ่าน ✗',  cls: 'badge-fail' },
+    pass:    { label: 'ผ่าน',       cls: 'badge-pass' },
+    fail:    { label: 'ไม่ผ่าน',    cls: 'badge-fail' },
     conditional_pass: { label: 'ผ่านมีเงื่อนไข', cls: 'badge-pass' },
     pending: { label: 'รอตรวจ',     cls: 'badge-pending' }
   };
@@ -873,7 +877,7 @@ function roomCard(r) {
         </div>
       </div>
       <div class="action-col" onclick="event.stopPropagation()">
-        <button class="btn btn-outline btn-sm rc-go" aria-label="${escHtml('ตรวจห้อง ' + (r.unitNumber || ''))}" onclick="openInspection(${jsArg(r.id)})"><span class="rc-go-lbl">ตรวจ </span>›</button>
+        <button class="btn btn-outline btn-sm rc-go" aria-label="${escHtml('ตรวจห้อง ' + (r.unitNumber || ''))}" onclick="openInspection(${jsArg(r.id)})"><span class="rc-go-lbl">ตรวจ </span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
         <button type="button" class="rc-more" aria-label="${escHtml('แก้ไขหรือลบห้อง ' + (r.unitNumber || ''))}" onclick="openRoomMenu(${jsArg(r.id)},${jsArg(r.unitNumber)})">แก้ไข/ลบ</button>
       </div>
     </div>`;
@@ -995,13 +999,13 @@ function showToast(msg, type = 'default') {
   </div>
 </nav>
 
-<script src="assets/js/anvinest-branding.js?v=20261117-u2b"></script>
-<script src="assets/js/anvinest-auth.js?v=20261117-u2b"></script>
-<script src="src/payments/promptpay.js?v=20261117-u2b"></script>
-<script src="assets/js/anvinest-billing.js?v=20261117-u2b"></script>
-<script src="assets/js/anvinest-tenant-switcher.js?v=20261117-u2b"></script>
-<script src="assets/js/anvinest-nav.js?v=20261117-u2b"></script>
-<script src="assets/js/anv-tour.js?v=20261117-u2b"></script>
+<script src="assets/js/anvinest-branding.js?v=20261118-u2c"></script>
+<script src="assets/js/anvinest-auth.js?v=20261118-u2c"></script>
+<script src="src/payments/promptpay.js?v=20261118-u2c"></script>
+<script src="assets/js/anvinest-billing.js?v=20261118-u2c"></script>
+<script src="assets/js/anvinest-tenant-switcher.js?v=20261118-u2c"></script>
+<script src="assets/js/anvinest-nav.js?v=20261118-u2c"></script>
+<script src="assets/js/anv-tour.js?v=20261118-u2c"></script>
 <script>
   // Coach-mark guide (2026-06-09) for the rooms screen. Plays only from the ❓ button (no auto-play).
   // U1.3 2026-11-16 — tour follows the new phone room list (search on top,

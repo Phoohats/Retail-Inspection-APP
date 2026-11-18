@@ -167,3 +167,41 @@ body, button, input, select, textarea{font-family:var(--u2-font) !important}
   .filter-toggle{color:var(--u2-muted) !important}
   .bn-item[onclick*="openAddRoomModal"]{display:none !important}
 }
+
+/* U2b clutter round (18 Nov 2026) — one outline icon family + fewer repeats */
+.ic{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-0.2em;flex:none;display:inline-block}
+.room-search #searchInput,#searchInput{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237A8494' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") !important;background-repeat:no-repeat !important;background-position:14px center !important;background-size:20px 20px !important;padding-left:44px !important}
+.btn-cam-big .photo-hint{display:block;font-size:13px !important;font-weight:400 !important;color:var(--u2-muted) !important;margin:2px 0 0 !important;background:none !important;padding:0 !important}
+.header-overflow-menu .ic{color:var(--u2-muted)}
+@media (max-width: 640px){
+  .check-head .ch-count{display:none !important}
+  #saveDraftBtn{color:var(--u2-muted) !important;border-color:transparent !important;background:transparent !important;box-shadow:none !important;font-weight:400 !important}
+  #saveDraftBtn.is-saved .ic{color:var(--u2-teal)}
+  .continue-card i .ic{width:24px;height:24px}
+  .room-card .rc-go .ic{width:22px;height:22px}
+}
+
+/* U2c room-plan fixes (18 Nov 2026): components.css makes every .btn 100% wide
+   under 480 px, which squashed the pin popup title to 7 lines and the floor-name
+   box to 26 px. */
+#pinModal .btn,#planFloorsList .btn{width:auto !important;flex:0 0 auto}
+#planFloorsList .form-input{min-width:0 !important;flex:1 1 auto !important}
+#pinModalTitle{min-width:0}
+@media (max-width: 640px){
+  #planPinSection label{font-size:15px !important;color:var(--u2-ink) !important}
+  #planPinSection small{font-size:13px !important;color:var(--u2-muted) !important}
+  #pinStatus,#planFloorsMgr .unit-meta{font-size:14px !important;color:var(--u2-muted) !important}
+  #planFloorsList .form-input{font-size:16px !important}
+  .pin-btn,#addFloorBtn,#pinModal .btn{min-height:44px !important;font-size:15px !important}
+  .pin-btn{width:100% !important;color:var(--u2-teal) !important;border:1px solid var(--u2-teal) !important;background:var(--u2-surface) !important;font-weight:500 !important}
+}
+
+/* U2c review fixes: the camera button with its hint must not push the gallery
+   link off the card (320 px scrolled sideways); save button keeps one width. */
+@media (max-width: 640px){
+  .fail-photo-actions{flex-wrap:wrap !important;row-gap:6px}
+  .fail-photo-actions .btn-cam-big{flex:1 1 auto !important;min-width:0 !important;max-width:100%}
+  .btn-cam-big .photo-hint{white-space:normal}
+  #saveDraftBtn{min-width:7.6em;justify-content:flex-start}
+  #planFloorsList .btn{min-width:44px !important;min-height:44px !important}
+}

@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=20261117-u2b">
-<link rel="stylesheet" href="assets/css/components.css?v=20261117-u2b">
-<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20261117-u2b">
-<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20261117-u2b">
+<link rel="stylesheet" href="assets/css/base.css?v=20261118-u2c">
+<link rel="stylesheet" href="assets/css/components.css?v=20261118-u2c">
+<link rel="stylesheet" href="assets/css/pichang-theme.css?v=20261118-u2c">
+<link rel="stylesheet" href="assets/css/anvinest-theme.css?v=20261118-u2c">
 <!-- qrcode + Firebase SDKs moved to the body script block (2026-06-12, perf):
      same synchronous order, but the parser paints the UI before blocking. -->
 <style>
@@ -418,13 +418,13 @@ body { overflow-x: hidden; } /* U1.2: html visible → body's value goes to the 
 }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="assets/css/u2.css?v=20261117-u2b">
+<link rel="stylesheet" href="assets/css/u2.css?v=20261118-u2c">
 </head>
 <body>
 
 <header class="app-header">
   <div class="header-left">
-    <button class="btn btn-white btn-sm" id="backBtn" onclick="goBack()" aria-label="กลับไปหน้ารายการห้อง">←<span class="btn-lbl"> กลับ</span></button>
+    <button class="btn btn-white btn-sm" id="backBtn" onclick="goBack()" aria-label="กลับไปหน้ารายการห้อง"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg><span class="btn-lbl"> กลับ</span></button>
     <div class="header-logo" aria-label="PiChang Inspect"></div>
     <div class="header-title">
       <h1 id="headerTitle">ตรวจห้อง</h1>
@@ -436,22 +436,22 @@ body { overflow-x: hidden; } /* U1.2: html visible → body's value goes to the 
        Now: Save · Review&Sign (primary) + ⋯ (everything else) — all
        buttons reach Apple HIG 44 px touch target. -->
   <div class="header-right">
-    <button class="btn btn-white btn-sm" id="saveDraftBtn" onclick="saveDraft()" title="บันทึก" aria-label="บันทึก">💾<span class="btn-lbl-always"> บันทึก</span></button>
+    <button class="btn btn-white btn-sm" id="saveDraftBtn" onclick="saveDraft()" title="บันทึก" aria-label="บันทึก"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg><span class="btn-lbl-always"> บันทึก</span></button>
     <button class="btn btn-success btn-sm" id="submitBtn" onclick="openSignOff()" title="ตรวจครบแล้ว เซ็นรายงาน" aria-label="เซ็นรายงาน" disabled>✓<span class="btn-lbl-always"> เซ็นรายงาน</span></button>
     <button class="btn btn-primary btn-sm" id="signOffBtn" onclick="openSignOff()" title="Sign submitted inspection" aria-label="Sign" style="display:none">🤝<span class="btn-lbl-always"> Sign</span></button>
-    <button class="btn btn-white btn-sm" id="btnHelp" type="button" onclick="window.AnvTour&amp;&amp;AnvTour.start(window.TOUR_inspect||[])" title="วิธีใช้ / แนะนำการใช้งาน" aria-label="ช่วยเหลือ">❓</button>
+    <button class="btn btn-white btn-sm" id="btnHelp" type="button" onclick="window.AnvTour&amp;&amp;AnvTour.start(window.TOUR_inspect||[])" title="วิธีใช้ / แนะนำการใช้งาน" aria-label="ช่วยเหลือ"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></button>
 
     <!-- Overflow menu: secondary actions (Print/Excel) + destructive
          (Force Pass / Back-to-Edit). Always 44 px wide. -->
     <div class="header-overflow">
       <button class="btn btn-white btn-sm header-overflow-trigger" id="headerMoreBtn" type="button" title="เมนูเพิ่มเติม" aria-label="เมนูเพิ่มเติม" aria-haspopup="true" aria-expanded="false" onclick="toggleHeaderOverflow()">⋯<span class="btn-lbl-always"> เมนู</span></button>
       <div class="header-overflow-menu" id="headerOverflowMenu" role="menu" hidden>
-        <button type="button" role="menuitem" onclick="closeHeaderOverflow();window.AnvTour&amp;&amp;AnvTour.start(window.TOUR_inspect||[])">❓ <span>วิธีใช้</span></button>
-        <button type="button" role="menuitem" onclick="closeHeaderOverflow();printOrShare()">🖨️ <span>Print / PDF</span></button>
-        <button type="button" role="menuitem" onclick="closeHeaderOverflow();exportFullInspection()">📊 <span>Export Excel (รูปจริง)</span></button>
-        <button type="button" role="menuitem" onclick="closeHeaderOverflow();exportThisInspection()">📥 <span>Export Excel (ลิงก์รูป)</span></button>
-        <button type="button" role="menuitem" id="forcePassBtn" onclick="closeHeaderOverflow();openForcePass()" style="display:none">⚡ <span>Force Pass</span></button>
-        <button type="button" role="menuitem" id="unlockEditBtn" onclick="closeHeaderOverflow();openUnlockEdit()" style="display:none">↩ <span>กลับไปแก้ไข</span></button>
+        <button type="button" role="menuitem" onclick="closeHeaderOverflow();window.AnvTour&amp;&amp;AnvTour.start(window.TOUR_inspect||[])"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg> <span>วิธีใช้</span></button>
+        <button type="button" role="menuitem" onclick="closeHeaderOverflow();printOrShare()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg> <span>Print / PDF</span></button>
+        <button type="button" role="menuitem" onclick="closeHeaderOverflow();exportFullInspection()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h8M12 11v8"/></svg> <span>Export Excel (รูปจริง)</span></button>
+        <button type="button" role="menuitem" onclick="closeHeaderOverflow();exportThisInspection()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg> <span>Export Excel (ลิงก์รูป)</span></button>
+        <button type="button" role="menuitem" id="forcePassBtn" onclick="closeHeaderOverflow();openForcePass()" style="display:none"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg> <span>Force Pass</span></button>
+        <button type="button" role="menuitem" id="unlockEditBtn" onclick="closeHeaderOverflow();openUnlockEdit()" style="display:none"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg> <span>กลับไปแก้ไข</span></button>
       </div>
     </div>
   </div>
@@ -590,7 +590,7 @@ body { overflow-x: hidden; } /* U1.2: html visible → body's value goes to the 
       <button type="button" id="checklistSearchClear" class="checklist-search-clear" onclick="clearChecklistSearch()" style="display:none" aria-label="ล้างคำค้น">✕</button>
     </div>
     <div class="checklist-chips" role="tablist" aria-label="กรองตามผลการตรวจ">
-      <button type="button" class="checklist-chip chip-search-toggle" id="checklistSearchToggle" aria-expanded="false" aria-controls="checklistSearch" onclick="toggleChecklistSearch()">🔍 ค้นหา</button>
+      <button type="button" class="checklist-chip chip-search-toggle" id="checklistSearchToggle" aria-expanded="false" aria-controls="checklistSearch" onclick="toggleChecklistSearch()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg> ค้นหา</button>
       <button type="button" class="checklist-chip active" data-filter="all"     role="tab" onclick="setChecklistFilter('all')">ทั้งหมด <span class="chip-count" id="chipCountAll">0</span></button>
       <button type="button" class="checklist-chip pending" data-filter="pending" role="tab" onclick="setChecklistFilter('pending')">ยังไม่ตรวจ <span class="chip-count" id="chipCountPending">0</span></button>
       <button type="button" class="checklist-chip fail" data-filter="fail" role="tab" onclick="setChecklistFilter('fail')">ไม่ผ่าน <span class="chip-count" id="chipCountFail">0</span></button>
@@ -884,28 +884,28 @@ body { overflow-x: hidden; } /* U1.2: html visible → body's value goes to the 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
-<script src="src/ui/safe-html.js?v=20261117-u2b"></script>
-<script src="src/ui/preview-badge.js?v=20261117-u2b"></script>
-<script src="src/config/firebase.js?v=20261117-u2b"></script>
-<script src="src/auth/line-liff.js?v=20261117-u2b"></script>
-<script src="src/data/firestore.js?v=20261117-u2b"></script>
-<script src="src/data/firestore-units.js?v=20261117-u2b"></script>
-<script src="src/data/firestore-defects.js?v=20261117-u2b"></script>
-<script src="src/data/firestore-inspections.js?v=20261117-u2b"></script>
-<script src="src/data/firestore-finals.js?v=20261117-u2b"></script>
-<script src="src/data/round-lifecycle.js?v=20261117-u2b"></script>
-<script src="src/data/defect-lifecycle.js?v=20261117-u2b"></script>
-<script src="src/data/defect-instances.js?v=20261117-u2b"></script>
-<script src="src/data/storage.js?v=20261117-u2b"></script>
-<script src="src/data/checklist-template.js?v=20261117-u2b"></script>
-<script src="src/print/pdfFonts.js?v=20261117-u2b"></script>
-<script src="src/print/pdfImages.js?v=20261117-u2b"></script>
-<script src="src/print/signatureAdapter.js?v=20261117-u2b"></script>
-<script src="src/print/pdfDocDef.js?v=20261117-u2b"></script>
-<script src="src/print/pdfReport.js?v=20261117-u2b"></script>
-<script src="src/print/pdfShare.js?v=20261117-u2b"></script>
-<script src="src/print/legacyBrowserPrint.js?v=20261117-u2b"></script>
-<script src="src/export/inspectionExcel.js?v=20261117-u2b"></script>
+<script src="src/ui/safe-html.js?v=20261118-u2c"></script>
+<script src="src/ui/preview-badge.js?v=20261118-u2c"></script>
+<script src="src/config/firebase.js?v=20261118-u2c"></script>
+<script src="src/auth/line-liff.js?v=20261118-u2c"></script>
+<script src="src/data/firestore.js?v=20261118-u2c"></script>
+<script src="src/data/firestore-units.js?v=20261118-u2c"></script>
+<script src="src/data/firestore-defects.js?v=20261118-u2c"></script>
+<script src="src/data/firestore-inspections.js?v=20261118-u2c"></script>
+<script src="src/data/firestore-finals.js?v=20261118-u2c"></script>
+<script src="src/data/round-lifecycle.js?v=20261118-u2c"></script>
+<script src="src/data/defect-lifecycle.js?v=20261118-u2c"></script>
+<script src="src/data/defect-instances.js?v=20261118-u2c"></script>
+<script src="src/data/storage.js?v=20261118-u2c"></script>
+<script src="src/data/checklist-template.js?v=20261118-u2c"></script>
+<script src="src/print/pdfFonts.js?v=20261118-u2c"></script>
+<script src="src/print/pdfImages.js?v=20261118-u2c"></script>
+<script src="src/print/signatureAdapter.js?v=20261118-u2c"></script>
+<script src="src/print/pdfDocDef.js?v=20261118-u2c"></script>
+<script src="src/print/pdfReport.js?v=20261118-u2c"></script>
+<script src="src/print/pdfShare.js?v=20261118-u2c"></script>
+<script src="src/print/legacyBrowserPrint.js?v=20261118-u2c"></script>
+<script src="src/export/inspectionExcel.js?v=20261118-u2c"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const UNIT_ID = params.get('unitId') || params.get('roomId');
@@ -1750,6 +1750,7 @@ async function handleAddFloor(file) {
     const res = await setUnitPlanFloors(_pinUnitId(), floors);
     currentUnit.planFloors = floors;
     renderPlanFloors();
+    if (typeof renderChecklist === 'function') renderChecklist();  // pin buttons appear on failed items now
     showToast(res && res.synced === false ? 'เพิ่มแปลนในเครื่อง — จะ sync เมื่อพร้อม' : 'เพิ่มแปลนแล้ว', res && res.synced === false ? 'warning' : 'success');
   } catch (e) {
     console.warn('handleAddFloor:', e && e.message);
@@ -1798,6 +1799,7 @@ async function removeFloor(floorId) {
 // sub-defect point (instance). A pin is keyed by (itemId, instId): one location
 // per defect point, since the same checklist item can have several defects at
 // DIFFERENT spots on the plan. Shown only when the toggle is on.
+const PIN_ICON = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';
 function _pinRow(itemId, instId) {
   if (!inspection || !inspection.planPinEnabled) return '';
   const inst = instId || '';
@@ -1807,15 +1809,15 @@ function _pinRow(itemId, instId) {
   const lbl = pin ? ('ปักแล้ว · ' + escapeHtml((fl && fl.label) || 'แปลน')) : 'ปักตำแหน่งบนแปลน';
   if (locked) {
     // Finalized inspection → read-only: show the pinned state as text, no button.
-    return pin ? '<div class="unit-meta" style="margin:8px 0;color:#5b6675">📍 ' + lbl + '</div>' : '';
+    return pin ? '<div class="unit-meta" style="margin:8px 0;color:#5b6675">' + PIN_ICON + ' ' + lbl + '</div>' : '';
   }
   if (!_planFloors().length) {
     // Item-level row nudges the inspector to attach a plan; instance rows stay
     // quiet (the item-level row above already shows the hint once).
-    return inst ? '' : '<div class="unit-meta" style="margin:8px 0;color:#94a3b8">📍 เปิดใช้แปลนแล้ว — แนบแปลนด้านบนก่อนจึงปักตำแหน่งได้</div>';
+    // U2c: attach the plan right here (it used to say "scroll up and attach first").
+    return inst ? '' : '<div style="margin:8px 0"><button type="button" class="btn btn-sm btn-ghost pin-btn" onclick="document.getElementById(\'addFloorFile\').click()">' + PIN_ICON + ' แนบแปลนห้อง</button></div>';
   }
-  return '<div style="margin:8px 0"><button type="button" class="btn btn-sm '
-    + (pin ? 'btn-ghost' : 'btn-primary') + '" onclick="openPinModal(\'' + itemId + '\',\'' + inst + '\')">📍 ' + lbl + '</button></div>';
+  return '<div style="margin:8px 0"><button type="button" class="btn btn-sm btn-ghost pin-btn" onclick="openPinModal(\'' + itemId + '\',\'' + inst + '\')">' + PIN_ICON + ' ' + lbl + '</button></div>';
 }
 
 // Per-item pin row (in the Fail item card, after Severity) = the item-level point.
@@ -2756,6 +2758,7 @@ function autoSaveDraft() {
   // _myEditRevision !== _editRevision and refuse to overwrite the newer edit.
   _editRevision++;
   clearTimeout(saveTimer);
+  _setSaveBtn('idle');
   document.getElementById('saveState').textContent = 'Unsaved changes';
   saveTimer = setTimeout(() => {
     // Skip the autosave tick if a manual op is mid-flight; saveDraft itself
@@ -2793,8 +2796,7 @@ async function saveDraft(opts = {}) {
   }
   setOperationLock('save');
   collectMeta();
-  const btn = document.getElementById('saveDraftBtn');
-  btn.innerHTML = '💾<span class="btn-lbl"> Saving…</span>';
+  _setSaveBtn('saving');
   document.getElementById('saveState').textContent = 'Saving...';
   // Snapshot in-memory photo URLs (blob:/localUrl) before save normalises them
   const _liveMap = {};
@@ -2812,8 +2814,8 @@ async function saveDraft(opts = {}) {
     _reapplyLivePhotoMap(inspection, _liveMap);
     await hydratePendingPhotoPreviews();
     document.getElementById('saveState').textContent = 'Saved locally — syncing…';
-    if (!opts.silent) showToast('💾 บันทึกในเครื่องแล้ว — กำลัง sync', 'success');
-    btn.innerHTML = '💾<span class="btn-lbl"> Draft</span>';
+    if (!opts.silent) showToast('บันทึกในเครื่องแล้ว — กำลังส่งขึ้นระบบ', 'success');
+    _setSaveBtn('saved');
     clearOperationLock();
     updateStickyPrimary();
 
@@ -2846,6 +2848,7 @@ async function saveDraft(opts = {}) {
       console.warn('saveDraft background cloud sync deferred:', e && e.message);
       // Persistent auth failure → calm, one-time "session expired" state instead
       // of leaving the user to wonder why "syncing…" never resolves.
+      _setSaveBtn('idle');
       if (_isAuthBlockedError(e) || _authBlockedNow()) { _markAuthBlocked(); return; }
       document.getElementById('saveState').textContent = 'บันทึกในเครื่อง — จะ sync เมื่อระบบพร้อม';
     });
@@ -2853,7 +2856,7 @@ async function saveDraft(opts = {}) {
     // localStorage write itself failed (quota / disabled storage)
     document.getElementById('saveState').textContent = 'Save failed';
     showToast('Save failed: ' + (e && e.message ? e.message : e), 'error');
-    btn.innerHTML = '💾<span class="btn-lbl"> Draft</span>';
+    _setSaveBtn('idle');
     clearOperationLock();
     updateStickyPrimary();
   }
@@ -3321,7 +3324,8 @@ function _updateChipCounts() {
     if (el) el.textContent = counts[k];
     // U1.3 — owner rule: hide a chip that says 0 ("ไม่ผ่าน 0"), unless it is the picked one.
     const chip = el && el.closest ? el.closest('.checklist-chip') : null;
-    if (chip) chip.hidden = k !== 'all' && counts[k] === 0 && _checklistFilter !== k;
+    if (chip) chip.hidden = k !== 'all' && _checklistFilter !== k
+      && (counts[k] === 0 || (k === 'pending' && counts.pending === counts.all));
   });
 }
 // U1.3 — phones: the search box stays folded behind "🔍 ค้นหา" (it pushed the
@@ -3406,7 +3410,7 @@ function renderChecklist(catId) {
         : '';
   document.getElementById('checklistArea').innerHTML = `
     <section class="check-section">
-      <div class="check-head"><span>${categoryIconTile(cat.id)} ${cat.name}</span><span>${doneInCat}/${allItems.length} ข้อ${customCount ? ` (เพิ่มเอง ${customCount})` : ''}</span></div>
+      <div class="check-head"><span>${categoryIconTile(cat.id)} ${cat.name}</span><span class="ch-count">${doneInCat}/${allItems.length} ข้อ${customCount ? ` (เพิ่มเอง ${customCount})` : ''}</span></div>
       ${filterNote}
       ${emptyMsg}
     </section>
@@ -3461,6 +3465,15 @@ function _renderChecklistFilteredAll() {
 }
 
 // U2 2026-11-17 — "ชื่อ — รายละเอียด" shows as a title line + a muted detail line.
+// U2b 2026-11-18 — saving is automatic; the header button only shows the state
+// in Thai (it used to switch to English "Saving… / Draft") and still saves on tap.
+function _setSaveBtn(state) {
+  const btn = document.getElementById('saveDraftBtn');
+  if (!btn) return;
+  const label = state === 'saving' ? 'กำลังบันทึก…' : state === 'saved' ? 'บันทึกแล้ว' : 'บันทึก';
+  btn.innerHTML = (state === 'saved' ? '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>' : '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>') + '<span class="btn-lbl-always"> ' + label + '</span>';
+  btn.classList.toggle('is-saved', state === 'saved');
+}
 function _itemNameHtml(name) {
   const s = String(name == null ? '' : name);
   const i = s.indexOf(' — ');
@@ -3529,11 +3542,11 @@ function renderItemDetail(item, result, severity, disAttr, locked) {
   // Owner 2026-11-15: a photo of the failed spot is recommended, NOT required —
   // a soft reminder only (nothing is blocked).
   const noPhotoHint = (isFail && !locked && !(item.photos || []).length)
-    ? `<div class="photo-hint">📷 แนะนำถ่ายรูปจุดที่ไม่ผ่าน เพื่อให้ผู้รับเหมาเห็นตำแหน่งในรายงาน</div>`
+    ? `<small class="photo-hint">แนะนำ · ผู้รับเหมาเห็นจุดในรายงาน</small>`
     : '';
   const failPhoto = (isFail && canAddPhoto)
-    ? `${noPhotoHint}<div class="fail-photo-actions">
-         <button type="button" class="btn-cam-big" onclick="document.getElementById('cam-${id}').click()">📷 ถ่ายรูป</button>
+    ? `<div class="fail-photo-actions">
+         <button type="button" class="btn-cam-big" aria-label="ถ่ายรูป" onclick="document.getElementById('cam-${id}').click()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></svg> ถ่ายรูป${noPhotoHint}</button>
          <button type="button" class="link-gallery" onclick="document.getElementById('file-${id}').click()">เลือกจากคลังรูป</button>
        </div>`
     : '';
@@ -4777,13 +4790,13 @@ function escapeHtml(value) {
   }[ch]));
 }
 </script>
-<script src="assets/js/anvinest-branding.js?v=20261117-u2b"></script>
-<script src="assets/js/anvinest-auth.js?v=20261117-u2b"></script>
-<script src="src/payments/promptpay.js?v=20261117-u2b"></script>
-<script src="assets/js/anvinest-billing.js?v=20261117-u2b"></script>
-<script src="assets/js/anvinest-tenant-switcher.js?v=20261117-u2b"></script>
-<script src="assets/js/anvinest-nav.js?v=20261117-u2b"></script>
-<script src="assets/js/anv-tour.js?v=20261117-u2b"></script>
+<script src="assets/js/anvinest-branding.js?v=20261118-u2c"></script>
+<script src="assets/js/anvinest-auth.js?v=20261118-u2c"></script>
+<script src="src/payments/promptpay.js?v=20261118-u2c"></script>
+<script src="assets/js/anvinest-billing.js?v=20261118-u2c"></script>
+<script src="assets/js/anvinest-tenant-switcher.js?v=20261118-u2c"></script>
+<script src="assets/js/anvinest-nav.js?v=20261118-u2c"></script>
+<script src="assets/js/anv-tour.js?v=20261118-u2c"></script>
 <script>
   // Coach-mark guide (2026-06-09) — explains each main button. First-run auto-play;
   // the ❓ Help button replays it. Missing/hidden selectors are skipped by the engine.
