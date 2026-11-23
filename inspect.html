@@ -428,7 +428,7 @@ body { overflow-x: hidden; } /* U1.2: html visible → body's value goes to the 
     <div class="header-logo" aria-label="PiChang Inspect"></div>
     <div class="header-title">
       <h1 id="headerTitle">ตรวจห้อง</h1>
-      <p id="headerSub">Loading...</p>
+      <p id="headerSub">กำลังโหลด…</p>
     </div>
   </div>
   <!-- 2026-05-19 — header reorganized to 3 primary + overflow menu.
@@ -459,7 +459,7 @@ body { overflow-x: hidden; } /* U1.2: html visible → body's value goes to the 
 
 <div class="status-bar" id="statusBar">
   <div class="status-dot" id="statusDot"></div>
-  <span id="statusText">Loading...</span>
+  <span id="statusText">กำลังโหลด…</span>
   <span id="initProgress" style="margin-left:12px;font-size:11px;color:#1e3a8a;display:none"></span>
   <span style="margin-left:auto;font-size:10px;color:var(--text-muted)" id="saveState"></span>
   <span id="queueBadge" style="display:none;margin-left:8px;font-size:10px;font-weight:700;color:#ef4444">🔴 <span id="queueCount">0</span> unsynced</span>
@@ -485,7 +485,7 @@ body { overflow-x: hidden; } /* U1.2: html visible → body's value goes to the 
       <input type="checkbox" id="planPinToggle" onchange="togglePlanPin(this.checked)">
       <span class="anv-switch-slider"></span>
     </span>
-    <span>ใช้แปลน + ปักตำแหน่ง defect<small style="display:block;font-size:11px;color:#94a3b8">เปิดเมื่อใช้แปลนผัง · ปิดแล้วแปลน/หมุดที่แนบไว้ยังถูกเก็บ เปิดใหม่ได้</small></span>
+    <span>ใช้แปลน + ปักตำแหน่งจุดเสีย<small style="display:block;font-size:11px;color:#94a3b8">เปิดเมื่อใช้แปลนผัง · ปิดแล้วแปลน/หมุดที่แนบไว้ยังถูกเก็บ เปิดใหม่ได้</small></span>
   </label>
   <div id="planFloorsMgr" style="display:none;margin-top:10px">
     <div class="unit-meta" style="margin-bottom:6px">แปลนผัง — แนบครั้งเดียวใช้ได้ทุกหัวข้อ · ตั้งชื่อชั้นเองได้ (เช่น "ชั้น 35")</div>
@@ -556,7 +556,7 @@ body { overflow-x: hidden; } /* U1.2: html visible → body's value goes to the 
         </div>
         <div class="form-group">
           <label class="form-label">ผู้รับผิดชอบแก้ไข</label>
-          <input class="form-input" id="metaRepairAssignee" placeholder="ผู้รับเหมาที่จะเก็บงาน defect" oninput="autoSaveDraft()">
+          <input class="form-input" id="metaRepairAssignee" placeholder="ผู้รับเหมาที่จะแก้จุดเสีย" oninput="autoSaveDraft()">
         </div>
         <div class="form-group">
           <label class="form-label">วันที่ตรวจ</label>
@@ -609,9 +609,10 @@ body { overflow-x: hidden; } /* U1.2: html visible → body's value goes to the 
     </div>
     <div class="progress-bar"><div class="progress-fill blue" id="progFill" style="width:0%"></div></div>
   </div>
+  <div class="save-note" id="saveNote" aria-live="polite" hidden></div>
   <div class="sticky-actions">
     <button class="btn btn-ghost btn-sm sticky-print-btn" onclick="printOrShare()" title="Print / Save PDF">🖨️<span class="print-lbl"> PDF</span></button>
-    <button class="btn btn-primary" id="stickyPrimaryBtn" onclick="onStickyPrimary()">Save</button>
+    <button class="btn btn-primary" id="stickyPrimaryBtn" onclick="onStickyPrimary()">บันทึก</button>
   </div>
 </div>
 
@@ -1031,7 +1032,7 @@ window.addEventListener('online', () => {
 });
 window.addEventListener('offline', () => {
   document.getElementById('statusDot').className = 'status-dot offline';
-  document.getElementById('statusText').textContent = 'Offline — บันทึกใน queue';
+  document.getElementById('statusText').textContent = 'ออฟไลน์ — เก็บไว้ในเครื่องก่อน';
 });
 
 // 2026-05-19: header overflow menu toggle + outside-click dismiss
@@ -1308,7 +1309,7 @@ async function handleStartNextRound() {
   // Normal flow — round already signed
   if (btn) { btn.disabled = true; btn.textContent = '⏳ Starting…'; }
   try {
-    if (!confirm('เริ่มรอบตรวจถัดไป? ระบบจะคัดลอก defect ที่ยังไม่ปิดมายังรอบใหม่')) {
+    if (!confirm('เริ่มรอบตรวจถัดไป? ระบบจะคัดลอกจุดเสียที่ยังไม่ปิดมายังรอบใหม่')) {
       if (btn) { btn.disabled = false; btn.textContent = '➕ Start Next Round'; }
       return;
     }
@@ -1530,7 +1531,7 @@ function updateStatusBar() {
   // retrying the queue here would just re-fail and re-spam, so stop and guide.
   if (_authBlocked || _authBlockedNow()) { _markAuthBlocked(); updateQueueBadge(); return; }
   document.getElementById('statusDot').className = connected ? 'status-dot' : 'status-dot offline';
-  document.getElementById('statusText').textContent = connected ? 'Firebase connected' : 'Local fallback mode';
+  document.getElementById('statusText').textContent = connected ? 'เชื่อมต่อแล้ว · บันทึกอัตโนมัติ' : 'ยังไม่เชื่อมต่อ — เก็บไว้ในเครื่องก่อน';
   window._u2Connected = !!connected;
   updateQueueBadge();
   if (connected && typeof processPendingQueue === 'function') {
@@ -2759,7 +2760,7 @@ function autoSaveDraft() {
   _editRevision++;
   clearTimeout(saveTimer);
   _setSaveBtn('idle');
-  document.getElementById('saveState').textContent = 'Unsaved changes';
+  _saveNote('มีการแก้ · กำลังจะบันทึกอัตโนมัติ', 'wait');
   saveTimer = setTimeout(() => {
     // Skip the autosave tick if a manual op is mid-flight; saveDraft itself
     // also re-checks the lock so a stacked timer cannot win.
@@ -2797,7 +2798,7 @@ async function saveDraft(opts = {}) {
   setOperationLock('save');
   collectMeta();
   _setSaveBtn('saving');
-  document.getElementById('saveState').textContent = 'Saving...';
+  _saveNote('กำลังบันทึก…', 'wait');
   // Snapshot in-memory photo URLs (blob:/localUrl) before save normalises them
   const _liveMap = {};
   (inspection.items || []).forEach(function(item) {
@@ -2814,7 +2815,7 @@ async function saveDraft(opts = {}) {
     inspection = await saveInspection(inspection, { localOnly: true });
     _reapplyLivePhotoMap(inspection, _liveMap);
     await hydratePendingPhotoPreviews();
-    document.getElementById('saveState').textContent = 'Saved locally — syncing…';
+    _saveNote('บันทึกในเครื่องแล้ว · กำลังส่งขึ้นระบบ', 'wait');
     if (!opts.silent) showToast('บันทึกในเครื่องแล้ว — กำลังส่งขึ้นระบบ', 'success');
     _setSaveBtn(_revAtSave === _editRevision ? 'saved' : 'idle');
     clearOperationLock();
@@ -2839,11 +2840,11 @@ async function saveDraft(opts = {}) {
         // Re-apply previews because cloud save normalised photos again.
         _reapplyLivePhotoMap(cloudSaved, _liveMap);
         inspection = cloudSaved;
-        document.getElementById('saveState').textContent = 'Saved ' + new Date().toLocaleTimeString();
+        _saveNote('บันทึกขึ้นระบบแล้ว ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }), 'ok');
       } else {
         // Stale or superseded — do NOT clobber in-memory edits. Just note
         // the cloud sync landed; the next autosave will carry forward.
-        document.getElementById('saveState').textContent = 'Synced (local has newer edits)';
+        _saveNote('ส่งขึ้นระบบแล้ว · มีการแก้ใหม่รอบันทึก', 'wait');
       }
     }).catch(function(e) {
       console.warn('saveDraft background cloud sync deferred:', e && e.message);
@@ -2851,12 +2852,12 @@ async function saveDraft(opts = {}) {
       // of leaving the user to wonder why "syncing…" never resolves.
       _setSaveBtn('idle');
       if (_isAuthBlockedError(e) || _authBlockedNow()) { _markAuthBlocked(); return; }
-      document.getElementById('saveState').textContent = 'บันทึกในเครื่อง — จะ sync เมื่อระบบพร้อม';
+      _saveNote('บันทึกในเครื่องแล้ว · จะส่งขึ้นระบบเองเมื่อมีเน็ต', 'warn');
     });
   } catch (e) {
     // localStorage write itself failed (quota / disabled storage)
-    document.getElementById('saveState').textContent = 'Save failed';
-    showToast('Save failed: ' + (e && e.message ? e.message : e), 'error');
+    _saveNote('บันทึกไม่สำเร็จ — ลองกดบันทึกอีกครั้ง', 'bad');
+    showToast('บันทึกไม่สำเร็จ: ' + (e && e.message ? e.message : e), 'error');
     _setSaveBtn('idle');
     clearOperationLock();
     updateStickyPrimary();
@@ -3468,6 +3469,14 @@ function _renderChecklistFilteredAll() {
 // U2 2026-11-17 — "ชื่อ — รายละเอียด" shows as a title line + a muted detail line.
 // U2b 2026-11-18 — saving is automatic; the header button only shows the state
 // in Thai (it used to switch to English "Saving… / Draft") and still saves on tap.
+// U2d 2026-11-23: the header (with the save button) scrolls away on phones, so the
+// save state is repeated in one quiet line above the bottom button.
+function _saveNote(text, tone) {
+  const s = document.getElementById('saveState'); if (s) s.textContent = text;
+  const n = document.getElementById('saveNote'); if (!n) return;
+  n.textContent = text; n.hidden = !text;
+  n.className = 'save-note' + (tone ? ' is-' + tone : '');
+}
 function _setSaveBtn(state) {
   const btn = document.getElementById('saveDraftBtn');
   if (!btn) return;
@@ -3568,7 +3577,7 @@ function renderItemDetail(item, result, severity, disAttr, locked) {
         </div>
         ${failPhoto}
         ${isFail ? renderItemPinRow(item) : ''}
-        <textarea class="form-textarea" placeholder="${isFail ? 'อธิบาย defect (ถ้ามี)' : 'โน้ต (ถ้ามี)'}" data-note-item="${id}" ${disAttr} oninput="setNote('${id}', this.value)">${escapeHtml(item.note || '')}</textarea>
+        <textarea class="form-textarea" placeholder="${isFail ? 'อธิบายจุดเสีย (ถ้ามี)' : 'โน้ต (ถ้ามี)'}" data-note-item="${id}" ${disAttr} oninput="setNote('${id}', this.value)">${escapeHtml(item.note || '')}</textarea>
         <div class="photo-grid" id="photos-${id}">${renderPhotoGrid(item)}</div>
         <input type="file" id="cam-${id}" accept="image/*" capture="environment" style="display:none" ${disAttr} onchange="handlePhoto('${id}', this)">
         <input type="file" id="file-${id}" accept="image/*" multiple style="display:none" ${disAttr} onchange="handlePhoto('${id}', this)">
@@ -4051,7 +4060,7 @@ async function openSignOff() {
       const gate = canSignFinal(allDefects);
       if (!gate.allowed) {
         const n = gate.blockingDefects.length;
-        return showToast(`ลงนาม Final ไม่ได้ — ยังมี ${n} defect (critical/major) ที่ยังไม่ปิด`, 'error');
+        return showToast(`ลงนาม Final ไม่ได้ — ยังมีจุดเสียระดับปานกลาง/ร้ายแรง ${n} จุดที่ยังไม่ปิด`, 'error');
       }
     } catch (e) { console.warn('canSignFinal preflight:', e && e.message); }
   }
@@ -4811,8 +4820,8 @@ function escapeHtml(value) {
     { sel:'.item .item-more', title:'โน้ต / รูป', text:'ข้อที่ผ่านก็ใส่โน้ตหรือรูปได้ และ "ล้างผล" ถ้ากดผิด' },
     { sel:'#checklistSearchToggle', title:'ค้นหา / กรอง', text:'แตะ "🔍 ค้นหา" เพื่อหาข้อตามชื่อ หรือแตะชิปเพื่อดูเฉพาะข้อที่ยังไม่ตรวจ / ไม่ผ่าน' },
     { sel:'#stickyPrimaryBtn', title:'ข้อถัดไป', text:'พาไปข้อที่ยังไม่ตรวจ มีป้าย "▶ ข้อนี้" บอก และบอกว่าเหลืออีกกี่ข้อ ตรวจครบแล้วปุ่มจะเปลี่ยนเป็น "เซ็นรายงาน"' },
-    { sel:'#planPinToggle', title:'ใช้แปลน', text:'เปิดสวิตช์นี้เพื่อแนบแปลนผัง แล้วปักตำแหน่ง defect บนแบบได้' },
-    { sel:'#btnStartNextRound', title:'เพิ่มรอบตรวจ', text:'ตรวจซ้ำ? กดเพื่อปิดรอบนี้แล้วเริ่มรอบใหม่ — defect ที่ยังไม่ปิดจะถูกยกมารอบถัดไปให้' },
+    { sel:'#planPinToggle', title:'ใช้แปลน', text:'เปิดสวิตช์นี้เพื่อแนบแปลนผัง แล้วปักตำแหน่งจุดเสียบนแบบได้' },
+    { sel:'#btnStartNextRound', title:'เพิ่มรอบตรวจ', text:'ตรวจซ้ำ? กดเพื่อปิดรอบนี้แล้วเริ่มรอบใหม่ — จุดเสีย ที่ยังไม่ปิดจะถูกยกมารอบถัดไปให้' },
     { sel:'#saveDraftBtn', title:'บันทึก', text:'ระบบบันทึกให้อัตโนมัติ ปุ่มนี้กดเผื่อได้ ข้อมูลไม่หาย' },
     { sel:'#headerMoreBtn', title:'เมนู', text:'พิมพ์ / PDF, Excel และ "วิธีใช้" (เปิดแนะนำนี้ซ้ำ) อยู่ในเมนูนี้' },
     { sel:'#headerMoreBtn', title:'แตะลองได้เลย', text:'ไม่ต้องกลัวกดผิด: ผลแต่ละข้อกดเปลี่ยนหรือ "ล้างผล" ได้ ลบรูปแล้วกด "เลิกทำ" ได้ พิมพ์ PDF ดูได้ตลอด รายงานฉบับจริงจะล็อกเมื่อกดเซ็นเท่านั้น' }

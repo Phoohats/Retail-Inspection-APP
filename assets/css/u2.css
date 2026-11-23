@@ -205,3 +205,15 @@ body, button, input, select, textarea{font-family:var(--u2-font) !important}
   #saveDraftBtn{min-width:7.6em;justify-content:flex-start}
   #planFloorsList .btn{min-width:44px !important;min-height:44px !important}
 }
+
+/* U2d 2026-11-23 (5-user panel): picked severity was a white chip on grey, hard to
+   see in sunlight -> solid dark chip. Save state line above the bottom button. */
+.save-note{font-size:13px;line-height:1.3;color:var(--u2-muted,#5B6676);padding:0 2px 6px;display:flex;align-items:center;gap:6px}
+.save-note::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:0 0 auto}
+.save-note[hidden]{display:none !important}
+.save-note.is-ok{color:var(--u2-teal,#176A61)}
+.save-note.is-warn{color:var(--u2-amber,#8A4B00)}
+.save-note.is-bad{color:var(--u2-fail,#B42318)}
+@media (max-width: 640px){
+  .sev-chip.on{background:var(--u2-ink) !important;color:#fff !important;font-weight:600 !important;box-shadow:none !important}
+}

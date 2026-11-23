@@ -192,7 +192,7 @@ check('localstorage-quota-cleanup-retry',
 // 2026-05-17 Codex review: saveDraft is now LOCAL-FIRST (no waiting for
 // cloud) — checks reflect the new shape. Cloud sync runs in background.
 check('save-draft-local-first-helper', /async function saveDraft\(opts = \{\}\)[\s\S]{0,2000}saveInspection\(inspection,\s*\{\s*localOnly:\s*true\s*\}\)/.test(inspect), 'saveDraft saves to localStorage first (no cloud wait)');
-check('save-draft-bg-sync-feedback', /บันทึกในเครื่อง — จะ sync เมื่อระบบพร้อม/.test(inspect), 'saveDraft shows clear background-sync status text');
+check('save-draft-bg-sync-feedback', /บันทึกในเครื่องแล้ว · จะส่งขึ้นระบบเองเมื่อมีเน็ต/.test(inspect), 'saveDraft shows clear background-sync status text');
 // 2026-05-18: submit/commit now pass {inspectionOverride: inspection} so
 // submitInspection performs the single authoritative cloud write — no more
 // pre-save + submit-save duplication.
