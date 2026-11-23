@@ -162,7 +162,7 @@ test('developer can read and write any tenant branding', async () => {
 test('admin CANNOT introduce promptPayId on own tenant branding', async () => {
   const db = await asUser('admin1', claims.adminA);
   await assertFails(setDoc(doc(db, 'tenants/orgA/config/branding'), {
-    companyNameEn: 'Org A', primary: '#2C7D7B', promptPayId: '0945562695',
+    companyNameEn: 'Org A', primary: '#2C7D7B', promptPayId: '0812345678',
   }));
 });
 

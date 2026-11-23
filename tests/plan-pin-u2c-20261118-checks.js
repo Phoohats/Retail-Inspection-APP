@@ -17,7 +17,7 @@ ok('popup + floor list buttons keep their own width on phones (not 100%)',
   /#pinModal \.btn,#planFloorsList \.btn\{width:auto !important;/.test(U2)
     && /#planFloorsList \.form-input\{min-width:0 !important;flex:1 1 auto !important/.test(U2));
 ok('adding a plan redraws the checklist (pin buttons appear at once)',
-  /currentUnit\.planFloors = floors;\n\s+renderPlanFloors\(\);\n\s+if \(typeof renderChecklist === 'function'\) renderChecklist\(\);/.test(INSPECT));
+  /currentUnit\.planFloors = floors;\r?\n\s+renderPlanFloors\(\);\r?\n\s+if \(typeof renderChecklist === 'function'\) renderChecklist\(\);/.test(INSPECT));
 ok('no plan yet: the failed item offers "attach plan" right there (opens the file picker)',
   /class="btn btn-sm btn-ghost pin-btn" onclick="document\.getElementById\(\\'addFloorFile\\'\)\.click\(\)">' \+ PIN_ICON \+ ' แนบแปลนห้อง/.test(INSPECT));
 ok('pin button is an outline secondary button with an SVG pin (one primary per screen)',

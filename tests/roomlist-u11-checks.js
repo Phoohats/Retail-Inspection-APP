@@ -108,7 +108,7 @@ ok('⋯ menu closes on Escape', /e\.key === 'Escape'[\s\S]{0,120}closeRoomMenu\(
 ok('search sits above the status chips and the room list', INDEX.indexOf('id="searchInput"') < INDEX.indexOf('id="statusChips"') && INDEX.indexOf('id="statusChips"') < INDEX.indexOf('id="roomContainer"'));
 ok('phone hides the 4 KPI boxes and the Dashboard header button (it is in the bottom nav)', /\.kpi-grid \{ display: none !important; \}/.test(INDEX) && /#dashBtn \{ display: none !important; \}/.test(INDEX));
 ok('phone: brand line no longer floats over the bottom nav', /\.pi-powered-by \{ position: static !important;/.test(INDEX));
-ok('tour still finds the "ตรวจ" button', /sel:'button\[onclick\^="openInspection"\]'/.test(INDEX) && /class="btn btn-outline btn-sm rc-go" aria-label="[^"]*" onclick="openInspection\(/.test(INDEX));
+ok('tour still finds the "ตรวจ" button', /sel:'\.room-card \.rc-go'/.test(INDEX) && /class="btn btn-outline btn-sm rc-go" aria-label="[^"]*" onclick="openInspection\(/.test(INDEX));
 
 // U2 2026-11-17 — one focal "ตรวจต่อ" card (the pending room touched last)
 {

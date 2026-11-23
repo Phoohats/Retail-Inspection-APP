@@ -68,11 +68,16 @@ ok('save button is quiet on phones (muted, no border)', /#saveDraftBtn\{color:va
 
 // review round: save state is honest, camera row fits on 320 px
 ok('an edit after saving resets the save button (not "saved" while unsaved)',
-  /_editRevision\+\+;\n\s+clearTimeout\(saveTimer\);\n\s+_setSaveBtn\('idle'\);/.test(INSPECT));
+  /_editRevision\+\+;\r?\n\s+clearTimeout\(saveTimer\);\r?\n\s+_setSaveBtn\('idle'\);/.test(INSPECT));
 ok('cloud sync failure resets the save button', /\.catch\(function\(e\) \{[\s\S]{0,400}_setSaveBtn\('idle'\);/.test(INSPECT));
 ok('camera row wraps instead of pushing the gallery link off the card',
   /\.fail-photo-actions\{flex-wrap:wrap !important;row-gap:6px\}/.test(U2) && /\.fail-photo-actions \.btn-cam-big\{flex:1 1 auto !important;min-width:0 !important/.test(U2));
 ok('camera button speaks "ถ่ายรูป"', /class="btn-cam-big" aria-label="ถ่ายรูป"/.test(INSPECT));
+
+ok('save button says saved only if nothing changed during the save',
+  /const _revAtSave = _editRevision;[\s\S]{0,200}saveInspection\(inspection, \{ localOnly: true \}\)[\s\S]{0,400}_setSaveBtn\(_revAtSave === _editRevision \? 'saved' : 'idle'\)/.test(INSPECT));
+ok('room-list tour step points at a room row, not the continue card',
+  /\{ sel:'\.room-card \.rc-go', title:'เริ่มตรวจ'/.test(INDEX));
 
 console.log(`\n=== u2b-clutter-20261118: ${pass} passed, ${fails.length} failed ===`);
 if (fails.length) process.exit(1);

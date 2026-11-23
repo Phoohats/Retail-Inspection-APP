@@ -2810,12 +2810,13 @@ async function saveDraft(opts = {}) {
     // Codex review 2026-05-17: 10 s wait on cloud-first save felt like a
     // hang on mobile. Switch to local-first: persist to localStorage now,
     // unlock the button immediately, then run cloud sync in the background.
+    const _revAtSave = _editRevision;  // an edit during the await means this save is already behind
     inspection = await saveInspection(inspection, { localOnly: true });
     _reapplyLivePhotoMap(inspection, _liveMap);
     await hydratePendingPhotoPreviews();
     document.getElementById('saveState').textContent = 'Saved locally — syncing…';
     if (!opts.silent) showToast('บันทึกในเครื่องแล้ว — กำลังส่งขึ้นระบบ', 'success');
-    _setSaveBtn('saved');
+    _setSaveBtn(_revAtSave === _editRevision ? 'saved' : 'idle');
     clearOperationLock();
     updateStickyPrimary();
 
