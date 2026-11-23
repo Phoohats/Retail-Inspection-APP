@@ -137,8 +137,8 @@ function _updateFirebaseStatusText() {
     const text = document.getElementById("statusText");
     if (!text || !USE_FIREBASE || !db) return;
     text.textContent = PUBLIC_LINK_MODE
-      ? "Firebase connected - public link mode"
-      : "Firebase connected";
+      ? "เชื่อมต่อแล้ว · บันทึกอัตโนมัติ"
+      : "เชื่อมต่อแล้ว · บันทึกอัตโนมัติ";
   };
 
   if (document.readyState === "loading") {

@@ -39,5 +39,21 @@ ok('cloud failure says the data is on the phone and will be sent later',
 ok('the empty save line stays hidden (its CSS display must not beat [hidden])',
   /\.save-note\[hidden\]\{display:none !important\}/.test(U2));
 
+// review round (independent reviewer, 23 Nov)
+const FSI = read('src/data/firestore-inspections.js');
+ok('saveInspection reports "cloud" only from the real cloud-write path',
+  (FSI.match(/opts\.onTarget\('cloud'\)/g) || []).length === 1
+    && /_pruneStaleDraftQueue\(id, normalized\.draftRevision\);[\s\S]{0,300}opts\.onTarget\('cloud'\)[\s\S]{0,40}return normalized;/.test(FSI));
+ok('the bottom line says "saved to the system" only when the cloud really has it',
+  /let _savedTo = 'local';/.test(INSPECT)
+    && /if \(_savedTo === 'cloud'\) _saveNote\('บันทึกขึ้นระบบแล้ว /.test(INSPECT)
+    && !/^\s+_saveNote\('บันทึกขึ้นระบบแล้ว /m.test(INSPECT));
+ok('a locked autosave tick retries instead of giving up', /if \(isLocked\(\)\) \{ saveTimer = setTimeout\(_autoSaveTick, 1500\); return; \}/.test(INSPECT));
+ok('phones fetch the new files (cache key 20261123-u2d, none of 20261118-u2c left)',
+  /u2\.css\?v=20261123-u2d/.test(INSPECT) && !/20261118-u2c/.test(INSPECT) && !/20261118-u2c/.test(read('index.html')));
+ok('page keeps room under the taller bottom bar on phones',
+  /\.inspection-shell\{padding-bottom:calc\(156px \+ env\(safe-area-inset-bottom, 0px\)\) !important\}/.test(U2));
+ok('firebase.js status text is Thai', !/"Firebase connected(?: - public link mode)?"/.test(read('src/config/firebase.js')));
+
 console.log(`\n=== u2d-panel-20261123: ${pass} passed, ${fails.length} failed ===`);
 if (fails.length) process.exit(1);

@@ -252,7 +252,7 @@ check('commit-no-native-confirm', !/openSignOff[\s\S]{0,500}confirm\(/.test(insp
 
 // Concurrency lock — autosave + manual save must not stack writes.
 check('operation-lock', inspect.includes('let operationLock') && inspect.includes('setOperationLock') && inspect.includes('clearOperationLock'), 'operationLock global + helpers exist');
-check('autosave-respects-lock', /setTimeout\(\(\)\s*=>\s*\{[\s\S]{0,300}?if\s*\(isLocked\(\)\)\s*return;[\s\S]{0,200}?saveDraft\(\{ silent: true \}\)/.test(inspect), 'autoSaveDraft skips its tick while a manual op is in flight, then calls the silent autosave');
+check('autosave-respects-lock', /setTimeout\(function _autoSaveTick\(\)\s*\{[\s\S]{0,300}?if\s*\(isLocked\(\)\)\s*\{\s*saveTimer = setTimeout\(_autoSaveTick, \d+\);\s*return;\s*\}[\s\S]{0,200}?saveDraft\(\{ silent: true \}\)/.test(inspect), 'autoSaveDraft skips its tick while a manual op is in flight, then calls the silent autosave');
 check('savedraft-takes-lock', /async function saveDraft\(opts = \{\}\)[\s\S]{0,400}setOperationLock\('save'\)/.test(inspect), 'saveDraft acquires the operation lock');
 check('submit-takes-lock', inspect.includes("setOperationLock('submit')") && inspect.includes("setOperationLock('commit')"), 'submit + commit acquire distinct lock reasons');
 
@@ -374,7 +374,7 @@ check('firestore-projects-read-timeout', /projects list read/.test(firestore) &&
 // P2: Save Draft must save local FIRST, then sync cloud in background,
 // so user sees feedback in <1 s instead of waiting 10 s for the cloud try.
 check('save-draft-local-first', /saveInspection\(inspection,\s*\{\s*localOnly:\s*true\s*\}\)/.test(inspect) && /async function saveDraft/.test(inspect), 'saveDraft does local-first save (no waiting for cloud)');
-check('save-draft-background-sync', /async function saveDraft[\s\S]{0,4000}saveInspection\(inspection\)\.then/.test(inspect), 'saveDraft kicks off cloud sync in background (fire-and-forget)');
+check('save-draft-background-sync', /async function saveDraft[\s\S]{0,4000}saveInspection\(inspection(?:, \{ onTarget: [^}]*\} \})?\)\.then/.test(inspect), 'saveDraft kicks off cloud sync in background (fire-and-forget)');
 check('save-draft-immediate-feedback', /บันทึกในเครื่องแล้ว — กำลังส่งขึ้นระบบ/.test(inspect), 'saveDraft shows immediate "saved locally / syncing" feedback');
 
 // P2: Submit/Commit must NOT proceed past the save step when cloud save

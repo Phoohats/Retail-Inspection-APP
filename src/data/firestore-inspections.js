@@ -241,6 +241,9 @@ async function saveInspection(inspection, opts = {}) {
       // ops for this inspection whose draftRevision is <= the saved revision.
       // Pruning here keeps the queue from replaying obsolete data later.
       _pruneStaleDraftQueue(id, normalized.draftRevision);
+      // U2d 2026-11-23: only this path means the cloud really has it. Every other
+      // non-strict exit (timeout, permission, not-draft, no Firebase) keeps it local.
+      if (typeof opts.onTarget === 'function') { try { opts.onTarget('cloud'); } catch (_) {} }
       return normalized;
     }
 

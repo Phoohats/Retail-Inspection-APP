@@ -159,7 +159,7 @@ ok('tour still finds the "ตรวจ" button', /sel:'\.room-card \.rc-go'/.tes
   };
   const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 15_7 like Mac OS X) AppleWebKit/605.1.15 Line/14.0.0';
   const b = run('retail-inspection-app-9783d--u1-preview-87hzd0dt.web.app', iphone);
-  ok('test link shows the build, iOS version and LINE', b && b.textContent === 'ลิงก์ทดลอง U2c · iOS 15.7 · ใน LINE', b && b.textContent);
+  ok('test link shows the build, iOS version and LINE', b && b.textContent === 'ลิงก์ทดลอง U2d · iOS 15.7 · ใน LINE', b && b.textContent);
   ok('on the inspect page the band MEASURES whether the tabs stay on top after scrolling',
     /getElementById\('catTabs'\)/.test(BADGE) && /r\.top <= 2 && r\.bottom > 0 \? 'ได้ ✓' : 'ไม่ได้ ✗'/.test(BADGE));
   ok('the live site never shows the test band', run('retail-inspection-app-9783d.web.app', iphone) === null && run('retail-inspection-app-9783d.firebaseapp.com', iphone) === null);

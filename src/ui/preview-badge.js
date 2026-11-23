@@ -6,7 +6,7 @@
 // from the owner's iPhone answers "is this the new version?" and "do the
 // tabs stick on this phone?". Text only (textContent), no data leaves.
 (function () {
-  var BUILD = 'U2c';
+  var BUILD = 'U2d';
   function run() {
     try {
       var h = location.hostname || '';

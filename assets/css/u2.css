@@ -217,3 +217,8 @@ body, button, input, select, textarea{font-family:var(--u2-font) !important}
 @media (max-width: 640px){
   .sev-chip.on{background:var(--u2-ink) !important;color:#fff !important;font-weight:600 !important;box-shadow:none !important}
 }
+
+/* U2d review: the save line made the bottom bar ~30 px taller; keep the last item clear of it. */
+@media (max-width: 640px){
+  .inspection-shell{padding-bottom:calc(156px + env(safe-area-inset-bottom, 0px)) !important}
+}
