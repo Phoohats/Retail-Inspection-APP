@@ -49,8 +49,8 @@ ok('the bottom line says "saved to the system" only when the cloud really has it
     && /if \(_savedTo === 'cloud'\) _saveNote\('บันทึกขึ้นระบบแล้ว /.test(INSPECT)
     && !/^\s+_saveNote\('บันทึกขึ้นระบบแล้ว /m.test(INSPECT));
 ok('a locked autosave tick retries instead of giving up', /if \(isLocked\(\)\) \{ saveTimer = setTimeout\(_autoSaveTick, 1500\); return; \}/.test(INSPECT));
-ok('phones fetch the new files (cache key 20261123-u2d, none of 20261118-u2c left)',
-  /u2\.css\?v=20261123-u2d/.test(INSPECT) && !/20261118-u2c/.test(INSPECT) && !/20261118-u2c/.test(read('index.html')));
+ok('phones fetch the new files (cache key U2d or later, none of 20261118-u2c left)',
+  /u2\.css\?v=2026\d{4}-u2[d-z]\b/.test(INSPECT) && !/20261118-u2c/.test(INSPECT) && !/20261118-u2c/.test(read('index.html')));
 ok('page keeps room under the taller bottom bar on phones',
   /\.inspection-shell\{padding-bottom:calc\(156px \+ env\(safe-area-inset-bottom, 0px\)\) !important\}/.test(U2));
 ok('firebase.js status text is Thai', !/"Firebase connected(?: - public link mode)?"/.test(read('src/config/firebase.js')));

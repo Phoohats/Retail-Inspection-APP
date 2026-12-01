@@ -97,8 +97,12 @@ const good = { iss: 'https://access.line.me', sub: SUB, aud: CH, exp: NOW / 1000
   ok('used code → invite_invalid, no provision, no token', r.status === 'invite_invalid' && r.reason === 'invite_used' && d.log.length === 0);
   d = deps(); r = await L.lineSignIn({ idToken: TOKEN, inviteCode: 'ABC' }, d);
   ok('malformed code → invite_invalid without a database read', r.status === 'invite_invalid' && d.log.length === 0);
-  d = deps({ getUser: async () => ({ organizationId: 'org_a', revoked: true }) }); r = await L.lineSignIn({ idToken: TOKEN, inviteCode: 'AB2CDE3F' }, d);
-  ok('revoked user stays out, even with a fresh code', r.status === 'blocked' && d.log.length === 0);
+  // M3 (2026-12-01): a removed person no longer gets a token on their own, but a
+  // NEW invite (checked server-side, issuer still active) brings them back.
+  d = deps({ getUser: async () => ({ organizationId: 'org_a', role: 'inspector', revoked: true }) }); r = await L.lineSignIn({ idToken: TOKEN }, d);
+  ok('revoked user without a code → no token, asked for a new code (reason revoked)', r.status === 'needs_invite' && r.reason === 'revoked' && d.log.length === 0);
+  d = deps({ getUser: async () => ({ organizationId: '', revoked: true }) }); r = await L.lineSignIn({ idToken: TOKEN, inviteCode: 'AB2CDE3F' }, d);
+  ok('revoked user with a fresh valid code → redeem, provision, token', r.status === 'ok' && d.log.join() === 'redeem:line:' + SUB + ',provision:line:' + SUB + ':inspector:ช่างเอ,token:line:' + SUB, d.log.join());
   d = deps({ verify: async () => ({ ok: false, code: 'unauthenticated', reason: 'expired' }) }); r = await L.lineSignIn({ idToken: TOKEN }, d);
   ok('bad LINE token → error, nothing else runs', r.status === 'error' && r.reason === 'expired' && d.log.length === 0);
   d = deps({ getUser: async () => ({ pendingApproval: true }) }); r = await L.lineSignIn({ idToken: TOKEN }, d);
@@ -109,7 +113,7 @@ const good = { iss: 'https://access.line.me', sub: SUB, aud: CH, exp: NOW / 1000
   const RULES = fs.readFileSync(path.join(__dirname, '..', 'firestore.rules'), 'utf8');
   ok('callable uses the real LINE verify with the configured channel id',
     /exports\.cloudFn_lineSignIn = onCall/.test(IDX) && /verifyLineIdToken\(\{ idToken, channelId: LINE_LOGIN_CHANNEL_ID\.value\(\), fetch: fetch \}\)/.test(IDX));
-  ok('invite redemption is one transaction that marks the code used', /redeemInvite: \(hash, uid, now\) => db\.runTransaction\([\s\S]*?checkInvite\(inv, now\)[\s\S]*?tx\.update\(ref, \{ usedBy: uid/.test(IDX));
+  ok('invite redemption is one transaction that marks the code used', /redeemInvite: \(hash, uid, now\) => db\.runTransaction\([\s\S]*?checkInvite\(inv, now, uid\)[\s\S]*?tx\.update\(ref, \{ usedBy: uid/.test(IDX));
   ok('provision goes through resolveManagedAccess (no non-developer in org_builtflow, lifetime only from a developer invite)',
     /provision: async[\s\S]*?resolveManagedAccess\(\{[\s\S]*?isPlatformAdmin: inv\.createdByDeveloper === true/.test(IDX) && /assertTenantExists\(access\.organizationId\)/.test(IDX));
   ok('invite creation checks the caller and stores only the hash', /exports\.cloudFn_createLineInvite = onCall[\s\S]*?assertActiveAuth\(request\)[\s\S]*?planInvite\(token,[\s\S]*?doc\(lineAuth\.hashInviteCode\(code\)\)[\s\S]*?ref\.create\(/.test(IDX));
@@ -120,7 +124,7 @@ const good = { iss: 'https://access.line.me', sub: SUB, aud: CH, exp: NOW / 1000
   const LIFF = fs.readFileSync(path.join(__dirname, '..', 'src/auth/line-liff.js'), 'utf8');
   ok('LINE sign-in is off until a LIFF id is set', /window\.PICHANG_LIFF_ID = window\.PICHANG_LIFF_ID \|\| "";/.test(CFG) && /if \(!liffId \|\| !inLine\(\) \|\| !window\.firebase/.test(LIFF));
   ok('client sends only the ID token (+ invite code) to the server, never the profile',
-    /call\(\{ idToken: idToken, inviteCode: inviteCode \}\)/.test(LIFF) && !/getProfile\(|getDecodedIDToken\(/.test(LIFF));
+    /call\(\{ idToken: liff\.getIDToken\(\), inviteCode: inviteCode \}\)/.test(LIFF) && !/getProfile\(|getDecodedIDToken\(/.test(LIFF));
   ok('client signs in with the server\'s custom token', /signInWithCustomToken\(res\.token\)/.test(LIFF));
   ['index.html', 'inspect.html'].forEach(pg => {
     const s = fs.readFileSync(path.join(__dirname, '..', pg), 'utf8');

@@ -75,10 +75,16 @@ function newInviteCode(randomInt) {
   return s.slice(0, 4) + '-' + s.slice(4);
 }
 
-// Is this stored invite usable right now?  → { ok:true } | { ok:false, reason }
-function checkInvite(inv, now) {
+// Is this stored invite usable right now by uid?  → { ok:true } | { ok:false, reason }
+// M4 (2026-12-01): redeeming reserves the code for that LINE user (usedBy = uid)
+// before the account is set up. If setup then fails, the SAME person can try
+// again with the same code; anyone else still gets invite_used.
+function checkInvite(inv, now, uid) {
   if (!inv) return { ok: false, reason: 'invite_not_found' };
-  if (inv.usedBy) return { ok: false, reason: 'invite_used' };
+  // done = the account was set up with it (written in the same batch as the
+  // user doc), so even its own user cannot replay it, e.g. after being removed.
+  // reserved = set by the M4 code; invites redeemed before it (no flag) stay used.
+  if (inv.done || (inv.usedBy && !(uid && inv.usedBy === uid && inv.reserved === true))) return { ok: false, reason: 'invite_used' };
   if (inv.revoked) return { ok: false, reason: 'invite_revoked' };
   if (!(Number(inv.expiresAt) > now)) return { ok: false, reason: 'invite_expired' };
   if (inv.role === 'developer' || !inv.organizationId) return { ok: false, reason: 'invite_invalid' };
@@ -104,26 +110,58 @@ function planInvite(caller, request, opts) {
   return { ok: true, organizationId: org, role: role };
 }
 
+// M2 (2026-12-01): is the person who issued this invite STILL allowed to issue it?
+// issuer: { claims, revoked } read fresh at redemption (claims = their current
+// Firebase custom claims; revoke clears them). Same rules as planInvite, plus:
+// not revoked, access not expired, and a developer invite (lifetime access)
+// needs an issuer who is still a developer.
+// opts: { canonicalize, platformOrg, isPlatformAdmin(claims) }
+function checkIssuer(issuer, inv, now, opts) {
+  const no = { ok: false, reason: 'invite_revoked' };
+  if (!issuer || issuer.revoked || !inv) return no;
+  const c = issuer.claims || {};
+  const exp = Number(c.expiresAt || 0);
+  if (Number.isFinite(exp) && exp > 0 && now >= exp) return no;
+  const isDev = (opts && opts.isPlatformAdmin) ? !!opts.isPlatformAdmin(c) : (c.developer === true || c.role === 'developer');
+  if (inv.createdByDeveloper === true && !isDev) return no;
+  const caller = isDev ? { developer: true, role: 'developer', organizationId: c.organizationId } : c;
+  const plan = planInvite(caller, { role: inv.role, organizationId: inv.organizationId }, opts);
+  const canonicalize = (opts && opts.canonicalize) || function (x) { return x; };
+  if (!plan.ok || plan.organizationId !== canonicalize(inv.organizationId)) return no;
+  return { ok: true };
+}
+
 // The sign-in decision. deps: { verify(idToken), getUser(uid), redeemInvite(hash, uid, now),
-//   provision(uid, invite, profile), createCustomToken(uid) }
-// → { status:'ok', token, isNew } | { status:'needs_invite' } | { status:'invite_invalid', reason }
-//   | { status:'blocked', reason } | { status:'error', code, reason }
+//   provision(uid, invite, profile, inviteHash), createCustomToken(uid) }
+// → { status:'ok', token, isNew } | { status:'needs_invite', reason? } | { status:'invite_invalid', reason }
+//   | { status:'error', code, reason }
 async function lineSignIn(input, deps) {
   const now = typeof deps.now === 'number' ? deps.now : Date.now();
   const v = await deps.verify(input && input.idToken);
   if (!v || !v.ok) return { status: 'error', code: (v && v.code) || 'unauthenticated', reason: (v && v.reason) || 'verify_failed' };
   const uid = lineUid(v.sub);
   const user = await deps.getUser(uid);
-  if (user && user.revoked) return { status: 'blocked', reason: 'revoked' };
-  if (user && user.organizationId && !user.pendingApproval) {
+  const revoked = !!(user && user.revoked);
+  if (!revoked && user && user.organizationId && !user.pendingApproval) {
     return { status: 'ok', token: await deps.createCustomToken(uid), isNew: false };
   }
+  // M3 (2026-12-01): a removed person comes back only with a NEW invite from an
+  // active admin; provision() then clears the revoked flag.
   const code = normalizeInviteCode(input && input.inviteCode);
-  if (!code) return { status: 'needs_invite' };
+  if (!code) return revoked ? { status: 'needs_invite', reason: 'revoked' } : { status: 'needs_invite' };
   if (code.length !== 8) return { status: 'invite_invalid', reason: 'invite_not_found' };
-  const r = await deps.redeemInvite(hashInviteCode(code), uid, now);
+  const hash = hashInviteCode(code);
+  let r;
+  try { r = await deps.redeemInvite(hash, uid, now); }
+  catch (e) { return { status: 'error', code: 'unavailable', reason: 'redeem_failed' }; }
   if (!r || !r.ok) return { status: 'invite_invalid', reason: (r && r.reason) || 'invite_not_found' };
-  await deps.provision(uid, r.invite, { name: v.name, picture: v.picture, lineSub: v.sub });
+  try {
+    // provision must write the user doc AND mark the invite done in one batch.
+    await deps.provision(uid, r.invite, { name: v.name, picture: v.picture, lineSub: v.sub }, hash);
+  } catch (e) {
+    // The code stays reserved for this uid (checkInvite), so a retry works.
+    return { status: 'error', code: 'unavailable', reason: 'provision_failed' };
+  }
   return { status: 'ok', token: await deps.createCustomToken(uid), isNew: true };
 }
 
@@ -135,6 +173,7 @@ module.exports = {
   hashInviteCode: hashInviteCode,
   newInviteCode: newInviteCode,
   checkInvite: checkInvite,
+  checkIssuer: checkIssuer,
   planInvite: planInvite,
   lineSignIn: lineSignIn
 };

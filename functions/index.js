@@ -1242,6 +1242,9 @@ exports.cloudFn_approveUser = onCall(async (request) => {
     developer: access.developerRole ? true : FieldValue.delete(),
     pendingApproval: false,
     pendingOrgId: "",  // ← Phase A.2: clear the Magic-URL marker once approved
+    // 2026-12-01: giving access again also ends an earlier removal (LINE invite
+    // issuer check and LINE sign-in both read users/{uid}.revoked).
+    revoked: false, revokedAt: FieldValue.delete(), revokedBy: FieldValue.delete(), revokedReason: FieldValue.delete(),
     approvedBy: request.auth.uid,
     approvedAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp()
@@ -1319,6 +1322,9 @@ exports.cloudFn_updateUserRole = onCall(async (request) => {
     role: access.role,
     expiresAt: access.expiresAt,
     developer: access.developerRole ? true : FieldValue.delete(),
+    // 2026-12-01: giving access again also ends an earlier removal (LINE invite
+    // issuer check and LINE sign-in both read users/{uid}.revoked).
+    revoked: false, revokedAt: FieldValue.delete(), revokedBy: FieldValue.delete(), revokedReason: FieldValue.delete(),
     updatedBy: request.auth.uid,
     updatedAt: FieldValue.serverTimestamp()
   }, { merge: true });
@@ -1630,6 +1636,9 @@ exports.adminSetUserClaims = onCall(async (request) => {
     role: access.role,
     expiresAt: access.expiresAt,
     developer: access.developerRole ? true : FieldValue.delete(),
+    // 2026-12-01: giving access again also ends an earlier removal (LINE invite
+    // issuer check and LINE sign-in both read users/{uid}.revoked).
+    revoked: false, revokedAt: FieldValue.delete(), revokedBy: FieldValue.delete(), revokedReason: FieldValue.delete(),
     updatedBy: request.auth.uid,
     updatedAt: FieldValue.serverTimestamp()
   }, { merge: true });
@@ -1661,12 +1670,23 @@ exports.cloudFn_lineSignIn = onCall(async (request) => {
       const ref = db.collection(LINE_INVITES).doc(hash);
       const snap = await tx.get(ref);
       const inv = snap.exists ? snap.data() : null;
-      const chk = lineAuth.checkInvite(inv, now);
+      const chk = lineAuth.checkInvite(inv, now, uid);
       if (!chk.ok) return chk;
-      tx.update(ref, { usedBy: uid, usedAt: FieldValue.serverTimestamp() });
+      // M2 (2026-12-01): the issuer must still be allowed to issue this invite
+      // right now (not removed, same org, role still allows it, not expired).
+      const issuerSnap = inv.createdBy ? await tx.get(db.collection("users").doc(inv.createdBy)) : null;
+      let issuerClaims = null;
+      try { issuerClaims = inv.createdBy ? ((await admin.auth().getUser(inv.createdBy)).customClaims || {}) : null; } catch (e) {
+        if (e && e.code === "auth/user-not-found") issuerClaims = null; else throw e; // temporary → caller answers "unavailable"
+      }
+      const issuer = issuerClaims ? { claims: issuerClaims, revoked: !!(issuerSnap && issuerSnap.exists && issuerSnap.data().revoked === true) } : null;
+      const iss = lineAuth.checkIssuer(issuer, inv, now,
+        { canonicalize: canonicalOrgId, platformOrg: BUILTFLOW_ORG_ID, isPlatformAdmin: isPlatformAdminToken });
+      if (!iss.ok) return iss;
+      tx.update(ref, { usedBy: uid, usedAt: FieldValue.serverTimestamp(), reserved: true });
       return { ok: true, invite: inv };
     }),
-    provision: async (uid, inv, profile) => {
+    provision: async (uid, inv, profile, inviteHash) => {
       // Same gate as approveUser: no non-developer in the platform org, lifetime
       // access only if a developer issued the invite.
       const access = resolveManagedAccess({
@@ -1681,12 +1701,18 @@ exports.cloudFn_lineSignIn = onCall(async (request) => {
         await admin.auth().createUser({ uid: uid, displayName: profile.name || undefined });
       }
       await admin.auth().setCustomUserClaims(uid, access.claims);
-      await db.collection("users").doc(uid).set({
+      // One batch: the user doc (M3: clears an earlier removal) and the invite
+      // marked done (M4: nobody, not even this user, can replay it later).
+      const batch = db.batch();
+      batch.set(db.collection("users").doc(uid), {
         organizationId: access.organizationId, role: access.role, expiresAt: access.expiresAt,
         displayName: profile.name || "", provider: "line",
         pendingApproval: false, invitedBy: inv.createdBy || "",
+        revoked: false, revokedAt: FieldValue.delete(), revokedBy: FieldValue.delete(), revokedReason: FieldValue.delete(),
         createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()
       }, { merge: true });
+      batch.update(db.collection(LINE_INVITES).doc(inviteHash), { done: true, doneAt: FieldValue.serverTimestamp() });
+      await batch.commit();
     },
     createCustomToken: (uid) => admin.auth().createCustomToken(uid),
   });
@@ -1694,7 +1720,7 @@ exports.cloudFn_lineSignIn = onCall(async (request) => {
     throw new HttpsError(result.code === "failed-precondition" ? "failed-precondition"
       : result.code === "unavailable" ? "unavailable" : "unauthenticated", result.reason);
   }
-  return result; // { status: ok | needs_invite | invite_invalid | blocked, token? }
+  return result; // { status: ok | needs_invite | invite_invalid, reason?, token? }
 });
 
 exports.cloudFn_createLineInvite = onCall(async (request) => {
